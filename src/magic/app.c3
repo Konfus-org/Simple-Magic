@@ -14,6 +14,7 @@ enum AppState : char
 	RUNNING,
 	SUSPENDED,
 	EXITING,
+	RELOADING, // A warm reload is due: the loop closes the app and opens it again.
 	ERROR,
 }
 
@@ -45,6 +46,8 @@ struct App
 {
 	String name;
 	AppState state;
+	uint warm_reloads; // How many times this run has been warm reloaded.
+	String[] args;     // The command line, parsed again on a warm reload.
 	Frame frame;
 	PlatformState platform;
 	AppDirs dirs;
@@ -77,6 +80,7 @@ fn App* open(String[] args, AppCallbacks callbacks = {})
 {
 	App* app = &the_app;
 	app.callbacks = callbacks;
+	app.args = args;
 
 	// The log first, so everything after it can be heard. An empty log writes
 	// to stdout itself; a logging gem's on_load is what replaces that.
@@ -165,6 +169,7 @@ fn bool? pump(App* app)
 			break;
 		case UNINITIALIZED:
 		case EXITING:
+		case RELOADING:
 			return false;
 		case ERROR:
 			log::error("Encountered an error! Shutting down...");
@@ -197,7 +202,43 @@ fn bool? pump(App* app)
 }
 
 <*
- Open, pump until done, close.
+ Ask for a warm reload: at the end of this frame the loop closes the app and
+ opens it again. Ignored unless the app is running.
+
+ @param reason : "why, for the log"
+*>
+fn void request_warm_reload(App* app, String reason)
+{
+	if (!app) app = current;
+	if (app.state != RUNNING && app.state != SUSPENDED) return;
+	log::info("Warm reload requested: %s. The app restarts at the end of this frame.", reason);
+	app.state = RELOADING;
+}
+
+<*
+ Close the app and open it again with the same command line and callbacks.
+ Every gem is unloaded and loaded fresh from disk, every engine allocation is
+ freed and the books are checked, and the loop starts over: for what cannot
+ be hot reloaded. What the app keeps outside the engine carries over, and
+ `warm_reloads` lets its callbacks tell a warm reload from the first run.
+
+ @require app == &the_app : "warm_reload takes the app open returned"
+ @require app.state != UNINITIALIZED : "the app is not open"
+*>
+fn App* warm_reload(App* app)
+{
+	String[] args = app.args;
+	AppCallbacks callbacks = app.callbacks;
+	uint reloads = app.warm_reloads + 1;
+	log::info("Warm reload %d: closing the app to open it again.", reloads);
+
+	close(app);
+	app.warm_reloads = reloads; // close cleared the app; open keeps this.
+	return open(args, callbacks);
+}
+
+<*
+ Open, pump until done, close. A warm reload closes and opens again in between.
 
  @return "the process exit code: 1 if the app failed"
 *>
@@ -209,7 +250,9 @@ fn int run(String[] args, AppCallbacks callbacks = {})
 	{
 		bool? running = pump(app);
 		if (catch running) return 1;
-		if (!running) return 0;
+		if (running) continue;
+		if (app.state != RELOADING) return 0;
+		app = warm_reload(app);
 	}
 }
 

@@ -63,7 +63,7 @@ fn void over_aligned_allocations_are_aligned() @test
 	test::eq(memory::usage_for(TEXTURE).live(), 0);
 }
 
-fn void a_backing_allocator_is_only_accepted_before_the_first_allocation() @test
+fn void a_backing_allocator_is_only_accepted_while_nothing_is_allocated() @test
 {
 	Ledger ledger;
 	memory::use(&ledger);
@@ -74,8 +74,10 @@ fn void a_backing_allocator_is_only_accepted_before_the_first_allocation() @test
 
 	test::eq(memory::use_backing(mem), true);
 	void* block = memory::allocator(STRING).acquire(8, NO_ZERO)!!;
-	defer memory::allocator(STRING).release(block, false);
 	test::eq(memory::use_backing(mem), false);
+	memory::allocator(STRING).release(block, false);
+	// Everything back, as between a warm reload's close and open: allowed again.
+	test::eq(memory::use_backing(mem), true);
 }
 
 fn void tag_names_come_from_reflection() @test

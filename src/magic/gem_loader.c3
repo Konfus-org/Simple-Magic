@@ -15,6 +15,7 @@ struct Gem
 	GemDesc desc;
 	String path;        // The file the gem came from. Owned.
 	String loaded_from; // With hot reload, the numbered copy actually opened. Owned.
+	void* base;         // Where the image is mapped: what the sweep before unmapping looks for.
 	App* owner;
 }
 
@@ -85,10 +86,21 @@ fn void unload_all(GemList* gems)
 	gems.free();
 }
 
-<* Reload in load order: a gem's requirements get their new images first. *>
-fn void reload_all(GemList* gems)
+<*
+ Reload every gem. If any of them can only be warm reloaded, the app is
+ asked for a warm reload instead, which reloads them all anyway.
+
+ @return "how the gems are being reloaded"
+*>
+fn ReloadKind reload_all(GemList* gems)
 {
-	foreach (gem : *gems) if (gem) reload(gem);
+	foreach (gem : *gems)
+	{
+		if (gem && wants_warm_reload(gem, gems)) return request_warm_reload(gem);
+	}
+	// In load order: a gem's requirements get their new images first.
+	foreach (gem : *gems) if (gem) hot_reload(gem);
+	return HOT;
 }
 
 fn void unload(Gem* gem)
@@ -96,21 +108,38 @@ fn void unload(Gem* gem)
 	log::info("Unloading gem '%s' %s by %s.", gem.desc.name, gem.desc.version, gem.desc.author);
 	if (gem.desc.hooks.on_unload) gem.desc.hooks.on_unload(gem.owner);
 	unbind(gem);
+	sweep(gem);
 	free_gem(gem);
 }
 
 <*
- Swap the gem's image for a fresh one from the same file, carrying whatever
- state its hooks hand across.
+ Give the gem a fresh image from the same file. A gem that can only be warm
+ reloaded, or that other gems require, gets a warm reload of the whole app at
+ the end of the frame; any other gem is hot reloaded on the spot.
+
+ @return "how the gem is being reloaded"
 *>
-fn void reload(Gem* gem)
+fn ReloadKind reload(Gem* gem)
+{
+	if (gem.owner && wants_warm_reload(gem, &gem.owner.gems)) return request_warm_reload(gem);
+	hot_reload(gem);
+	return HOT;
+}
+
+<*
+ Swap the gem's image while the app runs: a full unload and load, with
+ on_reload and on_reloaded around it to carry state across.
+*>
+fn void hot_reload(Gem* gem)
 {
 	List{char} state;
 	state.init(memory::allocator(DYNAMIC_LIBRARY), 0);
 	defer state.free();
 
 	if (gem.desc.hooks.on_reload) gem.desc.hooks.on_reload(gem.owner, &state);
+	if (gem.desc.hooks.on_unload) gem.desc.hooks.on_unload(gem.owner);
 	unbind(gem);
+	sweep(gem);
 	close_lib(gem);
 
 	if (catch open_lib(gem, gem.path))
@@ -125,15 +154,15 @@ fn void reload(Gem* gem)
 		return;
 	}
 
-	// Bound, but no on_load: a reload is the same gem carrying on.
 	bind(gem);
+	if (gem.desc.hooks.on_load) gem.desc.hooks.on_load(gem.owner);
 	if (gem.desc.hooks.on_reloaded) gem.desc.hooks.on_reloaded(gem.owner, &state);
-	log::info("Reloaded gem '%s' %s by %s.", gem.desc.name, gem.desc.version, gem.desc.author);
+	log::info("Hot reloaded gem '%s' %s by %s.", gem.desc.name, gem.desc.version, gem.desc.author);
 }
 
 module magic::gems @private;
 import std::io, std::io::path, std::os, std::collections::list;
-import magic, magic::app, magic::log, magic::memory, magic::platform;
+import magic, magic::app, magic::log, magic::memory, magic::platform, magic::events, magic::commands, magic::image;
 
 excuse NOT_A_GEM, WRONG_ABI;
 
@@ -183,6 +212,7 @@ fn void close_lib(Gem* gem)
 {
 	gem.lib.close();
 	gem.desc = {};
+	gem.base = null;
 	$if HOT_RELOAD:
 		if (gem.loaded_from)
 		{
@@ -201,6 +231,7 @@ fn void? read_desc(Gem* gem)
 		log::error("'%s' is not a gem: no %s export.", gem.path, ENTRY_POINT);
 		return NOT_A_GEM~;
 	}
+	gem.base = image::base_of(describe_export);
 	GemDesc* desc = (GemDesc*)((DescribeFn)describe_export)();
 	if (!desc)
 	{
@@ -256,6 +287,56 @@ fn void unbind(Gem* gem)
 			if (*slot.address == symbol.address) *slot.address = slot.fallback;
 		}
 	}
+}
+
+<*
+ The safety net before the image goes: anything the gem left registered that
+ still points into its code would be a call into unmapped memory. Dropped,
+ and the gem named, so it can be fixed to clean up in on_unload.
+*>
+fn void sweep(Gem* gem)
+{
+	if (!gem.base) return;
+	sz dropped;
+	if (Log* l = log::current()) dropped += l.forget_image(gem.base);
+	if (EventRegistry* e = events::current()) dropped += e.forget_image(gem.base);
+	if (CmdRegistry* c = commands::current()) dropped += c.forget_image(gem.base);
+	dropped += reset_slots_in_image(gem.base);
+	if (dropped)
+	{
+		log::warn("Gem '%s' left %d callback(s) registered after on_unload; they were dropped before it was unmapped.",
+			gem.desc.name, dropped);
+	}
+}
+
+<*
+ A gem is warm reloaded if it says so, or if another loaded gem requires it:
+ that gem may be holding on to anything this one gave it.
+*>
+fn bool wants_warm_reload(Gem* gem, GemList* loaded)
+{
+	if (gem.desc.reload == WARM) return true;
+	return required_by(gem, loaded) != null;
+}
+
+fn Gem* required_by(Gem* gem, GemList* loaded)
+{
+	foreach (other : *loaded)
+	{
+		if (!other || other == gem) continue;
+		foreach (needed : other.desc.dependencies) if (needed == gem.desc.name) return other;
+	}
+	return null;
+}
+
+fn ReloadKind request_warm_reload(Gem* gem) => @pool()
+{
+	Gem* dependent = gem.owner ? required_by(gem, &gem.owner.gems) : null;
+	String reason = gem.desc.reload == WARM || !dependent
+		? string::tformat("gem '%s' can only be warm reloaded", gem.desc.name)
+		: string::tformat("gem '%s' is required by '%s'", gem.desc.name, dependent.desc.name);
+	app::request_warm_reload(gem.owner, reason);
+	return WARM;
 }
 
 fn Gem* named(GemList* gems, String name)

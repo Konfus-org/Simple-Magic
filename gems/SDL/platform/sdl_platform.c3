@@ -41,6 +41,8 @@ fn void* describe() @export("mg_gem_describe")
 			.dir_exists = &dir_exists,
 			.read_dir = &read_dir,
 			.read_file = &read_file,
-		}));
+		}),
+		// The window lives in this image and in SDL, out of the engine's reach.
+		reload: WARM);
 	return &desc;
 }

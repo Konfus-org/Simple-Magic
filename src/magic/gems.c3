@@ -17,7 +17,8 @@
        desc = gems::describe("my_gem", "1.0", "What it does", "Me",
            requires: { "SDL_base" },
            hooks: { .on_load = &on_load, .on_unload = &on_unload },
-           fills: gems::@fills((PlatformApi){ .setup = &my_setup }));
+           fills: gems::@fills((PlatformApi){ .setup = &my_setup }),
+           reload: WARM); // Only if the gem cannot be swapped while the app runs.
        return &desc;
    }
 *>
@@ -26,7 +27,7 @@ import std::collections::list, std::os, magic, magic::app, magic::log, magic::me
 import magic::events, magic::commands, magic::platform, magic::render, magic::input;
 
 <* Bumped whenever GemDesc or Host change shape. *>
-const uint ABI_VERSION = 3;
+const uint ABI_VERSION = 4;
 const ZString ENTRY_POINT = "mg_gem_describe";
 
 alias LoadHook = fn void(App* owner);
@@ -47,6 +48,21 @@ struct GemHooks
 	LoadHook on_unload;     // Going away, while everything it requires is still up.
 }
 
+<*
+ How a gem takes a new image of itself.
+
+ HOT swaps the image while the app runs: on_reload, on_unload, the new image,
+ on_load, on_reloaded. A gem whose state lives outside the engine (a window,
+ a GPU device, a C library holding pointers into its code) cannot be swapped
+ like that, and asks for WARM: the whole app closes, every engine allocation
+ is freed and checked, and the app opens again with every gem loaded fresh.
+*>
+enum ReloadKind : char
+{
+	HOT,
+	WARM,
+}
+
 <* A slot the gem fills: the slot's name and the gem's implementation. *>
 struct Symbol
 {
@@ -65,6 +81,7 @@ struct GemDesc
 	GemHooks hooks;
 	Symbol[] symbols;
 	BindHostFn bind_host;
+	ReloadKind reload;
 }
 
 <*
@@ -124,7 +141,7 @@ const usz MAX_DEPENDENCIES = 8;
  @require requires.len <= MAX_DEPENDENCIES : "too many dependencies"
 *>
 macro GemDesc describe(String name, String version, String description, String author,
-	String[] requires = {}, GemHooks hooks = {}, Symbol[] fills = {})
+	String[] requires = {}, GemHooks hooks = {}, Symbol[] fills = {}, ReloadKind reload = HOT)
 {
 	static String[MAX_DEPENDENCIES] dependencies;
 	dependencies[:requires.len] = requires[..];
@@ -138,6 +155,7 @@ macro GemDesc describe(String name, String version, String description, String a
 		.hooks = hooks,
 		.symbols = fills,
 		.bind_host = &bind_host,
+		.reload = reload,
 	};
 }
 
@@ -159,7 +177,7 @@ macro Symbol[] @fills(api)
 }
 
 module magic::gems;
-import std::collections::list, magic::log, magic::memory;
+import std::collections::list, magic::log, magic::memory, magic::image;
 
 <* A function pointer somewhere that a gem may fill, and what to put back when it goes. *>
 struct Slot
@@ -207,6 +225,22 @@ macro void register_api(api)
 	$foreach $member : $Type::members:
 		register_slot($Type::name +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member);
 	$endforeach
+}
+
+<*
+ Every slot holding code from the image based at `base` goes back to its fallback.
+ @return "how many slots were reset"
+*>
+fn sz reset_slots_in_image(void* base)
+{
+	sz reset = 0;
+	foreach (slot : active_slots.slots)
+	{
+		if (!image::holds(base, *slot.address)) continue;
+		*slot.address = slot.fallback;
+		reset++;
+	}
+	return reset;
 }
 
 fn void clear_slots()

@@ -1,6 +1,11 @@
 <*
  A gem to copy from: rename the module, fill in describe(), delete any hook
  the gem does not need.
+
+ A hot reload runs on_reload, on_unload, then the new image's on_load and
+ on_reloaded: undo in on_unload everything on_load registered. A gem that
+ cannot be swapped while the app runs says `reload: WARM`, and reloading it
+ restarts the whole app instead.
 *>
 module template_gem;
 import std::collections::list, magic;
@@ -37,6 +42,7 @@ fn void* describe() @export("mg_gem_describe")
 			.on_unload = &on_unload,
 		},
 		// fills: gems::@fills(PlatformApi { .setup = &my_setup }),
+		// reload: WARM,
 	);
 	return &desc;
 }

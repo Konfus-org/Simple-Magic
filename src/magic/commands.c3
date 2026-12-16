@@ -7,7 +7,7 @@
  strcmp chain in step with the enum; reflection keeps them in step instead.
 *>
 module magic::commands;
-import std::collections::list, magic::log, magic::memory;
+import std::collections::list, magic::log, magic::memory, magic::image;
 
 enum CmdCode : uint
 {
@@ -46,6 +46,15 @@ fn CmdRegistry* current() => active;
 
 fn void CmdRegistry.init(&self) => self.bindings.init(memory::allocator(APPLICATION), 0);
 fn void CmdRegistry.free(&self) => self.bindings.free();
+
+<*
+ Drop every binding whose handler lies in the image based at `base`.
+ @return "how many were dropped"
+*>
+fn sz CmdRegistry.forget_image(&self, void* base)
+{
+	return self.bindings.remove_using_test(fn (binding, context) => image::in_image((void*)binding.handler, context), &base);
+}
 
 <*
  @require active != null : "no command registry is in use"

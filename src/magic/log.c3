@@ -10,7 +10,7 @@
    feature  MAGIC_LOG_QUIET                    turns off info and warn
 *>
 module magic::log;
-import std::io, std::collections::list, magic::memory;
+import std::io, std::collections::list, magic::memory, magic::image;
 
 enum LogLevel : char
 {
@@ -69,6 +69,15 @@ fn void unregister(Logger logger)
 		active.loggers.remove_unordered_at(i);
 		return;
 	}
+}
+
+<*
+ Drop every logger whose code lies in the image based at `base`.
+ @return "how many were dropped"
+*>
+fn sz Log.forget_image(&self, void* base)
+{
+	return self.loggers.remove_using_test(fn (logger, context) => image::in_image((void*)*logger, context), &base);
 }
 
 <*

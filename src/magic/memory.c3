@@ -92,18 +92,18 @@ fn Allocator Ledger.tagged(&self, MemoryTag tag)
 }
 
 <*
- Serve every allocation from `backing` instead of the heap. Like the C
- engine's mg_use_allocator, only allowed before the first allocation: memory
- already handed out must go back to the allocator it came from. Null resets to
- the heap.
+ Serve every allocation from `backing` instead of the heap. Only allowed
+ while nothing is allocated (before the first allocation, or between a warm
+ reload's close and open): memory already handed out must go back to the
+ allocator it came from. Null resets to the heap.
 
- @return "false (and nothing changed) if anything was already allocated"
+ @return "false (and nothing changed) if anything is still allocated"
 *>
 fn bool use_backing(Allocator backing)
 {
-	if (active.usage.total.allocated > 0)
+	if (active.usage.total.live() > 0)
 	{
-		log::error("A backing allocator can only be installed before the first allocation.");
+		log::error("A backing allocator can only be installed while nothing is allocated.");
 		return false;
 	}
 	active.backing = backing;

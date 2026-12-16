@@ -24,7 +24,9 @@ fn void* describe() @export("mg_gem_describe")
 {
 	static GemDesc desc;
 	desc = gems::describe("SDL_base", "1.0", "SDL brought up, allocating and logging through the engine", "Jeremy Hummel",
-		hooks: { .on_load = &on_load, .on_unload = &on_unload });
+		hooks: { .on_load = &on_load, .on_unload = &on_unload },
+		// SDL holds pointers into this image, and quitting it takes the window down.
+		reload: WARM);
 	return &desc;
 }
 

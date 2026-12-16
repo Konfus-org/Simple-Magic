@@ -7,6 +7,7 @@ module qa;
 import std::io, std::os::env, magic;
 
 usz events_heard;
+usz starts;
 usz updates;
 usz fixed_updates;
 Millis stats_timer;
@@ -37,14 +38,19 @@ CountingAllocator counting;
 
 fn void on_init()
 {
-	// The last moment this is allowed: nothing has been allocated yet.
+	// The last moment this is allowed: nothing is allocated yet. A warm reload
+	// comes through here again, with everything freed, so it is allowed then too.
 	// Called outside the check: @check compiles away entirely in release builds.
 	bool installed = memory::use_backing(&counting);
 	log::@check(installed, "the QA allocator was refused");
-	log::info("QA heard on_init.");
+	log::info("QA heard on_init (warm reloads so far: %d).", app::instance().warm_reloads);
 }
 
-fn void on_start() => log::info("QA heard on_start.");
+fn void on_start()
+{
+	log::info("QA heard on_start.");
+	starts++;
+}
 
 fn void on_event(void* sender, Event* evt)
 {
@@ -78,7 +84,8 @@ fn void on_update(Millis dt)
 		log::info("QA memory usage: %d bytes", memory::usage().total.live());
 		stats_timer = 0;
 	}
-	if (reload_at && updates == reload_at) reload_template();
+	if (reload_at && updates == reload_at) reload_gem("template");
+	if (warm_reload_at && updates == warm_reload_at) warm_reload();
 	if (exit_after && updates >= exit_after) events::queue(null, { .code = APP_REQUEST_EXIT });
 }
 
@@ -91,25 +98,50 @@ fn void on_exit()
 	log::@check(updates > 0, "the loop never reached on_update");
 	log::@check(events_heard > 0, "the platform's events never reached on_event");
 	log::@check(counting.allocs > 0, "the engine never allocated through the allocator on_init installed");
+	if (warm_reload_at && updates > warm_reload_at)
+	{
+		log::@check(app::instance().warm_reloads == 1, "the warm reload never happened");
+		log::@check(starts == 2, "the app did not start again after the warm reload");
+	}
 }
 
 <* QA_FRAMES=n in the environment ends the run after n updates; for headless runs. *>
 usz exit_after;
-<* QA_RELOAD=n reloads the template gem on update n, to exercise the reload path. *>
+<* QA_RELOAD=n hot reloads the template gem on update n. *>
 usz reload_at;
+<*
+ QA_WARM_RELOAD=n reloads SDL_base on update n, which only reloads warm; with
+ no SDL_base loaded it asks for the warm reload directly.
+*>
+usz warm_reload_at;
 
-fn void reload_template()
+fn void reload_gem(String name)
 {
 	foreach (gem : app::instance().gems)
 	{
-		if (gem.desc.name == "template") gems::reload(gem);
+		if (gem.desc.name != name) continue;
+		ReloadKind kind = gems::reload(gem);
+		log::info("QA reloaded gem '%s': %s.", name, kind);
 	}
+}
+
+fn void warm_reload()
+{
+	foreach (gem : app::instance().gems)
+	{
+		if (gem.desc.name != "SDL_base") continue;
+		ReloadKind kind = gems::reload(gem);
+		log::@check(kind == WARM, "SDL_base was not warm reloaded");
+		return;
+	}
+	app::request_warm_reload(app::instance(), "QA_WARM_RELOAD asked for one");
 }
 
 fn int main(String[] args)
 {
 	if (try frames = env::tget_var("QA_FRAMES")) exit_after = frames.to_uint() ?? 0;
 	if (try frame = env::tget_var("QA_RELOAD")) reload_at = frame.to_uint() ?? 0;
+	if (try frame = env::tget_var("QA_WARM_RELOAD")) warm_reload_at = frame.to_uint() ?? 0;
 	return app::run(args, {
 		.on_init = &on_init,
 		.on_start = &on_start,

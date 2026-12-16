@@ -67,6 +67,35 @@ its symbols, and without it a gem's references would be resolved partly to the
 host's copies and partly to its own, splitting its state. `-Bsymbolic` is an
 ELF flag; on macOS and Windows the gem targets need that `link-args` line removed.
 
+## Reloading gems
+
+`gems::reload(gem)` (or `reload_all`) reloads one of two ways, and answers
+which:
+
+- **Hot** (`ReloadKind.HOT`, the default). The gem's image is swapped while the
+  app runs: `on_reload` (write state to carry over) → `on_unload` → new image →
+  `on_load` → `on_reloaded` (read it back). A gem whose `on_unload` cleans up
+  after itself reloads correctly with no extra work.
+- **Warm** (`ReloadKind.WARM`). For anything that cannot be swapped in place: a
+  gem that says `reload: WARM` in `gems::describe`, or a gem another loaded gem
+  requires. The loader calls `app::request_warm_reload`. At the end of the frame
+  the loop closes the app, then opens it again with the same command line and
+  callbacks:
+  1. every gem unloads;
+  2. every engine allocation is freed and the leak check runs;
+  3. the gems load fresh from disk and the loop starts over.
+
+  The app's own globals carry over. `App.warm_reloads` tells `on_init` and
+  `on_start` they are running again after a warm reload. The three SDL gems are
+  `WARM`: SDL holds pointers into `SDL_base`, and the window and GPU device live
+  outside the engine.
+
+Before a gem is unmapped, the loader looks for anything it left registered that
+points into its code: loggers, event listeners, command bindings and slots. It
+uses `image::base_of`, which wraps `dladdr` (or `GetModuleHandleEx` on Windows).
+It drops what it finds and warns, naming the gem. That turns a forgotten
+unregister into a log line instead of a crash.
+
 ## Behaviour that changed on purpose
 
 - **Fixed update units.** `MG_FIXED_DT` was `1/60` while frame time is in
@@ -83,21 +112,28 @@ ELF flag; on macOS and Windows the gem targets need that `link-args` line remove
   values cannot start with a digit.
 - The spdlog gem (C++) is replaced by `filelog`, which writes the same
   `<root>/logs/<name>.log` with std I/O.
-- Gem ABI is 3. `mg_gem_describe` returns `void*` (a `GemDesc*`): c3c 0.8.7
+- Gem ABI is 4 (`GemDesc.reload` was added). `mg_gem_describe` returns `void*` (a `GemDesc*`): c3c 0.8.7
   crashes generating C headers for the engine types otherwise.
 
 ## Verified here
 
-- `c3c test magic-tests`: 39 tests pass (memory accounting, log, events,
-  commands, reflected slots, input, files, ids, app lifecycle).
+- `c3c test magic-tests`: 48 tests pass (memory accounting, log, events,
+  commands, reflected slots, input, files, ids, app lifecycle, the reload
+  sweep and warm reloads).
 - QA run with all five gems on SDL's offscreen video driver: gems load in
-  dependency order, the window opens, events reach the app, a template gem
-  hot-swaps (`QA_RELOAD=30`), and on close every byte allocated is freed.
+  dependency order, the window opens, and events reach the app.
+  `QA_RELOAD=20` hot reloads the template gem. `QA_WARM_RELOAD=40` reloads
+  `SDL_base`, which closes the app and reopens it: every gem reloads and a new
+  window opens. Every byte allocated is freed, at the warm reload and at exit.
+  A template gem that never unregisters its callbacks hot reloads without
+  crashing, and the loader names it.
 - The GPU gem builds and handles a missing device. It has not drawn on a real
   GPU (none here), and nothing has been built on Windows or macOS.
 
 ## Known sharp edges
 
-Reloading a gem that has handed a function pointer to someone else (filelog's
-logger, SDL_base's memory functions) is unsafe unless its reload hooks undo
-that first. The C engine has the same limitation.
+- A hot reload carries only what `on_reload` writes. A gem with state outside
+  the engine that it cannot hand over should be `reload: WARM`.
+- The sweep only covers the engine's own registries. A pointer a gem hands to a
+  C library (SDL's memory and log callbacks, for example) cannot be seen, which
+  is why such gems are `WARM`.

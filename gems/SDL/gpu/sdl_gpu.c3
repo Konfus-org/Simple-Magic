@@ -42,7 +42,9 @@ fn void* describe() @export("mg_gem_describe")
 			.begin_frame = &begin_frame,
 			.draw_frame = &draw_frame,
 			.end_frame = &end_frame,
-		}));
+		}),
+		// The GPU device and its window claim live in this image.
+		reload: WARM);
 	return &desc;
 }
 

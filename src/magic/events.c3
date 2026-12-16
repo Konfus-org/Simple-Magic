@@ -6,7 +6,7 @@
  data outright: no boxes, no payload ring, nothing to free.
 *>
 module magic::events;
-import std::collections::list, magic, magic::memory, magic::commands, magic::input;
+import std::collections::list, magic, magic::memory, magic::commands, magic::input, magic::image;
 
 enum EventCode : uint
 {
@@ -109,6 +109,17 @@ fn void EventRegistry.free(&self)
 }
 
 <*
+ Drop every listener whose handler lies in the image based at `base`.
+ @return "how many were dropped"
+*>
+fn sz EventRegistry.forget_image(&self, void* base)
+{
+	sz dropped = self.catch_all.remove_using_test(&handler_in_image, &base);
+	foreach (&list : self.by_code) dropped += list.remove_using_test(&handler_in_image, &base);
+	return dropped;
+}
+
+<*
  Hear `code` events. Listeners hear in registration order.
  @require active != null : "no event registry is in use"
  @require handler != null
@@ -176,6 +187,8 @@ fn void process_queue()
 		fire(queued.sender, queued.event);
 	}
 }
+
+fn bool handler_in_image(Registration* r, any base) @private => image::in_image((void*)r.handler, base);
 
 fn void remove_registration(List{Registration}* list, void* listener, EventHandler handler) @private
 {
