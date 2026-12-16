@@ -1,0 +1,90 @@
+{
+  "langrev": "1",
+  "authors": [
+    "Jeremy Hummel"
+  ],
+  "version": "0.1.0",
+  "warnings": [
+    "no-unused"
+  ],
+  "sources": [
+    "src/**"
+  ],
+  "test-sources": [
+    "tests/unit/**"
+  ],
+  "output": "build",
+  "targets": {
+    "magic-qa": {
+      "type": "executable",
+      "sources": [
+        "tests/qa/**"
+      ]
+    },
+    "magic-tests": {
+      "type": "test"
+    },
+    "template": {
+      "type": "dynamic-lib",
+      "output": "build/Gems",
+      "sources": [
+        "gems/template/**"
+      ],
+      "link-args": [
+        "-Bsymbolic"
+      ]
+    },
+    "filelog": {
+      "type": "dynamic-lib",
+      "output": "build/Gems",
+      "sources": [
+        "gems/filelog/**"
+      ],
+      "link-args": [
+        "-Bsymbolic"
+      ]
+    },
+    "SDL_base": {
+      "type": "dynamic-lib",
+      "output": "build/Gems",
+      "sources": [
+        "gems/SDL/sdl3.c3",
+        "gems/SDL/base/**"
+      ],
+      "linked-libraries": [
+        "SDL3"
+      ],
+      "link-args": [
+        "-Bsymbolic"
+      ]
+    },
+    "SDL_platform": {
+      "type": "dynamic-lib",
+      "output": "build/Gems",
+      "sources": [
+        "gems/SDL/sdl3.c3",
+        "gems/SDL/platform/**"
+      ],
+      "linked-libraries": [
+        "SDL3"
+      ],
+      "link-args": [
+        "-Bsymbolic"
+      ]
+    },
+    "SDL_gpu": {
+      "type": "dynamic-lib",
+      "output": "build/Gems",
+      "sources": [
+        "gems/SDL/sdl3.c3",
+        "gems/SDL/gpu/**"
+      ],
+      "linked-libraries": [
+        "SDL3"
+      ],
+      "link-args": [
+        "-Bsymbolic"
+      ]
+    }
+  }
+}

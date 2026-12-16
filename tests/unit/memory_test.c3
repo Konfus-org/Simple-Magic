@@ -1,0 +1,85 @@
+module magic::tests::memory;
+import std::collections::list, magic;
+
+fn void tagged_allocations_are_booked_by_tag() @test
+{
+	Ledger ledger;
+	memory::use(&ledger);
+	defer memory::use(null);
+
+	Allocator input = memory::allocator(INPUT);
+	void* block = input.acquire(100, ZERO)!!;
+	test::eq(memory::usage_for(INPUT).allocated, 100);
+	test::eq(memory::usage_for(INPUT).live(), 100);
+	test::eq(memory::usage_for(MODEL).allocated, 0);
+
+	block = input.resize(block, 300)!!;
+	test::eq(memory::usage_for(INPUT).live(), 300);
+
+	input.release(block, false);
+	test::eq(memory::usage_for(INPUT).live(), 0);
+	test::eq(memory::usage().total.allocated, memory::usage().total.deallocated);
+}
+
+fn void acquired_memory_is_zeroed_when_asked() @test
+{
+	Ledger ledger;
+	memory::use(&ledger);
+	defer memory::use(null);
+
+	char* bytes = memory::allocator(ARRAY).acquire(64, ZERO)!!;
+	defer memory::allocator(ARRAY).release(bytes, false);
+	foreach (b : bytes[:64]) test::eq(b, 0);
+}
+
+fn void std_containers_take_a_tagged_allocator() @test
+{
+	Ledger ledger;
+	memory::use(&ledger);
+	defer memory::use(null);
+
+	List{int} numbers;
+	numbers.init(memory::allocator(LIST));
+	for (int i = 0; i < 1000; i++) numbers.push(i);
+	test::gt(memory::usage_for(LIST).live(), 1000 * int::size - 1);
+	test::eq(numbers[999], 999);
+
+	numbers.free();
+	test::eq(memory::usage_for(LIST).live(), 0);
+}
+
+fn void over_aligned_allocations_are_aligned() @test
+{
+	Ledger ledger;
+	memory::use(&ledger);
+	defer memory::use(null);
+
+	Allocator a = memory::allocator(TEXTURE);
+	void* block = a.acquire(10, NO_ZERO, 128)!!;
+	test::eq((uptr)block % 128, (uptr)0);
+	block = a.resize(block, 1000, 128)!!;
+	test::eq((uptr)block % 128, (uptr)0);
+	a.release(block, true);
+	test::eq(memory::usage_for(TEXTURE).live(), 0);
+}
+
+fn void a_backing_allocator_is_only_accepted_before_the_first_allocation() @test
+{
+	Ledger ledger;
+	memory::use(&ledger);
+	defer memory::use(null);
+	Log silent;
+	log::use(&silent);
+	defer log::use(null);
+
+	test::eq(memory::use_backing(mem), true);
+	void* block = memory::allocator(STRING).acquire(8, NO_ZERO)!!;
+	defer memory::allocator(STRING).release(block, false);
+	test::eq(memory::use_backing(mem), false);
+}
+
+fn void tag_names_come_from_reflection() @test
+{
+	test::eq(MemoryTag::names[MemoryTag.DYNAMIC_LIBRARY.ordinal], "DYNAMIC_LIBRARY");
+	test::eq(MemoryTag::len, 14);
+}
