@@ -118,7 +118,7 @@ fn void the_name_option_names_the_window() @test
 
 fn void the_window_option_sizes_the_window() @test
 {
-	support::@with_app({ "app", "--window", "800", "600", "1" }; App* app)
+	support::@with_app({ "app", "--window", "800", "600", "windowed" }; App* app)
 	{
 		test::eq(app.platform.state.window.size.width, 800u);
 		test::eq(app.platform.state.window.size.height, 600u);
@@ -127,9 +127,25 @@ fn void the_window_option_sizes_the_window() @test
 
 fn void the_window_option_sets_the_window_mode() @test
 {
-	support::@with_app({ "app", "--window", "800", "600", "1" }; App* app)
+	support::@with_app({ "app", "--window", "800", "600", "fullscreen" }; App* app)
 	{
-		test::eq(app.platform.state.window.mode, (char)1);
+		test::eq(app.platform.state.window.mode, WindowMode.FULLSCREEN);
+	};
+}
+
+fn void the_window_option_reads_the_mode_in_any_case() @test
+{
+	support::@with_app({ "app", "--window", "800", "600", "FullScreen" }; App* app)
+	{
+		test::eq(app.platform.state.window.mode, WindowMode.FULLSCREEN);
+	};
+}
+
+fn void an_unknown_window_mode_leaves_the_window_as_it_was() @test
+{
+	support::@with_app({ "app", "--window", "800", "600", "sideways" }; App* app)
+	{
+		test::eq(app.platform.state.window.size.width, 0u);
 	};
 }
 

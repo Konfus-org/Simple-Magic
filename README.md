@@ -108,7 +108,7 @@ cd build && ./magic-qa --name Demo --window 1280 720 0
 it hears, and checks on exit that the loop ran and memory balanced. Rebuild a
 gem while it runs (`c3c build template`) and watch it reload.
 
-Command-line options: `--name <name>`, `--window <width> <height> <mode>`,
+Command-line options: `--name <name>`, `--window <width> <height> <windowed|fullscreen>`,
 `--dirs <root> <gems> <assets>`, `--help`. Each also has a one-letter form
 (`-n`, `-w`, `-d`, `-h`).
 

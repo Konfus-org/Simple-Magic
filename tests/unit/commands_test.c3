@@ -138,11 +138,11 @@ fn void a_command_takes_the_arguments_after_it() @test
 {
 	@with_handler(WINDOW; commands::Registry* registry, Taken* taken)
 	{
-		registry.run_cmd_line({ "app", "--window", "800", "600", "0" });
+		registry.run_cmd_line({ "app", "--window", "800", "600", "fullscreen" });
 
 		test::eq(taken.args.len, 3);
 		test::eq(taken.args[0], "800");
-		test::eq(taken.args[2], "0");
+		test::eq(taken.args[2], "fullscreen");
 	};
 }
 

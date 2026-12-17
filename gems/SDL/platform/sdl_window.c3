@@ -66,7 +66,7 @@ fn bool pump(platform::State* state)
 	sdl3::get_window_size(window, &width, &height);
 	state.window.title = sdl3::get_window_title(window).str_view();
 	state.window.size = { (uint)width, (uint)height };
-	state.window.mode = sdl3::get_window_flags(window) & sdl3::WINDOW_FULLSCREEN ? 1 : 0;
+	state.window.mode = sdl3::get_window_flags(window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
 	state.native_window = (void*)window;
 	gather_input(&state.input, (uint)width);
 	return running;
@@ -84,7 +84,7 @@ fn bool update(platform::State* state)
 	{
 		sdl3::set_window_size(window, (CInt)state.window.size.width, (CInt)state.window.size.height);
 	}
-	sdl3::set_window_fullscreen(window, state.window.mode != 0);
+	sdl3::set_window_fullscreen(window, state.window.mode == FULLSCREEN);
 	return true;
 }
 

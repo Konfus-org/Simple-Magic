@@ -388,7 +388,7 @@ fn bool on_cmd_help(void* listener, Cmd* cmd)
 {
 	log::info("h, help, Get info on available commands");
 	log::info("n, name, Define name of application: --name <name>");
-	log::info("w, window, Define window properties: --window <width> <height> <mode>");
+	log::info("w, window, Define window properties: --window <width> <height> <windowed|fullscreen>");
 	log::info("d, dirs, Define directories: --dirs <root> <gems> <assets>");
 	return true;
 }
@@ -437,8 +437,14 @@ fn bool on_cmd_window(void* listener, Cmd* cmd)
 		log::warn("--window needs 3 values");
 		return false;
 	}
+	WindowMode? mode = platform::window_mode_named(cmd.args[2]);
+	if (catch mode)
+	{
+		log::warn("--window: '%s' is not a window mode (windowed or fullscreen)", cmd.args[2]);
+		return false;
+	}
 	Window* window = &((App*)listener).platform.state.window;
 	window.size = { cmd.args[0].to_uint() ?? 0, cmd.args[1].to_uint() ?? 0 };
-	window.mode = cmd.args[2].to_char() ?? 0;
+	window.mode = mode;
 	return true;
 }
