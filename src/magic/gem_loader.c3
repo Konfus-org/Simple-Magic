@@ -1,6 +1,4 @@
-<*
- Loading, reloading and unloading gems.
-*>
+<* Loading, reloading and unloading gems. *>
 module magic::gems;
 import std::io, std::io::path, std::os, std::collections::list;
 import magic, magic::app, magic::log, magic::memory, magic::platform;
@@ -25,6 +23,9 @@ uint generation @private;
 
 <*
  Load one gem by path, straight through: no dependency ordering.
+
+ @param [&inout] owner
+ @return? open_gem!
 *>
 fn Gem*? load(String path, App* owner)
 {
@@ -36,6 +37,8 @@ fn Gem*? load(String path, App* owner)
 <*
  Load every gem in `folder`, standing each up only once every gem it requires
  is up. Gems whose requirements never come up are reported and dropped.
+
+ @param [&inout] owner
 *>
 fn GemList load_all(String folder, App* owner)
 {
@@ -79,7 +82,11 @@ fn GemList load_all(String folder, App* owner)
 	return gems;
 }
 
-<* Unload back to front: a gem goes while everything it requires is still up. *>
+<*
+ Unload back to front: a gem goes while everything it requires is still up.
+
+ @param [&inout] gems
+*>
 fn void unload_all(GemList* gems)
 {
 	foreach_r (gem : *gems) if (gem) unload(gem);
@@ -90,6 +97,7 @@ fn void unload_all(GemList* gems)
  Reload every gem. If any of them can only be warm reloaded, the app is
  asked for a warm reload instead, which reloads them all anyway.
 
+ @param [&in] gems
  @return "how the gems are being reloaded"
 *>
 fn ReloadKind reload_all(GemList* gems)
@@ -103,6 +111,7 @@ fn ReloadKind reload_all(GemList* gems)
 	return HOT;
 }
 
+<* @param [&inout] gem : "freed: not to be used afterwards" *>
 fn void unload(Gem* gem)
 {
 	log::info("Unloading gem '%s' %s by %s.", gem.desc.name, gem.desc.version, gem.desc.author);
@@ -115,12 +124,16 @@ fn void unload(Gem* gem)
 <*
  Give the gem a fresh image from the same file. A gem that can only be warm
  reloaded, or that other gems require, gets a warm reload of the whole app at
- the end of the frame; any other gem is hot reloaded on the spot.
+ the end of the frame; any other gem is hot reloaded on the spot, unless a
+ warm reload is already due.
 
+ @param [&inout] gem
  @return "how the gem is being reloaded"
 *>
 fn ReloadKind reload(Gem* gem)
 {
+	// A warm reload already due reloads this gem too.
+	if (gem.owner && gem.owner.state == RELOADING) return WARM;
 	if (gem.owner && wants_warm_reload(gem, &gem.owner.gems)) return request_warm_reload(gem);
 	hot_reload(gem);
 	return HOT;
@@ -129,6 +142,8 @@ fn ReloadKind reload(Gem* gem)
 <*
  Swap the gem's image while the app runs: a full unload and load, with
  on_reload and on_reloaded around it to carry state across.
+
+ @param [&inout] gem
 *>
 fn void hot_reload(Gem* gem)
 {
@@ -166,6 +181,10 @@ import magic, magic::app, magic::log, magic::memory, magic::platform, magic::eve
 
 excuse NOT_A_GEM, WRONG_ABI;
 
+<*
+ @param [&inout] owner
+ @return? NOT_A_GEM, WRONG_ABI, open_lib!
+*>
 fn Gem*? open_gem(String path, App* owner)
 {
 	Allocator allocator = memory::allocator(DYNAMIC_LIBRARY);
@@ -185,6 +204,7 @@ fn Gem*? open_gem(String path, App* owner)
 	return gem;
 }
 
+<* @param [&inout] gem *>
 fn void free_gem(Gem* gem)
 {
 	Allocator allocator = memory::allocator(DYNAMIC_LIBRARY);
@@ -193,6 +213,10 @@ fn void free_gem(Gem* gem)
 	alloc::free(allocator, gem);
 }
 
+<*
+ @param [&inout] gem
+ @return? io::FILE_NOT_FOUND, os::dlopen_try!
+*>
 fn void? open_lib(Gem* gem, String path) => @pool()
 {
 	String opened = path;
@@ -208,6 +232,7 @@ fn void? open_lib(Gem* gem, String path) => @pool()
 	$endif
 }
 
+<* @param [&inout] gem *>
 fn void close_lib(Gem* gem)
 {
 	gem.lib.close();
@@ -223,6 +248,10 @@ fn void close_lib(Gem* gem)
 	$endif
 }
 
+<*
+ @param [&inout] gem
+ @return? NOT_A_GEM, WRONG_ABI
+*>
 fn void? read_desc(Gem* gem)
 {
 	void*? describe_export = os::dlsym_try(gem.lib, ENTRY_POINT);
@@ -251,6 +280,7 @@ fn void? read_desc(Gem* gem)
 	gem.desc.bind_host(&bindings);
 }
 
+<* @param [&in] gem *>
 fn void activate(Gem* gem)
 {
 	bind(gem);
@@ -258,6 +288,7 @@ fn void activate(Gem* gem)
 	log::info("Loaded gem '%s' %s by %s.", gem.desc.name, gem.desc.version, gem.desc.author);
 }
 
+<* @param [&in] gem *>
 fn void bind(Gem* gem)
 {
 	foreach (symbol : gem.desc.symbols)
@@ -277,7 +308,11 @@ fn void bind(Gem* gem)
 	}
 }
 
-<* Every slot still pointing into this gem goes back to its fallback. *>
+<*
+ Every slot still pointing into this gem goes back to its fallback.
+
+ @param [&in] gem
+*>
 fn void unbind(Gem* gem)
 {
 	foreach (symbol : gem.desc.symbols)
@@ -293,6 +328,8 @@ fn void unbind(Gem* gem)
  The safety net before the image goes: anything the gem left registered that
  still points into its code would be a call into unmapped memory. Dropped,
  and the gem named, so it can be fixed to clean up in on_unload.
+
+ @param [&in] gem
 *>
 fn void sweep(Gem* gem)
 {
@@ -312,6 +349,9 @@ fn void sweep(Gem* gem)
 <*
  A gem is warm reloaded if it says so, or if another loaded gem requires it:
  that gem may be holding on to anything this one gave it.
+
+ @param [&in] gem
+ @param [&in] loaded
 *>
 fn bool wants_warm_reload(Gem* gem, GemList* loaded)
 {
@@ -319,6 +359,10 @@ fn bool wants_warm_reload(Gem* gem, GemList* loaded)
 	return required_by(gem, loaded) != null;
 }
 
+<*
+ @param [&in] gem
+ @param [&in] loaded
+*>
 fn Gem* required_by(Gem* gem, GemList* loaded)
 {
 	foreach (other : *loaded)
@@ -329,6 +373,7 @@ fn Gem* required_by(Gem* gem, GemList* loaded)
 	return null;
 }
 
+<* @param [&in] gem *>
 fn ReloadKind request_warm_reload(Gem* gem) => @pool()
 {
 	Gem* dependent = gem.owner ? required_by(gem, &gem.owner.gems) : null;
@@ -339,18 +384,28 @@ fn ReloadKind request_warm_reload(Gem* gem) => @pool()
 	return WARM;
 }
 
+<* @param [&in] gems *>
 fn Gem* named(GemList* gems, String name)
 {
 	foreach (gem : *gems) if (gem && gem.desc.name == name) return gem;
 	return null;
 }
 
+<*
+ @param [&in] gem
+ @param [&in] loaded
+*>
 fn bool deps_met(Gem* gem, GemList* loaded)
 {
 	foreach (needed : gem.desc.dependencies) if (!named(loaded, needed)) return false;
 	return true;
 }
 
+<*
+ @param [&in] gem
+ @param [&in] loaded
+ @param [&in] stuck
+*>
 fn void report_unmet_deps(Gem* gem, GemList* loaded, GemList* stuck)
 {
 	foreach (needed : gem.desc.dependencies)

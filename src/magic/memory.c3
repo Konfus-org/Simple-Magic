@@ -37,7 +37,11 @@ struct MemoryStats
 	sz deallocated;
 }
 
-<* Bytes still held. *>
+<*
+ Bytes still held.
+
+ @pure
+*>
 fn sz MemoryStats.live(self) => self.allocated - self.deallocated;
 
 struct MemoryUsage
@@ -73,17 +77,20 @@ Ledger* active @private = &default_ledger;
 <* The ledger in use. A gem's copy of this module is pointed at the host's. *>
 fn Ledger* current() => active;
 
-<* Account into `ledger` from now on; null goes back to this image's own. *>
+<*
+ Account into `ledger` from now on; null goes back to this image's own.
+
+ @param [inout] ledger : "the ledger to book into; null for the engine's own"
+*>
 fn void use(Ledger* ledger) => active = ledger ?: &default_ledger;
 
-<*
- The allocator to give anything that should be booked against `tag`.
-*>
+<* The allocator to give anything that should be booked against `tag`. *>
 fn Allocator allocator(MemoryTag tag)
 {
 	return active.tagged(tag);
 }
 
+<* @param [&inout] self *>
 fn Allocator Ledger.tagged(&self, MemoryTag tag)
 {
 	TaggedAllocator* tagged = &self.tags[tag.ordinal];
@@ -158,8 +165,10 @@ fn sz header_size(sz alignment) @inline
 
 fn Header* header_of(void* ptr) @inline => (Header*)ptr - 1;
 
+<* @param [&in] self *>
 fn Allocator Ledger.source(&self) @inline => self.backing ?: mem;
 
+<* @param [&inout] self *>
 fn void Ledger.book(&self, MemoryTag tag, sz allocated, sz deallocated)
 {
 	MemoryStats* tagged = &self.usage.tagged[tag.ordinal];

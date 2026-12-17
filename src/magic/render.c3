@@ -15,8 +15,10 @@ enum RendererBackend : char
 	METAL,
 }
 
+<* @param [&in] platform *>
 alias InitFn = fn bool(RendererBackend backend, PlatformState* platform);
 alias ShutdownFn = fn void();
+<* @param [&in] platform *>
 alias BeginFrameFn = fn bool(PlatformState* platform);
 alias DrawFrameFn = fn void(Millis dt);
 alias EndFrameFn = fn void();
@@ -42,12 +44,18 @@ RenderApi own_api @private = DEFAULTS;
 RenderApi* api @private = &own_api;
 
 fn RenderApi* current() => api;
+<* @param [inout] table : "null for this image's own" *>
 fn void use(RenderApi* table) => api = table ?: &own_api;
 
+<* @param [&in] platform *>
 fn bool init(RendererBackend backend, PlatformState* platform) => api.init(backend, platform);
 fn void shutdown() => api.shutdown();
 
-<* A false begin is the backend saying skip this frame (a minimized window, a swapchain not ready). *>
+<*
+ A false begin is the backend saying skip this frame (a minimized window, a swapchain not ready).
+
+ @param [&in] platform
+*>
 fn void draw(Millis dt, PlatformState* platform)
 {
 	if (!api.begin_frame(platform)) return;

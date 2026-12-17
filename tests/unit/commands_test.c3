@@ -58,12 +58,14 @@ fn void names_come_from_the_enum() @test
 
 String last_name;
 
+<* @param [&in] cmd *>
 fn bool take_name(void* listener, Cmd* cmd)
 {
 	last_name = cmd.args[0];
 	return true;
 }
 
+<* @param [&in] cmd *>
 fn bool never(void* listener, Cmd* cmd)
 {
 	test::@check(false, "a handled command should not reach the next handler");

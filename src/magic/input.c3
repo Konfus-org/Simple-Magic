@@ -18,9 +18,14 @@ InputHistory* history @private = &own_history;
 
 <* The history in use. A gem's copy of this module is pointed at the host's. *>
 fn InputHistory* current() => history;
+<* @param [inout] input : "null for this image's own" *>
 fn void use(InputHistory* input) => history = input ?: &own_history;
 
-<* Shift the history back a frame and take `state` as this frame's. *>
+<*
+ Shift the history back a frame and take `state` as this frame's.
+
+ @param [&in] state
+*>
 fn void update(InputState* state, Size screen)
 {
 	for (usz row = HISTORY - 1; row > 0; row--) history.rows[row] = history.rows[row - 1];
@@ -63,12 +68,18 @@ fn float[<2>] mouse_delta()
 <* Wheel steps this frame. *>
 fn float mouse_wheel() => history.rows[0].analog[axis_index(0, MOUSE_WHEEL)];
 
-<* Packs a position into one axis value: row-major pixel index. *>
+<*
+ Packs a position into one axis value: row-major pixel index.
+
+ @pure
+*>
 fn float pack_mouse_pos(float x, float y, uint screen_width) => y * screen_width + x;
 
 <*
  The inverse of pack_mouse_pos, with integer division to match it.
  A zero width has no coordinates, so gives the origin.
+
+ @pure
 *>
 fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
 {

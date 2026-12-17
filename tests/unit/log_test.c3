@@ -1,80 +1,84 @@
 module magic::tests::log;
-import std::collections::list, magic;
+import magic, magic::tests::support;
 
-// Explicitly on the heap: an uninitialised List would fall back to the temp
-// allocator, and log::write runs its loggers inside its own @pool.
-List{String} heard = list::ONHEAP{String};
+<* The running test's `Heard`, while it listens. *>
+Heard* listening;
 
 fn void hear(LogLevel level, String file, int line, String message)
 {
-	heard.push(string::format(mem, "%s:%s", level, message));
+	if (!listening) return;
+	@pool() { listening.add(string::tformat("%s:%s", level, message)); };
 }
 
 fn void hear_twice(LogLevel level, String file, int line, String message)
 {
-	heard.push(string::format(mem, "again:%s", message));
+	if (!listening) return;
+	@pool() { listening.add(string::tformat("again:%s", message)); };
 }
 
-fn void clear_heard()
+<* Run the body with a fresh log in use and `heard` listening to it. *>
+macro @with_log(; @body(Heard* heard))
 {
-	foreach (s : heard) s.free(mem);
-	heard.free();
+	Heard heard;
+	heard.init();
+	defer heard.free();
+	listening = &heard;
+	defer listening = null;
+
+	Log test_log;
+	test_log.init();
+	defer test_log.free();
+	log::use(&test_log);
+	defer log::use(null);
+
+	@body(&heard);
 }
 
 fn void loggers_hear_in_registration_order() @test
 {
-	Log test_log;
-	test_log.init();
-	defer test_log.free();
-	log::use(&test_log);
-	defer log::use(null);
-	defer clear_heard();
+	@with_log(; Heard* heard)
+	{
+		log::register(&hear);
+		log::register(&hear_twice);
+		log::error("value %d", 42);
 
-	log::register(&hear);
-	log::register(&hear_twice);
-	log::error("value %d", 42);
-
-	test::eq(heard.len(), 2);
-	test::eq(heard[0], "ERROR:value 42");
-	test::eq(heard[1], "again:value 42");
+		test::eq(heard.len(), 2);
+		test::eq(heard.at(0), "ERROR:value 42");
+		test::eq(heard.at(1), "again:value 42");
+	};
 }
 
 fn void unregistered_loggers_stop_hearing() @test
 {
-	Log test_log;
-	test_log.init();
-	defer test_log.free();
-	log::use(&test_log);
-	defer log::use(null);
-	defer clear_heard();
+	@with_log(; Heard* heard)
+	{
+		log::register(&hear);
+		log::register(&hear_twice);
+		log::unregister(&hear);
+		log::error("once");
 
-	log::register(&hear);
-	log::register(&hear_twice);
-	log::unregister(&hear);
-	log::error("once");
-
-	test::eq(heard.len(), 1);
-	test::eq(heard[0], "again:once");
+		test::eq(heard.len(), 1);
+		test::eq(heard.at(0), "again:once");
+	};
 }
 
 fn void no_log_in_use_is_silence() @test
 {
-	defer clear_heard();
-	log::use(null);
-	log::error("nobody hears this");
-	test::eq(heard.len(), 0);
+	@with_log(; Heard* heard)
+	{
+		log::register(&hear);
+		log::use(null);
+		log::error("nobody hears this");
+		test::eq(heard.len(), 0);
+	};
 }
 
 fn void at_relays_an_explicit_call_site() @test
 {
-	Log test_log;
-	test_log.init();
-	defer test_log.free();
-	log::use(&test_log);
-	defer log::use(null);
-	defer clear_heard();
-
-	log::register(&hear);
-	log::at(WARN, "elsewhere.c", 7, "[%s] %s", "SDL", "hi");
-	test::eq(heard[0], "WARN:[SDL] hi");
+	@with_log(; Heard* heard)
+	{
+		log::register(&hear);
+		log::at(WARN, "elsewhere.c", 7, "[%s] %s", "SDL", "hi");
+		test::eq(heard.at(0), "WARN:[SDL] hi");
+	};
 }

@@ -30,8 +30,14 @@ import magic::events, magic::commands, magic::platform, magic::render, magic::in
 const uint ABI_VERSION = 4;
 const ZString ENTRY_POINT = "mg_gem_describe";
 
+<* @param [&in] owner *>
 alias LoadHook = fn void(App* owner);
+<*
+ @param [&in] owner
+ @param [&inout] state
+*>
 alias ReloadHook = fn void(App* owner, List{char}* state);
+<* @param [&in] host *>
 alias BindHostFn = fn void(Host* host);
 <*
  The entry point's type. It answers `void*` (a `GemDesc*`) rather than the
@@ -117,7 +123,11 @@ fn Host host()
 	};
 }
 
-<* Point every module of this image at `host`'s state. *>
+<*
+ Point every module of this image at `host`'s state.
+
+ @param [&in] host
+*>
 fn void bind_host(Host* host)
 {
 	app::bind(host.app);
@@ -196,11 +206,14 @@ SlotRegistry own_slots @private;
 SlotRegistry* active_slots @private = &own_slots;
 
 fn SlotRegistry* slots() => active_slots;
+<* @param [inout] registry : "null for this image's own" *>
 fn void use_slots(SlotRegistry* registry) => active_slots = registry ?: &own_slots;
 
 <*
  Register one slot. The same slot registered again is ignored; a different
  slot under a taken name is refused, with a warning.
+
+ @param [&inout] address : "the function pointer a gem may fill"
 *>
 fn void register_slot(String name, void** address, void* fallback)
 {
@@ -229,6 +242,7 @@ macro void register_api(api)
 
 <*
  Every slot holding code from the image based at `base` goes back to its fallback.
+
  @return "how many slots were reset"
 *>
 fn sz reset_slots_in_image(void* base)
@@ -248,6 +262,7 @@ fn void clear_slots()
 	active_slots.slots.free();
 }
 
+<* @return? NOT_FOUND *>
 fn Slot*? find_slot(String name)
 {
 	foreach (&slot : active_slots.slots)

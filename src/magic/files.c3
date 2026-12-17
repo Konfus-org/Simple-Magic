@@ -27,7 +27,9 @@ fn String[] read_dir(Allocator allocator, String dir, String filter = "", bool r
 	return names[:kept];
 }
 
+<* @return? io::FILE_NOT_FOUND, file::load! : "the file did not read" *>
 fn char[]? read_file(Allocator allocator, String file) => platform::read_file(allocator, file);
+<* @return? io::FILE_NOT_FOUND, file::load! : "the file did not read" *>
 fn String? read_text(Allocator allocator, String file) => (String)platform::read_file(allocator, file);
 
 fn bool file_exists(String file) => platform::file_exists(file);

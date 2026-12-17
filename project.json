@@ -85,6 +85,26 @@
       "link-args": [
         "-Bsymbolic"
       ]
+    },
+    "probe-hot": {
+      "type": "dynamic-lib",
+      "output": "build/TestGems",
+      "sources": [
+        "tests/gems/hot_probe.c3"
+      ],
+      "link-args": [
+        "-Bsymbolic"
+      ]
+    },
+    "probe-warm": {
+      "type": "dynamic-lib",
+      "output": "build/TestGems",
+      "sources": [
+        "tests/gems/warm_probe.c3"
+      ],
+      "link-args": [
+        "-Bsymbolic"
+      ]
     }
   }
 }

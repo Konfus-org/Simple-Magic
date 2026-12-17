@@ -30,10 +30,14 @@ struct PlatformState
 	void* native_window; // The platform's own window handle, for a render backend to draw on.
 }
 
+<* @param [&inout] state *>
 alias SetupFn = fn bool(PlatformState* state);
 alias CleanupFn = fn void();
+<* @param [&out] out *>
 alias PollEventFn = fn bool(Event* out);
+<* @param [&out] state : "the platform's window and input, as of now" *>
 alias PumpFn = fn bool(PlatformState* state);
+<* @param [&in] state : "the window as the app wants it" *>
 alias UpdateFn = fn bool(PlatformState* state);
 alias SleepFn = fn void(Millis ms);
 alias TimestampFn = fn Millis();
@@ -41,6 +45,7 @@ alias DateTimeFn = fn DateTime();
 alias TwoPathFn = fn bool(String from, String to);
 alias PathFn = fn bool(String path);
 alias ReadDirFn = fn String[](Allocator allocator, String path, bool recursive);
+<* @return? io::FILE_NOT_FOUND, file::load! : "the file did not read" *>
 alias ReadFileFn = fn char[]?(Allocator allocator, String path);
 
 struct PlatformApi
@@ -85,12 +90,17 @@ PlatformApi* api @private = &own_api;
 
 <* The slot table in use. A gem's copy of this module is pointed at the host's. *>
 fn PlatformApi* current() => api;
+<* @param [inout] table : "null for this image's own" *>
 fn void use(PlatformApi* table) => api = table ?: &own_api;
 
+<* @param [&inout] state *>
 fn bool setup(PlatformState* state) => api.setup(state);
 fn void cleanup() => api.cleanup();
+<* @param [&out] out *>
 fn bool poll_event(Event* out) => api.poll_event(out);
+<* @param [&out] state *>
 fn bool pump(PlatformState* state) => api.pump(state);
+<* @param [&in] state *>
 fn bool update(PlatformState* state) => api.update(state);
 fn void sleep(Millis ms) => api.sleep(ms);
 fn Millis get_timestamp() => api.get_timestamp();
@@ -101,6 +111,7 @@ fn bool move_file(String from, String to) => api.move_file(from, to);
 fn bool file_exists(String path) => api.file_exists(path);
 fn bool dir_exists(String path) => api.dir_exists(path);
 fn String[] read_dir(Allocator allocator, String path, bool recursive = false) => api.read_dir(allocator, path, recursive);
+<* @return? io::FILE_NOT_FOUND, file::load! : "the file did not read" *>
 fn char[]? read_file(Allocator allocator, String path) => api.read_file(allocator, path);
 
 module magic::platform @private;

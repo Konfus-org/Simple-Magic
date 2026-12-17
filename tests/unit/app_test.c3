@@ -39,7 +39,13 @@ fn void a_requested_exit_ends_the_loop() @test
 	a.state = RUNNING;
 	events::fire(null, { .code = APP_REQUEST_EXIT });
 	test::eq(a.state, AppState.EXITING);
-	test::eq(app::pump(a)!!, false);
+	bool? running = app::pump(a);
+	if (catch err = running)
+	{
+		test::@check(false, "the frame failed: %s", err);
+		return;
+	}
+	test::eq(running, false);
 }
 
 fn void the_error_state_is_a_fault() @test

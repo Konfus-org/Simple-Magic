@@ -26,5 +26,7 @@ const double EPSILON = 1e-6;
 
 <*
  Whether two floating point values are within EPSILON of each other.
+
+ @pure
 *>
 macro bool approx_eq(a, b) => (a > b ? a - b : b - a) < EPSILON;

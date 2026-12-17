@@ -8,6 +8,7 @@ const CInt DEFAULT_HEIGHT = 720;
 Window window @private;
 bool running @private = true;
 
+<* @param [&inout] state *>
 fn bool setup_platform(PlatformState* state)
 {
 	if (window)
@@ -52,6 +53,7 @@ fn void shutdown_platform()
 	// No SDL_Quit: the library is SDL_base's to put down.
 }
 
+<* @param [&out] state *>
 fn bool pump_platform(PlatformState* state)
 {
 	if (!window) return running;
@@ -66,6 +68,7 @@ fn bool pump_platform(PlatformState* state)
 	return running;
 }
 
+<* @param [&in] state *>
 fn bool update_platform(PlatformState* state)
 {
 	if (!window) return false;

@@ -28,6 +28,7 @@ struct AppDirs
 }
 
 alias LifecycleFn = fn void();
+<* @param [&in] evt *>
 alias EventFn = fn void(void* sender, Event* evt);
 alias UpdateFn = fn void(Millis dt);
 
@@ -47,7 +48,7 @@ struct App
 	String name;
 	AppState state;
 	uint warm_reloads; // How many times this run has been warm reloaded.
-	String[] args;     // The command line, parsed again on a warm reload.
+	String[] args;     // The command line, copied: parsed again on a warm reload.
 	Frame frame;
 	PlatformState platform;
 	AppDirs dirs;
@@ -64,7 +65,11 @@ App* current @private = &the_app;
 
 fn App* instance() => current;
 
-<* A gem's copy of this module answers with the host's app. *>
+<*
+ A gem's copy of this module answers with the host's app.
+
+ @param [inout] host : "null for this image's own"
+*>
 fn void bind(App* host) => current = host ?: &the_app;
 
 const Millis FPS_REPORT_INTERVAL = 30_000;
@@ -74,13 +79,13 @@ const double FPS_FLOOR = 30;
  Bring the app up: log, events, commands, the command line, gems, platform
  and renderer, in that order.
 
+ @param [in] args : "copied: the app keeps its own"
  @require the_app.state == UNINITIALIZED : "the app is already open; there is only the one"
 *>
 fn App* open(String[] args, AppCallbacks callbacks = {})
 {
 	App* app = &the_app;
 	app.callbacks = callbacks;
-	app.args = args;
 
 	// The log first, so everything after it can be heard. An empty log writes
 	// to stdout itself; a logging gem's on_load is what replaces that.
@@ -98,8 +103,11 @@ fn App* open(String[] args, AppCallbacks callbacks = {})
 	// line, so the command line overrides the app.
 	if (app.callbacks.on_init) app.callbacks.on_init();
 
+	// Copied after on_init, which may install a backing allocator only while
+	// nothing is allocated. The app owns its copy: a warm reload parses it again.
+	app.args = copy_args(args, memory::allocator(APPLICATION));
 	register_builtin_cmds(app);
-	commands::parse_cmd_line(args);
+	commands::parse_cmd_line(app.args);
 
 	if (app.callbacks.on_event) events::listen_any(app, &forward_event);
 	events::listen(COMMAND_SENT, app, &on_command_sent);
@@ -121,7 +129,8 @@ fn App* open(String[] args, AppCallbacks callbacks = {})
 <*
  Tear the app down in the reverse order, then check the memory books.
 
- @require app == &the_app : "close takes the app open returned"
+ @param [&inout] app
+ @require [app] app == &the_app : "close takes the app open returned"
  @require app.state != UNINITIALIZED : "the app is not open"
 *>
 fn void close(App* app)
@@ -138,6 +147,7 @@ fn void close(App* app)
 	platform::cleanup();
 	gems::unload_all(&app.gems);
 	gems::clear_slots();
+	free_args(app.args, memory::allocator(APPLICATION)); // Last: app.name may point into it.
 
 	// The loggers go, but the log stays in use: an empty log writes to stdout,
 	// so the leak report below is still heard, and its list is freed in time
@@ -157,6 +167,7 @@ fn void close(App* app)
 <*
  Run one frame.
 
+ @param [&inout] app
  @return "false once the app is done"
  @return? APP_FAILED : "the app entered the ERROR state"
 *>
@@ -205,6 +216,7 @@ fn bool? pump(App* app)
  Ask for a warm reload: at the end of this frame the loop closes the app and
  opens it again. Ignored unless the app is running.
 
+ @param [inout] app : "null for the one app"
  @param reason : "why, for the log"
 *>
 fn void request_warm_reload(App* app, String reason)
@@ -222,24 +234,32 @@ fn void request_warm_reload(App* app, String reason)
  be hot reloaded. What the app keeps outside the engine carries over, and
  `warm_reloads` lets its callbacks tell a warm reload from the first run.
 
- @require app == &the_app : "warm_reload takes the app open returned"
+ @param [&inout] app
+ @require [app] app == &the_app : "warm_reload takes the app open returned"
  @require app.state != UNINITIALIZED : "the app is not open"
 *>
 fn App* warm_reload(App* app)
 {
-	String[] args = app.args;
 	AppCallbacks callbacks = app.callbacks;
 	uint reloads = app.warm_reloads + 1;
 	log::info("Warm reload %d: closing the app to open it again.", reloads);
 
-	close(app);
-	app.warm_reloads = reloads; // close cleared the app; open keeps this.
-	return open(args, callbacks);
+	@pool()
+	{
+		// The app's own copy of the command line goes with it: carry a
+		// temporary one across the close.
+		String[] args = copy_args(app.args, tmem);
+		close(app);
+		app.warm_reloads = reloads; // close cleared the app; open keeps this.
+		open(args, callbacks);
+	};
+	return app;
 }
 
 <*
  Open, pump until done, close. A warm reload closes and opens again in between.
 
+ @param [in] args
  @return "the process exit code: 1 if the app failed"
 *>
 fn int run(String[] args, AppCallbacks callbacks = {})
@@ -258,6 +278,24 @@ fn int run(String[] args, AppCallbacks callbacks = {})
 
 module magic::app @private;
 import magic, magic::log, magic::events, magic::commands, magic::platform;
+
+<*
+ A deep copy of `args`: the array and every string in it.
+
+ @param [in] args
+*>
+fn String[] copy_args(String[] args, Allocator allocator)
+{
+	String[] copy = alloc::new_array(allocator, String, args.len);
+	foreach (i, arg : args) copy[i] = arg.copy(allocator);
+	return copy;
+}
+
+fn void free_args(String[] args, Allocator allocator)
+{
+	foreach (arg : args) arg.free(allocator);
+	alloc::free(allocator, args.ptr);
+}
 
 struct FpsWatch
 {
@@ -282,12 +320,20 @@ fn void watch_fps(Millis dt)
 	fps = {};
 }
 
+<*
+ @param [&in] listener : "the app"
+ @param [&in] evt
+*>
 fn bool forward_event(void* listener, void* sender, Event* evt)
 {
 	((App*)listener).callbacks.on_event(sender, evt);
 	return false; // Hearing an event is not consuming it.
 }
 
+<*
+ @param [&in] listener : "the app"
+ @param [&in] evt
+*>
 fn bool on_command_sent(void* listener, void* sender, Event* evt)
 {
 	bool handled = commands::run(evt.data.command);
@@ -295,12 +341,17 @@ fn bool on_command_sent(void* listener, void* sender, Event* evt)
 	return handled;
 }
 
+<*
+ @param [&inout] listener : "the app"
+ @param [&in] evt
+*>
 fn bool on_request_exit(void* listener, void* sender, Event* evt)
 {
 	((App*)listener).state = EXITING;
 	return true;
 }
 
+<* @param [&inout] app *>
 fn void register_builtin_cmds(App* app)
 {
 	commands::bind(HELP, app, &on_cmd_help);
@@ -309,6 +360,7 @@ fn void register_builtin_cmds(App* app)
 	commands::bind(WINDOW, app, &on_cmd_window);
 }
 
+<* @param [&in] cmd *>
 fn bool on_cmd_help(void* listener, Cmd* cmd)
 {
 	log::info("h, help, Get info on available commands");
@@ -318,6 +370,10 @@ fn bool on_cmd_help(void* listener, Cmd* cmd)
 	return true;
 }
 
+<*
+ @param [&inout] listener : "the app"
+ @param [&in] cmd
+*>
 fn bool on_cmd_name(void* listener, Cmd* cmd)
 {
 	if (cmd.args.len < 1)
@@ -331,6 +387,10 @@ fn bool on_cmd_name(void* listener, Cmd* cmd)
 	return true;
 }
 
+<*
+ @param [&inout] listener : "the app"
+ @param [&in] cmd
+*>
 fn bool on_cmd_dirs(void* listener, Cmd* cmd)
 {
 	if (cmd.args.len < 3)
@@ -343,6 +403,10 @@ fn bool on_cmd_dirs(void* listener, Cmd* cmd)
 	return true;
 }
 
+<*
+ @param [&inout] listener : "the app"
+ @param [&in] cmd
+*>
 fn bool on_cmd_window(void* listener, Cmd* cmd)
 {
 	if (cmd.args.len < 3)

@@ -32,6 +32,7 @@ fn ButtonCode button_from_mouse(char button)
 	}
 }
 
+<* @param [&out] input *>
 fn void gather_input(InputState* input, uint screen_width)
 {
 	build_tables();

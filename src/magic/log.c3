@@ -40,15 +40,21 @@ struct Log
 
 Log* active @private;
 
+<* @param [&inout] self *>
 fn void Log.init(&self) => self.loggers.init(memory::allocator(LOGGING), 0);
+<* @param [&inout] self *>
 fn void Log.free(&self) => self.loggers.free();
 
-<* Dispatch through `log` from now on; null silences logging. *>
+<*
+ Dispatch through `log` from now on; null silences logging.
+
+ @param [inout] log : "the log to write to; null silences logging"
+*>
 fn void use(Log* log) => active = log;
 fn Log* current() => active;
 
 <*
- @require logger != null : "Tried to register a null logger"
+ @require [logger] logger != null : "Tried to register a null logger"
  @require active != null : "Tried to register a logger with no log in use"
 *>
 fn void register(Logger logger)
@@ -58,7 +64,8 @@ fn void register(Logger logger)
 
 <*
  Unordered: the last logger takes the removed one's place.
- @require logger != null : "Tried to unregister a null logger"
+
+ @require [logger] logger != null : "Tried to unregister a null logger"
 *>
 fn void unregister(Logger logger)
 {
@@ -73,6 +80,8 @@ fn void unregister(Logger logger)
 
 <*
  Drop every logger whose code lies in the image based at `base`.
+
+ @param [&inout] self
  @return "how many were dropped"
 *>
 fn sz Log.forget_image(&self, void* base)
@@ -83,6 +92,8 @@ fn sz Log.forget_image(&self, void* base)
 <*
  Format and dispatch a message. Prefer the level macros, which fill in the
  call site and compile away when their level is off.
+
+ @param [in] args
 *>
 fn void write(LogLevel level, String file, int line, String fmt, any[] args)
 {

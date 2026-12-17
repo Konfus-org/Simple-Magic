@@ -5,6 +5,8 @@ import magic, sdl3;
  The next SDL event the engine has a code for, translated. The payload
  travels inside the engine event by value, so there is no payload ring to
  keep alive between poll and processing.
+
+ @param [&out] out
 *>
 fn bool poll_event(magic::events::Event* out)
 {
@@ -12,13 +14,19 @@ fn bool poll_event(magic::events::Event* out)
 	while (sdl3::poll_event(&event))
 	{
 		if (event.type == MOUSE_WHEEL) note_wheel(event.wheel.x, event.wheel.y);
-		if (!translate(&event, out)) continue;
-		if (out.code == APP_QUITING) stop_running();
+		magic::events::Event translated;
+		if (!translate(&event, &translated)) continue;
+		if (translated.code == APP_QUITING) stop_running();
+		*out = translated;
 		return true;
 	}
 	return false;
 }
 
+<*
+ @param [&in] event
+ @param [&out] out
+*>
 fn bool translate(sdl3::Event* event, magic::events::Event* out) @private
 {
 	switch (event.type)

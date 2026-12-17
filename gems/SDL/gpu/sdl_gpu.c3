@@ -16,6 +16,7 @@ Window window @private;
 GpuCommandBuffer commands @private;
 GpuTexture swapchain @private;
 
+<* @param [&in] owner *>
 fn void on_load(App* owner)
 {
 	if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
@@ -24,6 +25,7 @@ fn void on_load(App* owner)
 	}
 }
 
+<* @param [&in] owner *>
 fn void on_unload(App* owner)
 {
 	shutdown_backend();
@@ -61,6 +63,7 @@ fn ZString? driver_name(RendererBackend backend) @private
 	}
 }
 
+<* @param [&in] platform *>
 fn bool init_backend(RendererBackend backend, PlatformState* platform)
 {
 	if (device)
@@ -108,6 +111,7 @@ fn void shutdown_backend()
 	device = {};
 }
 
+<* @param [&in] platform *>
 fn bool begin_frame(PlatformState* platform)
 {
 	if (!device || !window) return false;
@@ -133,9 +137,10 @@ fn bool begin_frame(PlatformState* platform)
 	return true;
 }
 
-<* @require !!commands && !!swapchain : "a draw only follows a begin that answered true" *>
+<* Clears the swapchain texture. Nothing to draw on unless begin_frame answered true. *>
 fn void draw_frame(Millis dt)
 {
+	if (!commands || !swapchain) return;
 	GpuColorTargetInfo target = {
 		.texture = swapchain,
 		.clear_color = CLEAR_COLOR,
@@ -151,9 +156,10 @@ fn void draw_frame(Millis dt)
 	sdl3::end_gpu_render_pass(pass);
 }
 
-<* @require !!commands : "an end only follows a begin that answered true" *>
+<* Submits the frame begin_frame started, if it started one. *>
 fn void end_frame()
 {
+	if (!commands) return;
 	if (!sdl3::submit_gpu_command_buffer(commands)) log::error("SDL_gpu could not submit the frame: %s", sdl3::get_error());
 	commands = {};
 	swapchain = {};

@@ -4,15 +4,16 @@ This branch rewrites the Magic engine from C into [C3](https://c3-lang.org), bui
 and tested with **c3c 0.8.7** and **SDL 3.4.16**.
 
 ```
-project.json            targets: magic-qa, magic-tests, and one per gem
-build.sh                builds the QA app, runs the unit tests, builds every gem
+project.json            targets: magic-qa, magic-tests, the test gems, and one per gem
+build.sh                builds the QA app and test gems, runs the unit tests, builds every gem
 src/magic/              the engine core (module magic::*)
 gems/template/          a gem to copy from
 gems/filelog/           console + file logging (replaces the C++ spdlog gem)
 gems/SDL/sdl3.c3        the slice of SDL3 the SDL gems bind to
 gems/SDL/{base,platform,gpu}
 tests/unit/             @test functions, run by `c3c test magic-tests`
-tests/qa/qa.c3          the QA app
+tests/gems/             probe gems the reload tests load (built into build/TestGems)
+tests/qa/qa.c3          the QA app: runs until its window closes
 ```
 
 ## Building
@@ -25,8 +26,9 @@ SDL3_LIB_DIR=/opt/sdl3/lib ./build.sh        # SDL3 somewhere else
 cd build && ./magic-qa --name Demo --window 1280 720 0
 ```
 
-Or target by target: `c3c build magic-qa`, `c3c test magic-tests`,
-`c3c build SDL_platform -L <sdl3 lib dir>`. Gems land in `build/Gems`, the
+Or target by target: `c3c build magic-qa`, `c3c build probe-hot`,
+`c3c build probe-warm`, then `c3c test magic-tests` (the reload tests load the
+probes), and `c3c build SDL_platform -L <sdl3 lib dir>`. Gems land in `build/Gems`, the
 default gem folder for a QA run started in `build/`.
 
 Feature flags (`-D NAME` or `"features"` in project.json):
@@ -53,6 +55,8 @@ on in debug builds and gone with `-O3`.
 | `#if` platform blocks | `env::WIN32`, `$feat(...)`, and std's portable `os::dlopen`, `path::ls`, `file::load` |
 | manual init/free pairs | `defer` (see the tests, the gem loader and `app::run`) |
 | `byte_list` reload state | `List{char}*` |
+| `const T*` parameters, comments saying who writes what | `@param [&in]` / `[&out]` / `[&inout]` contracts, read-only (`[in]`) unless the function writes. `&` marks a pointer that must not be null; a pointer that may be null has no `&`, and the code handles its null case. No `!!` anywhere: every fault and null is handled where it arises |
+| fault codes in comments | `@return? NOT_A_GEM, WRONG_ABI` etc. on functions that return optionals |
 
 ## Gems and shared state
 
@@ -117,16 +121,20 @@ unregister into a log line instead of a crash.
 
 ## Verified here
 
-- `c3c test magic-tests`: 48 tests pass (memory accounting, log, events,
+- `c3c test magic-tests`: 50 tests pass (memory accounting, log, events,
   commands, reflected slots, input, files, ids, app lifecycle, the reload
-  sweep and warm reloads).
+  sweep, and reloading real gems). The probe gems in `tests/gems` are
+  reloaded for real:
+  - `probe-hot` hot reloads, carrying state across.
+  - The sweep drops the listener it leaves behind on purpose, and the loader
+    names the gem.
+  - Reloading `probe-warm` restarts the app with every gem loaded fresh.
 - QA run with all five gems on SDL's offscreen video driver: gems load in
-  dependency order, the window opens, and events reach the app.
-  `QA_RELOAD=20` hot reloads the template gem. `QA_WARM_RELOAD=40` reloads
-  `SDL_base`, which closes the app and reopens it: every gem reloads and a new
-  window opens. Every byte allocated is freed, at the warm reload and at exit.
-  A template gem that never unregisters its callbacks hot reloads without
-  crashing, and the loader names it.
+  dependency order, the window opens, events reach the app, and on exit every
+  byte allocated has been freed. Reloading `SDL_base` warm reloads the app with
+  a new window, and memory balances at the reload and at exit.
+- Nothing in the engine triggers a reload yet: reloading is the `gems::reload`
+  / `reload_all` API.
 - The GPU gem builds and handles a missing device. It has not drawn on a real
   GPU (none here), and nothing has been built on Windows or macOS.
 

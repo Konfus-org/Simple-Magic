@@ -5,6 +5,7 @@
 module sdl_base;
 import magic, sdl3;
 
+<* @param [&in] owner *>
 fn void on_load(App* owner)
 {
 	route_memory_to_magic();
@@ -13,6 +14,7 @@ fn void on_load(App* owner)
 	if (!sdl3::init(0)) log::error("SDL did not initialize: %s", sdl3::get_error());
 }
 
+<* @param [&in] owner *>
 fn void on_unload(App* owner)
 {
 	sdl3::quit();

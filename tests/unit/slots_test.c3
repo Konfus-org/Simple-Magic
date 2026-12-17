@@ -34,7 +34,12 @@ fn void every_entry_becomes_a_slot_named_by_reflection() @test
 		gems::register_api(&api);
 		test::eq(gems::slots().slots.len(), 2);
 
-		Slot* greet = gems::find_slot("TestApi.greet")!!;
+		Slot*? greet = gems::find_slot("TestApi.greet");
+		if (catch greet)
+		{
+			test::@check(false, "TestApi.greet was not registered");
+			return;
+		}
 		test::eq(greet.address, (void**)&api.greet);
 		test::eq(greet.fallback, (void*)&default_greet);
 		test::eq(@ok(gems::find_slot("TestApi.count")), true);
@@ -54,7 +59,13 @@ fn void registering_the_same_table_twice_is_a_no_op() @test
 		TestApi other;
 		gems::register_api(&other); // Same names, different table: dropped.
 		test::eq(gems::slots().slots.len(), 2);
-		test::eq(gems::find_slot("TestApi.greet")!!.address, (void**)&api.greet);
+		Slot*? greet = gems::find_slot("TestApi.greet");
+		if (catch greet)
+		{
+			test::@check(false, "TestApi.greet is no longer registered");
+			return;
+		}
+		test::eq(greet.address, (void**)&api.greet);
 	};
 }
 
@@ -94,5 +105,6 @@ fn void a_missing_gem_fails_cleanly() @test
 	Log quiet;
 	log::use(&quiet);
 	defer log::use(null);
-	test::eq(@ok(gems::load("/nonexistent/gem.so", null)), false);
+	App owner;
+	test::eq(@ok(gems::load("/nonexistent/gem.so", &owner)), false);
 }

@@ -29,6 +29,7 @@ fn String[] read_dir(Allocator allocator, String path, bool recursive)
 	return names;
 }
 
+<* @return? io::FILE_NOT_FOUND *>
 fn char[]? read_file(Allocator allocator, String path)
 {
 	usz size;

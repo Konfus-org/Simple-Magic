@@ -65,7 +65,11 @@ struct Event
 	EventData data;
 }
 
-<* Answer true to mark the event handled, which stops it travelling further. *>
+<*
+ Answer true to mark the event handled, which stops it travelling further.
+
+ @param [&in] evt
+*>
 alias EventHandler = fn bool(void* listener, void* sender, Event* evt);
 
 struct Registration
@@ -89,10 +93,15 @@ struct EventRegistry
 
 EventRegistry* active @private;
 
-<* Register and fire into `events` from now on; null disables both. *>
+<*
+ Register and fire into `events` from now on; null disables both.
+
+ @param [inout] events : "null disables registering and firing"
+*>
 fn void use(EventRegistry* events) => active = events;
 fn EventRegistry* current() => active;
 
+<* @param [&inout] self *>
 fn void EventRegistry.init(&self)
 {
 	Allocator allocator = memory::allocator(EVENT);
@@ -101,6 +110,7 @@ fn void EventRegistry.init(&self)
 	self.queue.init(allocator, 0);
 }
 
+<* @param [&inout] self *>
 fn void EventRegistry.free(&self)
 {
 	foreach (&list : self.by_code) list.free();
@@ -110,6 +120,8 @@ fn void EventRegistry.free(&self)
 
 <*
  Drop every listener whose handler lies in the image based at `base`.
+
+ @param [&inout] self
  @return "how many were dropped"
 *>
 fn sz EventRegistry.forget_image(&self, void* base)
@@ -121,8 +133,9 @@ fn sz EventRegistry.forget_image(&self, void* base)
 
 <*
  Hear `code` events. Listeners hear in registration order.
+
  @require active != null : "no event registry is in use"
- @require handler != null
+ @require [handler] handler != null
 *>
 fn void listen(EventCode code, void* listener, EventHandler handler)
 {
@@ -131,8 +144,9 @@ fn void listen(EventCode code, void* listener, EventHandler handler)
 
 <*
  Hear every event, ahead of any listener for a particular code.
+
  @require active != null : "no event registry is in use"
- @require handler != null
+ @require [handler] handler != null
 *>
 fn void listen_any(void* listener, EventHandler handler)
 {
@@ -171,6 +185,7 @@ fn bool fire(void* sender, Event evt)
 
 <*
  Deliver `evt` at the end of the frame, in order.
+
  @require active != null : "no event registry is in use to queue into"
 *>
 fn void queue(void* sender, Event evt)
@@ -188,8 +203,10 @@ fn void process_queue()
 	}
 }
 
+<* @param [&in] r *>
 fn bool handler_in_image(Registration* r, any base) @private => image::in_image((void*)r.handler, base);
 
+<* @param [&inout] list *>
 fn void remove_registration(List{Registration}* list, void* listener, EventHandler handler) @private
 {
 	foreach (i, r : *list)

@@ -10,21 +10,31 @@
 module template_gem;
 import std::collections::list, magic;
 
+<* @param [&in] owner *>
 fn void on_load(App* owner)
 {
 	// TODO
 }
 
+<*
+ @param [&in] owner
+ @param [&inout] state
+*>
 fn void on_reload(App* owner, List{char}* state)
 {
 	// TODO: write what the new image needs to carry on into `state`.
 }
 
+<*
+ @param [&in] owner
+ @param [&inout] state
+*>
 fn void on_reloaded(App* owner, List{char}* state)
 {
 	// TODO: read it back.
 }
 
+<* @param [&in] owner *>
 fn void on_unload(App* owner)
 {
 	// TODO
@@ -41,7 +51,7 @@ fn void* describe() @export("mg_gem_describe")
 			.on_reloaded = &on_reloaded,
 			.on_unload = &on_unload,
 		},
-		// fills: gems::@fills(PlatformApi { .setup = &my_setup }),
+		// fills: gems::@fills((PlatformApi){ .setup = &my_setup }),
 		// reload: WARM,
 	);
 	return &desc;

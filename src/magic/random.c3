@@ -14,7 +14,9 @@ struct Id
 
 const Id NIL_ID = {};
 
+<* @pure *>
 fn bool Id.is_valid(self) => self.high != 0 || self.low != 0;
+<* @pure *>
 fn bool Id.eq(self, Id other) @operator(==) => self.high == other.high && self.low == other.low;
 
 <* A fresh random (version 4 UUID) id. *>
@@ -41,6 +43,7 @@ fn DefaultRandom* rng() @private
 	return &generator;
 }
 
+<* @param [out] bytes *>
 fn void fill_bytes(char[] bytes) => rng().next_bytes(bytes);
 fn uint next_uint() => rng().next_int();
 fn ulong next_ulong() => rng().next_long();

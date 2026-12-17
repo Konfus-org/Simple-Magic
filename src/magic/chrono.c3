@@ -1,6 +1,4 @@
-<*
- Time: timestamps from the platform, frames and their deltas.
-*>
+<* Time: timestamps from the platform, frames and their deltas. *>
 module magic::chrono;
 import magic, magic::platform;
 
@@ -32,7 +30,11 @@ fn Millis timestamp_ns() => timestamp_ms() * 1_000_000;
 fn Millis timestamp_s() => timestamp_ms() / 1000;
 fn DateTime now() => platform::get_datetime();
 
-<* Milliseconds since `last_poll`, which is moved up to now. *>
+<*
+ Milliseconds since `last_poll`, which is moved up to now.
+
+ @param [&inout] last_poll
+*>
 fn Millis calculate_dt(Millis* last_poll)
 {
 	Millis time = timestamp_ms();
@@ -41,6 +43,7 @@ fn Millis calculate_dt(Millis* last_poll)
 	return delta;
 }
 
+<* @param [&inout] self *>
 fn void Frame.next(&self)
 {
 	self.dt = calculate_dt(&self.last_poll);

@@ -2,7 +2,9 @@ module magic::tests::reload;
 import std::os, std::collections::list, magic;
 
 fn void quiet_logger(LogLevel level, String file, int line, String message) {}
+<* @param [&in] evt *>
 fn bool a_listener(void* listener, void* sender, Event* evt) => false;
+<* @param [&in] cmd *>
 fn bool a_command(void* listener, Cmd* cmd) => false;
 fn int a_replacement() => 1;
 
@@ -15,9 +17,12 @@ fn void* this_image() => image::base_of((void*)&quiet_logger);
 fn void* another_image()
 {
 	$if env::LINUX:
-		DylibHandle libc_handle = os::dlopen_try("libc.so.6", { .resolve_now = true })!!;
+		DylibHandle? libc_handle = os::dlopen_try("libc.so.6", { .resolve_now = true });
+		if (catch libc_handle) return null;
 		defer libc_handle.close();
-		return image::base_of(os::dlsym_try(libc_handle, "printf")!!);
+		void*? printf_address = os::dlsym_try(libc_handle, "printf");
+		if (catch printf_address) return null;
+		return image::base_of(printf_address);
 	$else
 		return null;
 	$endif
@@ -119,7 +124,13 @@ fn void a_warm_reload_closes_and_opens_the_app_again() @test
 	App* a = app::open({ "app", "--name", "Warm", "--dirs", ".", "", "Assets" }, { .on_start = &on_start, .on_exit = &on_exit });
 	app::request_warm_reload(a, "the test asked for one");
 	test::eq(a.state, AppState.RELOADING);
-	test::eq(app::pump(a)!!, false);
+	bool? running = app::pump(a);
+	if (catch err = running)
+	{
+		test::@check(false, "the frame failed: %s", err);
+		return;
+	}
+	test::eq(running, false);
 
 	a = app::warm_reload(a);
 	defer app::close(a);

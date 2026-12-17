@@ -30,6 +30,7 @@ fn void write_line(LogLevel level, String file, int line, String message)
 	};
 }
 
+<* @param [&in] owner *>
 fn void on_load(App* owner)
 {
 	@pool()
@@ -50,6 +51,7 @@ fn void on_load(App* owner)
 	log::register(&write_line);
 }
 
+<* @param [&in] owner *>
 fn void on_unload(App* owner)
 {
 	// Unregistered before the file closes, and both before this image is unmapped.

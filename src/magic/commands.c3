@@ -24,7 +24,11 @@ struct Cmd
 	String[] args;
 }
 
-<* Answer true to mark the command handled, which stops it travelling further. *>
+<*
+ Answer true to mark the command handled, which stops it travelling further.
+
+ @param [&in] cmd
+*>
 alias CmdHandler = fn bool(void* listener, Cmd* cmd);
 
 struct Binding
@@ -41,14 +45,19 @@ struct CmdRegistry
 
 CmdRegistry* active @private;
 
+<* @param [inout] cmds : "null disables binding and running" *>
 fn void use(CmdRegistry* cmds) => active = cmds;
 fn CmdRegistry* current() => active;
 
+<* @param [&inout] self *>
 fn void CmdRegistry.init(&self) => self.bindings.init(memory::allocator(APPLICATION), 0);
+<* @param [&inout] self *>
 fn void CmdRegistry.free(&self) => self.bindings.free();
 
 <*
  Drop every binding whose handler lies in the image based at `base`.
+
+ @param [&inout] self
  @return "how many were dropped"
 *>
 fn sz CmdRegistry.forget_image(&self, void* base)
@@ -58,7 +67,7 @@ fn sz CmdRegistry.forget_image(&self, void* base)
 
 <*
  @require active != null : "no command registry is in use"
- @require handler != null : "handler must not be null"
+ @require [handler] handler != null : "handler must not be null"
 *>
 fn void bind(CmdCode code, void* listener, CmdHandler handler)
 {
@@ -123,13 +132,15 @@ struct CmdScanner
 	usz index;
 }
 
+<* @param [in] argv *>
 fn CmdScanner scan(String[] argv) => { argv, 1 };
 
 fn bool is_cmd(String arg) @private => arg.len > 1 && arg[0] == '-';
 
 <*
- @param [out] name : "The command's name, its dashes stripped"
- @param [out] args : "Its arguments, a view into argv"
+ @param [&inout] self
+ @param [&out] name : "The command's name, its dashes stripped"
+ @param [&out] args : "Its arguments, a view into argv"
 *>
 fn bool CmdScanner.next(&self, String* name, String[]* args)
 {
@@ -142,7 +153,11 @@ fn bool CmdScanner.next(&self, String* name, String[]* args)
 	return true;
 }
 
-<* Runs every command on the command line, warning about any it does not know. *>
+<*
+ Runs every command on the command line, warning about any it does not know.
+
+ @param [in] argv
+*>
 fn void parse_cmd_line(String[] argv)
 {
 	CmdScanner scanner = scan(argv);

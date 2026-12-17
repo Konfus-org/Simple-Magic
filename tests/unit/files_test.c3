@@ -5,16 +5,27 @@ fn void files_round_trip_through_the_default_slots() @test
 {
 	@pool()
 	{
-		String dir = string::tformat("%s/magic_files_test", path::temp_directory(tmem)!!);
-		(void)path::rmtree(path::tnew(dir)!!);
+		Path? temp = path::temp_directory(tmem);
+		if (catch err = temp)
+		{
+			test::@check(false, "no temp directory: %s", err);
+			return;
+		}
+		String dir = string::tformat("%s/magic_files_test", temp);
+		remove_tree(dir); // Left over from an earlier run, or nothing.
 		test::eq(files::create_dir(dir), true);
-		defer (void)path::rmtree(path::tnew(dir)!!);
+		defer remove_tree(dir);
 		test::eq(files::dir_exists(dir), true);
 
 		String a = string::tformat("%s/a.txt", dir);
-		file::save(a, "hello")!!;
+		if (catch err = file::save(a, "hello"))
+		{
+			test::@check(false, "'%s' was not written: %s", a, err);
+			return;
+		}
 		test::eq(files::file_exists(a), true);
-		test::eq(files::read_text(tmem, a)!!, "hello");
+		// A failed read answers empty, which the check then reports.
+		test::eq(files::read_text(tmem, a) ?? "", "hello");
 
 		String b = string::tformat("%s/b.dat", dir);
 		test::eq(files::copy_file(a, b), true);
@@ -27,4 +38,10 @@ fn void files_round_trip_through_the_default_slots() @test
 		test::eq(files::delete_file(c), true);
 		test::eq(files::read_dir(tmem, dir).len, 1);
 	};
+}
+
+<* Removes `dir` and everything in it; nothing there is not a failure. *>
+fn void remove_tree(String dir)
+{
+	if (try tree = path::tnew(dir)) (void)path::rmtree(tree);
 }

@@ -7,6 +7,7 @@ struct Recorder
 	bool handles;
 }
 
+<* @param [&in] evt *>
 fn bool record(void* listener, void* sender, Event* evt)
 {
 	Recorder* r = listener;
@@ -96,6 +97,7 @@ struct Payloads
 	List{Event} seen;
 }
 
+<* @param [&in] evt *>
 fn bool keep(void* listener, void* sender, Event* evt)
 {
 	((Payloads*)listener).seen.push(*evt);
@@ -123,6 +125,7 @@ fn void queued_events_keep_their_payload_and_order() @test
 	};
 }
 
+<* @param [&in] evt *>
 fn bool requeue_once(void* listener, void* sender, Event* evt)
 {
 	if (evt.code == APP_INITIALIZED) events::queue(null, { .code = APP_REQUEST_EXIT });

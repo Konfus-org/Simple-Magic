@@ -1,16 +1,16 @@
-<*
- SDL platform backend: window, events, input, time and files.
-*>
+<* SDL platform backend: window, events, input, time and files. *>
 module sdl_platform;
 import magic, sdl3;
 
 const uint SUBSYSTEMS = sdl3::INIT_VIDEO | sdl3::INIT_EVENTS;
 
+<* @param [&in] owner *>
 fn void on_load(App* owner)
 {
 	if (!sdl3::init_sub_system(SUBSYSTEMS)) log::error("SDL video and events did not come up: %s", sdl3::get_error());
 }
 
+<* @param [&in] owner *>
 fn void on_unload(App* owner)
 {
 	// Called directly, not through the slot: by unload time the slot may

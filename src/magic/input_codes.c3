@@ -105,9 +105,17 @@ enum AxisCode : char
 	RIGHT_TRIGGER,
 }
 
-<* Where a controller's button sits in a flat, controller-major array. *>
+<*
+ Where a controller's button sits in a flat, controller-major array.
+
+ @pure
+*>
 macro usz button_index(usz controller, ButtonCode button) => controller * ButtonCode::len + button.ordinal;
-<* Where a controller's axis sits in a flat, controller-major array. *>
+<*
+ Where a controller's axis sits in a flat, controller-major array.
+
+ @pure
+*>
 macro usz axis_index(usz controller, AxisCode axis) => controller * AxisCode::len + axis.ordinal;
 
 <*
