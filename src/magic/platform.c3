@@ -17,7 +17,7 @@ module magic::platform;
 import std::io, std::io::path, std::collections::list;
 import magic, magic::input, magic::events, magic::chrono;
 
-struct WindowState
+struct Window
 {
 	String title;
 	Size size;
@@ -27,7 +27,7 @@ struct WindowState
 struct State
 {
 	String name;
-	WindowState window;
+	Window window;
 	input::State input;
 	void* native_window; // The platform's own window handle, for a render backend to draw on.
 }

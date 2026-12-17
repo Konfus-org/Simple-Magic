@@ -5,7 +5,7 @@ const String DEFAULT_TITLE = "Magic";
 const CInt DEFAULT_WIDTH = 1280;
 const CInt DEFAULT_HEIGHT = 720;
 
-Window window @private;
+sdl3::Window window @private;
 bool running @private = true;
 
 <* @param [&inout] state *>

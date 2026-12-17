@@ -11,7 +11,7 @@ const uint SHADER_FORMATS = sdl3::GPU_SHADERFORMAT_SPIRV | sdl3::GPU_SHADERFORMA
 const FColor CLEAR_COLOR = { 0.05, 0.05, 0.08, 1.0 };
 
 GpuDevice device @private;
-Window window @private;
+sdl3::Window window @private;
 // The frame in flight: both null between frames, both live between a true begin and its end.
 GpuCommandBuffer commands @private;
 GpuTexture swapchain @private;
@@ -77,7 +77,7 @@ fn bool init(render::Backend backend, platform::State* platform)
 		log::error("SDL_gpu does not speak renderer backend %s.", backend);
 		return false;
 	}
-	Window target = (Window)platform.native_window;
+	sdl3::Window target = (sdl3::Window)platform.native_window;
 	if (!target)
 	{
 		log::error("SDL_gpu has no window to draw to: the platform state carries none.");

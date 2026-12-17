@@ -437,7 +437,7 @@ fn bool on_cmd_window(void* listener, Cmd* cmd)
 		log::warn("--window needs 3 values");
 		return false;
 	}
-	WindowState* window = &((App*)listener).platform.state.window;
+	Window* window = &((App*)listener).platform.state.window;
 	window.size = { cmd.args[0].to_uint() ?? 0, cmd.args[1].to_uint() ?? 0 };
 	window.mode = cmd.args[2].to_char() ?? 0;
 	return true;
