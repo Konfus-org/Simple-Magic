@@ -1,7 +1,16 @@
 <*
- The app: the one engine instance, its main loop and its lifecycle.
+ The app: the engine instance, its main loop and its lifecycle. It owns every
+ registry, the gem loader, the platform and the renderer; gems and callbacks
+ reach all of them through it.
 
-   fn int main(String[] args) => app::run(args, { .on_update = &update });
+   fn int main(String[] args)
+   {
+       App app;
+       return app.run(args, { .on_update = &update });
+   }
+
+ An open app is pointed at by its registries and gems: open it where it is
+ going to stay, and do not copy it.
 *>
 module magic::app;
 import std::collections::list;
@@ -27,21 +36,39 @@ struct AppDirs
 	String asset_folder;
 }
 
-alias LifecycleFn = fn void();
-<* @param [&in] evt *>
-alias EventFn = fn void(void* sender, Event* evt);
-alias UpdateFn = fn void(Millis dt);
+<* @param [&inout] app *>
+alias AppFn = fn void(App* app);
+<*
+ @param [&inout] app
+ @param [&in] evt
+*>
+alias AppEventFn = fn void(App* app, void* sender, Event* evt);
+<* @param [&inout] app *>
+alias AppUpdateFn = fn void(App* app, Millis dt);
 
-<* Every callback is optional. *>
+<* Every callback is optional, and is handed the app. *>
 struct AppCallbacks
 {
-	LifecycleFn on_init;      // After the defaults, before the command line.
-	LifecycleFn on_start;     // Everything is up; the loop is about to run.
-	EventFn on_event;         // Every event, ahead of any other listener.
-	UpdateFn on_update;       // Once a frame.
-	UpdateFn on_fixed_update; // At exactly chrono::FIXED_DT steps.
-	LifecycleFn on_exit;      // Before any teardown.
+	AppFn on_init;                // After the defaults, before the command line.
+	AppFn on_start;               // Everything is up; the loop is about to run.
+	AppEventFn on_event;          // Every event, ahead of any other listener.
+	AppUpdateFn on_update;        // Once a frame.
+	AppUpdateFn on_fixed_update;  // At exactly chrono::FIXED_DT steps.
+	AppFn on_exit;                // Before any teardown.
 }
+
+<*
+ Frame rate, averaged over a window rather than judged frame by frame: one
+ long frame is a hitch, a slow window is worth a warning.
+*>
+struct FpsWatch
+{
+	Millis window;
+	usz frames;
+}
+
+const Millis FPS_REPORT_INTERVAL = 30_000;
+const double FPS_FLOOR = 30;
 
 struct App
 {
@@ -49,131 +76,117 @@ struct App
 	AppState state;
 	uint warm_reloads; // How many times this run has been warm reloaded.
 	String[] args;     // The command line, copied: parsed again on a warm reload.
-	Frame frame;
-	PlatformState platform;
 	AppDirs dirs;
+	AppCallbacks callbacks;
+	Frame frame;
+	FpsWatch fps;
 	Log log;
 	EventRegistry events;
 	CmdRegistry cmds;
-	GemList gems;
-	AppCallbacks callbacks;
+	SlotRegistry slots;
+	GemLoader gems;
+	Platform platform;
+	Renderer renderer;
+	InputHistory input;
 }
-
-<* The one app, in static storage: there to hand out before open and after close. *>
-App the_app @private;
-App* current @private = &the_app;
-
-fn App* instance() => current;
-
-<*
- A gem's copy of this module answers with the host's app.
-
- @param [inout] host : "null for this image's own"
-*>
-fn void bind(App* host) => current = host ?: &the_app;
-
-const Millis FPS_REPORT_INTERVAL = 30_000;
-const double FPS_FLOOR = 30;
 
 <*
  Bring the app up: log, events, commands, the command line, gems, platform
  and renderer, in that order.
 
+ @param [&inout] self
  @param [in] args : "copied: the app keeps its own"
- @require the_app.state == UNINITIALIZED : "the app is already open; there is only the one"
+ @require self.state == UNINITIALIZED : "the app is already open"
 *>
-fn App* open(String[] args, AppCallbacks callbacks = {})
+fn void App.open(&self, String[] args, AppCallbacks callbacks = {})
 {
-	App* app = &the_app;
-	app.callbacks = callbacks;
+	*self = {
+		.name = "Magic",
+		.warm_reloads = self.warm_reloads,
+		.dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" },
+		.callbacks = callbacks,
+		.platform.api = platform::DEFAULTS,
+		.renderer.api = render::DEFAULTS,
+	};
 
 	// The log first, so everything after it can be heard. An empty log writes
 	// to stdout itself; a logging gem's on_load is what replaces that.
-	app.log.init();
-	log::use(&app.log);
-	app.events.init();
-	events::use(&app.events);
-	app.cmds.init();
-	commands::use(&app.cmds);
-
-	app.name = "Magic";
-	app.dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" };
+	self.log.init();
+	log::use(&self.log);
+	self.events.init();
+	self.cmds.init();
 
 	// After the defaults, so an app may override them; before the command
 	// line, so the command line overrides the app.
-	if (app.callbacks.on_init) app.callbacks.on_init();
+	if (self.callbacks.on_init) self.callbacks.on_init(self);
 
 	// Copied after on_init, which may install a backing allocator only while
 	// nothing is allocated. The app owns its copy: a warm reload parses it again.
-	app.args = copy_args(args, memory::allocator(APPLICATION));
-	register_builtin_cmds(app);
-	commands::parse_cmd_line(app.args);
+	self.args = copy_args(args, memory::allocator(APPLICATION));
+	self.register_builtin_cmds();
+	self.cmds.run_cmd_line(self.args);
 
-	if (app.callbacks.on_event) events::listen_any(app, &forward_event);
-	events::listen(COMMAND_SENT, app, &on_command_sent);
-	events::listen(APP_REQUEST_EXIT, app, &on_request_exit);
+	if (self.callbacks.on_event) self.events.listen_any(self, &forward_event);
+	self.events.listen(COMMAND_SENT, self, &on_command_sent);
+	self.events.listen(APP_REQUEST_EXIT, self, &on_request_exit);
 
-	gems::register_api(platform::current());
-	gems::register_api(render::current());
-	app.gems = gems::load_all(app.dirs.gem_folder, app);
+	self.slots.register_api(&self.platform.api);
+	self.slots.register_api(&self.renderer.api);
+	self.gems.init(self);
+	self.gems.load_all(self.dirs.gem_folder);
 
-	platform::setup(&app.platform);
+	self.platform.setup();
 	// TODO: make the backend configurable.
-	render::init(VULKAN, &app.platform);
+	self.renderer.init(VULKAN, &self.platform.state);
 
-	app.state = RUNNING;
-	if (app.callbacks.on_start) app.callbacks.on_start();
-	return app;
+	self.state = RUNNING;
+	if (self.callbacks.on_start) self.callbacks.on_start(self);
 }
 
 <*
  Tear the app down in the reverse order, then check the memory books.
 
- @param [&inout] app
- @require [app] app == &the_app : "close takes the app open returned"
- @require app.state != UNINITIALIZED : "the app is not open"
+ @param [&inout] self
+ @require self.state != UNINITIALIZED : "the app is not open"
 *>
-fn void close(App* app)
+fn void App.close(&self)
 {
 	// Before any teardown, so every subsystem is still alive to hear it.
-	if (app.callbacks.on_exit) app.callbacks.on_exit();
+	if (self.callbacks.on_exit) self.callbacks.on_exit(self);
 
-	// ORDER MATTERS: each step may still need the ones after it.
-	events::use(null);
-	app.events.free();
-	commands::use(null);
-	app.cmds.free();
-	render::shutdown();
-	platform::cleanup();
-	gems::unload_all(&app.gems);
-	gems::clear_slots();
-	free_args(app.args, memory::allocator(APPLICATION)); // Last: app.name may point into it.
+	// ORDER MATTERS. The renderer and platform run on gem code, so they go
+	// first; the gems go while the registries they unregister from are alive.
+	self.renderer.shutdown();
+	self.platform.cleanup();
+	self.gems.unload_all();
+	self.slots.free();
+	self.events.free();
+	self.cmds.free();
+	free_args(self.args, memory::allocator(APPLICATION)); // app.name may point into it.
 
 	// The loggers go, but the log stays in use: an empty log writes to stdout,
 	// so the leak report below is still heard, and its list is freed in time
 	// to balance the books.
-	app.log.free();
+	self.log.free();
 	$if env::COMPILER_SAFE_MODE:
-		log::@check(memory::report_leaks(),
+		log::@check(memory::current().report_leaks(),
 			"Memory leak! The total allocated bytes does not equal the total de-allocated bytes.");
 	$endif
 	log::use(null);
 
-	*app = {};
-	fps = {};
-	input::reset();
+	*self = {};
 }
 
 <*
  Run one frame.
 
- @param [&inout] app
- @return "false once the app is done"
+ @param [&inout] self
+ @return "false once the app is done, or due a warm reload"
  @return? APP_FAILED : "the app entered the ERROR state"
 *>
-fn bool? pump(App* app)
+fn bool? App.pump(&self)
 {
-	switch (app.state)
+	switch (self.state)
 	{
 		case RUNNING:
 		case SUSPENDED:
@@ -187,93 +200,106 @@ fn bool? pump(App* app)
 			return APP_FAILED~;
 	}
 
-	app.frame.next();
+	Millis now = self.platform.timestamp();
+	self.frame.next(now);
 	$if env::COMPILER_SAFE_MODE:
-		watch_fps(app.frame.dt);
+		self.fps.watch(self.frame.dt);
 	$endif
 
 	// Platform events join the queue, to be fired at the end of the frame.
 	Event evt;
-	while (platform::poll_event(&evt)) events::queue(null, evt);
+	while (self.platform.poll_event(&evt)) self.events.queue(null, evt);
 
-	if (!platform::pump(&app.platform)) app.state = EXITING;
+	if (!self.platform.pump()) self.state = EXITING;
 
-	input::update(&app.platform.input, app.platform.window.size);
-	render::draw(app.frame.dt, &app.platform);
+	self.input.update(&self.platform.state.input, self.platform.state.window.size);
+	self.renderer.draw(self.frame.dt, &self.platform.state);
 
-	if (app.callbacks.on_update) app.callbacks.on_update(app.frame.dt);
+	if (self.callbacks.on_update) self.callbacks.on_update(self, self.frame.dt);
 
-	for (; app.frame.accumulator >= chrono::FIXED_DT; app.frame.accumulator -= chrono::FIXED_DT)
+	for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
 	{
-		if (app.callbacks.on_fixed_update) app.callbacks.on_fixed_update(chrono::FIXED_DT);
+		if (self.callbacks.on_fixed_update) self.callbacks.on_fixed_update(self, chrono::FIXED_DT);
 	}
 
-	events::process_queue();
+	self.events.process_queue();
+	// Last, between frames: a changed gem is reloaded with nothing of this frame in flight.
+	self.gems.pump(now);
 	return true;
+}
+
+<*
+ Open, pump until done, close. A warm reload closes and opens again in between.
+
+ @param [&inout] self
+ @param [in] args
+ @return "the process exit code: 1 if the app failed"
+*>
+fn int App.run(&self, String[] args, AppCallbacks callbacks = {})
+{
+	self.open(args, callbacks);
+	defer self.close();
+	while (true)
+	{
+		bool? running = self.pump();
+		if (catch running) return 1;
+		if (running) continue;
+		if (self.state != RELOADING) return 0;
+		self.warm_reload();
+	}
 }
 
 <*
  Ask for a warm reload: at the end of this frame the loop closes the app and
  opens it again. Ignored unless the app is running.
 
- @param [inout] app : "null for the one app"
+ @param [&inout] self
  @param reason : "why, for the log"
 *>
-fn void request_warm_reload(App* app, String reason)
+fn void App.request_warm_reload(&self, String reason)
 {
-	if (!app) app = current;
-	if (app.state != RUNNING && app.state != SUSPENDED) return;
+	if (self.state != RUNNING && self.state != SUSPENDED) return;
 	log::info("Warm reload requested: %s. The app restarts at the end of this frame.", reason);
-	app.state = RELOADING;
+	self.state = RELOADING;
 }
 
 <*
  Close the app and open it again with the same command line and callbacks.
  Every gem is unloaded and loaded fresh from disk, every engine allocation is
  freed and the books are checked, and the loop starts over: for what cannot
- be hot reloaded. What the app keeps outside the engine carries over, and
- `warm_reloads` lets its callbacks tell a warm reload from the first run.
+ be hot reloaded. What the app's callbacks keep outside the engine carries
+ over, and `warm_reloads` lets them tell a warm reload from the first run.
 
- @param [&inout] app
- @require [app] app == &the_app : "warm_reload takes the app open returned"
- @require app.state != UNINITIALIZED : "the app is not open"
+ @param [&inout] self
+ @require self.state != UNINITIALIZED : "the app is not open"
 *>
-fn App* warm_reload(App* app)
+fn void App.warm_reload(&self)
 {
-	AppCallbacks callbacks = app.callbacks;
-	uint reloads = app.warm_reloads + 1;
+	AppCallbacks callbacks = self.callbacks;
+	uint reloads = self.warm_reloads + 1;
 	log::info("Warm reload %d: closing the app to open it again.", reloads);
 
 	@pool()
 	{
 		// The app's own copy of the command line goes with it: carry a
 		// temporary one across the close.
-		String[] args = copy_args(app.args, tmem);
-		close(app);
-		app.warm_reloads = reloads; // close cleared the app; open keeps this.
-		open(args, callbacks);
+		String[] args = copy_args(self.args, tmem);
+		self.close();
+		self.warm_reloads = reloads; // close cleared the app; open keeps this.
+		self.open(args, callbacks);
 	};
-	return app;
 }
 
-<*
- Open, pump until done, close. A warm reload closes and opens again in between.
-
- @param [in] args
- @return "the process exit code: 1 if the app failed"
-*>
-fn int run(String[] args, AppCallbacks callbacks = {})
+<* @param [&inout] self *>
+fn void FpsWatch.watch(&self, Millis dt)
 {
-	App* app = open(args, callbacks);
-	defer close(app);
-	while (true)
-	{
-		bool? running = pump(app);
-		if (catch running) return 1;
-		if (running) continue;
-		if (app.state != RELOADING) return 0;
-		app = warm_reload(app);
-	}
+	self.frames++;
+	self.window += dt;
+	if (self.window < FPS_REPORT_INTERVAL) return;
+	double rate = self.frames / (self.window / 1000.0);
+	log::info("FPS: %.1f", rate);
+	if (rate < FPS_FLOOR) log::warn("FPS dropped below %d: running at %.1f.", (int)FPS_FLOOR, rate);
+	*self = {};
 }
 
 module magic::app @private;
@@ -291,53 +317,42 @@ fn String[] copy_args(String[] args, Allocator allocator)
 	return copy;
 }
 
+<* @param [inout] args *>
 fn void free_args(String[] args, Allocator allocator)
 {
 	foreach (arg : args) arg.free(allocator);
 	alloc::free(allocator, args.ptr);
 }
 
-struct FpsWatch
+<* @param [&inout] self *>
+fn void App.register_builtin_cmds(&self)
 {
-	Millis window;
-	usz frames;
-}
-
-FpsWatch fps;
-
-<*
- Averaged over a window rather than judged frame by frame: one long frame is
- a hitch, a slow window is worth a warning.
-*>
-fn void watch_fps(Millis dt)
-{
-	fps.frames++;
-	fps.window += dt;
-	if (fps.window < FPS_REPORT_INTERVAL) return;
-	double rate = fps.frames / (fps.window / 1000.0);
-	log::info("FPS: %.1f", rate);
-	if (rate < FPS_FLOOR) log::warn("FPS dropped below %d: running at %.1f.", (int)FPS_FLOOR, rate);
-	fps = {};
+	self.cmds.bind(HELP, self, &on_cmd_help);
+	self.cmds.bind(NAME, self, &on_cmd_name);
+	self.cmds.bind(DIRS, self, &on_cmd_dirs);
+	self.cmds.bind(WINDOW, self, &on_cmd_window);
 }
 
 <*
- @param [&in] listener : "the app"
+ @param [&inout] listener : "the app"
  @param [&in] evt
 *>
 fn bool forward_event(void* listener, void* sender, Event* evt)
 {
-	((App*)listener).callbacks.on_event(sender, evt);
+	App* app = listener;
+	app.callbacks.on_event(app, sender, evt);
 	return false; // Hearing an event is not consuming it.
 }
 
 <*
- @param [&in] listener : "the app"
+ @param [&inout] listener : "the app"
  @param [&in] evt
 *>
 fn bool on_command_sent(void* listener, void* sender, Event* evt)
 {
-	bool handled = commands::run(evt.data.command);
-	platform::update(&((App*)listener).platform);
+	App* app = listener;
+	bool handled = app.cmds.run(evt.data.command);
+	app.platform.update();
 	return handled;
 }
 
@@ -349,15 +364,6 @@ fn bool on_request_exit(void* listener, void* sender, Event* evt)
 {
 	((App*)listener).state = EXITING;
 	return true;
-}
-
-<* @param [&inout] app *>
-fn void register_builtin_cmds(App* app)
-{
-	commands::bind(HELP, app, &on_cmd_help);
-	commands::bind(NAME, app, &on_cmd_name);
-	commands::bind(DIRS, app, &on_cmd_dirs);
-	commands::bind(WINDOW, app, &on_cmd_window);
 }
 
 <* @param [&in] cmd *>
@@ -383,7 +389,7 @@ fn bool on_cmd_name(void* listener, Cmd* cmd)
 	}
 	App* app = listener;
 	app.name = cmd.args[0];
-	app.platform.name = app.name;
+	app.platform.state.name = app.name;
 	return true;
 }
 
@@ -414,7 +420,7 @@ fn bool on_cmd_window(void* listener, Cmd* cmd)
 		log::warn("--window needs 3 values");
 		return false;
 	}
-	WindowState* window = &((App*)listener).platform.window;
+	WindowState* window = &((App*)listener).platform.state.window;
 	window.size = { cmd.args[0].to_uint() ?? 0, cmd.args[1].to_uint() ?? 0 };
 	window.mode = cmd.args[2].to_char() ?? 0;
 	return true;

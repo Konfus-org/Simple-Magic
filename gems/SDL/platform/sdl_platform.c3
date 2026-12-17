@@ -39,6 +39,7 @@ fn void* describe() @export("mg_gem_describe")
 			.move_file = &move_file,
 			.file_exists = &file_exists,
 			.dir_exists = &dir_exists,
+			.modified_time = &modified_time,
 			.read_dir = &read_dir,
 			.read_file = &read_file,
 		}),

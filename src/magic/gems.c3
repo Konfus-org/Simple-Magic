@@ -3,13 +3,10 @@
 
  A gem is a dynamic library that exports one function, `mg_gem_describe`,
  returning a `GemDesc`: its name and version, the gems it needs, its lifecycle
- hooks and the slots it fills.
+ hooks and the slots it fills. The app's `GemLoader` loads, reloads and
+ unloads them; every hook is handed the app, and through it the registries:
 
- The engine core is compiled into every gem as well as the host, so its types
- and functions are identical on both sides. What must not be duplicated is
- state, so all of it is reached through pointers (the log in use, the event
- registry, the memory ledger, the slot tables...), and before a gem runs any
- code the loader hands it the host's: `GemDesc.bind_host`.
+   fn void on_load(App* owner) => owner.events.listen(WINDOW_RESIZED, null, &on_resize);
 
    fn void* describe() @export("mg_gem_describe")
    {
@@ -21,20 +18,24 @@
            reload: WARM); // Only if the gem cannot be swapped while the app runs.
        return &desc;
    }
+
+ The engine core is compiled into every gem as well as the host. Everything a
+ gem reaches through the app is the host's already; what is ambient (the log
+ in use and the memory ledger) the loader binds before any gem code runs:
+ `GemDesc.bind_host`.
 *>
 module magic::gems;
-import std::collections::list, std::os, magic, magic::app, magic::log, magic::memory;
-import magic::events, magic::commands, magic::platform, magic::render, magic::input;
+import std::collections::list, magic, magic::app, magic::log, magic::memory;
 
 <* Bumped whenever GemDesc or Host change shape. *>
-const uint ABI_VERSION = 4;
+const uint ABI_VERSION = 5;
 const ZString ENTRY_POINT = "mg_gem_describe";
 
-<* @param [&in] owner *>
+<* @param [&inout] owner : "the app the gem is loaded into" *>
 alias LoadHook = fn void(App* owner);
 <*
- @param [&in] owner
- @param [&inout] state
+ @param [&inout] owner : "the app the gem is loaded into"
+ @param [&inout] state : "what the old image hands the new one"
 *>
 alias ReloadHook = fn void(App* owner, List{char}* state);
 <* @param [&in] host *>
@@ -50,7 +51,7 @@ struct GemHooks
 {
 	LoadHook on_load;       // Stood up: every gem it requires is already loaded.
 	ReloadHook on_reload;   // About to be replaced: write what the new image needs into the state.
-	ReloadHook on_reloaded; // The new image, bound and ready: read the state back.
+	ReloadHook on_reloaded; // The new image, loaded: read the state back.
 	LoadHook on_unload;     // Going away, while everything it requires is still up.
 }
 
@@ -91,54 +92,28 @@ struct GemDesc
 }
 
 <*
- Every piece of engine state a gem's copy of the core has to share with the
- host. Filled by the host, installed by the gem's own `bind_host`.
+ The ambient state a gem's copy of the core shares with the host: the log the
+ level macros write to and the memory ledger. Everything else a gem reaches
+ through the app it is handed.
 *>
 struct Host
 {
-	App* app;
 	Ledger* memory;
 	Log* log;
-	EventRegistry* events;
-	CmdRegistry* cmds;
-	SlotRegistry* slots;
-	PlatformApi* platform;
-	RenderApi* render;
-	InputHistory* input;
 }
 
-<* This image's state, as a Host for a gem to bind to. *>
-fn Host host()
-{
-	return {
-		.app = app::instance(),
-		.memory = memory::current(),
-		.log = log::current(),
-		.events = events::current(),
-		.cmds = commands::current(),
-		.slots = slots(),
-		.platform = platform::current(),
-		.render = render::current(),
-		.input = input::current(),
-	};
-}
+<* This image's ambient state, as a Host for a gem to bind to. *>
+fn Host host() => { .memory = memory::current(), .log = log::current() };
 
 <*
- Point every module of this image at `host`'s state.
+ Point this image's ambient state at `host`'s.
 
  @param [&in] host
 *>
 fn void bind_host(Host* host)
 {
-	app::bind(host.app);
 	memory::use(host.memory);
 	log::use(host.log);
-	events::use(host.events);
-	commands::use(host.cmds);
-	use_slots(host.slots);
-	platform::use(host.platform);
-	render::use(host.render);
-	input::use(host.input);
 }
 
 const usz MAX_DEPENDENCIES = 8;
@@ -171,9 +146,9 @@ macro GemDesc describe(String name, String version, String description, String a
 
 <*
  The symbols for every entry of a slot table (`PlatformApi`, `RenderApi`, or
- any struct of function pointers) that `api` sets, named as `register_api`
- names the slots: `PlatformApi.setup`. Each use of the macro gets its own
- static table.
+ any struct of function pointers) that `api` sets, named as
+ `SlotRegistry.register_api` names the slots: `PlatformApi.setup`. Each use of
+ the macro gets its own static table.
 *>
 macro Symbol[] @fills(api)
 {
@@ -197,34 +172,29 @@ struct Slot
 	void* fallback;
 }
 
+<* Every slot the app's gems may fill, by name. *>
 struct SlotRegistry
 {
 	List{Slot} slots;
 }
 
-SlotRegistry own_slots @private;
-SlotRegistry* active_slots @private = &own_slots;
-
-fn SlotRegistry* slots() => active_slots;
-<* @param [inout] registry : "null for this image's own" *>
-fn void use_slots(SlotRegistry* registry) => active_slots = registry ?: &own_slots;
-
 <*
  Register one slot. The same slot registered again is ignored; a different
  slot under a taken name is refused, with a warning.
 
+ @param [&inout] self
  @param [&inout] address : "the function pointer a gem may fill"
 *>
-fn void register_slot(String name, void** address, void* fallback)
+fn void SlotRegistry.register(&self, String name, void** address, void* fallback)
 {
-	if (!active_slots.slots.is_initialized()) active_slots.slots.init(memory::allocator(DYNAMIC_LIBRARY), 0);
-	foreach (slot : active_slots.slots)
+	if (!self.slots.is_initialized()) self.slots.init(memory::allocator(DYNAMIC_LIBRARY), 0);
+	foreach (slot : self.slots)
 	{
 		if (slot.name != name) continue;
 		if (slot.address != address) log::warn("Slot '%s' is already registered elsewhere; this one is dropped.", name);
 		return;
 	}
-	active_slots.slots.push({ name, address, fallback });
+	self.slots.push({ name, address, fallback });
 }
 
 <*
@@ -232,23 +202,37 @@ fn void register_slot(String name, void** address, void* fallback)
  `Table.entry`, its current value the fallback restored on unload. This is
  what MG_REGISTER_GEM_SLOT did one stringized name at a time.
 *>
-macro void register_api(api)
+macro void SlotRegistry.register_api(&self, api)
 {
 	var $Type = $Typeof(*api);
 	$foreach $member : $Type::members:
-		register_slot($Type::name +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member);
+		self.register($Type::name +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member);
 	$endforeach
+}
+
+<*
+ @param [&in] self
+ @return? NOT_FOUND
+*>
+fn Slot*? SlotRegistry.find(&self, String name)
+{
+	foreach (&slot : self.slots)
+	{
+		if (slot.name == name) return slot;
+	}
+	return NOT_FOUND~;
 }
 
 <*
  Every slot holding code from the image based at `base` goes back to its fallback.
 
+ @param [&in] self
  @return "how many slots were reset"
 *>
-fn sz reset_slots_in_image(void* base)
+fn sz SlotRegistry.reset_in_image(&self, void* base)
 {
 	sz reset = 0;
-	foreach (slot : active_slots.slots)
+	foreach (slot : self.slots)
 	{
 		if (!image::holds(base, *slot.address)) continue;
 		*slot.address = slot.fallback;
@@ -257,17 +241,5 @@ fn sz reset_slots_in_image(void* base)
 	return reset;
 }
 
-fn void clear_slots()
-{
-	active_slots.slots.free();
-}
-
-<* @return? NOT_FOUND *>
-fn Slot*? find_slot(String name)
-{
-	foreach (&slot : active_slots.slots)
-	{
-		if (slot.name == name) return slot;
-	}
-	return NOT_FOUND~;
-}
+<* @param [&inout] self *>
+fn void SlotRegistry.free(&self) => self.slots.free();

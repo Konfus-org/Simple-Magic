@@ -16,6 +16,39 @@ tests/gems/             probe gems the reload tests load (built into build/TestG
 tests/qa/qa.c3          the QA app: runs until its window closes
 ```
 
+## The app
+
+Everything hangs off one `App`. It owns the log, the event, command and slot
+registries, the gem loader, the platform, the renderer and the input history,
+and everything is done through a method on one of them:
+
+```c3
+fn int main(String[] args)
+{
+	App app;
+	return app.run(args, { .on_update = &update });
+}
+
+fn void update(App* app, Millis dt)
+{
+	if (app.input.is_key_pressed(SPACE)) app.events.queue(app, { .code = APP_REQUEST_EXIT });
+}
+```
+
+`app.events.listen(...)`, `app.cmds.bind(...)`, `app.slots.register_api(...)`,
+`app.gems.find("filelog")`, `app.platform.read_text(...)`: app callbacks and gem
+hooks are all handed the `App*`. C3 has no classes or static methods, so a
+type's methods sit in its module next to it, and what has no instance stays a
+module function: the logging macros (`log::info`), `memory::allocator(TAG)`, the
+`current()` accessors for the two pieces of ambient state (the log and the
+memory ledger), and pure helpers. An open app is pointed at by its registries
+and gems, so it is opened where it will stay and never copied.
+
+Each frame, `App.pump` advances the clock, queues platform events, pumps the
+platform, updates input, draws, runs `on_update` and the fixed steps, fires the
+queued events and, last, pumps the gem loader, whose watcher reloads changed
+gems between frames.
+
 ## Building
 
 ```sh
@@ -43,17 +76,18 @@ on in debug builds and gone with `-O3`.
 | `mg_buffer` / minted `mg_*_array`, `mg_*_list`, `mg_iter` | `std::collections::List{T}`, fixed arrays, slices, `foreach` |
 | `mg_str` / `mg_str_view` | `String` (a slice), `copy`/`free` with an allocator, `string::tformat` in an `@pool` |
 | `MG_DEFINE_ENUM` X-macro + name tables | plain enums; names by reflection (`%s`, `KeyCode::names`) |
-| `MG_REGISTER_GEM_SLOT(gs_platform_setup)` stringizing, one per slot | `PlatformApi` / `RenderApi` structs of function pointers; `gems::register_api(&api)` walks `::members` and names each slot `PlatformApi.setup` |
+| `MG_REGISTER_GEM_SLOT(gs_platform_setup)` stringizing, one per slot | `PlatformApi` / `RenderApi` structs of function pointers; `app.slots.register_api(&api)` walks `::members` and names each slot `PlatformApi.setup` |
 | `MG_GEM_FILL_SLOTS(MG_GEM_FILL_SLOT(...))` + `mg_lib_symbols` export | `gems::@fills((PlatformApi){ .setup = &my_setup })`: reflection lists the entries a gem set |
 | `MG_PROVIDE_GEM(...)` | `gems::describe(...)` with named, defaulted arguments |
 | `mg_match_cmd` strcmp chain | a command's name is its `CmdCode` name in lower case; add an enum value and the parser knows it |
 | `mg_alloc(count, size, TAG)` / `mg_free(ptr, TAG)` | `memory::allocator(TAG)` is a std `Allocator`; hand it to any container and its traffic is booked under that tag |
-| `mg_use_allocator` | `memory::use_backing(allocator)` |
+| `mg_use_allocator` | `memory::current().use_backing(allocator)` |
 | `mg_box` payloads + a 256-slot payload ring in the SDL gem | `Event` carries an `EventData` union by value; nothing to box or keep alive |
 | `MG_ASSERT` / `MG_ASSERT_RETURN_IF` | `<* @require ... *>` contracts for programmer errors; `log::@check` where the failure should reach the log first |
 | `MG_INFO(...)` etc. | `log::info(...)` macros with `@format` checking and call-site file/line |
 | `#if` platform blocks | `env::WIN32`, `$feat(...)`, and std's portable `os::dlopen`, `path::ls`, `file::load` |
-| manual init/free pairs | `defer` (see the tests, the gem loader and `app::run`) |
+| manual init/free pairs | `defer` (see the tests, the gem loader and `App.run`) |
+| free functions over module globals (`mg_app_*`, `mg_events_*`, ...) | methods on the types that own the state: `App`, `EventRegistry`, `CmdRegistry`, `SlotRegistry`, `GemLoader`, `Platform`, `Renderer`, `InputHistory`, `Log`, `Ledger` |
 | `byte_list` reload state | `List{char}*` |
 | `const T*` parameters, comments saying who writes what | `@param [&in]` / `[&out]` / `[&inout]` contracts, read-only (`[in]`) unless the function writes. `&` marks a pointer that must not be null; a pointer that may be null has no `&`, and the code handles its null case. No `!!` anywhere: every fault and null is handled where it arises |
 | fault codes in comments | `@return? NOT_A_GEM, WRONG_ABI` etc. on functions that return optionals |
@@ -61,10 +95,11 @@ on in debug builds and gone with `-O3`.
 ## Gems and shared state
 
 The core is compiled into the host and into every gem, so types and code are
-identical on both sides. State must not be duplicated, so every module reaches
-its state through a pointer (`log::current()`, `memory::current()`, ...). Before
-any gem code runs, the loader calls the gem's own `GemDesc.bind_host` with a
-`gems::Host` holding the host's pointers.
+identical on both sides. State must not be duplicated. Almost all of it lives
+in the `App`, which gem hooks are handed. The two pieces of ambient state, the
+log and the memory ledger, are reached through a pointer (`log::current()`,
+`memory::current()`). Before any gem code runs, the loader calls the gem's own
+`GemDesc.bind_host` with a `gems::Host` holding the host's two pointers.
 
 Gems link with `-Bsymbolic` (set in `project.json`). The host executable exports
 its symbols, and without it a gem's references would be resolved partly to the
@@ -73,8 +108,18 @@ ELF flag; on macOS and Windows the gem targets need that `link-args` line remove
 
 ## Reloading gems
 
-`gems::reload(gem)` (or `reload_all`) reloads one of two ways, and answers
-which:
+With hot reload on (debug builds, or `-D MAGIC_HOT_RELOAD_GEMS`), gems are
+opened from numbered copies, so their files can be rebuilt while the app runs,
+and the loader's `GemWatcher` reloads a gem whenever its file changes. The app
+pumps it at the end of every frame. It polls every 250 ms and acts on a change
+only once the file has held still for another 250 ms, so a build still writing
+the file is left to finish. Stamps come from the platform's `modified_time`
+slot (nanoseconds from SDL, whole seconds from the standard library); when that
+slot changes hands, the watcher takes a new baseline rather than compare stamps
+from two clocks. `app.gems.watcher.enabled` turns it off.
+
+`gem.reload()` (or `app.gems.reload_all()`) reloads by hand. Either way a gem
+reloads one of two ways, and the call answers which:
 
 - **Hot** (`ReloadKind.HOT`, the default). The gem's image is swapped while the
   app runs: `on_reload` (write state to carry over) → `on_unload` → new image →
@@ -82,7 +127,7 @@ which:
   after itself reloads correctly with no extra work.
 - **Warm** (`ReloadKind.WARM`). For anything that cannot be swapped in place: a
   gem that says `reload: WARM` in `gems::describe`, or a gem another loaded gem
-  requires. The loader calls `app::request_warm_reload`. At the end of the frame
+  requires. The loader calls `App.request_warm_reload`. At the end of the frame
   the loop closes the app, then opens it again with the same command line and
   callbacks:
   1. every gem unloads;
@@ -116,25 +161,28 @@ unregister into a log line instead of a crash.
   values cannot start with a digit.
 - The spdlog gem (C++) is replaced by `filelog`, which writes the same
   `<root>/logs/<name>.log` with std I/O.
-- Gem ABI is 4 (`GemDesc.reload` was added). `mg_gem_describe` returns `void*` (a `GemDesc*`): c3c 0.8.7
+- Gem ABI is 5 (`GemDesc.reload` was added, and hooks take a writable `App*`). `mg_gem_describe` returns `void*` (a `GemDesc*`): c3c 0.8.7
   crashes generating C headers for the engine types otherwise.
 
 ## Verified here
 
-- `c3c test magic-tests`: 50 tests pass (memory accounting, log, events,
-  commands, reflected slots, input, files, ids, app lifecycle, the reload
-  sweep, and reloading real gems). The probe gems in `tests/gems` are
-  reloaded for real:
+- `c3c test magic-tests`: 55 tests pass in debug, with `-O3`, and with
+  `-O3 -D MAGIC_HOT_RELOAD_GEMS` (memory accounting, log, events, commands,
+  reflected slots, input, files, ids, app lifecycle, the reload sweep, the
+  file watcher, and reloading real gems). The probe gems in `tests/gems` are
+  reloaded for real, from copies in a folder of the test's own:
   - `probe-hot` hot reloads, carrying state across.
   - The sweep drops the listener it leaves behind on purpose, and the loader
     names the gem.
   - Reloading `probe-warm` restarts the app with every gem loaded fresh.
+  - Changing a probe's file makes the watcher hot reload `probe-hot` once the
+    change settles, and warm reload the app for `probe-warm`.
+  - A disabled watcher, or a platform gem bringing its own clock, reloads nothing.
 - QA run with all five gems on SDL's offscreen video driver: gems load in
   dependency order, the window opens, events reach the app, and on exit every
-  byte allocated has been freed. Reloading `SDL_base` warm reloads the app with
-  a new window, and memory balances at the reload and at exit.
-- Nothing in the engine triggers a reload yet: reloading is the `gems::reload`
-  / `reload_all` API.
+  byte allocated has been freed. Rebuilding `template` while the app runs hot
+  reloads it; rebuilding `SDL_gpu` warm reloads the app with a new window, and
+  memory balances at the reload and at exit.
 - The GPU gem builds and handles a missing device. It has not drawn on a real
   GPU (none here), and nothing has been built on Windows or macOS.
 

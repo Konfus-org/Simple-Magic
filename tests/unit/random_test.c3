@@ -13,8 +13,9 @@ fn void ids_are_valid_and_distinct() @test
 
 fn void random_bytes_fill_the_buffer() @test
 {
+	Random rng;
 	char[64] bytes;
-	random::fill_bytes(&bytes);
+	rng.fill_bytes(&bytes);
 	bool any_set;
 	foreach (b : bytes) any_set |= b != 0;
 	test::eq(any_set, true);

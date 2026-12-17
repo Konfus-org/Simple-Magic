@@ -72,20 +72,17 @@ fn bool never(void* listener, Cmd* cmd)
 	return true;
 }
 
-fn void parse_runs_bound_handlers() @test
+fn void the_command_line_runs_bound_handlers() @test
 {
 	CmdRegistry registry;
 	registry.init();
 	defer registry.free();
-	commands::use(&registry);
-	defer commands::use(null);
-
-	commands::bind(NAME, null, &take_name);
-	commands::bind(NAME, null, &never);
-	commands::parse_cmd_line({ "app", "--name", "Hello" });
+	registry.bind(NAME, null, &take_name);
+	registry.bind(NAME, null, &never);
+	registry.run_cmd_line({ "app", "--name", "Hello" });
 	test::eq(last_name, "Hello");
 
-	commands::unbind(NAME, null, &take_name);
-	commands::unbind(NAME, null, &never);
-	test::eq(commands::run({ .code = NAME }), false);
+	registry.unbind(NAME, null, &take_name);
+	registry.unbind(NAME, null, &never);
+	test::eq(registry.run({ .code = NAME }), false);
 }

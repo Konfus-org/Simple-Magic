@@ -1,10 +1,8 @@
 <*
- Engine logging.
-
- Messages go to every registered Logger, in registration order. With none
- registered, the log writes to stdout itself, so an engine with no logging gem
- is never silent. The level macros are compiled out entirely when their level
- is disabled:
+ Engine logging. Logging is ambient: anything can log, with or without an
+ app in hand, through the level macros, which write to the log in use (the
+ app's, once it is open). The level macros are compiled out entirely when
+ their level is disabled:
 
    features MAGIC_LOG_DEBUG / MAGIC_LOG_TRACE  turn on debug / trace (and debug)
    feature  MAGIC_LOG_QUIET                    turns off info and warn
@@ -33,6 +31,11 @@ const bool DEBUG_ENABLED = TRACE_ENABLED || $feat(MAGIC_LOG_DEBUG);
 const bool INFO_ENABLED = !$feat(MAGIC_LOG_QUIET);
 const bool WARN_ENABLED = !$feat(MAGIC_LOG_QUIET);
 
+<*
+ Where log lines go: every registered Logger, in registration order. With none
+ registered, lines go to stdout, so an engine with no logging gem is never
+ silent. The app owns one; the level macros write to the log in use.
+*>
 struct Log
 {
 	List{Logger} loggers;
@@ -40,40 +43,35 @@ struct Log
 
 Log* active @private;
 
+<* The log the level macros write to. A gem's copy of this module is bound to the host's. *>
+fn Log* current() => active;
+
+<* @param [inout] log : "where the level macros write from now on; null silences them" *>
+fn void use(Log* log) => active = log;
+
 <* @param [&inout] self *>
 fn void Log.init(&self) => self.loggers.init(memory::allocator(LOGGING), 0);
+
 <* @param [&inout] self *>
 fn void Log.free(&self) => self.loggers.free();
 
 <*
- Dispatch through `log` from now on; null silences logging.
-
- @param [inout] log : "the log to write to; null silences logging"
-*>
-fn void use(Log* log) => active = log;
-fn Log* current() => active;
-
-<*
+ @param [&inout] self
  @require [logger] logger != null : "Tried to register a null logger"
- @require active != null : "Tried to register a logger with no log in use"
 *>
-fn void register(Logger logger)
-{
-	active.loggers.push(logger);
-}
+fn void Log.register(&self, Logger logger) => self.loggers.push(logger);
 
 <*
  Unordered: the last logger takes the removed one's place.
 
- @require [logger] logger != null : "Tried to unregister a null logger"
+ @param [&inout] self
 *>
-fn void unregister(Logger logger)
+fn void Log.unregister(&self, Logger logger)
 {
-	if (!active) return;
-	foreach (i, registered : active.loggers)
+	foreach (i, registered : self.loggers)
 	{
 		if (registered != logger) continue;
-		active.loggers.remove_unordered_at(i);
+		self.loggers.remove_unordered_at(i);
 		return;
 	}
 }
@@ -90,31 +88,32 @@ fn sz Log.forget_image(&self, void* base)
 }
 
 <*
- Format and dispatch a message. Prefer the level macros, which fill in the
- call site and compile away when their level is off.
+ Format and dispatch a line. Prefer the level macros, which fill in the call
+ site and compile away when their level is off.
+
+ @param [&in] self
+ @param [in] args
+*>
+fn void Log.write(&self, LogLevel level, String file, int line, String fmt, any[] args) => @pool()
+{
+	String message = string::tformat(fmt, ...args);
+	if (self.loggers.is_empty())
+	{
+		io::printfn("[%s] %s:%d: %s", level, file, line, message);
+		(void)io::stdout().flush();
+		return;
+	}
+	foreach (logger : self.loggers) logger(level, file, line, message);
+}
+
+<*
+ What the level macros expand to: a line for the log in use, if there is one.
 
  @param [in] args
 *>
 fn void write(LogLevel level, String file, int line, String fmt, any[] args)
 {
-	if (!active) return;
-	@pool()
-	{
-		String message = string::tformat(fmt, ...args);
-		if (active.loggers.is_empty())
-		{
-			write_stdout(level, file, line, message);
-			return;
-		}
-		foreach (logger : active.loggers) logger(level, file, line, message);
-	};
-}
-
-<* The writer an empty log falls back to. Flushed every line. *>
-fn void write_stdout(LogLevel level, String file, int line, String message)
-{
-	io::printfn("[%s] %s:%d: %s", level, file, line, message);
-	(void)io::stdout().flush();
+	if (active) active.write(level, file, line, fmt, args);
 }
 
 <* Log at an explicit level and call site, for messages relayed from elsewhere. *>

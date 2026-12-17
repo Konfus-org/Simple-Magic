@@ -38,20 +38,25 @@ fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
 
 CountingAllocator counting;
 
-fn void on_init()
+<* @param [&inout] app *>
+fn void on_init(App* app)
 {
 	// Allowed only while nothing is allocated: before the first allocation, and
 	// again on a warm reload, which frees everything before it comes back here.
 	// Called outside the check: @check compiles away entirely in release builds.
-	bool installed = memory::use_backing(&counting);
+	bool installed = memory::current().use_backing(&counting);
 	log::@check(installed, "the QA allocator was refused");
-	log::info("QA heard on_init (warm reloads so far: %d).", app::instance().warm_reloads);
+	log::info("QA heard on_init (warm reloads so far: %d).", app.warm_reloads);
 }
 
-fn void on_start() => log::info("QA heard on_start.");
+<* @param [&inout] app *>
+fn void on_start(App* app) => log::info("QA heard on_start.");
 
-<* @param [&in] evt *>
-fn void on_event(void* sender, Event* evt)
+<*
+ @param [&inout] app
+ @param [&in] evt
+*>
+fn void on_event(App* app, void* sender, Event* evt)
 {
 	events_heard++;
 	switch (evt.code)
@@ -73,21 +78,24 @@ fn void on_event(void* sender, Event* evt)
 	}
 }
 
-fn void on_update(Millis dt)
+<* @param [&inout] app *>
+fn void on_update(App* app, Millis dt)
 {
 	if (updates == 0) log::info("QA heard the first on_update, dt %f ms.", dt);
 	updates++;
 	stats_timer += dt;
 	if (stats_timer >= 1000)
 	{
-		log::info("QA memory usage: %d bytes", memory::usage().total.live());
+		log::info("QA memory usage: %d bytes", memory::current().usage.total.live());
 		stats_timer = 0;
 	}
 }
 
-fn void on_fixed_update(Millis fixed_dt) => fixed_updates++;
+<* @param [&inout] app *>
+fn void on_fixed_update(App* app, Millis fixed_dt) => fixed_updates++;
 
-fn void on_exit()
+<* @param [&inout] app *>
+fn void on_exit(App* app)
 {
 	log::info("QA heard on_exit after %d updates, %d fixed updates and %d events.", updates, fixed_updates, events_heard);
 	log::info("QA saw %d allocations and %d frees through its own allocator.", counting.allocs, counting.frees);
@@ -98,7 +106,8 @@ fn void on_exit()
 
 fn int main(String[] args)
 {
-	return app::run(args, {
+	App app;
+	return app.run(args, {
 		.on_init = &on_init,
 		.on_start = &on_start,
 		.on_event = &on_event,

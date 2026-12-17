@@ -8,11 +8,13 @@
  library, so the engine can sleep, tell the time and read files with no gem
  at all.
 
- Slots are named by reflection (`PlatformApi.setup`, ...), so there is no
- per-slot registration macro: see `gems::register_api` and `gems::@fills`.
+ The app owns a `Platform`: the table and the state it works on, with a
+ method for everything the table can do (and the file helpers built on it).
+ Slots are named by reflection (`PlatformApi.setup`, ...): see
+ `SlotRegistry.register_api` and `gems::@fills`.
 *>
 module magic::platform;
-import std::io, std::collections::list;
+import std::io, std::io::path, std::collections::list;
 import magic, magic::input, magic::events, magic::chrono;
 
 struct WindowState
@@ -44,6 +46,8 @@ alias TimestampFn = fn Millis();
 alias DateTimeFn = fn DateTime();
 alias TwoPathFn = fn bool(String from, String to);
 alias PathFn = fn bool(String path);
+<* A stamp that changes whenever the file does, in nanoseconds; 0 if there is no such file. *>
+alias ModifiedTimeFn = fn long(String path);
 alias ReadDirFn = fn String[](Allocator allocator, String path, bool recursive);
 <* @return? io::FILE_NOT_FOUND, file::load! : "the file did not read" *>
 alias ReadFileFn = fn char[]?(Allocator allocator, String path);
@@ -63,6 +67,7 @@ struct PlatformApi
 	TwoPathFn move_file;
 	PathFn file_exists;
 	PathFn dir_exists;
+	ModifiedTimeFn modified_time;
 	ReadDirFn read_dir;
 	ReadFileFn read_file;
 }
@@ -81,38 +86,90 @@ const PlatformApi DEFAULTS = {
 	.move_file = &std_move_file,
 	.file_exists = fn (p) => file::is_file(p),
 	.dir_exists = fn (p) => file::is_dir(p),
+	.modified_time = &std_modified_time,
 	.read_dir = &std_read_dir,
 	.read_file = fn (allocator, p) => file::load(allocator, p),
 };
 
-PlatformApi own_api @private = DEFAULTS;
-PlatformApi* api @private = &own_api;
+<* The platform slot table and the state it works on. *>
+struct Platform
+{
+	PlatformApi api;
+	PlatformState state;
+}
 
-<* The slot table in use. A gem's copy of this module is pointed at the host's. *>
-fn PlatformApi* current() => api;
-<* @param [inout] table : "null for this image's own" *>
-fn void use(PlatformApi* table) => api = table ?: &own_api;
+<* @param [&inout] self *>
+fn bool Platform.setup(&self) => self.api.setup(&self.state);
+<* @param [&in] self *>
+fn void Platform.cleanup(&self) => self.api.cleanup();
+<*
+ @param [&in] self
+ @param [&out] out
+*>
+fn bool Platform.poll_event(&self, Event* out) => self.api.poll_event(out);
+<* @param [&inout] self *>
+fn bool Platform.pump(&self) => self.api.pump(&self.state);
+<* @param [&in] self *>
+fn bool Platform.update(&self) => self.api.update(&self.state);
+<* @param [&in] self *>
+fn void Platform.sleep(&self, Millis ms) => self.api.sleep(ms);
+<* @param [&in] self *>
+fn Millis Platform.timestamp(&self) => self.api.get_timestamp();
+<* @param [&in] self *>
+fn DateTime Platform.datetime(&self) => self.api.get_datetime();
+<* @param [&in] self *>
+fn bool Platform.copy_file(&self, String from, String to) => self.api.copy_file(from, to);
+<* @param [&in] self *>
+fn bool Platform.delete_file(&self, String path) => self.api.delete_file(path);
+<* @param [&in] self *>
+fn bool Platform.move_file(&self, String from, String to) => self.api.move_file(from, to);
+<* @param [&in] self *>
+fn bool Platform.file_exists(&self, String path) => self.api.file_exists(path);
+<* @param [&in] self *>
+fn bool Platform.dir_exists(&self, String path) => self.api.dir_exists(path);
+<* @param [&in] self *>
+fn long Platform.modified_time(&self, String path) => self.api.modified_time(path);
 
-<* @param [&inout] state *>
-fn bool setup(PlatformState* state) => api.setup(state);
-fn void cleanup() => api.cleanup();
-<* @param [&out] out *>
-fn bool poll_event(Event* out) => api.poll_event(out);
-<* @param [&out] state *>
-fn bool pump(PlatformState* state) => api.pump(state);
-<* @param [&in] state *>
-fn bool update(PlatformState* state) => api.update(state);
-fn void sleep(Millis ms) => api.sleep(ms);
-fn Millis get_timestamp() => api.get_timestamp();
-fn DateTime get_datetime() => api.get_datetime();
-fn bool copy_file(String from, String to) => api.copy_file(from, to);
-fn bool delete_file(String path) => api.delete_file(path);
-fn bool move_file(String from, String to) => api.move_file(from, to);
-fn bool file_exists(String path) => api.file_exists(path);
-fn bool dir_exists(String path) => api.dir_exists(path);
-fn String[] read_dir(Allocator allocator, String path, bool recursive = false) => api.read_dir(allocator, path, recursive);
-<* @return? io::FILE_NOT_FOUND, file::load! : "the file did not read" *>
-fn char[]? read_file(Allocator allocator, String path) => api.read_file(allocator, path);
+<*
+ The entries of `dir` whose names contain `filter` (all of them if it is
+ empty), allocated with `allocator`. Easiest with the temp allocator, inside
+ an `@pool`.
+
+ @param [&in] self
+*>
+fn String[] Platform.read_dir(&self, Allocator allocator, String dir, String filter = "", bool recursive = false)
+{
+	String[] names = self.api.read_dir(allocator, dir, recursive);
+	if (!filter) return names;
+	usz kept = 0;
+	foreach (name : names)
+	{
+		if (name.contains(filter))
+		{
+			names[kept++] = name;
+			continue;
+		}
+		name.free(allocator);
+	}
+	return names[:kept];
+}
+
+<*
+ @param [&in] self
+ @return? io::FILE_NOT_FOUND, file::load! : "the file did not read"
+*>
+fn char[]? Platform.read_file(&self, Allocator allocator, String path) => self.api.read_file(allocator, path);
+
+<*
+ @param [&in] self
+ @return? io::FILE_NOT_FOUND, file::load! : "the file did not read"
+*>
+fn String? Platform.read_text(&self, Allocator allocator, String path) => (String)self.api.read_file(allocator, path);
+
+<* @param [&in] self *>
+fn bool Platform.create_dir(&self, String dir, bool recursive = true) => path::mkdir(dir, recursive) ?? false;
+<* @param [&in] self *>
+fn bool Platform.delete_dir(&self, String dir) => path::rmdir(dir) ?? false;
 
 module magic::platform @private;
 import std::io, std::io::path, std::time, std::thread, std::collections::list, libc;
@@ -155,6 +212,14 @@ fn bool std_delete_file(String path) => @ok(file::delete(path));
 fn bool std_move_file(String from, String to) => @pool()
 {
 	return libc::rename(from.zstr_tcopy(), to.zstr_tcopy()) == 0;
+}
+
+<* The standard library only has whole seconds: microseconds, scaled to nanoseconds. *>
+fn long std_modified_time(String path)
+{
+	Time? modified = file::last_modified(path);
+	if (catch modified) return 0;
+	return (long)modified * 1000;
 }
 
 fn String[] std_read_dir(Allocator allocator, String dir, bool recursive) => @pool()

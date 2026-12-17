@@ -1,6 +1,6 @@
 <*
- The renderer: a render backend gem fills `RenderApi`; the engine drives a
- begin / draw / end frame through it.
+ The renderer: a render backend gem fills `RenderApi`; the app's `Renderer`
+ drives a begin / draw / end frame through it.
 *>
 module magic::render;
 import magic, magic::platform;
@@ -40,25 +40,31 @@ const RenderApi DEFAULTS = {
 	.end_frame = fn () {},
 };
 
-RenderApi own_api @private = DEFAULTS;
-RenderApi* api @private = &own_api;
-
-fn RenderApi* current() => api;
-<* @param [inout] table : "null for this image's own" *>
-fn void use(RenderApi* table) => api = table ?: &own_api;
-
-<* @param [&in] platform *>
-fn bool init(RendererBackend backend, PlatformState* platform) => api.init(backend, platform);
-fn void shutdown() => api.shutdown();
+<* The render slot table: what the app draws its frames through. *>
+struct Renderer
+{
+	RenderApi api;
+}
 
 <*
- A false begin is the backend saying skip this frame (a minimized window, a swapchain not ready).
-
+ @param [&in] self
  @param [&in] platform
 *>
-fn void draw(Millis dt, PlatformState* platform)
+fn bool Renderer.init(&self, RendererBackend backend, PlatformState* platform) => self.api.init(backend, platform);
+
+<* @param [&in] self *>
+fn void Renderer.shutdown(&self) => self.api.shutdown();
+
+<*
+ A false begin is the backend saying skip this frame (a minimized window, a
+ swapchain not ready).
+
+ @param [&in] self
+ @param [&in] platform
+*>
+fn void Renderer.draw(&self, Millis dt, PlatformState* platform)
 {
-	if (!api.begin_frame(platform)) return;
-	api.draw_frame(dt);
-	api.end_frame();
+	if (!self.api.begin_frame(platform)) return;
+	self.api.draw_frame(dt);
+	self.api.end_frame();
 }

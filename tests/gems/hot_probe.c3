@@ -11,12 +11,12 @@ const String NOTE = "carried";
 <* @param [&in] evt *>
 fn bool forgotten_listener(void* listener, void* sender, Event* evt) => false;
 
-<* @param [&in] owner *>
+<* @param [&inout] owner *>
 fn void on_load(App* owner)
 {
 	log::info("hot_probe: loaded");
 	// Never unlistened: on purpose, for the sweep.
-	events::listen(WINDOW_RESIZED, null, &forgotten_listener);
+	owner.events.listen(WINDOW_RESIZED, null, &forgotten_listener);
 }
 
 <* @param [&in] owner *>

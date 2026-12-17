@@ -43,16 +43,67 @@ struct CmdRegistry
 	List{Binding} bindings;
 }
 
-CmdRegistry* active @private;
-
-<* @param [inout] cmds : "null disables binding and running" *>
-fn void use(CmdRegistry* cmds) => active = cmds;
-fn CmdRegistry* current() => active;
-
 <* @param [&inout] self *>
 fn void CmdRegistry.init(&self) => self.bindings.init(memory::allocator(APPLICATION), 0);
+
 <* @param [&inout] self *>
 fn void CmdRegistry.free(&self) => self.bindings.free();
+
+<*
+ @param [&inout] self
+ @require [handler] handler != null : "handler must not be null"
+*>
+fn void CmdRegistry.bind(&self, CmdCode code, void* listener, CmdHandler handler)
+{
+	self.bindings.push({ code, listener, handler });
+}
+
+<* @param [&inout] self *>
+fn void CmdRegistry.unbind(&self, CmdCode code, void* listener, CmdHandler handler)
+{
+	foreach (i, b : self.bindings)
+	{
+		if (b.code != code || b.listener != listener || b.handler != handler) continue;
+		self.bindings.remove_at(i);
+		return;
+	}
+}
+
+<*
+ @param [&in] self
+ @return "true if a handler took the command"
+*>
+fn bool CmdRegistry.run(&self, Cmd cmd)
+{
+	foreach (b : self.bindings)
+	{
+		if (b.code == cmd.code && b.handler(b.listener, &cmd)) return true;
+	}
+	return false;
+}
+
+<*
+ Runs every command on the command line, warning about any it does not know.
+
+ @param [&in] self
+ @param [in] argv
+*>
+fn void CmdRegistry.run_cmd_line(&self, String[] argv)
+{
+	CmdScanner scanner = scan(argv);
+	String name;
+	String[] args;
+	while (scanner.next(&name, &args))
+	{
+		CmdCode code = match(name);
+		if (code == NONE)
+		{
+			log::warn("unknown option: %s", name);
+			continue;
+		}
+		self.run({ code, args });
+	}
+}
 
 <*
  Drop every binding whose handler lies in the image based at `base`.
@@ -63,37 +114,6 @@ fn void CmdRegistry.free(&self) => self.bindings.free();
 fn sz CmdRegistry.forget_image(&self, void* base)
 {
 	return self.bindings.remove_using_test(fn (binding, context) => image::in_image((void*)binding.handler, context), &base);
-}
-
-<*
- @require active != null : "no command registry is in use"
- @require [handler] handler != null : "handler must not be null"
-*>
-fn void bind(CmdCode code, void* listener, CmdHandler handler)
-{
-	active.bindings.push({ code, listener, handler });
-}
-
-fn void unbind(CmdCode code, void* listener, CmdHandler handler)
-{
-	if (!active) return;
-	foreach (i, b : active.bindings)
-	{
-		if (b.code != code || b.listener != listener || b.handler != handler) continue;
-		active.bindings.remove_at(i);
-		return;
-	}
-}
-
-<* @return "true if a handler took the command" *>
-fn bool run(Cmd cmd)
-{
-	if (!active) return false;
-	foreach (b : active.bindings)
-	{
-		if (b.code == cmd.code && b.handler(b.listener, &cmd)) return true;
-	}
-	return false;
 }
 
 <*
@@ -151,26 +171,4 @@ fn bool CmdScanner.next(&self, String* name, String[]* args)
 	while (self.index < self.argv.len && !is_cmd(self.argv[self.index])) self.index++;
 	*args = self.argv[first:self.index - first];
 	return true;
-}
-
-<*
- Runs every command on the command line, warning about any it does not know.
-
- @param [in] argv
-*>
-fn void parse_cmd_line(String[] argv)
-{
-	CmdScanner scanner = scan(argv);
-	String name;
-	String[] args;
-	while (scanner.next(&name, &args))
-	{
-		CmdCode code = match(name);
-		if (code == NONE)
-		{
-			log::warn("unknown option: %s", name);
-			continue;
-		}
-		run({ code, args });
-	}
 }

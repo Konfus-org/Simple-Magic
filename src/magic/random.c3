@@ -1,6 +1,7 @@
 <*
  Random numbers and IDs. The C engine had these as NOT IMPLEMENTED stubs;
  the C3 standard library has the generators and UUIDs, so they are real here.
+ A `Random` is a generator to own; ids need none (`random::new_id()`).
 *>
 module magic::random;
 import std::math::random, std::math::uuid;
@@ -30,20 +31,30 @@ fn Id new_id()
 	return id;
 }
 
-DefaultRandom generator @private;
-bool seeded @private;
-
-fn DefaultRandom* rng() @private
+<* A random number generator, seeded from system entropy on first use. *>
+struct Random
 {
-	if (!seeded)
-	{
-		random::seed_entropy(&generator);
-		seeded = true;
-	}
-	return &generator;
+	DefaultRandom generator;
+	bool seeded;
 }
 
-<* @param [out] bytes *>
-fn void fill_bytes(char[] bytes) => rng().next_bytes(bytes);
-fn uint next_uint() => rng().next_int();
-fn ulong next_ulong() => rng().next_long();
+<* @param [&inout] self *>
+fn DefaultRandom* Random.source(&self)
+{
+	if (!self.seeded)
+	{
+		random::seed_entropy(&self.generator);
+		self.seeded = true;
+	}
+	return &self.generator;
+}
+
+<*
+ @param [&inout] self
+ @param [out] bytes
+*>
+fn void Random.fill_bytes(&self, char[] bytes) => self.source().next_bytes(bytes);
+<* @param [&inout] self *>
+fn uint Random.next_uint(&self) => self.source().next_int();
+<* @param [&inout] self *>
+fn ulong Random.next_ulong(&self) => self.source().next_long();

@@ -59,11 +59,9 @@ fn void listeners_from_an_image_are_forgotten() @test
 	EventRegistry registry;
 	registry.init();
 	defer registry.free();
-	events::use(&registry);
-	defer events::use(null);
-	events::listen(WINDOW_RESIZED, null, &a_listener);
-	events::listen(WINDOW_CLOSED, null, &a_listener);
-	events::listen_any(null, &a_listener);
+	registry.listen(WINDOW_RESIZED, null, &a_listener);
+	registry.listen(WINDOW_CLOSED, null, &a_listener);
+	registry.listen_any(null, &a_listener);
 	test::eq(registry.forget_image(another_image()), 0);
 	test::eq(registry.forget_image(this_image()), 3);
 	test::eq(registry.catch_all.len(), 0);
@@ -75,9 +73,7 @@ fn void commands_from_an_image_are_forgotten() @test
 	CmdRegistry registry;
 	registry.init();
 	defer registry.free();
-	commands::use(&registry);
-	defer commands::use(null);
-	commands::bind(HELP, null, &a_command);
+	registry.bind(HELP, null, &a_command);
 	test::eq(registry.forget_image(another_image()), 0);
 	test::eq(registry.forget_image(this_image()), 1);
 	test::eq(registry.bindings.len(), 0);
@@ -86,16 +82,14 @@ fn void commands_from_an_image_are_forgotten() @test
 fn void slots_holding_code_from_an_image_fall_back() @test
 {
 	SlotRegistry registry;
-	gems::use_slots(&registry);
-	defer gems::use_slots(null);
-	defer gems::clear_slots();
+	defer registry.free();
 
 	// The fallback lives in no image at all here, so only the replacement is swept.
 	IntFn slot = (IntFn)(void*)1;
-	gems::register_slot("Test.slot", (void**)&slot, (void*)1);
+	registry.register("Test.slot", (void**)&slot, (void*)1);
 	slot = &a_replacement;
-	test::eq(gems::reset_slots_in_image(another_image()), 0);
-	test::eq(gems::reset_slots_in_image(this_image()), 1);
+	test::eq(registry.reset_in_image(another_image()), 0);
+	test::eq(registry.reset_in_image(this_image()), 1);
 	test::eq((void*)slot, (void*)1);
 }
 
@@ -108,23 +102,27 @@ fn void gems_hot_reload_unless_they_say_otherwise() @test
 usz started;
 usz exited;
 
-fn void on_exit() => exited++;
-fn void on_start() => started++;
+<* @param [&inout] app *>
+fn void on_exit(App* app) => exited++;
+<* @param [&inout] app *>
+fn void on_start(App* app) => started++;
 
-fn void start_then_warm_reload_once()
+<* @param [&inout] app *>
+fn void start_then_warm_reload_once(App* app)
 {
 	started++;
-	App* app = app::instance();
-	if (app.warm_reloads == 0) app::request_warm_reload(app, "the test asked for one");
+	if (app.warm_reloads == 0) app.request_warm_reload("the test asked for one");
 }
 
 fn void a_warm_reload_closes_and_opens_the_app_again() @test
 {
 	started = exited = 0;
-	App* a = app::open({ "app", "--name", "Warm", "--dirs", ".", "", "Assets" }, { .on_start = &on_start, .on_exit = &on_exit });
-	app::request_warm_reload(a, "the test asked for one");
+	App a;
+	a.open({ "app", "--name", "Warm", "--dirs", ".", "", "Assets" }, { .on_start = &on_start, .on_exit = &on_exit });
+	defer a.close();
+	a.request_warm_reload("the test asked for one");
 	test::eq(a.state, AppState.RELOADING);
-	bool? running = app::pump(a);
+	bool? running = a.pump();
 	if (catch err = running)
 	{
 		test::@check(false, "the frame failed: %s", err);
@@ -132,8 +130,7 @@ fn void a_warm_reload_closes_and_opens_the_app_again() @test
 	}
 	test::eq(running, false);
 
-	a = app::warm_reload(a);
-	defer app::close(a);
+	a.warm_reload();
 	test::eq(a.state, AppState.RUNNING);
 	test::eq(a.warm_reloads, 1u);
 	test::eq(a.name, "Warm"); // The command line was parsed again.
@@ -144,17 +141,19 @@ fn void a_warm_reload_closes_and_opens_the_app_again() @test
 fn void run_carries_on_after_a_warm_reload() @test
 {
 	started = exited = 0;
-	int code = app::run({ "app", "--dirs", ".", "", "Assets" }, { .on_start = &start_then_warm_reload_once, .on_exit = &on_exit });
+	App app;
+	int code = app.run({ "app", "--dirs", ".", "", "Assets" }, { .on_start = &start_then_warm_reload_once, .on_exit = &on_exit });
 	test::eq(code, 0);
 	test::eq(started, (usz)2);
 	test::eq(exited, (usz)2);
-	test::eq(app::instance().state, AppState.UNINITIALIZED);
-	test::eq(app::instance().warm_reloads, 0u);
-	test::eq(memory::usage().total.live(), 0);
+	test::eq(app.state, AppState.UNINITIALIZED);
+	test::eq(app.warm_reloads, 0u);
+	test::eq(memory::current().usage.total.live(), 0);
 }
 
 fn void a_warm_reload_is_only_for_a_running_app() @test
 {
-	app::request_warm_reload(null, "nothing is open");
-	test::eq(app::instance().state, AppState.UNINITIALIZED);
+	App app;
+	app.request_warm_reload("nothing is open");
+	test::eq(app.state, AppState.UNINITIALIZED);
 }

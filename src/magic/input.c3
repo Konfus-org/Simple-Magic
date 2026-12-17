@@ -1,6 +1,7 @@
 <*
  Input queries over the last three frames of platform input: row 0 is this
- frame, row 1 the last, row 2 the one before.
+ frame, row 1 the last, row 2 the one before. The app owns one and updates it
+ every frame: `app.input.is_key_pressed(SPACE)`.
 *>
 module magic::input;
 import magic;
@@ -13,60 +14,82 @@ struct InputHistory
 	Size screen;
 }
 
-InputHistory own_history @private;
-InputHistory* history @private = &own_history;
-
-<* The history in use. A gem's copy of this module is pointed at the host's. *>
-fn InputHistory* current() => history;
-<* @param [inout] input : "null for this image's own" *>
-fn void use(InputHistory* input) => history = input ?: &own_history;
-
 <*
  Shift the history back a frame and take `state` as this frame's.
 
+ @param [&inout] self
  @param [&in] state
 *>
-fn void update(InputState* state, Size screen)
+fn void InputHistory.update(&self, InputState* state, Size screen)
 {
-	for (usz row = HISTORY - 1; row > 0; row--) history.rows[row] = history.rows[row - 1];
-	history.rows[0] = *state;
-	history.screen = screen;
+	for (usz row = HISTORY - 1; row > 0; row--) self.rows[row] = self.rows[row - 1];
+	self.rows[0] = *state;
+	self.screen = screen;
 }
 
-<* Forget all input, as if nothing had ever been pressed. *>
-fn void reset() => *history = {};
+<*
+ Forget all input, as if nothing had ever been pressed.
 
-fn bool is_key_pressed(KeyCode key) => key_at(0, key) > 0;
-fn bool was_key_pressed(KeyCode key) => key_at(1, key) > 0;
-fn bool is_key_released(KeyCode key) => key_at(0, key) <= 0 && key_at(1, key) > 0;
-fn bool was_key_released(KeyCode key) => key_at(1, key) <= 0 && key_at(2, key) > 0;
+ @param [&out] self
+*>
+fn void InputHistory.reset(&self) => *self = {};
 
-fn bool is_button_pressed(ButtonCode button, usz controller = 0)
-	=> controller < MAX_CONTROLLERS && button_at(0, controller, button) > 0;
-fn bool was_button_pressed(ButtonCode button, usz controller = 0)
-	=> controller < MAX_CONTROLLERS && button_at(1, controller, button) > 0;
-fn bool is_button_released(ButtonCode button, usz controller = 0)
-	=> controller < MAX_CONTROLLERS && button_at(0, controller, button) <= 0 && button_at(1, controller, button) > 0;
-fn bool was_button_released(ButtonCode button, usz controller = 0)
-	=> controller < MAX_CONTROLLERS && button_at(1, controller, button) <= 0 && button_at(2, controller, button) > 0;
+<* @param [&in] self *>
+fn bool InputHistory.is_key_pressed(&self, KeyCode key) => self.key_at(0, key) > 0;
+<* @param [&in] self *>
+fn bool InputHistory.was_key_pressed(&self, KeyCode key) => self.key_at(1, key) > 0;
+<* @param [&in] self *>
+fn bool InputHistory.is_key_released(&self, KeyCode key) => self.key_at(0, key) <= 0 && self.key_at(1, key) > 0;
+<* @param [&in] self *>
+fn bool InputHistory.was_key_released(&self, KeyCode key) => self.key_at(1, key) <= 0 && self.key_at(2, key) > 0;
 
-<* How far `axis` is tilted this frame. *>
-fn float tilt(AxisCode axis, usz controller = 0)
-	=> controller < MAX_CONTROLLERS ? history.rows[0].analog[axis_index(controller, axis)] : 0;
+<* @param [&in] self *>
+fn bool InputHistory.is_button_pressed(&self, ButtonCode button, usz controller = 0)
+	=> controller < MAX_CONTROLLERS && self.button_at(0, controller, button) > 0;
+<* @param [&in] self *>
+fn bool InputHistory.was_button_pressed(&self, ButtonCode button, usz controller = 0)
+	=> controller < MAX_CONTROLLERS && self.button_at(1, controller, button) > 0;
+<* @param [&in] self *>
+fn bool InputHistory.is_button_released(&self, ButtonCode button, usz controller = 0)
+	=> controller < MAX_CONTROLLERS && self.button_at(0, controller, button) <= 0 && self.button_at(1, controller, button) > 0;
+<* @param [&in] self *>
+fn bool InputHistory.was_button_released(&self, ButtonCode button, usz controller = 0)
+	=> controller < MAX_CONTROLLERS && self.button_at(1, controller, button) <= 0 && self.button_at(2, controller, button) > 0;
 
-<* The mouse position this frame, in window pixels. *>
-fn float[<2>] mouse_position() => unpack_mouse_pos(history.rows[0].analog[axis_index(0, MOUSE)], history.screen.width);
+<*
+ How far `axis` is tilted this frame.
 
-<* How far the mouse moved since last frame. *>
-fn float[<2>] mouse_delta()
+ @param [&in] self
+*>
+fn float InputHistory.tilt(&self, AxisCode axis, usz controller = 0)
+	=> controller < MAX_CONTROLLERS ? self.rows[0].analog[axis_index(controller, axis)] : 0;
+
+<*
+ The mouse position this frame, in window pixels.
+
+ @param [&in] self
+*>
+fn float[<2>] InputHistory.mouse_position(&self)
+	=> unpack_mouse_pos(self.rows[0].analog[axis_index(0, MOUSE)], self.screen.width);
+
+<*
+ How far the mouse moved since last frame.
+
+ @param [&in] self
+*>
+fn float[<2>] InputHistory.mouse_delta(&self)
 {
 	usz slot = axis_index(0, MOUSE);
-	return unpack_mouse_pos(history.rows[0].analog[slot], history.screen.width)
-		- unpack_mouse_pos(history.rows[1].analog[slot], history.screen.width);
+	return unpack_mouse_pos(self.rows[0].analog[slot], self.screen.width)
+		- unpack_mouse_pos(self.rows[1].analog[slot], self.screen.width);
 }
 
-<* Wheel steps this frame. *>
-fn float mouse_wheel() => history.rows[0].analog[axis_index(0, MOUSE_WHEEL)];
+<*
+ Wheel steps this frame.
+
+ @param [&in] self
+*>
+fn float InputHistory.mouse_wheel(&self) => self.rows[0].analog[axis_index(0, MOUSE_WHEEL)];
 
 <*
  Packs a position into one axis value: row-major pixel index.
@@ -88,6 +111,8 @@ fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
 	return { (float)(index % screen_width), (float)(index / screen_width) };
 }
 
-fn float key_at(usz row, KeyCode key) @private => history.rows[row].keyboard[key.ordinal];
-fn float button_at(usz row, usz controller, ButtonCode button) @private
-	=> history.rows[row].buttons[button_index(controller, button)];
+<* @param [&in] self *>
+fn float InputHistory.key_at(&self, usz row, KeyCode key) => self.rows[row].keyboard[key.ordinal];
+<* @param [&in] self *>
+fn float InputHistory.button_at(&self, usz row, usz controller, ButtonCode button)
+	=> self.rows[row].buttons[button_index(controller, button)];

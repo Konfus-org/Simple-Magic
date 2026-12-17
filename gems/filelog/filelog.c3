@@ -30,7 +30,7 @@ fn void write_line(LogLevel level, String file, int line, String message)
 	};
 }
 
-<* @param [&in] owner *>
+<* @param [&inout] owner *>
 fn void on_load(App* owner)
 {
 	@pool()
@@ -48,14 +48,14 @@ fn void on_load(App* owner)
 			log::warn("The file log could not open '%s'; logging to the console only.", file_name);
 		}
 	};
-	log::register(&write_line);
+	owner.log.register(&write_line);
 }
 
-<* @param [&in] owner *>
+<* @param [&inout] owner *>
 fn void on_unload(App* owner)
 {
 	// Unregistered before the file closes, and both before this image is unmapped.
-	log::unregister(&write_line);
+	owner.log.unregister(&write_line);
 	if (has_file) (void)log_file.close();
 	has_file = false;
 }

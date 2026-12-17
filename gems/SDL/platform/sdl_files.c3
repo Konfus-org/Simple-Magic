@@ -7,6 +7,14 @@ fn bool move_file(String from, String to) => @pool() { return sdl3::rename_path(
 fn bool file_exists(String path) => path_is(path, FILE);
 fn bool dir_exists(String path) => path_is(path, DIRECTORY);
 
+<* SDL keeps modification times in nanoseconds: finer than the standard library's seconds. *>
+fn long modified_time(String path) => @pool()
+{
+	sdl3::PathInfo info;
+	if (!sdl3::get_path_info(path.zstr_tcopy(), &info)) return 0;
+	return info.modify_time;
+}
+
 fn bool path_is(String path, PathType type) @private => @pool()
 {
 	sdl3::PathInfo info;

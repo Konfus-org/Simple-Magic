@@ -25,27 +25,14 @@ struct Frame
 	Millis accumulator;
 }
 
-fn Millis timestamp_ms() => platform::get_timestamp();
-fn Millis timestamp_ns() => timestamp_ms() * 1_000_000;
-fn Millis timestamp_s() => timestamp_ms() / 1000;
-fn DateTime now() => platform::get_datetime();
-
 <*
- Milliseconds since `last_poll`, which is moved up to now.
+ Start the frame at `now`: its delta is the time since the last one.
 
- @param [&inout] last_poll
+ @param [&inout] self
 *>
-fn Millis calculate_dt(Millis* last_poll)
+fn void Frame.next(&self, Millis now)
 {
-	Millis time = timestamp_ms();
-	Millis delta = *last_poll > 0 ? time - *last_poll : 0;
-	*last_poll = time;
-	return delta;
-}
-
-<* @param [&inout] self *>
-fn void Frame.next(&self)
-{
-	self.dt = calculate_dt(&self.last_poll);
+	self.dt = self.last_poll > 0 ? now - self.last_poll : 0;
+	self.last_poll = now;
 	self.accumulator += self.dt;
 }
