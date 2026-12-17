@@ -1,9 +1,9 @@
 <*
- The platform's file operations, as the standard library fills them in when
+ The platform's files and clock, as the standard library fills them in when
  no platform gem does.
 *>
 module magic::tests::platform;
-import std::io, magic;
+import std::io, std::time, magic;
 
 const String FOLDER = "magic_platform_test";
 
@@ -236,4 +236,44 @@ fn void modified_time_changes_when_the_file_does() @test
 
 		test::ne(platform.modified_time(file), before);
 	};
+}
+
+
+<*
+ @param [&in] a
+ @param [&in] b
+*>
+fn bool same_date(chrono::DateTime* a, std::time::DateTime* b)
+	=> a.year == b.year && a.month == b.month.ordinal + 1 && a.day == b.day;
+
+<*
+ @param [&in] a
+ @param [&in] b
+*>
+fn bool same_time_of_day(chrono::DateTime* a, std::time::DateTime* b)
+	=> a.hour == b.hour && a.minute == b.min;
+
+// The clock is read between two readings of the system's, so a test that runs
+// across midnight, or across a minute, still has one to match.
+
+fn void the_default_datetime_is_the_systems_date() @test
+{
+	Platform platform = std_platform();
+	std::time::DateTime before = datetime::now();
+
+	chrono::DateTime now = platform.datetime();
+
+	std::time::DateTime after = datetime::now();
+	test::eq(same_date(&now, &before) || same_date(&now, &after), true);
+}
+
+fn void the_default_datetime_is_the_systems_time_of_day() @test
+{
+	Platform platform = std_platform();
+	std::time::DateTime before = datetime::now();
+
+	chrono::DateTime now = platform.datetime();
+
+	std::time::DateTime after = datetime::now();
+	test::eq(same_time_of_day(&now, &before) || same_time_of_day(&now, &after), true);
 }

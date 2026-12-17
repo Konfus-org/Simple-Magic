@@ -14,10 +14,12 @@ fn chrono::DateTime datetime()
 	sdl3::DateTime date;
 	if (!sdl3::get_current_time(&time) || !sdl3::time_to_date_time(time, &date, true)) return {};
 	return {
-		.milliseconds = date.nanosecond / 1e6,
-		.seconds = date.second,
-		.day = date.day,
-		.month = date.month,
 		.year = date.year,
+		.month = (char)date.month,
+		.day = (char)date.day,
+		.hour = (char)date.hour,
+		.minute = (char)date.minute,
+		.second = (char)date.second,
+		.millisecond = (ushort)(date.nanosecond / 1_000_000),
 	};
 }

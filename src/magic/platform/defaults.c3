@@ -19,11 +19,13 @@ fn chrono::DateTime std_datetime()
 {
 	std::time::DateTime now = datetime::now();
 	return {
-		.milliseconds = now.usec / 1000.0,
-		.seconds = now.sec,
-		.day = now.day,
-		.month = (Millis)now.month.ordinal + 1,
 		.year = now.year,
+		.month = (char)now.month.ordinal + 1,
+		.day = (char)now.day,
+		.hour = (char)now.hour,
+		.minute = (char)now.min,
+		.second = (char)now.sec,
+		.millisecond = (ushort)(now.usec / 1000),
 	};
 }
 
