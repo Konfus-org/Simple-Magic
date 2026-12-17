@@ -1,6 +1,6 @@
 <*
- A gem for the reload unit tests (tests/unit/gem_reload_test.c3) that cannot
- be swapped while the app runs: reloading it restarts the app.
+ A gem for the reload unit tests (tests/unit/gems) that cannot be swapped
+ while the app runs: reloading it restarts the app.
 *>
 module warm_probe;
 import magic;

@@ -1,7 +1,7 @@
 <*
- A gem for the loader unit tests (tests/unit/gem_reload_test.c3) that
- requires hot_probe: it only loads alongside it, and reloading hot_probe while
- it is loaded restarts the app.
+ A gem for the loader unit tests (tests/unit/gems) that requires hot_probe:
+ it only loads alongside it, and reloading hot_probe while it is loaded
+ restarts the app.
 *>
 module dependent_probe;
 import magic;

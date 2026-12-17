@@ -7,13 +7,3 @@
  (see `magic::gems::Host`).
 *>
 module magic;
-
-<* Engine time: milliseconds, as a double. *>
-alias Millis = double;
-
-<* A width and height, in pixels. *>
-struct Size
-{
-	uint width;
-	uint height;
-}

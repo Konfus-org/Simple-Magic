@@ -1,7 +1,7 @@
 <*
- A gem for the reload unit tests (tests/unit/gem_reload_test.c3). It reports
- its hooks in the log, carries a note across a hot reload, and leaves an event
- listener registered on purpose, so the loader's sweep has something to drop.
+ A gem for the reload unit tests (tests/unit/gems). It reports its hooks in
+ the log, carries a note across a hot reload, and leaves an event listener
+ registered on purpose, so the loader's sweep has something to drop.
 *>
 module hot_probe;
 import std::collections::list, magic;

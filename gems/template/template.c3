@@ -2,7 +2,7 @@
  A gem to copy from: rename the module, fill in describe(), delete any hook
  the gem does not need.
 
- A hot reload runs on_reload, on_unload, then the new image's on_load and
+ A hot reload runs on_reload, on_unload, then the new library's on_load and
  on_reloaded: undo in on_unload everything on_load registered. A gem that
  cannot be swapped while the app runs says `reload: WARM`, and reloading it
  restarts the whole app instead.
@@ -22,7 +22,7 @@ fn void on_load(App* owner)
 *>
 fn void on_reload(App* owner, List{char}* state)
 {
-	// TODO: write what the new image needs to carry on into `state`.
+	// TODO: write what the new library needs to carry on into `state`.
 }
 
 <*

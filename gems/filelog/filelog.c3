@@ -85,7 +85,7 @@ fn void on_load(App* owner)
 <* @param [&inout] owner *>
 fn void on_unload(App* owner)
 {
-	// Unregistered before the file closes, and both before this image is unmapped.
+	// Unregistered before the file closes, and both before this library is unmapped.
 	owner.log.unregister(&write_line);
 	log_file.close();
 }

@@ -120,14 +120,32 @@ reloading on in release builds; it is always on in debug builds. `MAGIC_GPU_DEBU
 ## Project layout
 
 ```
-src/magic/      the engine core
-gems/           SDL (base, platform, gpu), filelog, template
-tests/unit/     unit tests (c3c test magic-tests)
-tests/gems/     small gems the unit tests load
-tests/qa/       the magic-qa app
-project.json    build targets
-build.sh        builds everything and runs the tests
+src/magic/          the engine core, one folder per module:
+  app/              the app, its main loop and the hooks your program implements
+  chrono/           time, dates and frames
+  commands/         commands, from the command line or anywhere else
+  ecs/              entities and components (work in progress)
+  events/           events and who listens to them
+  gems/             describing, loading, reloading and watching gems
+  graphics/         the renderer and its slot table
+  input/            key, button and axis codes, and input history
+  library/          which loaded library an address lies in
+  log/              logging
+  maths/            shared maths types
+  memory/           tagged allocators and the books they keep
+  platform/         the window, input, time and files, and their slot table
+  random/           random numbers and unique IDs
+gems/               SDL (base, platform, gpu), filelog, template
+tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/magic
+tests/gems/         small gems the unit tests load
+tests/qa/           the magic-qa app
+project.json        build targets
+build.sh            builds everything and runs the tests
 ```
+
+A module is a folder, and each file in it holds one type or one concern:
+`gems/loader.c3` is the `Loader`, `gems/watcher.c3` the file watcher. A test
+file is named after the file it tests: `tests/unit/gems/loader_test.c3`.
 
 ## Contributing
 
@@ -142,6 +160,8 @@ build.sh        builds everything and runs the tests
    - State lives in structs with methods; module-level functions are for things
      with no instance (logging, pure helpers).
    - Names don't repeat their module: `events::Registry`, not `EventRegistry`.
+   - A new type goes in its module's folder, in a file of its own or beside
+     the type it belongs with.
    - Every function says what it does to its pointers with `@param [&in]`,
      `[&out]` or `[&inout]` (`&` means it must not be null). A pointer that may
      be null gets no `&`, and the code handles the null.
