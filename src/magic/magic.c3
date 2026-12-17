@@ -17,16 +17,3 @@ struct Size
 	uint width;
 	uint height;
 }
-
-const usz KILOBYTE = 1024;
-const usz MEGABYTE = 1024 * KILOBYTE;
-
-<* The tolerance `approx_eq` compares within. *>
-const double EPSILON = 1e-6;
-
-<*
- Whether two floating point values are within EPSILON of each other.
-
- @pure
-*>
-macro bool approx_eq(a, b) => (a > b ? a - b : b - a) < EPSILON;

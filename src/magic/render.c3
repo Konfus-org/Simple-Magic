@@ -1,11 +1,11 @@
 <*
- The renderer: a render backend gem fills `RenderApi`; the app's `Renderer`
+ The renderer: a render backend gem fills `Api`; the app's `Renderer`
  drives a begin / draw / end frame through it.
 *>
 module magic::render;
 import magic, magic::platform;
 
-enum RendererBackend : char
+enum Backend : char
 {
 	NONE,
 	OPENGL,
@@ -16,14 +16,14 @@ enum RendererBackend : char
 }
 
 <* @param [&in] platform *>
-alias InitFn = fn bool(RendererBackend backend, PlatformState* platform);
+alias InitFn = fn bool(Backend backend, platform::State* platform);
 alias ShutdownFn = fn void();
 <* @param [&in] platform *>
-alias BeginFrameFn = fn bool(PlatformState* platform);
+alias BeginFrameFn = fn bool(platform::State* platform);
 alias DrawFrameFn = fn void(Millis dt);
 alias EndFrameFn = fn void();
 
-struct RenderApi
+struct Api
 {
 	InitFn init;
 	ShutdownFn shutdown;
@@ -32,7 +32,7 @@ struct RenderApi
 	EndFrameFn end_frame;
 }
 
-const RenderApi DEFAULTS = {
+const Api DEFAULTS = {
 	.init = fn (backend, platform) => false,
 	.shutdown = fn () {},
 	.begin_frame = fn (platform) => false,
@@ -43,14 +43,14 @@ const RenderApi DEFAULTS = {
 <* The render slot table: what the app draws its frames through. *>
 struct Renderer
 {
-	RenderApi api;
+	Api api;
 }
 
 <*
  @param [&in] self
  @param [&in] platform
 *>
-fn bool Renderer.init(&self, RendererBackend backend, PlatformState* platform) => self.api.init(backend, platform);
+fn bool Renderer.init(&self, Backend backend, platform::State* platform) => self.api.init(backend, platform);
 
 <* @param [&in] self *>
 fn void Renderer.shutdown(&self) => self.api.shutdown();
@@ -62,7 +62,7 @@ fn void Renderer.shutdown(&self) => self.api.shutdown();
  @param [&in] self
  @param [&in] platform
 *>
-fn void Renderer.draw(&self, Millis dt, PlatformState* platform)
+fn void Renderer.draw(&self, Millis dt, platform::State* platform)
 {
 	if (!self.api.begin_frame(platform)) return;
 	self.api.draw_frame(dt);

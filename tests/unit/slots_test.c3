@@ -1,5 +1,9 @@
+<*
+ Slots: the function pointers gems fill, named by reflection, and what gems
+ describe about themselves.
+*>
 module magic::tests::slots;
-import std::collections::list, magic;
+import magic, magic::tests::support;
 
 alias GreetFn = fn int();
 alias CountFn = fn int(int);
@@ -10,97 +14,177 @@ struct TestApi
 	CountFn count;
 }
 
+const String GREET = "magic::tests::slots::TestApi.greet";
+const String COUNT = "magic::tests::slots::TestApi.count";
+
 fn int default_greet() => 1;
 fn int default_count(int x) => x;
 fn int gem_greet() => 2;
 
+fn TestApi defaults() => { &default_greet, &default_count };
+
 macro @with_slots(; @body(SlotRegistry* registry))
 {
 	SlotRegistry registry;
+	registry.init();
 	defer registry.free();
 	@body(&registry);
 }
 
-fn void every_entry_becomes_a_slot_named_by_reflection() @test
+fn void every_entry_of_a_table_becomes_a_slot() @test
 {
 	@with_slots(; SlotRegistry* registry)
 	{
-		TestApi api = { &default_greet, &default_count };
-		registry.register_api(&api);
-		test::eq(registry.slots.len(), 2);
+		TestApi api = defaults();
 
-		Slot*? greet = registry.find("TestApi.greet");
-		if (catch greet)
-		{
-			test::@check(false, "TestApi.greet was not registered");
-			return;
-		}
-		test::eq(greet.address, (void**)&api.greet);
-		test::eq(greet.fallback, (void*)&default_greet);
-		test::eq(@ok(registry.find("TestApi.count")), true);
-		test::eq(@ok(registry.find("TestApi.missing")), false);
+		registry.register_api(&api);
+
+		test::eq(@ok(registry.find(GREET)), true);
+		test::eq(@ok(registry.find(COUNT)), true);
 	};
 }
 
-fn void registering_the_same_table_twice_is_a_no_op() @test
+fn void a_slot_points_at_its_table_entry() @test
 {
 	@with_slots(; SlotRegistry* registry)
 	{
-		TestApi api = { &default_greet, &default_count };
-		registry.register_api(&api);
-		registry.register_api(&api);
-		test::eq(registry.slots.len(), 2);
+		TestApi api = defaults();
 
-		TestApi other;
-		registry.register_api(&other); // Same names, different table: dropped.
-		test::eq(registry.slots.len(), 2);
-		Slot*? greet = registry.find("TestApi.greet");
-		if (catch greet)
-		{
-			test::@check(false, "TestApi.greet is no longer registered");
-			return;
-		}
-		test::eq(greet.address, (void**)&api.greet);
+		registry.register_api(&api);
+
+		Slot* greet = registry.find(GREET) ?? null;
+		test::eq(greet ? greet.address : null, (void**)&api.greet);
 	};
 }
 
-fn void fills_lists_only_what_a_gem_sets() @test
+fn void a_name_not_in_the_table_is_not_found() @test
+{
+	@with_slots(; SlotRegistry* registry)
+	{
+		TestApi api = defaults();
+		registry.register_api(&api);
+
+		Slot*? missing = registry.find("magic::tests::slots::TestApi.missing");
+
+		test::@error(missing, NOT_FOUND);
+	};
+}
+
+fn void a_second_table_under_taken_names_is_refused() @test
+{
+	@with_slots(; SlotRegistry* registry)
+	{
+		TestApi api = defaults();
+		TestApi other = defaults();
+		registry.register_api(&api);
+
+		registry.register_api(&other);
+
+		Slot* greet = registry.find(GREET) ?? null;
+		test::eq(greet ? greet.address : null, (void**)&api.greet);
+	};
+}
+
+fn void resetting_its_image_puts_a_slot_back_to_its_default() @test
+{
+	@with_slots(; SlotRegistry* registry)
+	{
+		TestApi api = defaults();
+		registry.register_api(&api);
+		api.greet = &gem_greet; // As a gem would fill it.
+
+		registry.reset_in_image(support::this_image());
+
+		test::eq(api.greet(), 1);
+	};
+}
+
+fn void resetting_another_image_leaves_a_slot_filled() @test
+{
+	@with_slots(; SlotRegistry* registry)
+	{
+		TestApi api = defaults();
+		registry.register_api(&api);
+		api.greet = &gem_greet;
+
+		registry.reset_in_image(support::another_image());
+
+		test::eq(api.greet(), 2);
+	};
+}
+
+fn void the_platform_table_registers_a_slot_per_entry() @test
+{
+	@with_slots(; SlotRegistry* registry)
+	{
+		platform::Api api = platform::DEFAULTS;
+
+		registry.register_api(&api);
+
+		test::eq(@ok(registry.find("magic::platform::Api.poll_event")), true);
+	};
+}
+
+fn void tables_of_two_modules_with_one_name_keep_apart() @test
+{
+	@with_slots(; SlotRegistry* registry)
+	{
+		platform::Api platform_api = platform::DEFAULTS;
+		render::Api render_api = render::DEFAULTS;
+		registry.register_api(&platform_api);
+
+		registry.register_api(&render_api);
+
+		test::eq(@ok(registry.find("magic::render::Api.init")), true);
+	};
+}
+
+fn void fills_names_entries_as_slots_are_named() @test
 {
 	Symbol[] symbols = gems::@fills((TestApi){ .greet = &gem_greet });
-	test::eq(symbols.len, 1);
-	test::eq(symbols[0].name, "TestApi.greet");
+
+	test::eq(symbols[0].name, GREET);
+}
+
+fn void fills_points_at_the_gems_code() @test
+{
+	Symbol[] symbols = gems::@fills((TestApi){ .greet = &gem_greet });
+
 	test::eq(symbols[0].address, (void*)&gem_greet);
 }
 
-fn void the_engine_tables_register_by_reflection() @test
+fn void fills_skips_entries_the_gem_leaves_unset() @test
 {
-	@with_slots(; SlotRegistry* registry)
-	{
-		PlatformApi platform = platform::DEFAULTS;
-		RenderApi render = render::DEFAULTS;
-		registry.register_api(&platform);
-		registry.register_api(&render);
-		test::eq(registry.slots.len(), PlatformApi::members.len + RenderApi::members.len);
-		test::eq(@ok(registry.find("PlatformApi.poll_event")), true);
-		test::eq(@ok(registry.find("RenderApi.begin_frame")), true);
-	};
+	Symbol[] symbols = gems::@fills((TestApi){ .greet = &gem_greet });
+
+	test::eq(symbols.len, 1);
 }
 
-fn void describe_keeps_its_dependencies() @test
+fn void describe_keeps_the_gems_requirements() @test
 {
-	GemDesc desc = gems::describe("test", "1.0", "a test gem", "nobody", requires: { "a", "b" });
-	test::eq(desc.abi_version, gems::ABI_VERSION);
+	gems::Desc desc = gems::describe("test", "1.0", "a test gem", "nobody", requires: { "a", "b" });
+
 	test::eq(desc.dependencies.len, 2);
 	test::eq(desc.dependencies[1], "b");
-	test::eq(desc.bind_host != null, true);
 }
 
-fn void a_missing_gem_fails_cleanly() @test
+fn void describe_stamps_the_engines_abi_version() @test
 {
-	App owner = { .platform.api = platform::DEFAULTS };
-	GemLoader loader;
-	loader.init(&owner);
-	defer loader.unload_all();
-	test::eq(@ok(loader.load("/nonexistent/gem.so")), false);
-	test::eq(loader.loaded.len(), 0);
+	gems::Desc desc = gems::describe("test", "1.0", "a test gem", "nobody");
+
+	test::eq(desc.abi_version, gems::ABI_VERSION);
+}
+
+fn void a_gem_hot_reloads_unless_it_says_otherwise() @test
+{
+	gems::Desc desc = gems::describe("test", "1.0", "a test gem", "nobody");
+
+	test::eq(desc.reload, ReloadKind.HOT);
+}
+
+fn void a_gem_can_ask_for_warm_reloads() @test
+{
+	gems::Desc desc = gems::describe("test", "1.0", "a test gem", "nobody", reload: WARM);
+
+	test::eq(desc.reload, ReloadKind.WARM);
 }

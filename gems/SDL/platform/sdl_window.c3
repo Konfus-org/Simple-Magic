@@ -9,7 +9,7 @@ Window window @private;
 bool running @private = true;
 
 <* @param [&inout] state *>
-fn bool setup_platform(PlatformState* state)
+fn bool setup_platform(platform::State* state)
 {
 	if (window)
 	{
@@ -54,7 +54,7 @@ fn void shutdown_platform()
 }
 
 <* @param [&out] state *>
-fn bool pump_platform(PlatformState* state)
+fn bool pump_platform(platform::State* state)
 {
 	if (!window) return running;
 	CInt width, height;
@@ -69,7 +69,7 @@ fn bool pump_platform(PlatformState* state)
 }
 
 <* @param [&in] state *>
-fn bool update_platform(PlatformState* state)
+fn bool update_platform(platform::State* state)
 {
 	if (!window) return false;
 	if (state.window.title)

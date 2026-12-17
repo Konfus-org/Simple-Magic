@@ -1,9 +1,9 @@
 <*
  Loading, reloading and unloading gems, and watching their files.
 
- The app owns a `GemLoader`. With hot reload on (debug builds, or the
+ The app owns a `Loader`. With hot reload on (debug builds, or the
  MAGIC_HOT_RELOAD_GEMS feature), gems are opened from numbered copies, so the
- originals can be rebuilt while the app runs, and the loader's `GemWatcher`
+ originals can be rebuilt while the app runs, and the loader's `Watcher`
  reloads any gem whose file changes. The app pumps it once a frame.
 *>
 module magic::gems;
@@ -16,7 +16,7 @@ $featdef MAGIC_HOT_RELOAD_GEMS;
 const bool HOT_RELOAD = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
 
 <* What the watcher last saw of one file. *>
-struct FileWatch
+struct FileWatch @private
 {
 	long seen;            // The stamp of the file the gem was loaded from.
 	long changed;         // A newer stamp, waiting to settle; 0 if none.
@@ -26,7 +26,7 @@ struct FileWatch
 struct Gem
 {
 	DylibHandle lib;
-	GemDesc desc;
+	Desc desc;
 	String path;        // The file the gem came from. Owned.
 	String loaded_from; // With hot reload, the numbered copy actually opened. Owned.
 	void* base;         // Where the image is mapped: what the sweep before unmapping looks for.
@@ -34,14 +34,12 @@ struct Gem
 	App* owner;
 }
 
-alias GemList = List{Gem*};
-
 <*
  Polls the files of the loaded gems and reloads any that changed. A change is
  only acted on once the file has stayed the same for `settle_time`, so a
  build still writing the file is left to finish.
 *>
-struct GemWatcher
+struct Watcher
 {
 	bool enabled;
 	Millis poll_interval;
@@ -54,11 +52,11 @@ const Millis WATCH_POLL_INTERVAL = 250;
 const Millis WATCH_SETTLE_TIME = 250;
 
 <* The gems of one app. *>
-struct GemLoader
+struct Loader
 {
 	App* owner;
-	GemList loaded;   // In load order.
-	GemWatcher watcher;
+	List{Gem*} loaded;   // In load order.
+	Watcher watcher;
 	uint copies;      // Numbers the hot reload copies, so no two collide.
 }
 
@@ -66,12 +64,13 @@ struct GemLoader
  @param [&out] self
  @param [&inout] owner : "the app every gem is loaded into"
 *>
-fn void GemLoader.init(&self, App* owner)
+fn void Loader.init(&self, App* owner)
 {
 	*self = {
 		.owner = owner,
 		.watcher = { .enabled = HOT_RELOAD, .poll_interval = WATCH_POLL_INTERVAL, .settle_time = WATCH_SETTLE_TIME },
 	};
+	self.loaded.init(memory::allocator(DYNAMIC_LIBRARY), 0);
 }
 
 <*
@@ -80,14 +79,13 @@ fn void GemLoader.init(&self, App* owner)
 
  @param [&inout] self
 *>
-fn void GemLoader.load_all(&self, String folder)
+fn void Loader.load_all(&self, String folder)
 {
-	if (!self.loaded.is_initialized()) self.loaded.init(memory::allocator(DYNAMIC_LIBRARY), 0);
 	if (!folder.len) return; // No gem folder is a legitimate configuration.
 
 	// Every candidate opened before any is stood up: what a gem requires may
 	// come later in the folder.
-	GemList pool;
+	List{Gem*} pool;
 	pool.init(memory::allocator(DYNAMIC_LIBRARY), 0);
 	defer pool.free();
 
@@ -126,9 +124,8 @@ fn void GemLoader.load_all(&self, String folder)
  @param [&inout] self
  @return? NOT_A_GEM, WRONG_ABI, io::FILE_NOT_FOUND
 *>
-fn Gem*? GemLoader.load(&self, String path)
+fn Gem*? Loader.load(&self, String path)
 {
-	if (!self.loaded.is_initialized()) self.loaded.init(memory::allocator(DYNAMIC_LIBRARY), 0);
 	Gem* gem = self.open_gem(path)!;
 	gem.activate();
 	self.loaded.push(gem);
@@ -141,7 +138,7 @@ fn Gem*? GemLoader.load(&self, String path)
  @param [&inout] self
  @param [&inout] gem : "freed: not to be used afterwards"
 *>
-fn void GemLoader.unload(&self, Gem* gem)
+fn void Loader.unload(&self, Gem* gem)
 {
 	foreach (i, loaded : self.loaded)
 	{
@@ -158,7 +155,7 @@ fn void GemLoader.unload(&self, Gem* gem)
 
  @param [&inout] self
 *>
-fn void GemLoader.unload_all(&self)
+fn void Loader.unload_all(&self)
 {
 	foreach_r (gem : self.loaded) if (gem) gem.unload();
 	self.loaded.free();
@@ -171,7 +168,7 @@ fn void GemLoader.unload_all(&self)
  @param [&inout] self
  @return "how the gems are being reloaded"
 *>
-fn ReloadKind GemLoader.reload_all(&self)
+fn ReloadKind Loader.reload_all(&self)
 {
 	foreach (gem : self.loaded)
 	{
@@ -187,7 +184,7 @@ fn ReloadKind GemLoader.reload_all(&self)
 
  @param [&in] self
 *>
-fn Gem* GemLoader.find(&self, String name)
+fn Gem* Loader.find(&self, String name)
 {
 	foreach (gem : self.loaded) if (gem && gem.desc.name == name) return gem;
 	return null;
@@ -198,7 +195,7 @@ fn Gem* GemLoader.find(&self, String name)
 
  @param [&inout] self
 *>
-fn void GemLoader.pump(&self, Millis now) => self.watcher.pump(self, now);
+fn void Loader.pump(&self, Millis now) => self.watcher.pump(self, now);
 
 <*
  Reload every gem whose file changed and has settled, at most every
@@ -208,7 +205,7 @@ fn void GemLoader.pump(&self, Millis now) => self.watcher.pump(self, now);
  @param [&inout] self
  @param [&inout] gems
 *>
-fn void GemWatcher.pump(&self, GemLoader* gems, Millis now)
+fn void Watcher.pump(&self, Loader* gems, Millis now)
 {
 	if (!self.enabled || now < self.next_poll) return;
 	self.next_poll = now + self.poll_interval;
@@ -290,7 +287,7 @@ excuse NOT_A_GEM, WRONG_ABI;
  @param [&inout] self
  @return? NOT_A_GEM, WRONG_ABI, io::FILE_NOT_FOUND
 *>
-fn Gem*? GemLoader.open_gem(&self, String path)
+fn Gem*? Loader.open_gem(&self, String path)
 {
 	Allocator allocator = memory::allocator(DYNAMIC_LIBRARY);
 	Gem* gem = alloc::new(allocator, Gem, { .owner = self.owner, .path = path.copy(allocator) });
@@ -316,7 +313,7 @@ fn Gem*? GemLoader.open_gem(&self, String path)
  @param [&in] self
  @param [&in] gem
 *>
-fn bool GemLoader.wants_warm_reload(&self, Gem* gem)
+fn bool Loader.wants_warm_reload(&self, Gem* gem)
 {
 	if (gem.desc.reload == WARM) return true;
 	return self.required_by(gem) != null;
@@ -328,7 +325,7 @@ fn bool GemLoader.wants_warm_reload(&self, Gem* gem)
  @param [&in] self
  @param [&in] gem
 *>
-fn Gem* GemLoader.required_by(&self, Gem* gem)
+fn Gem* Loader.required_by(&self, Gem* gem)
 {
 	foreach (other : self.loaded)
 	{
@@ -342,7 +339,7 @@ fn Gem* GemLoader.required_by(&self, Gem* gem)
  @param [&in] self
  @param [&in] gem
 *>
-fn ReloadKind GemLoader.request_warm_reload(&self, Gem* gem) => @pool()
+fn ReloadKind Loader.request_warm_reload(&self, Gem* gem) => @pool()
 {
 	Gem* dependent = self.required_by(gem);
 	String reason = gem.desc.reload == WARM || !dependent
@@ -356,7 +353,7 @@ fn ReloadKind GemLoader.request_warm_reload(&self, Gem* gem) => @pool()
  @param [&in] self
  @param [&in] gem
 *>
-fn bool GemLoader.deps_met(&self, Gem* gem)
+fn bool Loader.deps_met(&self, Gem* gem)
 {
 	foreach (needed : gem.desc.dependencies) if (!self.find(needed)) return false;
 	return true;
@@ -367,7 +364,7 @@ fn bool GemLoader.deps_met(&self, Gem* gem)
  @param [&in] gem
  @param [&in] stuck : "the gems still waiting on their requirements"
 *>
-fn void GemLoader.report_unmet_deps(&self, Gem* gem, GemList* stuck)
+fn void Loader.report_unmet_deps(&self, Gem* gem, List{Gem*}* stuck)
 {
 	foreach (needed : gem.desc.dependencies)
 	{
@@ -384,7 +381,7 @@ fn void GemLoader.report_unmet_deps(&self, Gem* gem, GemList* stuck)
 
  @param [&in] self
 *>
-fn String[] GemLoader.scan(&self, String folder)
+fn String[] Loader.scan(&self, String folder)
 {
 	Platform* platform = &self.owner.platform;
 	if (!platform.dir_exists(folder))
@@ -519,7 +516,7 @@ fn void? Gem.read_desc(&self)
 		return NOT_A_GEM~;
 	}
 	self.base = image::base_of(describe_export);
-	GemDesc* desc = (GemDesc*)((DescribeFn)describe_export)();
+	Desc* desc = (Desc*)((DescribeFn)describe_export)();
 	if (!desc)
 	{
 		log::error("'%s' is not a gem: %s described nothing.", self.path, ENTRY_POINT);

@@ -21,11 +21,11 @@ fn void on_unload(App* owner)
 
 fn void* describe() @export("mg_gem_describe")
 {
-	static GemDesc desc;
+	static gems::Desc desc;
 	desc = gems::describe("SDL_platform", "1.0", "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
 		requires: { "SDL_base" },
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
-		fills: gems::@fills((PlatformApi){
+		fills: gems::@fills((platform::Api){
 			.setup = &setup_platform,
 			.cleanup = &shutdown_platform,
 			.poll_event = &poll_event,

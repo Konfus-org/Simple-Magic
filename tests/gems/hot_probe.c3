@@ -8,8 +8,16 @@ import std::collections::list, magic;
 
 const String NOTE = "carried";
 
-<* @param [&in] evt *>
-fn bool forgotten_listener(void* listener, void* sender, Event* evt) => false;
+<*
+ Says so when it hears, so a test can tell how many of these are registered.
+
+ @param [&in] evt
+*>
+fn bool forgotten_listener(void* listener, void* sender, Event* evt)
+{
+	log::info("hot_probe: heard %s", evt.code);
+	return false;
+}
 
 <* @param [&inout] owner *>
 fn void on_load(App* owner)
@@ -39,7 +47,7 @@ fn void on_reloaded(App* owner, List{char}* state)
 
 fn void* describe() @export("mg_gem_describe")
 {
-	static GemDesc desc;
+	static gems::Desc desc;
 	desc = gems::describe("hot_probe", "1.0", "Reload test probe: hot", "Jeremy Hummel",
 		hooks: {
 			.on_load = &on_load,

@@ -42,7 +42,7 @@ fn void on_unload(App* owner)
 
 fn void* describe() @export("mg_gem_describe")
 {
-	static GemDesc desc;
+	static gems::Desc desc;
 	desc = gems::describe("template", "1.0", "What this gem is for, in one line.", "Jeremy Hummel",
 		// requires: { "SDL_base" },
 		hooks: {
@@ -51,7 +51,7 @@ fn void* describe() @export("mg_gem_describe")
 			.on_reloaded = &on_reloaded,
 			.on_unload = &on_unload,
 		},
-		// fills: gems::@fills((PlatformApi){ .setup = &my_setup }),
+		// fills: gems::@fills((platform::Api){ .setup = &my_setup }),
 		// reload: WARM,
 	);
 	return &desc;

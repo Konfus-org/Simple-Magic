@@ -12,7 +12,7 @@ const String LOG_FOLDER = "logs";
 File log_file;
 bool has_file;
 
-fn void write_line(LogLevel level, String file, int line, String message)
+fn void write_line(log::Level level, String file, int line, String message)
 {
 	@pool()
 	{
@@ -62,7 +62,7 @@ fn void on_unload(App* owner)
 
 fn void* describe() @export("mg_gem_describe")
 {
-	static GemDesc desc;
+	static gems::Desc desc;
 	desc = gems::describe("filelog", "1.0", "Console and file logging", "Jeremy Hummel",
 		hooks: { .on_load = &on_load, .on_unload = &on_unload });
 	return &desc;

@@ -8,7 +8,7 @@
 module magic::events;
 import std::collections::list, magic, magic::memory, magic::commands, magic::input, magic::image;
 
-enum EventCode : uint
+enum Code : uint
 {
 	NONE,
 	APP_INITIALIZED,
@@ -26,43 +26,43 @@ enum EventCode : uint
 	COMMAND_SENT,
 }
 
-struct WindowResizeEvent
+struct WindowResize
 {
 	Size size;
 }
 
-struct InputDeviceEvent
+struct DeviceChange
 {
-	InputDeviceKind kind;
+	input::DeviceKind kind;
 }
 
-struct InputPressEvent
+struct Press
 {
 	KeyCode key;
 	ButtonCode button;
 }
 
-struct MouseMoveEvent
+struct MouseMove
 {
 	float x, y;
 	float delta_x, delta_y;
 }
 
 <* Which member is live is told by the event's code. *>
-union EventData
+union Data
 {
-	WindowResizeEvent resize;
-	InputDeviceEvent device;
-	InputPressEvent press;
-	MouseMoveEvent move;
+	WindowResize resize;
+	DeviceChange device;
+	Press press;
+	MouseMove move;
 	Cmd command;
 	void* user;
 }
 
 struct Event
 {
-	EventCode code;
-	EventData data;
+	Code code;
+	Data data;
 }
 
 <*
@@ -70,12 +70,12 @@ struct Event
 
  @param [&in] evt
 *>
-alias EventHandler = fn bool(void* listener, void* sender, Event* evt);
+alias Handler = fn bool(void* listener, void* sender, Event* evt);
 
 struct Registration
 {
 	void* listener;
-	EventHandler handler;
+	Handler handler;
 }
 
 struct Queued
@@ -84,15 +84,15 @@ struct Queued
 	Event event;
 }
 
-struct EventRegistry
+struct Registry
 {
-	List{Registration}[EventCode::len] by_code;
+	List{Registration}[Code::len] by_code;
 	List{Registration} catch_all;
 	List{Queued} pending; // Queued for the end of the frame.
 }
 
 <* @param [&inout] self *>
-fn void EventRegistry.init(&self)
+fn void Registry.init(&self)
 {
 	Allocator allocator = memory::allocator(EVENT);
 	foreach (&list : self.by_code) list.init(allocator, 0);
@@ -101,7 +101,7 @@ fn void EventRegistry.init(&self)
 }
 
 <* @param [&inout] self *>
-fn void EventRegistry.free(&self)
+fn void Registry.free(&self)
 {
 	foreach (&list : self.by_code) list.free();
 	self.catch_all.free();
@@ -114,7 +114,7 @@ fn void EventRegistry.free(&self)
  @param [&inout] self
  @require [handler] handler != null
 *>
-fn void EventRegistry.listen(&self, EventCode code, void* listener, EventHandler handler)
+fn void Registry.listen(&self, Code code, void* listener, Handler handler)
 {
 	self.by_code[code.ordinal].push({ listener, handler });
 }
@@ -125,19 +125,19 @@ fn void EventRegistry.listen(&self, EventCode code, void* listener, EventHandler
  @param [&inout] self
  @require [handler] handler != null
 *>
-fn void EventRegistry.listen_any(&self, void* listener, EventHandler handler)
+fn void Registry.listen_any(&self, void* listener, Handler handler)
 {
 	self.catch_all.push({ listener, handler });
 }
 
 <* @param [&inout] self *>
-fn void EventRegistry.unlisten(&self, EventCode code, void* listener, EventHandler handler)
+fn void Registry.unlisten(&self, Code code, void* listener, Handler handler)
 {
 	remove_registration(&self.by_code[code.ordinal], listener, handler);
 }
 
 <* @param [&inout] self *>
-fn void EventRegistry.unlisten_any(&self, void* listener, EventHandler handler)
+fn void Registry.unlisten_any(&self, void* listener, Handler handler)
 {
 	remove_registration(&self.catch_all, listener, handler);
 }
@@ -149,7 +149,7 @@ fn void EventRegistry.unlisten_any(&self, void* listener, EventHandler handler)
  @param [&in] self
  @return "true if a listener handled it"
 *>
-fn bool EventRegistry.fire(&self, void* sender, Event evt)
+fn bool Registry.fire(&self, void* sender, Event evt)
 {
 	foreach (r : self.catch_all)
 	{
@@ -167,14 +167,14 @@ fn bool EventRegistry.fire(&self, void* sender, Event evt)
 
  @param [&inout] self
 *>
-fn void EventRegistry.queue(&self, void* sender, Event evt) => self.pending.push({ sender, evt });
+fn void Registry.queue(&self, void* sender, Event evt) => self.pending.push({ sender, evt });
 
 <*
  Fire everything queued, oldest first, including anything queued while doing so.
 
  @param [&inout] self
 *>
-fn void EventRegistry.process_queue(&self)
+fn void Registry.process_queue(&self)
 {
 	while (try queued = self.pending.pop_first())
 	{
@@ -188,7 +188,7 @@ fn void EventRegistry.process_queue(&self)
  @param [&inout] self
  @return "how many were dropped"
 *>
-fn sz EventRegistry.forget_image(&self, void* base)
+fn sz Registry.forget_image(&self, void* base)
 {
 	sz dropped = self.catch_all.remove_using_test(&handler_in_image, &base);
 	foreach (&list : self.by_code) dropped += list.remove_using_test(&handler_in_image, &base);
@@ -202,7 +202,7 @@ import std::collections::list, magic::image;
 fn bool handler_in_image(Registration* r, any base) => image::in_image((void*)r.handler, base);
 
 <* @param [&inout] list *>
-fn void remove_registration(List{Registration}* list, void* listener, EventHandler handler)
+fn void remove_registration(List{Registration}* list, void* listener, Handler handler)
 {
 	foreach (i, r : *list)
 	{

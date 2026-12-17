@@ -13,7 +13,7 @@ fn void on_unload(App* owner) => log::info("warm_probe: unloaded");
 
 fn void* describe() @export("mg_gem_describe")
 {
-	static GemDesc desc;
+	static gems::Desc desc;
 	desc = gems::describe("warm_probe", "1.0", "Reload test probe: warm", "Jeremy Hummel",
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
 		reload: WARM);

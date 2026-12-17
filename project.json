@@ -96,6 +96,16 @@
         "-Bsymbolic"
       ]
     },
+    "probe-dependent": {
+      "type": "dynamic-lib",
+      "output": "build/TestGems",
+      "sources": [
+        "tests/gems/dependent_probe.c3"
+      ],
+      "link-args": [
+        "-Bsymbolic"
+      ]
+    },
     "probe-warm": {
       "type": "dynamic-lib",
       "output": "build/TestGems",

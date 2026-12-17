@@ -18,6 +18,7 @@ if [[ "${1:-}" != "--no-sdl" ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
 # The reload tests load these real gems from build/TestGems.
 "$C3C" build probe-hot
 "$C3C" build probe-warm
+"$C3C" build probe-dependent
 "$C3C" test magic-tests
 for gem in "${gems[@]}"; do
 	"$C3C" build "$gem" "${sdl_args[@]}"

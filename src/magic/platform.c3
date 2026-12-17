@@ -1,7 +1,7 @@
 <*
  The platform: a window, its events and input, time and files.
 
- What the platform can do is a table of function pointers, `PlatformApi`.
+ What the platform can do is a table of function pointers, `Api`.
  A platform gem fills in the entries it implements; the rest keep their
  defaults. The window entries default to doing nothing (no window, so the app
  stops on its first pump), but time and files default to the C3 standard
@@ -10,7 +10,7 @@
 
  The app owns a `Platform`: the table and the state it works on, with a
  method for everything the table can do (and the file helpers built on it).
- Slots are named by reflection (`PlatformApi.setup`, ...): see
+ Slots are named by reflection (`magic::platform::Api.setup`, ...): see
  `SlotRegistry.register_api` and `gems::@fills`.
 *>
 module magic::platform;
@@ -24,23 +24,23 @@ struct WindowState
 	char mode; // 0 windowed, anything else fullscreen
 }
 
-struct PlatformState
+struct State
 {
 	String name;
 	WindowState window;
-	InputState input;
+	input::State input;
 	void* native_window; // The platform's own window handle, for a render backend to draw on.
 }
 
 <* @param [&inout] state *>
-alias SetupFn = fn bool(PlatformState* state);
+alias SetupFn = fn bool(State* state);
 alias CleanupFn = fn void();
 <* @param [&out] out *>
 alias PollEventFn = fn bool(Event* out);
 <* @param [&out] state : "the platform's window and input, as of now" *>
-alias PumpFn = fn bool(PlatformState* state);
+alias PumpFn = fn bool(State* state);
 <* @param [&in] state : "the window as the app wants it" *>
-alias UpdateFn = fn bool(PlatformState* state);
+alias UpdateFn = fn bool(State* state);
 alias SleepFn = fn void(Millis ms);
 alias TimestampFn = fn Millis();
 alias DateTimeFn = fn DateTime();
@@ -52,7 +52,7 @@ alias ReadDirFn = fn String[](Allocator allocator, String path, bool recursive);
 <* @return? io::FILE_NOT_FOUND, file::load! : "the file did not read" *>
 alias ReadFileFn = fn char[]?(Allocator allocator, String path);
 
-struct PlatformApi
+struct Api
 {
 	SetupFn setup;
 	CleanupFn cleanup;
@@ -72,7 +72,7 @@ struct PlatformApi
 	ReadFileFn read_file;
 }
 
-const PlatformApi DEFAULTS = {
+const Api DEFAULTS = {
 	.setup = fn (state) => false,
 	.cleanup = fn () {},
 	.poll_event = fn (out) => false,
@@ -94,8 +94,8 @@ const PlatformApi DEFAULTS = {
 <* The platform slot table and the state it works on. *>
 struct Platform
 {
-	PlatformApi api;
-	PlatformState state;
+	Api api;
+	State state;
 }
 
 <* @param [&inout] self *>

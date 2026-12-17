@@ -13,7 +13,7 @@
 module magic::memory;
 import std::core::mem::allocators, magic::log;
 
-enum MemoryTag : char
+enum Tag : char
 {
 	UNKNOWN,
 	ARRAY,
@@ -31,7 +31,7 @@ enum MemoryTag : char
 	MODEL,
 }
 
-struct MemoryStats
+struct Stats
 {
 	sz allocated;
 	sz deallocated;
@@ -42,12 +42,12 @@ struct MemoryStats
 
  @pure
 *>
-fn sz MemoryStats.live(self) => self.allocated - self.deallocated;
+fn sz Stats.live(self) => self.allocated - self.deallocated;
 
-struct MemoryUsage
+struct Usage
 {
-	MemoryStats[MemoryTag::len] tagged;
-	MemoryStats total;
+	Stats[Tag::len] tagged;
+	Stats total;
 }
 
 <*
@@ -57,7 +57,7 @@ struct MemoryUsage
 struct TaggedAllocator (Allocator)
 {
 	Ledger* ledger;
-	MemoryTag tag;
+	Tag tag;
 }
 
 <*
@@ -66,9 +66,9 @@ struct TaggedAllocator (Allocator)
 *>
 struct Ledger
 {
-	MemoryUsage usage;
+	Usage usage;
 	Allocator backing;
-	TaggedAllocator[MemoryTag::len] tags;
+	TaggedAllocator[Tag::len] tags;
 }
 
 Ledger default_ledger @private;
@@ -85,14 +85,14 @@ fn Ledger* current() => active;
 fn void use(Ledger* ledger) => active = ledger ?: &default_ledger;
 
 <* The allocator to give anything that should be booked against `tag`, in the ledger in use. *>
-fn Allocator allocator(MemoryTag tag) => active.allocator(tag);
+fn Allocator allocator(Tag tag) => active.allocator(tag);
 
 <*
  The allocator that books against `tag` in this ledger.
 
  @param [&inout] self
 *>
-fn Allocator Ledger.allocator(&self, MemoryTag tag)
+fn Allocator Ledger.allocator(&self, Tag tag)
 {
 	TaggedAllocator* tagged = &self.tags[tag.ordinal];
 	if (!tagged.ledger) *tagged = { .ledger = self, .tag = tag };
@@ -120,7 +120,7 @@ fn bool Ledger.use_backing(&self, Allocator backing)
 }
 
 <* @param [&in] self *>
-fn MemoryStats Ledger.usage_for(&self, MemoryTag tag) => self.usage.tagged[tag.ordinal];
+fn Stats Ledger.usage_for(&self, Tag tag) => self.usage.tagged[tag.ordinal];
 
 <*
  Logs every tag whose books do not balance.
@@ -132,9 +132,9 @@ fn bool Ledger.report_leaks(&self)
 {
 	log::info("Memory allocated over lifetime: %d bytes", self.usage.total.allocated);
 	log::info("Memory deallocated over lifetime: %d bytes", self.usage.total.deallocated);
-	foreach (tag : MemoryTag::values)
+	foreach (tag : Tag::values)
 	{
-		MemoryStats stats = self.usage.tagged[tag.ordinal];
+		Stats stats = self.usage.tagged[tag.ordinal];
 		if (stats.allocated == stats.deallocated) continue;
 		log::warn("  %s: %d bytes allocated, %d freed -- %d adrift",
 			tag, stats.allocated, stats.deallocated, stats.live());
@@ -171,9 +171,9 @@ fn Header* header_of(void* ptr) @inline => (Header*)ptr - 1;
 fn Allocator Ledger.source(&self) @inline => self.backing ?: mem;
 
 <* @param [&inout] self *>
-fn void Ledger.book(&self, MemoryTag tag, sz allocated, sz deallocated)
+fn void Ledger.book(&self, Tag tag, sz allocated, sz deallocated)
 {
-	MemoryStats* tagged = &self.usage.tagged[tag.ordinal];
+	Stats* tagged = &self.usage.tagged[tag.ordinal];
 	tagged.allocated += allocated;
 	tagged.deallocated += deallocated;
 	self.usage.total.allocated += allocated;

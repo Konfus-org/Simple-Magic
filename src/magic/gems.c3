@@ -2,19 +2,19 @@
  Gems: runtime-loaded plugins.
 
  A gem is a dynamic library that exports one function, `mg_gem_describe`,
- returning a `GemDesc`: its name and version, the gems it needs, its lifecycle
- hooks and the slots it fills. The app's `GemLoader` loads, reloads and
+ returning a `Desc`: its name and version, the gems it needs, its lifecycle
+ hooks and the slots it fills. The app's `Loader` loads, reloads and
  unloads them; every hook is handed the app, and through it the registries:
 
    fn void on_load(App* owner) => owner.events.listen(WINDOW_RESIZED, null, &on_resize);
 
    fn void* describe() @export("mg_gem_describe")
    {
-       static GemDesc desc;
+       static Desc desc;
        desc = gems::describe("my_gem", "1.0", "What it does", "Me",
            requires: { "SDL_base" },
            hooks: { .on_load = &on_load, .on_unload = &on_unload },
-           fills: gems::@fills((PlatformApi){ .setup = &my_setup }),
+           fills: gems::@fills((platform::Api){ .setup = &my_setup }),
            reload: WARM); // Only if the gem cannot be swapped while the app runs.
        return &desc;
    }
@@ -22,12 +22,12 @@
  The engine core is compiled into every gem as well as the host. Everything a
  gem reaches through the app is the host's already; what is ambient (the log
  in use and the memory ledger) the loader binds before any gem code runs:
- `GemDesc.bind_host`.
+ `Desc.bind_host`.
 *>
 module magic::gems;
 import std::collections::list, magic, magic::app, magic::log, magic::memory;
 
-<* Bumped whenever GemDesc or Host change shape. *>
+<* Bumped whenever Desc or Host change shape. *>
 const uint ABI_VERSION = 5;
 const ZString ENTRY_POINT = "mg_gem_describe";
 
@@ -41,13 +41,13 @@ alias ReloadHook = fn void(App* owner, List{char}* state);
 <* @param [&in] host *>
 alias BindHostFn = fn void(Host* host);
 <*
- The entry point's type. It answers `void*` (a `GemDesc*`) rather than the
+ The entry point's type. It answers `void*` (a `Desc*`) rather than the
  struct type itself so that c3c's C header generation for the gem library
  has no engine types to walk.
 *>
 alias DescribeFn = fn void*();
 
-struct GemHooks
+struct Hooks
 {
 	LoadHook on_load;       // Stood up: every gem it requires is already loaded.
 	ReloadHook on_reload;   // About to be replaced: write what the new image needs into the state.
@@ -77,7 +77,7 @@ struct Symbol
 	void* address;
 }
 
-struct GemDesc
+struct Desc
 {
 	uint abi_version; // First, so it can be checked before anything else is read.
 	String name;
@@ -85,7 +85,7 @@ struct GemDesc
 	String description;
 	String author;
 	String[] dependencies;
-	GemHooks hooks;
+	Hooks hooks;
 	Symbol[] symbols;
 	BindHostFn bind_host;
 	ReloadKind reload;
@@ -125,8 +125,8 @@ const usz MAX_DEPENDENCIES = 8;
 
  @require requires.len <= MAX_DEPENDENCIES : "too many dependencies"
 *>
-macro GemDesc describe(String name, String version, String description, String author,
-	String[] requires = {}, GemHooks hooks = {}, Symbol[] fills = {}, ReloadKind reload = HOT)
+macro Desc describe(String name, String version, String description, String author,
+	String[] requires = {}, Hooks hooks = {}, Symbol[] fills = {}, ReloadKind reload = HOT)
 {
 	static String[MAX_DEPENDENCIES] dependencies;
 	dependencies[:requires.len] = requires[..];
@@ -145,9 +145,9 @@ macro GemDesc describe(String name, String version, String description, String a
 }
 
 <*
- The symbols for every entry of a slot table (`PlatformApi`, `RenderApi`, or
+ The symbols for every entry of a slot table (`platform::Api`, `render::Api`, or
  any struct of function pointers) that `api` sets, named as
- `SlotRegistry.register_api` names the slots: `PlatformApi.setup`. Each use of
+ `SlotRegistry.register_api` names the slots: `magic::platform::Api.setup`. Each use of
  the macro gets its own static table.
 *>
 macro Symbol[] @fills(api)
@@ -156,7 +156,7 @@ macro Symbol[] @fills(api)
 	static Symbol[$Type::members.len] table;
 	usz count = 0;
 	$foreach $member : $Type::members:
-		if (api.$member) table[count++] = { $Type::name +++ "." +++ $member.name, (void*)api.$member };
+		if (api.$member) table[count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
 	$endforeach
 	return table[:count];
 }
@@ -178,6 +178,9 @@ struct SlotRegistry
 	List{Slot} slots;
 }
 
+<* @param [&inout] self *>
+fn void SlotRegistry.init(&self) => self.slots.init(memory::allocator(DYNAMIC_LIBRARY), 0);
+
 <*
  Register one slot. The same slot registered again is ignored; a different
  slot under a taken name is refused, with a warning.
@@ -187,7 +190,6 @@ struct SlotRegistry
 *>
 fn void SlotRegistry.register(&self, String name, void** address, void* fallback)
 {
-	if (!self.slots.is_initialized()) self.slots.init(memory::allocator(DYNAMIC_LIBRARY), 0);
 	foreach (slot : self.slots)
 	{
 		if (slot.name != name) continue;
@@ -199,14 +201,16 @@ fn void SlotRegistry.register(&self, String name, void** address, void* fallback
 
 <*
  Register every entry of a table of function pointers as a slot named
- `Table.entry`, its current value the fallback restored on unload. This is
- what MG_REGISTER_GEM_SLOT did one stringized name at a time.
+ `module::path::Table.entry` (the table's qualified name, so two modules'
+ `Api` tables never share a slot name), its current value the fallback
+ restored on unload. This is what MG_REGISTER_GEM_SLOT did one stringized
+ name at a time.
 *>
 macro void SlotRegistry.register_api(&self, api)
 {
 	var $Type = $Typeof(*api);
 	$foreach $member : $Type::members:
-		self.register($Type::name +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member);
+		self.register($Type::qname +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member);
 	$endforeach
 }
 

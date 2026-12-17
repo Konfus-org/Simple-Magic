@@ -1,12 +1,23 @@
 <*
  The app: the engine instance, its main loop and its lifecycle. It owns every
- registry, the gem loader, the platform and the renderer; gems and callbacks
- reach all of them through it.
+ registry, the gem loader, the platform and the renderer; gems and the
+ program it runs reach all of them through it.
+
+   struct Game (app::Hooks)
+   {
+       int score;
+   }
+
+   fn void Game.on_update(&self, App* app, Millis dt) @dynamic
+   {
+       if (app.input.is_key_pressed(SPACE)) self.score++;
+   }
 
    fn int main(String[] args)
    {
+       Game game;
        App app;
-       return app.run(args, { .on_update = &update });
+       return app.run(args, &game);
    }
 
  An open app is pointed at by its registries and gems: open it where it is
@@ -17,7 +28,7 @@ import std::collections::list;
 import magic, magic::log, magic::memory, magic::events, magic::commands, magic::gems;
 import magic::platform, magic::render, magic::input, magic::chrono;
 
-enum AppState : char
+enum State : char
 {
 	UNINITIALIZED,
 	RUNNING,
@@ -27,34 +38,39 @@ enum AppState : char
 	ERROR,
 }
 
-excuse APP_FAILED;
+excuse FAILED;
 
-struct AppDirs
+struct Dirs
 {
 	String root;
 	String gem_folder;
 	String asset_folder;
 }
 
-<* @param [&inout] app *>
-alias AppFn = fn void(App* app);
 <*
- @param [&inout] app
- @param [&in] evt
+ The program the app runs: implement the hooks it needs on a type of its own,
+ which keeps whatever it wants across frames (and across warm reloads, since
+ it lives outside the engine). Every hook is optional and is handed the app.
 *>
-alias AppEventFn = fn void(App* app, void* sender, Event* evt);
-<* @param [&inout] app *>
-alias AppUpdateFn = fn void(App* app, Millis dt);
-
-<* Every callback is optional, and is handed the app. *>
-struct AppCallbacks
+interface Hooks
 {
-	AppFn on_init;                // After the defaults, before the command line.
-	AppFn on_start;               // Everything is up; the loop is about to run.
-	AppEventFn on_event;          // Every event, ahead of any other listener.
-	AppUpdateFn on_update;        // Once a frame.
-	AppUpdateFn on_fixed_update;  // At exactly chrono::FIXED_DT steps.
-	AppFn on_exit;                // Before any teardown.
+	<* After the defaults, before the command line. @param [&inout] app *>
+	fn void on_init(App* app) @optional;
+	<* Everything is up; the loop is about to run. @param [&inout] app *>
+	fn void on_start(App* app) @optional;
+	<*
+	 Every event, ahead of any other listener.
+
+	 @param [&inout] app
+	 @param [&in] evt
+	*>
+	fn void on_event(App* app, void* sender, Event* evt) @optional;
+	<* Once a frame. @param [&inout] app *>
+	fn void on_update(App* app, Millis dt) @optional;
+	<* At exactly chrono::FIXED_DT steps. @param [&inout] app *>
+	fn void on_fixed_update(App* app, Millis dt) @optional;
+	<* Before any teardown. @param [&inout] app *>
+	fn void on_exit(App* app) @optional;
 }
 
 <*
@@ -73,21 +89,21 @@ const double FPS_FLOOR = 30;
 struct App
 {
 	String name;
-	AppState state;
+	State state;
 	uint warm_reloads; // How many times this run has been warm reloaded.
 	String[] args;     // The command line, copied: parsed again on a warm reload.
-	AppDirs dirs;
-	AppCallbacks callbacks;
+	Dirs dirs;
+	Hooks hooks;       // The program it runs, if any. Not owned.
 	Frame frame;
 	FpsWatch fps;
 	Log log;
-	EventRegistry events;
-	CmdRegistry cmds;
+	events::Registry events;
+	commands::Registry cmds;
 	SlotRegistry slots;
-	GemLoader gems;
+	gems::Loader gems;
 	Platform platform;
 	Renderer renderer;
-	InputHistory input;
+	input::History input;
 }
 
 <*
@@ -98,13 +114,13 @@ struct App
  @param [in] args : "copied: the app keeps its own"
  @require self.state == UNINITIALIZED : "the app is already open"
 *>
-fn void App.open(&self, String[] args, AppCallbacks callbacks = {})
+fn void App.open(&self, String[] args, Hooks hooks = null)
 {
 	*self = {
 		.name = "Magic",
 		.warm_reloads = self.warm_reloads,
 		.dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" },
-		.callbacks = callbacks,
+		.hooks = hooks,
 		.platform.api = platform::DEFAULTS,
 		.renderer.api = render::DEFAULTS,
 	};
@@ -115,10 +131,11 @@ fn void App.open(&self, String[] args, AppCallbacks callbacks = {})
 	log::use(&self.log);
 	self.events.init();
 	self.cmds.init();
+	self.slots.init();
 
 	// After the defaults, so an app may override them; before the command
 	// line, so the command line overrides the app.
-	if (self.callbacks.on_init) self.callbacks.on_init(self);
+	if (self.hooks && &self.hooks.on_init) self.hooks.on_init(self);
 
 	// Copied after on_init, which may install a backing allocator only while
 	// nothing is allocated. The app owns its copy: a warm reload parses it again.
@@ -126,7 +143,7 @@ fn void App.open(&self, String[] args, AppCallbacks callbacks = {})
 	self.register_builtin_cmds();
 	self.cmds.run_cmd_line(self.args);
 
-	if (self.callbacks.on_event) self.events.listen_any(self, &forward_event);
+	if (self.hooks && &self.hooks.on_event) self.events.listen_any(self, &forward_event);
 	self.events.listen(COMMAND_SENT, self, &on_command_sent);
 	self.events.listen(APP_REQUEST_EXIT, self, &on_request_exit);
 
@@ -140,7 +157,7 @@ fn void App.open(&self, String[] args, AppCallbacks callbacks = {})
 	self.renderer.init(VULKAN, &self.platform.state);
 
 	self.state = RUNNING;
-	if (self.callbacks.on_start) self.callbacks.on_start(self);
+	if (self.hooks && &self.hooks.on_start) self.hooks.on_start(self);
 }
 
 <*
@@ -152,7 +169,7 @@ fn void App.open(&self, String[] args, AppCallbacks callbacks = {})
 fn void App.close(&self)
 {
 	// Before any teardown, so every subsystem is still alive to hear it.
-	if (self.callbacks.on_exit) self.callbacks.on_exit(self);
+	if (self.hooks && &self.hooks.on_exit) self.hooks.on_exit(self);
 
 	// ORDER MATTERS. The renderer and platform run on gem code, so they go
 	// first; the gems go while the registries they unregister from are alive.
@@ -182,7 +199,7 @@ fn void App.close(&self)
 
  @param [&inout] self
  @return "false once the app is done, or due a warm reload"
- @return? APP_FAILED : "the app entered the ERROR state"
+ @return? FAILED : "the app entered the ERROR state"
 *>
 fn bool? App.pump(&self)
 {
@@ -197,7 +214,7 @@ fn bool? App.pump(&self)
 			return false;
 		case ERROR:
 			log::error("Encountered an error! Shutting down...");
-			return APP_FAILED~;
+			return FAILED~;
 	}
 
 	Millis now = self.platform.timestamp();
@@ -215,11 +232,11 @@ fn bool? App.pump(&self)
 	self.input.update(&self.platform.state.input, self.platform.state.window.size);
 	self.renderer.draw(self.frame.dt, &self.platform.state);
 
-	if (self.callbacks.on_update) self.callbacks.on_update(self, self.frame.dt);
+	if (self.hooks && &self.hooks.on_update) self.hooks.on_update(self, self.frame.dt);
 
 	for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
 	{
-		if (self.callbacks.on_fixed_update) self.callbacks.on_fixed_update(self, chrono::FIXED_DT);
+		if (self.hooks && &self.hooks.on_fixed_update) self.hooks.on_fixed_update(self, chrono::FIXED_DT);
 	}
 
 	self.events.process_queue();
@@ -235,9 +252,9 @@ fn bool? App.pump(&self)
  @param [in] args
  @return "the process exit code: 1 if the app failed"
 *>
-fn int App.run(&self, String[] args, AppCallbacks callbacks = {})
+fn int App.run(&self, String[] args, Hooks hooks = null)
 {
-	self.open(args, callbacks);
+	self.open(args, hooks);
 	defer self.close();
 	while (true)
 	{
@@ -264,10 +281,10 @@ fn void App.request_warm_reload(&self, String reason)
 }
 
 <*
- Close the app and open it again with the same command line and callbacks.
+ Close the app and open it again with the same command line and hooks.
  Every gem is unloaded and loaded fresh from disk, every engine allocation is
  freed and the books are checked, and the loop starts over: for what cannot
- be hot reloaded. What the app's callbacks keep outside the engine carries
+ be hot reloaded. What the hooks keep outside the engine carries
  over, and `warm_reloads` lets them tell a warm reload from the first run.
 
  @param [&inout] self
@@ -275,7 +292,7 @@ fn void App.request_warm_reload(&self, String reason)
 *>
 fn void App.warm_reload(&self)
 {
-	AppCallbacks callbacks = self.callbacks;
+	Hooks hooks = self.hooks;
 	uint reloads = self.warm_reloads + 1;
 	log::info("Warm reload %d: closing the app to open it again.", reloads);
 
@@ -286,7 +303,7 @@ fn void App.warm_reload(&self)
 		String[] args = copy_args(self.args, tmem);
 		self.close();
 		self.warm_reloads = reloads; // close cleared the app; open keeps this.
-		self.open(args, callbacks);
+		self.open(args, hooks);
 	};
 }
 
@@ -340,7 +357,7 @@ fn void App.register_builtin_cmds(&self)
 fn bool forward_event(void* listener, void* sender, Event* evt)
 {
 	App* app = listener;
-	app.callbacks.on_event(app, sender, evt);
+	app.hooks.on_event(app, sender, evt);
 	return false; // Hearing an event is not consuming it.
 }
 

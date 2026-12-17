@@ -24,7 +24,7 @@ fn void on_unload(App* owner)
 
 fn void* describe() @export("mg_gem_describe")
 {
-	static GemDesc desc;
+	static gems::Desc desc;
 	desc = gems::describe("SDL_base", "1.0", "SDL brought up, allocating and logging through the engine", "Jeremy Hummel",
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
 		// SDL holds pointers into this image, and quitting it takes the window down.
@@ -61,7 +61,7 @@ fn void route_memory_to_magic()
 
 // ---- Logging: SDL's log lines go through the engine's log. ----
 
-fn LogLevel level_from(LogPriority priority)
+fn log::Level level_from(LogPriority priority)
 {
 	switch (priority)
 	{

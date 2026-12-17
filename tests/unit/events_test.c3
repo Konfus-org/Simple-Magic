@@ -1,147 +1,348 @@
+<* The event registry: listeners, firing and the end-of-frame queue. *>
 module magic::tests::events;
-import std::collections::list, magic;
+import std::collections::list, magic, magic::tests::support;
 
+<* A listener that keeps what it hears. *>
 struct Recorder
 {
-	List{EventCode} codes;
-	bool handles;
-	EventRegistry* registry; // For listeners that queue more events.
+	List{Event} heard;
+	bool handles;            // Answer: handled.
+	events::Registry* requeue;  // If set, queue APP_REQUEST_EXIT on hearing APP_INITIALIZED.
+	List{String}* order;     // If set, note `name` there on hearing anything.
+	String name;
 }
+
+<* @param [&inout] self *>
+fn void Recorder.free(&self) => self.heard.free();
 
 <* @param [&in] evt *>
 fn bool record(void* listener, void* sender, Event* evt)
 {
 	Recorder* r = listener;
-	r.codes.push(evt.code);
+	r.heard.push(*evt);
+	if (r.order) r.order.push(r.name);
+	if (r.requeue && evt.code == APP_INITIALIZED) r.requeue.queue(null, { .code = APP_REQUEST_EXIT });
 	return r.handles;
 }
 
-macro @with_registry(; @body(EventRegistry* registry))
+macro @with_registry(; @body(events::Registry* registry))
 {
-	EventRegistry registry;
+	events::Registry registry;
 	registry.init();
 	defer registry.free();
 	@body(&registry);
 }
 
-fn void listeners_hear_their_code_only() @test
+fn void a_listener_hears_its_code() @test
 {
-	@with_registry(; EventRegistry* registry)
+	@with_registry(; events::Registry* registry)
 	{
 		Recorder r;
-		defer r.codes.free();
+		defer r.free();
+		registry.listen(WINDOW_RESIZED, &r, &record);
+
+		registry.fire(null, { .code = WINDOW_RESIZED });
+
+		test::eq(r.heard.len(), 1);
+	};
+}
+
+fn void a_listener_does_not_hear_other_codes() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
 		registry.listen(WINDOW_RESIZED, &r, &record);
 
 		registry.fire(null, { .code = WINDOW_CLOSED });
-		registry.fire(null, { .code = WINDOW_RESIZED });
-		test::eq(r.codes.len(), 1);
-		test::eq(r.codes[0], EventCode.WINDOW_RESIZED);
+
+		test::eq(r.heard.len(), 0);
 	};
 }
 
-fn void a_handled_event_stops_travelling() @test
+fn void a_listener_hears_the_payload() @test
 {
-	@with_registry(; EventRegistry* registry)
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen(WINDOW_RESIZED, &r, &record);
+
+		registry.fire(null, { .code = WINDOW_RESIZED, .data.resize.size = { 640, 480 } });
+
+		test::eq(r.heard[0].data.resize.size.width, 640u);
+	};
+}
+
+fn void listeners_hear_in_registration_order() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		List{String} order;
+		defer order.free();
+		Recorder first = { .order = &order, .name = "first" };
+		Recorder second = { .order = &order, .name = "second" };
+		defer first.free();
+		defer second.free();
+		registry.listen(WINDOW_OPENED, &first, &record);
+		registry.listen(WINDOW_OPENED, &second, &record);
+
+		registry.fire(null, { .code = WINDOW_OPENED });
+
+		test::eq(order[0], "first");
+		test::eq(order[1], "second");
+	};
+}
+
+fn void a_handled_event_goes_no_further() @test
+{
+	@with_registry(; events::Registry* registry)
 	{
 		Recorder first = { .handles = true };
 		Recorder second;
-		defer first.codes.free();
-		defer second.codes.free();
+		defer first.free();
+		defer second.free();
 		registry.listen(INPUT_PRESSED, &first, &record);
 		registry.listen(INPUT_PRESSED, &second, &record);
 
-		test::eq(registry.fire(null, { .code = INPUT_PRESSED }), true);
-		test::eq(first.codes.len(), 1);
-		test::eq(second.codes.len(), 0);
+		registry.fire(null, { .code = INPUT_PRESSED });
+
+		test::eq(second.heard.len(), 0);
 	};
 }
 
-fn void catch_all_listeners_hear_first() @test
+fn void fire_answers_true_when_a_listener_handled_it() @test
 {
-	@with_registry(; EventRegistry* registry)
+	@with_registry(; events::Registry* registry)
 	{
-		Recorder any_code = { .handles = true };
-		Recorder specific;
-		defer any_code.codes.free();
-		defer specific.codes.free();
+		Recorder r = { .handles = true };
+		defer r.free();
+		registry.listen(INPUT_PRESSED, &r, &record);
+
+		bool handled = registry.fire(null, { .code = INPUT_PRESSED });
+
+		test::eq(handled, true);
+	};
+}
+
+fn void fire_answers_false_when_no_listener_handled_it() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen(INPUT_PRESSED, &r, &record);
+
+		bool handled = registry.fire(null, { .code = INPUT_PRESSED });
+
+		test::eq(handled, false);
+	};
+}
+
+fn void a_catch_all_listener_hears_every_code() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen_any(&r, &record);
+
+		registry.fire(null, { .code = WINDOW_OPENED });
+		registry.fire(null, { .code = INPUT_PRESSED });
+
+		test::eq(r.heard.len(), 2);
+	};
+}
+
+fn void a_catch_all_listener_hears_before_code_listeners() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		List{String} order;
+		defer order.free();
+		Recorder specific = { .order = &order, .name = "specific" };
+		Recorder any_code = { .order = &order, .name = "any" };
+		defer specific.free();
+		defer any_code.free();
 		registry.listen(APP_QUITING, &specific, &record);
 		registry.listen_any(&any_code, &record);
 
 		registry.fire(null, { .code = APP_QUITING });
-		test::eq(any_code.codes.len(), 1);
-		test::eq(specific.codes.len(), 0);
+
+		test::eq(order[0], "any");
 	};
 }
 
-fn void unlisten_removes_exactly_that_registration() @test
+fn void unlisten_stops_a_listener() @test
 {
-	@with_registry(; EventRegistry* registry)
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen(WINDOW_OPENED, &r, &record);
+		registry.unlisten(WINDOW_OPENED, &r, &record);
+
+		registry.fire(null, { .code = WINDOW_OPENED });
+
+		test::eq(r.heard.len(), 0);
+	};
+}
+
+fn void unlisten_leaves_other_listeners() @test
+{
+	@with_registry(; events::Registry* registry)
 	{
 		Recorder a;
 		Recorder b;
-		defer a.codes.free();
-		defer b.codes.free();
+		defer a.free();
+		defer b.free();
 		registry.listen(WINDOW_OPENED, &a, &record);
 		registry.listen(WINDOW_OPENED, &b, &record);
 		registry.unlisten(WINDOW_OPENED, &a, &record);
 
 		registry.fire(null, { .code = WINDOW_OPENED });
-		test::eq(a.codes.len(), 0);
-		test::eq(b.codes.len(), 1);
+
+		test::eq(b.heard.len(), 1);
 	};
 }
 
-struct Payloads
+fn void unlisten_any_stops_a_catch_all_listener() @test
 {
-	List{Event} seen;
-}
-
-<* @param [&in] evt *>
-fn bool keep(void* listener, void* sender, Event* evt)
-{
-	((Payloads*)listener).seen.push(*evt);
-	return false;
-}
-
-fn void queued_events_keep_their_payload_and_order() @test
-{
-	@with_registry(; EventRegistry* registry)
+	@with_registry(; events::Registry* registry)
 	{
-		Payloads p;
-		defer p.seen.free();
-		registry.listen_any(&p, &keep);
+		Recorder r;
+		defer r.free();
+		registry.listen_any(&r, &record);
+		registry.unlisten_any(&r, &record);
 
+		registry.fire(null, { .code = WINDOW_OPENED });
+
+		test::eq(r.heard.len(), 0);
+	};
+}
+
+fn void a_queued_event_waits_for_the_queue_to_be_processed() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen_any(&r, &record);
+
+		registry.queue(null, { .code = WINDOW_OPENED });
+
+		test::eq(r.heard.len(), 0);
+	};
+}
+
+fn void processing_the_queue_delivers_in_queued_order() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen_any(&r, &record);
+		registry.queue(null, { .code = WINDOW_OPENED });
+		registry.queue(null, { .code = INPUT_PRESSED });
+
+		registry.process_queue();
+
+		test::eq(r.heard[0].code, events::Code.WINDOW_OPENED);
+		test::eq(r.heard[1].code, events::Code.INPUT_PRESSED);
+	};
+}
+
+fn void a_queued_event_keeps_its_own_copy_of_the_payload() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen_any(&r, &record);
 		Event resize = { .code = WINDOW_RESIZED, .data.resize.size = { 640, 480 } };
 		registry.queue(null, resize);
-		resize.data.resize.size = { 1, 1 }; // The queue holds its own copy.
-		registry.queue(null, { .code = INPUT_PRESSED, .data.press.key = SPACE });
-		test::eq(p.seen.len(), 0);
+		resize.data.resize.size = { 1, 1 };
 
 		registry.process_queue();
-		test::eq(p.seen.len(), 2);
-		test::eq(p.seen[0].data.resize.size.width, 640u);
-		test::eq(p.seen[1].data.press.key, KeyCode.SPACE);
+
+		test::eq(r.heard[0].data.resize.size.width, 640u);
 	};
 }
 
-<* @param [&in] evt *>
-fn bool requeue_once(void* listener, void* sender, Event* evt)
+fn void events_queued_while_processing_are_delivered_too() @test
 {
-	Recorder* r = listener;
-	if (evt.code == APP_INITIALIZED) r.registry.queue(null, { .code = APP_REQUEST_EXIT });
-	return record(listener, sender, evt);
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r = { .requeue = registry };
+		defer r.free();
+		registry.listen_any(&r, &record);
+		registry.queue(null, { .code = APP_INITIALIZED });
+
+		registry.process_queue();
+
+		test::eq(r.heard.len(), 2);
+		test::eq(r.heard[1].code, events::Code.APP_REQUEST_EXIT);
+	};
 }
 
-fn void processing_includes_events_queued_while_processing() @test
+fn void forgetting_its_image_unhooks_a_listener() @test
 {
-	@with_registry(; EventRegistry* registry)
+	@with_registry(; events::Registry* registry)
 	{
-		Recorder r = { .registry = registry };
-		defer r.codes.free();
-		registry.listen_any(&r, &requeue_once);
-		registry.queue(null, { .code = APP_INITIALIZED });
-		registry.process_queue();
-		test::eq(r.codes.len(), 2);
-		test::eq(r.codes[1], EventCode.APP_REQUEST_EXIT);
+		Recorder r;
+		defer r.free();
+		registry.listen(WINDOW_OPENED, &r, &record);
+		registry.forget_image(support::this_image());
+
+		registry.fire(null, { .code = WINDOW_OPENED });
+
+		test::eq(r.heard.len(), 0);
+	};
+}
+
+fn void forgetting_its_image_unhooks_a_catch_all_listener() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen_any(&r, &record);
+		registry.forget_image(support::this_image());
+
+		registry.fire(null, { .code = WINDOW_OPENED });
+
+		test::eq(r.heard.len(), 0);
+	};
+}
+
+fn void forgetting_another_image_keeps_a_listener() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen(WINDOW_OPENED, &r, &record);
+		registry.forget_image(support::another_image());
+
+		registry.fire(null, { .code = WINDOW_OPENED });
+
+		test::eq(r.heard.len(), 1);
+	};
+}
+
+fn void forget_image_answers_how_many_listeners_it_dropped() @test
+{
+	@with_registry(; events::Registry* registry)
+	{
+		Recorder r;
+		defer r.free();
+		registry.listen(WINDOW_OPENED, &r, &record);
+		registry.listen(WINDOW_CLOSED, &r, &record);
+		registry.listen_any(&r, &record);
+
+		sz dropped = registry.forget_image(support::this_image());
+
+		test::eq(dropped, 3);
 	};
 }

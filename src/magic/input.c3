@@ -8,9 +8,9 @@ import magic;
 
 const usz HISTORY = 3;
 
-struct InputHistory
+struct History
 {
-	InputState[HISTORY] rows;
+	State[HISTORY] rows;
 	Size screen;
 }
 
@@ -20,40 +20,34 @@ struct InputHistory
  @param [&inout] self
  @param [&in] state
 *>
-fn void InputHistory.update(&self, InputState* state, Size screen)
+fn void History.update(&self, State* state, Size screen)
 {
 	for (usz row = HISTORY - 1; row > 0; row--) self.rows[row] = self.rows[row - 1];
 	self.rows[0] = *state;
 	self.screen = screen;
 }
 
-<*
- Forget all input, as if nothing had ever been pressed.
-
- @param [&out] self
-*>
-fn void InputHistory.reset(&self) => *self = {};
 
 <* @param [&in] self *>
-fn bool InputHistory.is_key_pressed(&self, KeyCode key) => self.key_at(0, key) > 0;
+fn bool History.is_key_pressed(&self, KeyCode key) => self.key_at(0, key) > 0;
 <* @param [&in] self *>
-fn bool InputHistory.was_key_pressed(&self, KeyCode key) => self.key_at(1, key) > 0;
+fn bool History.was_key_pressed(&self, KeyCode key) => self.key_at(1, key) > 0;
 <* @param [&in] self *>
-fn bool InputHistory.is_key_released(&self, KeyCode key) => self.key_at(0, key) <= 0 && self.key_at(1, key) > 0;
+fn bool History.is_key_released(&self, KeyCode key) => self.key_at(0, key) <= 0 && self.key_at(1, key) > 0;
 <* @param [&in] self *>
-fn bool InputHistory.was_key_released(&self, KeyCode key) => self.key_at(1, key) <= 0 && self.key_at(2, key) > 0;
+fn bool History.was_key_released(&self, KeyCode key) => self.key_at(1, key) <= 0 && self.key_at(2, key) > 0;
 
 <* @param [&in] self *>
-fn bool InputHistory.is_button_pressed(&self, ButtonCode button, usz controller = 0)
+fn bool History.is_button_pressed(&self, ButtonCode button, usz controller = 0)
 	=> controller < MAX_CONTROLLERS && self.button_at(0, controller, button) > 0;
 <* @param [&in] self *>
-fn bool InputHistory.was_button_pressed(&self, ButtonCode button, usz controller = 0)
+fn bool History.was_button_pressed(&self, ButtonCode button, usz controller = 0)
 	=> controller < MAX_CONTROLLERS && self.button_at(1, controller, button) > 0;
 <* @param [&in] self *>
-fn bool InputHistory.is_button_released(&self, ButtonCode button, usz controller = 0)
+fn bool History.is_button_released(&self, ButtonCode button, usz controller = 0)
 	=> controller < MAX_CONTROLLERS && self.button_at(0, controller, button) <= 0 && self.button_at(1, controller, button) > 0;
 <* @param [&in] self *>
-fn bool InputHistory.was_button_released(&self, ButtonCode button, usz controller = 0)
+fn bool History.was_button_released(&self, ButtonCode button, usz controller = 0)
 	=> controller < MAX_CONTROLLERS && self.button_at(1, controller, button) <= 0 && self.button_at(2, controller, button) > 0;
 
 <*
@@ -61,7 +55,7 @@ fn bool InputHistory.was_button_released(&self, ButtonCode button, usz controlle
 
  @param [&in] self
 *>
-fn float InputHistory.tilt(&self, AxisCode axis, usz controller = 0)
+fn float History.tilt(&self, AxisCode axis, usz controller = 0)
 	=> controller < MAX_CONTROLLERS ? self.rows[0].analog[axis_index(controller, axis)] : 0;
 
 <*
@@ -69,7 +63,7 @@ fn float InputHistory.tilt(&self, AxisCode axis, usz controller = 0)
 
  @param [&in] self
 *>
-fn float[<2>] InputHistory.mouse_position(&self)
+fn float[<2>] History.mouse_position(&self)
 	=> unpack_mouse_pos(self.rows[0].analog[axis_index(0, MOUSE)], self.screen.width);
 
 <*
@@ -77,7 +71,7 @@ fn float[<2>] InputHistory.mouse_position(&self)
 
  @param [&in] self
 *>
-fn float[<2>] InputHistory.mouse_delta(&self)
+fn float[<2>] History.mouse_delta(&self)
 {
 	usz slot = axis_index(0, MOUSE);
 	return unpack_mouse_pos(self.rows[0].analog[slot], self.screen.width)
@@ -89,7 +83,7 @@ fn float[<2>] InputHistory.mouse_delta(&self)
 
  @param [&in] self
 *>
-fn float InputHistory.mouse_wheel(&self) => self.rows[0].analog[axis_index(0, MOUSE_WHEEL)];
+fn float History.mouse_wheel(&self) => self.rows[0].analog[axis_index(0, MOUSE_WHEEL)];
 
 <*
  Packs a position into one axis value: row-major pixel index.
@@ -104,7 +98,7 @@ fn float pack_mouse_pos(float x, float y, uint screen_width) => y * screen_width
 
  @pure
 *>
-fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
+fn float[<2>] unpack_mouse_pos(float packed, uint screen_width) @private
 {
 	if (screen_width == 0) return {};
 	uint index = (uint)packed;
@@ -112,7 +106,7 @@ fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
 }
 
 <* @param [&in] self *>
-fn float InputHistory.key_at(&self, usz row, KeyCode key) => self.rows[row].keyboard[key.ordinal];
+fn float History.key_at(&self, usz row, KeyCode key) => self.rows[row].keyboard[key.ordinal];
 <* @param [&in] self *>
-fn float InputHistory.button_at(&self, usz row, usz controller, ButtonCode button)
+fn float History.button_at(&self, usz row, usz controller, ButtonCode button)
 	=> self.rows[row].buttons[button_index(controller, button)];

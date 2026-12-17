@@ -10,7 +10,7 @@
 module magic::log;
 import std::io, std::collections::list, magic::memory, magic::image;
 
-enum LogLevel : char
+enum Level : char
 {
 	TRACE,
 	DEBUG,
@@ -20,7 +20,7 @@ enum LogLevel : char
 	FATAL,
 }
 
-alias Logger = fn void(LogLevel level, String file, int line, String message);
+alias Logger = fn void(Level level, String file, int line, String message);
 
 $featdef MAGIC_LOG_TRACE;
 $featdef MAGIC_LOG_DEBUG;
@@ -62,7 +62,7 @@ fn void Log.free(&self) => self.loggers.free();
 fn void Log.register(&self, Logger logger) => self.loggers.push(logger);
 
 <*
- Unordered: the last logger takes the removed one's place.
+ The loggers after it move up, keeping their registration order.
 
  @param [&inout] self
 *>
@@ -71,7 +71,7 @@ fn void Log.unregister(&self, Logger logger)
 	foreach (i, registered : self.loggers)
 	{
 		if (registered != logger) continue;
-		self.loggers.remove_unordered_at(i);
+		self.loggers.remove_at(i);
 		return;
 	}
 }
@@ -94,7 +94,7 @@ fn sz Log.forget_image(&self, void* base)
  @param [&in] self
  @param [in] args
 *>
-fn void Log.write(&self, LogLevel level, String file, int line, String fmt, any[] args) => @pool()
+fn void Log.write(&self, Level level, String file, int line, String fmt, any[] args) => @pool()
 {
 	String message = string::tformat(fmt, ...args);
 	if (self.loggers.is_empty())
@@ -111,13 +111,13 @@ fn void Log.write(&self, LogLevel level, String file, int line, String fmt, any[
 
  @param [in] args
 *>
-fn void write(LogLevel level, String file, int line, String fmt, any[] args)
+fn void write(Level level, String file, int line, String fmt, any[] args)
 {
 	if (active) active.write(level, file, line, fmt, args);
 }
 
 <* Log at an explicit level and call site, for messages relayed from elsewhere. *>
-macro void at(LogLevel level, String file, int line, String fmt, args...) @format(3)
+macro void at(Level level, String file, int line, String fmt, args...) @format(3)
 	=> write(level, file, line, fmt, args);
 
 macro void trace(String fmt, args...) @format(0)

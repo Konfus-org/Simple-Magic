@@ -6,7 +6,7 @@ module magic::input;
 
 const usz MAX_CONTROLLERS = 8;
 
-enum InputDeviceKind : char
+enum DeviceKind : char
 {
 	NONE,
 	KEYBOARD,
@@ -123,7 +123,7 @@ macro usz axis_index(usz controller, AxisCode axis) => controller * AxisCode::le
  for down (or how far, for analog). Fixed arrays, so a state copies by value
  and owns nothing.
 *>
-struct InputState
+struct State
 {
 	float[KeyCode::len] keyboard;
 	float[MAX_CONTROLLERS * ButtonCode::len] buttons;

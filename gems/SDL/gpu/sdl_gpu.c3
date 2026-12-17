@@ -34,11 +34,11 @@ fn void on_unload(App* owner)
 
 fn void* describe() @export("mg_gem_describe")
 {
-	static GemDesc desc;
+	static gems::Desc desc;
 	desc = gems::describe("SDL_gpu", "1.0", "SDL_GPU render backend", "Jeremy Hummel",
 		requires: { "SDL_base" },
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
-		fills: gems::@fills((RenderApi){
+		fills: gems::@fills((render::Api){
 			.init = &init_backend,
 			.shutdown = &shutdown_backend,
 			.begin_frame = &begin_frame,
@@ -51,7 +51,7 @@ fn void* describe() @export("mg_gem_describe")
 }
 
 <* SDL's name for the backend's driver: null lets SDL choose. *>
-fn ZString? driver_name(RendererBackend backend) @private
+fn ZString? driver_name(render::Backend backend) @private
 {
 	switch (backend)
 	{
@@ -64,7 +64,7 @@ fn ZString? driver_name(RendererBackend backend) @private
 }
 
 <* @param [&in] platform *>
-fn bool init_backend(RendererBackend backend, PlatformState* platform)
+fn bool init_backend(render::Backend backend, platform::State* platform)
 {
 	if (device)
 	{
@@ -112,7 +112,7 @@ fn void shutdown_backend()
 }
 
 <* @param [&in] platform *>
-fn bool begin_frame(PlatformState* platform)
+fn bool begin_frame(platform::State* platform)
 {
 	if (!device || !window) return false;
 	commands = sdl3::acquire_gpu_command_buffer(device);
