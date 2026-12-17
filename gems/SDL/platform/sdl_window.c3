@@ -9,7 +9,7 @@ Window window @private;
 bool running @private = true;
 
 <* @param [&inout] state *>
-fn bool setup_platform(platform::State* state)
+fn bool setup(platform::State* state)
 {
 	if (window)
 	{
@@ -45,7 +45,7 @@ fn bool setup_platform(platform::State* state)
 	return true;
 }
 
-fn void shutdown_platform()
+fn void cleanup()
 {
 	if (!window) return;
 	sdl3::destroy_window(window);
@@ -53,13 +53,17 @@ fn void shutdown_platform()
 	// No SDL_Quit: the library is SDL_base's to put down.
 }
 
-<* @param [&out] state *>
-fn bool pump_platform(platform::State* state)
+<*
+ The window and input as they are now. With no window open there is nothing
+ to run: false, as with no platform at all.
+
+ @param [&out] state
+*>
+fn bool pump(platform::State* state)
 {
-	if (!window) return running;
+	if (!window) return false;
 	CInt width, height;
 	sdl3::get_window_size(window, &width, &height);
-	state.name = sdl3::get_platform().str_view();
 	state.window.title = sdl3::get_window_title(window).str_view();
 	state.window.size = { (uint)width, (uint)height };
 	state.window.mode = sdl3::get_window_flags(window) & sdl3::WINDOW_FULLSCREEN ? 1 : 0;
@@ -69,7 +73,7 @@ fn bool pump_platform(platform::State* state)
 }
 
 <* @param [&in] state *>
-fn bool update_platform(platform::State* state)
+fn bool update(platform::State* state)
 {
 	if (!window) return false;
 	if (state.window.title)

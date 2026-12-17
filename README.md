@@ -114,7 +114,8 @@ Command-line options: `--name <name>`, `--window <width> <height> <mode>`,
 
 Build flags (`-D NAME`): `MAGIC_LOG_DEBUG`, `MAGIC_LOG_TRACE` and
 `MAGIC_LOG_QUIET` set the log level. `MAGIC_HOT_RELOAD_GEMS` keeps gem
-reloading on in release builds; it is always on in debug builds.
+reloading on in release builds; it is always on in debug builds. `MAGIC_GPU_DEBUG`, given to the
+`SDL_gpu` gem, turns on the GPU driver's validation layers.
 
 ## Project layout
 

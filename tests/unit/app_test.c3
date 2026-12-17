@@ -33,7 +33,7 @@ fn void use_fake_platform(App* app)
 	fake_now = 0;
 	fake_events = 0;
 	app.platform.api.pump = &keep_running;
-	app.platform.api.get_timestamp = &fake_timestamp;
+	app.platform.api.timestamp = &fake_timestamp;
 	app.platform.api.poll_event = &poll_fake_event;
 }
 

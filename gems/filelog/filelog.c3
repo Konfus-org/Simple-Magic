@@ -1,16 +1,57 @@
 <*
  Logs to the console and to `<root>/logs/<app name>.log`.
-
- Takes the place of the C engine's spdlog gem: what that pulled in a C++
- library for, the C3 standard library does on its own.
 *>
-module filelog_gem;
-import std::io, std::io::path, std::time, magic;
+module filelog;
+import std::io, std::time, magic;
 
 const String LOG_FOLDER = "logs";
 
-File log_file;
-bool has_file;
+<* An open log file, or none: console logging goes on without one. *>
+struct LogFile @private
+{
+	File file;
+	bool is_open;
+}
+
+LogFile log_file @private;
+
+<*
+ Opens `name` for appending. On failure the log stays closed.
+
+ @param [in] name
+*>
+fn bool LogFile.open(&self, String name)
+{
+	if (try opened = file::open(name, "a"))
+	{
+		self.file = opened;
+		self.is_open = true;
+	}
+	return self.is_open;
+}
+
+<*
+ Appends one line. A file that fails to take it is closed, so one bad disk
+ does not cost a failed write per message; the console still gets them.
+
+ @param [in] text
+*>
+fn void LogFile.write_line(&self, String text)
+{
+	if (!self.is_open) return;
+	if (catch self.file.write(text), self.file.write("\n"), self.file.flush())
+	{
+		io::eprintn("filelog: writing the log file failed; logging to the console only.");
+		self.close();
+	}
+}
+
+fn void LogFile.close(&self)
+{
+	if (!self.is_open) return;
+	self.is_open = false;
+	if (catch self.file.close()) io::eprintn("filelog: closing the log file failed.");
+}
 
 fn void write_line(log::Level level, String file, int line, String message)
 {
@@ -21,12 +62,7 @@ fn void write_line(log::Level level, String file, int line, String message)
 			now.year, now.month.ordinal + 1, now.day, now.hour, now.min, now.sec, now.usec / 1000);
 		String text = string::tformat("[%s] [%s] %s:%d: %s", stamp, level, file, line, message);
 		io::printn(text);
-		if (has_file)
-		{
-			(void)log_file.write(text);
-			(void)log_file.write("\n");
-			(void)log_file.flush();
-		}
+		log_file.write_line(text);
 	};
 }
 
@@ -36,16 +72,11 @@ fn void on_load(App* owner)
 	@pool()
 	{
 		String folder = string::tformat("%s/%s", owner.dirs.root, LOG_FOLDER);
-		(void)path::mkdir(folder, recursive: true);
-		String file_name = string::tformat("%s/%s.log", folder, owner.name);
-		if (try opened = file::open(file_name, "a"))
+		String name = string::tformat("%s/%s.log", folder, owner.name);
+		bool has_folder = owner.platform.create_dir(folder) || owner.platform.dir_exists(folder);
+		if (!has_folder || !log_file.open(name))
 		{
-			log_file = opened;
-			has_file = true;
-		}
-		else
-		{
-			log::warn("The file log could not open '%s'; logging to the console only.", file_name);
+			log::warn("The file log could not open '%s'; logging to the console only.", name);
 		}
 	};
 	owner.log.register(&write_line);
@@ -56,8 +87,7 @@ fn void on_unload(App* owner)
 {
 	// Unregistered before the file closes, and both before this image is unmapped.
 	owner.log.unregister(&write_line);
-	if (has_file) (void)log_file.close();
-	has_file = false;
+	log_file.close();
 }
 
 fn void* describe() @export("mg_gem_describe")

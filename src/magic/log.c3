@@ -145,9 +145,8 @@ macro void fatal(String fmt, args...) @format(0) => write(FATAL, $$FILE, $$LINE,
 
 <*
  Asserts `#condition`, reporting through the log at FATAL (so a file logger
- hears it too) before aborting. Compiled out of builds without safety checks,
- like the C engine's MG_ASSERT -- condition and all, so it must not have side
- effects.
+ hears it too) before aborting. Compiled out of builds without safety checks
+ -- condition and all, so it must not have side effects.
 *>
 macro void @check(#condition, String fmt = "", args...)
 {

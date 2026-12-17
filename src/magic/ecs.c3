@@ -1,5 +1,5 @@
 <*
- Work in progress, as in the C engine: the component registry's shape only.
+ Work in progress: the component registry's shape only.
 
  TODO: a The Machinery style approach. ECS, like other major systems, will be
  gems. Interfaces are defined in the core and components implement them: a

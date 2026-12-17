@@ -37,13 +37,34 @@ import magic, sdl3;
 
 // ---- Memory: SDL's allocations are booked under PLATFORM. ----
 
-fn void* sdl_malloc(usz size) => memory::allocator(PLATFORM).acquire((sz)(size ?: 1), NO_ZERO) ?? null;
-fn void* sdl_calloc(usz count, usz size) => memory::allocator(PLATFORM).acquire((sz)((count ?: 1) * (size ?: 1)), ZERO) ?? null;
+const usz USZ_MAX = ~(usz)0;
+const usz SZ_MAX = USZ_MAX >> 1;
+
+<* A size SDL asks for, as the allocator takes it: at least a byte, and refused (0) past the largest sz. *>
+fn sz block_size(usz size) => size > SZ_MAX ? 0 : (sz)(size ?: 1);
+
+fn void* sdl_malloc(usz size)
+{
+	sz bytes = block_size(size);
+	if (!bytes) return null;
+	return memory::allocator(PLATFORM).acquire(bytes, NO_ZERO) ?? null;
+}
+
+<* Null, like calloc, when count * size does not fit. *>
+fn void* sdl_calloc(usz count, usz size)
+{
+	if (count && size > USZ_MAX / count) return null;
+	sz bytes = block_size(count * size);
+	if (!bytes) return null;
+	return memory::allocator(PLATFORM).acquire(bytes, ZERO) ?? null;
+}
 
 fn void* sdl_realloc(void* ptr, usz size)
 {
 	if (!ptr) return sdl_malloc(size);
-	return memory::allocator(PLATFORM).resize(ptr, (sz)(size ?: 1)) ?? null;
+	sz bytes = block_size(size);
+	if (!bytes) return null;
+	return memory::allocator(PLATFORM).resize(ptr, bytes) ?? null;
 }
 
 fn void sdl_free(void* ptr) => memory::allocator(PLATFORM).release(ptr, false);
@@ -65,19 +86,19 @@ fn log::Level level_from(LogPriority priority)
 {
 	switch (priority)
 	{
-		case sdl3::LogPriority.TRACE:
-		case sdl3::LogPriority.VERBOSE: return TRACE;
-		case sdl3::LogPriority.DEBUG: return DEBUG;
-		case sdl3::LogPriority.WARN: return WARN;
-		case sdl3::LogPriority.ERROR: return ERROR;
-		case sdl3::LogPriority.CRITICAL: return FATAL;
+		case TRACE:
+		case VERBOSE: return TRACE;
+		case DEBUG: return DEBUG;
+		case WARN: return WARN;
+		case ERROR: return ERROR;
+		case CRITICAL: return FATAL;
 		default: return INFO;
 	}
 }
 
-fn String category_name(CInt category)
+fn String category_name(LogCategory category)
 {
-	switch ((LogCategory)category)
+	switch (category)
 	{
 		case APPLICATION: return "SDL/application";
 		case ERROR: return "SDL/error";
@@ -91,7 +112,7 @@ fn String category_name(CInt category)
 	}
 }
 
-fn void write_to_magic_log(void* userdata, CInt category, LogPriority priority, ZString message)
+fn void write_to_magic_log(void* userdata, LogCategory category, LogPriority priority, ZString message)
 {
 	// This file and line, which is the truth: an SDL line has no call site of ours.
 	log::at(level_from(priority), $$FILE, $$LINE, "[%s] %s", category_name(category), message);

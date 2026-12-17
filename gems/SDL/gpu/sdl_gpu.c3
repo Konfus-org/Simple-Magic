@@ -5,7 +5,7 @@
 module sdl_gpu;
 import magic, sdl3;
 
-$featdef DEBUG_MAGIC;
+$featdef MAGIC_GPU_DEBUG;
 
 const uint SHADER_FORMATS = sdl3::GPU_SHADERFORMAT_SPIRV | sdl3::GPU_SHADERFORMAT_DXIL | sdl3::GPU_SHADERFORMAT_MSL;
 const FColor CLEAR_COLOR = { 0.05, 0.05, 0.08, 1.0 };
@@ -28,7 +28,7 @@ fn void on_load(App* owner)
 <* @param [&in] owner *>
 fn void on_unload(App* owner)
 {
-	shutdown_backend();
+	shutdown();
 	sdl3::quit_sub_system(sdl3::INIT_VIDEO);
 }
 
@@ -39,8 +39,8 @@ fn void* describe() @export("mg_gem_describe")
 		requires: { "SDL_base" },
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
 		fills: gems::@fills((render::Api){
-			.init = &init_backend,
-			.shutdown = &shutdown_backend,
+			.init = &init,
+			.shutdown = &shutdown,
 			.begin_frame = &begin_frame,
 			.draw_frame = &draw_frame,
 			.end_frame = &end_frame,
@@ -64,7 +64,7 @@ fn ZString? driver_name(render::Backend backend) @private
 }
 
 <* @param [&in] platform *>
-fn bool init_backend(render::Backend backend, platform::State* platform)
+fn bool init(render::Backend backend, platform::State* platform)
 {
 	if (device)
 	{
@@ -84,7 +84,7 @@ fn bool init_backend(render::Backend backend, platform::State* platform)
 		return false;
 	}
 
-	device = sdl3::create_gpu_device(SHADER_FORMATS, $feat(DEBUG_MAGIC), driver);
+	device = sdl3::create_gpu_device(SHADER_FORMATS, $feat(MAGIC_GPU_DEBUG), driver);
 	if (!device)
 	{
 		log::error("SDL_gpu could not create a device for '%s': %s", driver ?: (ZString)"the default driver", sdl3::get_error());
@@ -102,7 +102,7 @@ fn bool init_backend(render::Backend backend, platform::State* platform)
 	return true;
 }
 
-fn void shutdown_backend()
+fn void shutdown()
 {
 	if (!device) return;
 	if (window) sdl3::release_window_from_gpu_device(device, window);

@@ -1,6 +1,5 @@
 <*
- Random numbers and IDs. The C engine had these as NOT IMPLEMENTED stubs;
- the C3 standard library has the generators and UUIDs, so they are real here.
+ Random numbers and IDs, on the standard library's generators and UUIDs.
  A `Random` is a generator to own; ids need none (`random::new_id()`).
 *>
 module magic::random;

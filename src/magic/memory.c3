@@ -1,8 +1,7 @@
 <*
  Tagged memory accounting.
 
- The C engine had its own mg_alloc/mg_free taking a tag on every call. Here
- the tag is part of the allocator instead: `memory::allocator(PLATFORM)` is a
+ The tag is part of the allocator: `memory::allocator(PLATFORM)` is a
  standard `Allocator`, so any std container (List, DString, HashMap...) can be
  handed one and its traffic is booked against that tag automatically.
 

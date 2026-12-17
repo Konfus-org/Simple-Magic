@@ -142,7 +142,8 @@ constset LogCategory : CInt
 	GPU = 9,
 }
 
-alias LogOutputFunction = fn void(void* userdata, CInt category, LogPriority priority, ZString message);
+<* SDL passes any int as the category: LogCategory names the ones it defines. *>
+alias LogOutputFunction = fn void(void* userdata, LogCategory category, LogPriority priority, ZString message);
 alias MallocFunc = fn void*(usz size);
 alias CallocFunc = fn void*(usz nmemb, usz size);
 alias ReallocFunc = fn void*(void* mem, usz size);
@@ -219,7 +220,6 @@ extern fn bool init_sub_system(uint flags) @cname("SDL_InitSubSystem");
 extern fn void quit_sub_system(uint flags) @cname("SDL_QuitSubSystem");
 extern fn uint was_init(uint flags) @cname("SDL_WasInit");
 extern fn ZString get_error() @cname("SDL_GetError");
-extern fn ZString get_platform() @cname("SDL_GetPlatform");
 
 // Memory
 extern fn bool set_memory_functions(MallocFunc malloc, CallocFunc calloc, ReallocFunc realloc, FreeFunc free) @cname("SDL_SetMemoryFunctions");

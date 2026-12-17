@@ -1,21 +1,14 @@
 module sdl_platform;
 import magic, sdl3;
 
-float wheel_steps @private;
-float wheel_sideways @private;
+float wheel_steps @private; // Vertical wheel steps since the last pump.
 uint[KeyCode::len] scancode_for_key @private;
 KeyCode[sdl3::SCANCODE_COUNT] key_for_scancode @private;
-bool tables_built @private;
 
-fn void note_wheel(float sideways, float steps)
-{
-	wheel_sideways += sideways;
-	wheel_steps += steps;
-}
+fn void add_wheel_steps(float steps) => wheel_steps += steps;
 
 fn KeyCode key_from_scancode(uint scancode)
 {
-	build_tables();
 	return scancode > 0 && scancode < sdl3::SCANCODE_COUNT ? key_for_scancode[scancode] : NONE;
 }
 
@@ -35,8 +28,6 @@ fn ButtonCode button_from_mouse(char button)
 <* @param [&out] input *>
 fn void gather_input(input::State* input, uint screen_width)
 {
-	build_tables();
-
 	CInt key_count;
 	bool* held = sdl3::get_keyboard_state(&key_count);
 	foreach (i, scancode : scancode_for_key)
@@ -57,19 +48,15 @@ fn void gather_input(input::State* input, uint screen_width)
 	// One value per axis, so the vertical steps -- the usual wheel -- are it.
 	input.analog[input::axis_index(0, MOUSE_WHEEL)] = wheel_steps;
 	wheel_steps = 0;
-	wheel_sideways = 0;
 }
 
 <*
  Engine key to SDL scancode, and the inverse built from it so the two can
  never disagree. Runs of keys that SDL numbers consecutively are filled by
- offset from their first member.
+ offset from their first member. Done once, in on_load.
 *>
-fn void build_tables() @private
+fn void map_keys()
 {
-	if (tables_built) return;
-	tables_built = true;
-
 	map_run(KeyCode.A, KeyCode.Z, 4);
 	map_run(KeyCode.NUM_1, KeyCode.NUM_9, 30);
 	map(NUM_0, 39);

@@ -3,8 +3,7 @@
 
  A command's name on the command line is its code's name in lower case, so
  adding a code to Code is all it takes for the parser to recognise
- `--that-name` (and its first letter, `-t`). The C engine kept a hand-written
- strcmp chain in step with the enum; reflection keeps them in step instead.
+ `--that-name` (and its first letter, `-t`).
 *>
 module magic::commands;
 import std::collections::list, magic::log, magic::memory, magic::image;

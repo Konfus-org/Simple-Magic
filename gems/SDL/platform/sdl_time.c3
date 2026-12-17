@@ -6,9 +6,9 @@ fn void sleep(Millis ms)
 	if (ms > 0) sdl3::delay_ns((ulong)(ms * 1e6));
 }
 
-fn Millis get_timestamp() => sdl3::get_ticks_ns() / 1e6;
+fn Millis timestamp() => sdl3::get_ticks_ns() / 1e6;
 
-fn magic::chrono::DateTime get_datetime()
+fn chrono::DateTime datetime()
 {
 	sdl3::Time time;
 	sdl3::DateTime date;

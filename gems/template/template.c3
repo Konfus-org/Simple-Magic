@@ -7,7 +7,7 @@
  cannot be swapped while the app runs says `reload: WARM`, and reloading it
  restarts the whole app instead.
 *>
-module template_gem;
+module template;
 import std::collections::list, magic;
 
 <* @param [&in] owner *>

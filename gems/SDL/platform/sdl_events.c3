@@ -8,13 +8,13 @@ import magic, sdl3;
 
  @param [&out] out
 *>
-fn bool poll_event(magic::events::Event* out)
+fn bool poll_event(events::Event* out)
 {
 	sdl3::Event event;
 	while (sdl3::poll_event(&event))
 	{
-		if (event.type == MOUSE_WHEEL) note_wheel(event.wheel.x, event.wheel.y);
-		magic::events::Event translated;
+		if (event.type == MOUSE_WHEEL) add_wheel_steps(event.wheel.y);
+		events::Event translated;
 		if (!translate(&event, &translated)) continue;
 		if (translated.code == APP_QUITING) stop_running();
 		*out = translated;
@@ -27,7 +27,7 @@ fn bool poll_event(magic::events::Event* out)
  @param [&in] event
  @param [&out] out
 *>
-fn bool translate(sdl3::Event* event, magic::events::Event* out) @private
+fn bool translate(sdl3::Event* event, events::Event* out) @private
 {
 	switch (event.type)
 	{

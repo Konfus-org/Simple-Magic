@@ -60,8 +60,8 @@ struct Api
 	PumpFn pump;
 	UpdateFn update;
 	SleepFn sleep;
-	TimestampFn get_timestamp;
-	DateTimeFn get_datetime;
+	TimestampFn timestamp;
+	DateTimeFn datetime;
 	TwoPathFn copy_file;
 	PathFn delete_file;
 	TwoPathFn move_file;
@@ -79,8 +79,8 @@ const Api DEFAULTS = {
 	.pump = fn (state) => false,
 	.update = fn (state) => false,
 	.sleep = &std_sleep,
-	.get_timestamp = &std_timestamp,
-	.get_datetime = &std_datetime,
+	.timestamp = &std_timestamp,
+	.datetime = &std_datetime,
 	.copy_file = &std_copy_file,
 	.delete_file = &std_delete_file,
 	.move_file = &std_move_file,
@@ -114,9 +114,9 @@ fn bool Platform.update(&self) => self.api.update(&self.state);
 <* @param [&in] self *>
 fn void Platform.sleep(&self, Millis ms) => self.api.sleep(ms);
 <* @param [&in] self *>
-fn Millis Platform.timestamp(&self) => self.api.get_timestamp();
+fn Millis Platform.timestamp(&self) => self.api.timestamp();
 <* @param [&in] self *>
-fn DateTime Platform.datetime(&self) => self.api.get_datetime();
+fn DateTime Platform.datetime(&self) => self.api.datetime();
 <* @param [&in] self *>
 fn bool Platform.copy_file(&self, String from, String to) => self.api.copy_file(from, to);
 <* @param [&in] self *>
