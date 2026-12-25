@@ -74,7 +74,7 @@ b8 sdl_setup_platform(mg_platform_state* initial_state) {
      * over. Boxed by address: the box carries the handle, and a later
      * SDL_CreateWindow writing g_window is seen through the same box. */
     if (initial_state != NULL) {
-        initial_state->data = mg_boxup(&g_window);
+        initial_state->data = mg_boxup(&g_window); // NOLINT(bugprone-sizeof-expression): the box holds the pointer
     }
 
     g_running = TRUE;
@@ -110,7 +110,7 @@ b8 sdl_pump_platform(mg_platform_state* out_state) {
          * names. The update below reads the same encoding. */
         out_state->window.window_mode =
             (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) != 0 ? 1 : 0;
-        out_state->data = mg_boxup(&g_window);
+        out_state->data = mg_boxup(&g_window); // NOLINT(bugprone-sizeof-expression): the box holds the pointer
         sdl_gather_input(&out_state->input, (u32)width);
     }
 

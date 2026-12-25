@@ -34,6 +34,7 @@
 extern "C" {
 #endif
 
+#include "magic/app.h"
 #include "magic/collections/array.h"
 #include "magic/collections/buffer.h"
 #include "magic/collections/iter.h"
