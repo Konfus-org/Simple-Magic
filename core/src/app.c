@@ -8,12 +8,12 @@
  */
 
 #include "magic/app.h"
-#include "magic/commands/builtin.h"
 #include "magic/commands/parser.h"
 #include "magic/commands/registry.h"
 #include "magic/debug/asserts.h"
 #include "magic/enums.h"
 #include "magic/events/registry.h"
+#include "magic/files/parsing.h"
 #include "magic/gems/loading.h"
 #include "magic/gems/slots.h"
 #include "magic/platform/input.h"
@@ -50,6 +50,56 @@ static mg_app g_app = {
     .cmds = mg_cmd_registry_construct(),
     .gems = mg_list_construct(mg_gem_ptr),
 };
+
+/**
+ * @brief The built-in commands, each applied straight to the app. Registered
+ * for all four built-in codes, with the app as the listener.
+ */
+static b8 mg_on_builtin_cmd(void* listener, const mg_cmd* cmd) {
+    mg_app* app = listener;
+    MG_ASSERT_RETURN_VAL_IF(app != NULL, FALSE, "the built-ins listen as the app");
+
+    const char** args = (const char**)cmd->args.items;
+    const len arg_count = cmd->args.count;
+
+    switch (cmd->code) {
+        case MG_CMD_CODE_HELP:
+            MG_INFO("h, help, Get info on available commands");
+            MG_INFO("n, name, Define name of application: --name <name>");
+            MG_INFO("w, window, Define window properties: --window <width> <height> <mode>");
+            MG_INFO("d, dirs, Define directories: --dirs <root> <gems> <assets>");
+            return TRUE;
+        case MG_CMD_CODE_NAME:
+            if (arg_count < 1) {
+                MG_WARN("--name needs a value");
+                return FALSE;
+            }
+            // Borrowed straight from argv, which outlives the app.
+            app->name = args[0];
+            app->platform.name = mg_view_cstr(app->name);
+            return TRUE;
+        case MG_CMD_CODE_DIRS:
+            if (arg_count < 3) {
+                MG_WARN("--dirs needs 3 values");
+                return FALSE;
+            }
+            app->dirs.root = args[0];
+            app->dirs.gem_folder = args[1];
+            app->dirs.asset_folder = args[2];
+            return TRUE;
+        case MG_CMD_CODE_WINDOW:
+            if (arg_count < 3) {
+                MG_WARN("--window needs 3 values");
+                return FALSE;
+            }
+            app->platform.window.window_size.width = mg_parse_u32(args[0], 0);
+            app->platform.window.window_size.height = mg_parse_u32(args[1], 0);
+            app->platform.window.window_mode = mg_parse_u8(args[2], 0);
+            return TRUE;
+        default:
+            return FALSE;
+    }
+}
 
 static b8 mg_on_command_sent(void* listener, const void* sender, const mg_event* evt) {
     MG_UNUSED(sender);
@@ -119,7 +169,10 @@ mg_app* mg_open_app(const int argc, const char** argv, const mg_app_callbacks* c
         app->callbacks.on_init();
 
     // Commands: the built-ins, then the command line that may run them.
-    mg_register_builtin_cmds(app);
+    mg_register_cmd_handler(MG_CMD_CODE_HELP, app, mg_on_builtin_cmd);
+    mg_register_cmd_handler(MG_CMD_CODE_NAME, app, mg_on_builtin_cmd);
+    mg_register_cmd_handler(MG_CMD_CODE_DIRS, app, mg_on_builtin_cmd);
+    mg_register_cmd_handler(MG_CMD_CODE_WINDOW, app, mg_on_builtin_cmd);
     mg_parse_cmd_line(argc, argv);
 
     // Events: the app's own listeners.
@@ -298,16 +351,12 @@ b32 mg_app_pump(mg_app* app) {
 int mg_app_run(const int argc, const char** argv, const mg_app_callbacks* callbacks) {
     mg_app* app = mg_open_app(argc, argv, callbacks);
 
+    // Pumps until the app stops being pollable: FALSE is a clean exit, -1 the error state.
     b32 running = TRUE;
-    int exit_code = 0;
-    while (running) {
+    while (running == TRUE) {
         running = mg_app_pump(app);
-        if (running == -1) {
-            exit_code = 1;
-            break;
-        }
     }
 
     mg_close_app(app);
-    return exit_code;
+    return running == -1 ? 1 : 0;
 }

@@ -106,9 +106,5 @@ endif ()
 # ==============================================================================
 # bindings/cpp/magic.h -- the C++ umbrella, and the Magic::cpp target
 # ==============================================================================
-# Held out and why -- finishing one of these deletes its line here:
-#   app.h           includes events/event.h and files/dirs.h, not in the tree yet.
 include(MagicUmbrella)
-mg_add_cpp_umbrella(HELD_OUT
-        magic/app.h
-)
+mg_add_cpp_umbrella()

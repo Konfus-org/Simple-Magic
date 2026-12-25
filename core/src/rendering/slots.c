@@ -1,7 +1,8 @@
 /**
  * @file slots.c
  * @author Jeremy Hummel (konfusdev@gmail.com)
- * @brief The render backend family's slot storage: every pointer starts at
+ * @brief The renderer and the backend slots it draws through. Implements
+ * magic/rendering/renderer.h and slots.h. Every slot pointer starts at
  * its default and unbind puts the default back, so no slot is ever NULL and
  * no call site checks. A new slot adds its declare in
  * magic/rendering/slots.h, and its default, define and register line here.
@@ -11,6 +12,7 @@
  */
 
 #include "magic/rendering/slots.h"
+#include "magic/app.h"
 #include "magic/debug/asserts.h"
 
 /* ========================================================================== */
@@ -83,4 +85,27 @@ void mg_render_backend_register_gem_slots(void) {
     MG_REGISTER_GEM_SLOT(gs_render_backend_begin_frame);
     MG_REGISTER_GEM_SLOT(gs_render_backend_draw_frame);
     MG_REGISTER_GEM_SLOT(gs_render_backend_end_frame);
+}
+
+/* ========================================================================== */
+/* The renderer: each call goes straight through the slots above.             */
+/* ========================================================================== */
+
+b8 mg_renderer_init(const mg_renderer_api api) {
+    return gs_render_backend_init(api, &mg_get_app_instance()->platform);
+}
+
+void mg_renderer_draw(const ts delta_time, const mg_platform_state* platform_state) {
+    /* A false begin is the backend saying skip -- a minimized window, an
+     * out-of-date swapchain -- so neither draw nor end runs this frame. */
+    if (!gs_render_backend_begin_frame(platform_state)) {
+        return;
+    }
+
+    gs_render_backend_draw_frame(delta_time);
+    gs_render_backend_end_frame();
+}
+
+void mg_renderer_shutdown(void) {
+    gs_render_backend_shutdown();
 }

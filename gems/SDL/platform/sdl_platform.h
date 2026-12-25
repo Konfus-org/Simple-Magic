@@ -78,10 +78,10 @@ void sdl_gather_input(mg_input_state* out_input, u32 screen_width);
 /**
  * @brief Accumulates wheel scrolling for the next gather. The wheel only
  * speaks in events, so the window's event poll feeds it here.
- * @param sideways Horizontal steps this event carried.
- * @param steps Vertical steps, the usual wheel.
+ * @param steps Vertical steps, the usual wheel; sideways scrolling is not
+ * carried yet.
  */
-void sdl_note_wheel(f32 sideways, f32 steps);
+void sdl_note_wheel(f32 steps);
 
 /**
  * @brief The engine key sitting where scancode does: the key map read the

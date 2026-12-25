@@ -9,6 +9,7 @@
 
 #include "magic/commands/registry.h"
 #include "magic/debug/asserts.h"
+#include "magic/debug/logging.h"
 
 /* The registry in use: this module's own pointer, so registration and
  * running need no knowledge of who owns the registry -- the app aims this at

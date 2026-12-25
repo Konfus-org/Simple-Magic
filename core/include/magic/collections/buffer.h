@@ -62,7 +62,9 @@
 #ifdef __cplusplus
     #define MG_FOREACH_BIND_(curr, address) ((curr) = (decltype(curr))(void*)(address))
 #else
-    #define MG_FOREACH_BIND_(item, address) ((item) = (void*)(address))
+    /* NOLINT: a list of pointers binds a T** from void*, which is the point. */
+    #define MG_FOREACH_BIND_(item, address)                                                        \
+        ((item) = (void*)(address)) /* NOLINT(bugprone-multi-level-implicit-pointer-conversion) */
 #endif
 
 /**
@@ -111,7 +113,7 @@ typedef struct mg_buffer {
  * @endcode
  */
 #define mg_buffer_construct(type, capacity)                                                        \
-    {((type[(capacity)]) {0}), sizeof(type), 0, (capacity), NULL}
+    {(void*)((type[(capacity)]) {0}), sizeof(type), 0, (capacity), NULL}
 
 /**
  * @brief A buffer over a fresh allocation of capacity slots, starting empty.

@@ -34,13 +34,13 @@
 extern "C" {
 #endif
 
+#include "magic/app.h"
 #include "magic/collections/array.h"
 #include "magic/collections/buffer.h"
 #include "magic/collections/iter.h"
 #include "magic/collections/list.h"
 #include "magic/collections/string.h"
 #include "magic/collections/view.h"
-#include "magic/commands/builtin.h"
 #include "magic/commands/parser.h"
 #include "magic/commands/registry.h"
 #include "magic/debug/asserts.h"
@@ -68,8 +68,6 @@ extern "C" {
 #include "magic/platform/slots.h"
 #include "magic/platform/state.h"
 #include "magic/primitives.h"
-#include "magic/random/generators.h"
-#include "magic/random/id.h"
 #include "magic/rendering/renderer.h"
 #include "magic/rendering/slots.h"
 #include "magic/time/datetime.h"

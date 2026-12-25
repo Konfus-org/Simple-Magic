@@ -43,27 +43,6 @@ static void mg_os_close_lib(void* handle) {
 #endif
 }
 
-/** @brief Looks up an OS export on the handle. Returns NULL if absent. */
-static mg_lib_fn mg_os_find_export(void* handle, const char* name) {
-#if defined(MG_PLATFORM_WINDOWS)
-    /* Through a named value and not around the call itself, which is the shape
-     * -Wbad-function-cast rejects. FARPROC is already a function pointer, so
-     * the cast is the kind ISO C allows. */
-    const FARPROC address = GetProcAddress((HMODULE)handle, name);
-    return (mg_lib_fn)address;
-#else
-    /* dlsym returns void*, and ISO C has no conversion from an object pointer
-     * to a function pointer -- POSIX guarantees the two share a size on every
-     * platform with dlsym, so the bytes are moved rather than cast. */
-    void* address = dlsym(handle, name);
-    mg_lib_fn fn = NULL;
-    if (address != NULL) {
-        memcpy((void*)&fn, (const void*)&address, sizeof(fn));
-    }
-    return fn;
-#endif
-}
-
 b8 mg_open_shared_lib(mg_shared_lib* lib, const char* path) {
     MG_ASSERT_RETURN_VAL_IF(lib != NULL, FALSE, "lib is null");
     MG_ASSERT_RETURN_VAL_IF(path != NULL, FALSE, "path is null");
@@ -121,29 +100,6 @@ void mg_close_shared_lib(mg_shared_lib* lib) {
      * leaving it readable would be leaving it dangling. */
     const mg_shared_lib empty = {NULL, NULL, {NULL, 0}};
     *lib = empty;
-}
-
-mg_shared_lib* mg_load_shared_lib(const char* path) {
-    MG_ASSERT_RETURN_VAL_IF(path != NULL, NULL, "path is null");
-
-    mg_shared_lib* lib = mg_alloc_one(mg_shared_lib, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
-    if (lib == NULL) {
-        MG_ERROR("Out of memory loading '%s'.", path);
-        return NULL;
-    }
-
-    if (!mg_open_shared_lib(lib, path)) {
-        mg_free(lib, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
-        return NULL;
-    }
-    return lib;
-}
-
-void mg_unload_shared_lib(mg_shared_lib* lib) {
-    MG_ASSERT_RETURN_IF(lib != NULL, "lib is null");
-
-    mg_close_shared_lib(lib);
-    mg_free(lib, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
 }
 
 mg_lib_fn mg_find_symbol(const mg_shared_lib* lib, const char* name) {
@@ -234,5 +190,22 @@ mg_lib_fn mg_find_export(const mg_shared_lib* lib, const char* name) {
     if (lib->handle == NULL) {
         return NULL;
     }
-    return mg_os_find_export(lib->handle, name);
+
+#if defined(MG_PLATFORM_WINDOWS)
+    /* Through a named value and not around the call itself, which is the shape
+     * -Wbad-function-cast rejects. FARPROC is already a function pointer, so
+     * the cast is the kind ISO C allows. */
+    const FARPROC address = GetProcAddress((HMODULE)lib->handle, name);
+    return (mg_lib_fn)address;
+#else
+    /* dlsym returns void*, and ISO C has no conversion from an object pointer
+     * to a function pointer -- POSIX guarantees the two share a size on every
+     * platform with dlsym, so the bytes are moved rather than cast. */
+    void* address = dlsym(lib->handle, name);
+    mg_lib_fn fn = NULL;
+    if (address != NULL) {
+        memcpy((void*)&fn, (const void*)&address, sizeof(fn));
+    }
+    return fn;
+#endif
 }

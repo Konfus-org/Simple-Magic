@@ -70,6 +70,7 @@ void mg_on_event(const void* sender, const mg_event* evt) {
      * so a custom code past MG_EVENT_CODE_COUNT falls to default rather than
      * tripping -Wswitch-enum here. */
     const char* code_name = mg_get_enum_name(mg_event_code, evt->code);
+    MG_UNUSED(code_name); // Only the log lines read it, and a build may compile those out.
     switch (evt->code) {
         case MG_EVENT_CODE_WINDOW_RESIZED:
         {

@@ -11,8 +11,6 @@
 #include "magic/export.h"
 #include "magic/primitives.h"
 
-#define MG_NIL_SHARED_LIB NULL
-
 /**
  * @brief The export a library publishes its symbol table through.
  * A library that publishes nothing may leave it out; absence is not an error.
@@ -105,16 +103,6 @@ MG_EXPORT b8 mg_open_shared_lib(mg_shared_lib* lib, const char* path);
  * @param lib The library to close. Not freed; the caller owns its storage.
  */
 MG_EXPORT void mg_close_shared_lib(mg_shared_lib* lib);
-
-/**
- * @brief Allocates and loads a standalone library.
- * @param path Path of the library file.
- * @return The new library, or NULL on failure. Free with mg_unload_shared_lib.
- */
-MG_EXPORT mg_shared_lib* mg_load_shared_lib(const char* path);
-
-/** @brief Unloads and frees a library that came from mg_load_shared_lib. */
-MG_EXPORT void mg_unload_shared_lib(mg_shared_lib* lib);
 
 /**
  * @brief Looks up a function in the library's published symbol table.
