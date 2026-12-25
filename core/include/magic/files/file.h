@@ -26,12 +26,6 @@ MG_EXPORT mg_str mg_read_txt_file(const char* path);
  */
 MG_EXPORT mg_byte_list mg_read_bin_file(const char* path);
 
-/**
- * @brief Creates a new file at the specified path. NOT IMPLEMENTED yet: no
- * platform slot creates files, so nothing is created.
- */
-MG_EXPORT b8 mg_create_file(const char* path);
-
 /** @brief Copies a file from the source path to the destination path. */
 MG_EXPORT b8 mg_copy_file(const char* src_path, const char* dest_path);
 

@@ -31,10 +31,8 @@ void mg_register_gem_slot(const char* name, mg_lib_fn* ptr_address) {
 
     /* The same pointer again is a family registering twice: harmless, so
      * silent. The same name over a different pointer is a real collision. */
-    mg_gem_slot_list* slots = &g_slots;
-    mg_gem_slot_list_iter it = mg_gem_slot_list_it(slots);
-    const mg_gem_slot* slot;
-    while ((slot = mg_gem_slot_list_iter_next(&it)) != NULL) {
+    mg_gem_slot* slot;
+    mg_foreach(slot, &g_slots) {
         if (slot->ptr_address == ptr_address) {
             return;
         }
@@ -47,7 +45,7 @@ void mg_register_gem_slot(const char* name, mg_lib_fn* ptr_address) {
     /* The pointer still holds its default -- registration runs before any gem
      * binds -- so the default is read here, never named a second time. */
     if (!mg_gem_slot_list_push(
-            slots,
+            &g_slots,
             (mg_gem_slot) {.name = name, .ptr_address = ptr_address, .default_fn = *ptr_address})) {
         MG_WARN("Out of memory registering gem slot '%s'.", name);
     }

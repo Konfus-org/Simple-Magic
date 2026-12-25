@@ -1,8 +1,9 @@
 /**
  * @file alloc.c
  * @author Jeremy Hummel (konfusdev@gmail.com)
- * @brief The one heap everything Magic owns is allocated from. Implements
- * magic/memory/alloc.h.
+ * @brief The one heap everything Magic owns is allocated from: the allocator
+ * underneath, the per-tag ledger, and mg_alloc/mg_resize/mg_free on top.
+ * Implements magic/memory/alloc.h, allocator.h and stats.h.
  * @version 1.0
  * @date 2026-09-08
  * @copyright MagicGameEngine is Copyright (c) Jeremy Hummel
@@ -12,9 +13,8 @@
 #include "magic/debug/asserts.h"
 #include "magic/debug/logging.h"
 #include "magic/memory/allocator.h"
-#include "memory/allocator_internal.h"
-#include "memory/tracked.h"
 #include <stddef.h>
+#include <stdlib.h>
 
 /* The gate the ledger and its header ride on. Always defined, never left to
  * the preprocessor's implicit 0, because -Wundef is an error here. */
@@ -59,6 +59,74 @@ typedef union mg_alloc_header {
 
 #endif // MG_TRACK_MEMORY
 
+/* The default allocator: libc's. alloc is calloc and not malloc because
+ * zeroed is the contract, and calloc is the one call that keeps it. */
+static void* mg_libc_alloc(const len size) {
+    return calloc(1, (size_t)size);
+}
+
+static void* mg_libc_resize(void* ptr, const len new_size) {
+    return realloc(ptr, (size_t)new_size);
+}
+
+static void mg_libc_free(void* ptr) {
+    free(ptr);
+}
+
+static const mg_allocator g_libc_allocator = {mg_libc_alloc, mg_libc_resize, mg_libc_free};
+
+/** @brief The allocator in use. Process-wide: a block outlives any one app. */
+static const mg_allocator* g_allocator = &g_libc_allocator;
+
+/** @brief Set by the first block handed out; closes the door on mg_use_allocator. */
+static b8 g_has_allocated = FALSE;
+
+/** @brief The ledger: bytes in and out, per tag and in total. Reads zero untracked. */
+static mg_memory_usage g_usage;
+
+void mg_use_allocator(const mg_allocator* allocator) {
+    MG_ASSERT_RETURN_IF(
+        !g_has_allocated,
+        "an allocator can only be installed before the first allocation: blocks "
+        "already handed out would go back to the wrong free. mg_on_init is the "
+        "last moment that is still true.");
+    MG_ASSERT_RETURN_IF(
+        allocator == NULL
+            || (allocator->alloc != NULL && allocator->resize != NULL && allocator->free != NULL),
+        "an allocator needs all three of alloc, resize and free");
+
+    g_allocator = allocator != NULL ? allocator : &g_libc_allocator;
+}
+
+const mg_allocator* mg_get_allocator(void) {
+    return g_allocator;
+}
+
+mg_memory_usage mg_get_mem_usage(void) {
+    return g_usage;
+}
+
+mg_memory_stats mg_get_mem_usage_for(const enum mg_memory_tag tag) {
+    const mg_memory_stats empty = {.allocated = 0, .deallocated = 0};
+    MG_ASSERT_RETURN_VAL_IF((len)tag < MG_MEMORY_TAG_COUNT, empty, "tag out of range");
+    return g_usage.tagged[tag];
+}
+
+#if MG_TRACK_MEMORY
+/** @brief Books new_bytes in and old_bytes out under tag: an alloc, a free, or both. */
+static void mg_track(const len old_bytes, const len new_bytes, const enum mg_memory_tag tag) {
+    MG_ASSERT_RETURN_IF((len)tag < MG_MEMORY_TAG_COUNT, "tag out of range");
+    if (tag == MG_MEMORY_TAG_UNKNOWN) {
+        MG_WARN("Given unknown memory tag to track! Memory should be properly tagged!");
+    }
+
+    g_usage.tagged[tag].allocated += new_bytes;
+    g_usage.tagged[tag].deallocated += old_bytes;
+    g_usage.total.allocated += new_bytes;
+    g_usage.total.deallocated += old_bytes;
+}
+#endif
+
 /**
  * @brief Whether count items of size bytes can be asked for at all, the
  * hidden header included. A cast-and-back round trip rather than a compare
@@ -99,7 +167,7 @@ void* mg_alloc(const len count, const len size, enum mg_memory_tag tag) {
     /* Through the allocator, so an app can put its own underneath the engine.
      * The zeroing alloc.h promises is the allocator's own contract, kept in
      * one call by the calloc default. */
-    void* block = mg_get_allocator()->alloc(MG_ALLOC_OVERHEAD + bytes);
+    void* block = g_allocator->alloc(MG_ALLOC_OVERHEAD + bytes);
     if (block == NULL) {
         MG_ERROR(
             "Out of memory: %llu x %llu bytes.",
@@ -110,11 +178,11 @@ void* mg_alloc(const len count, const len size, enum mg_memory_tag tag) {
 
     /* Only now: a refused allocation is not a block, and must not be what
      * closes the door on mg_use_allocator. */
-    mg_allocator_mark_used();
+    g_has_allocated = TRUE;
 
 #if MG_TRACK_MEMORY
     /* Tracked only once the allocation exists; a refusal is not usage. */
-    mg_track_alloc(bytes, tag);
+    mg_track(0, bytes, tag);
 
     // The caller's pointer is the first byte past the header.
     mg_alloc_header* header = block;
@@ -153,7 +221,7 @@ void* mg_resize(void* ptr, const len count, const len item_size, enum mg_memory_
     /* Through the allocator's resize, which keeps realloc semantics: resizing
      * NULL allocates, and on failure the old block is untouched and still the
      * caller's to free, so the result must not go straight back over ptr. */
-    void* resized = mg_get_allocator()->resize(old_block, MG_ALLOC_OVERHEAD + new_bytes);
+    void* resized = g_allocator->resize(old_block, MG_ALLOC_OVERHEAD + new_bytes);
     if (resized == NULL) {
         MG_ERROR(
             "Out of memory resizing to %llu x %llu bytes. The old allocation is untouched.",
@@ -162,10 +230,10 @@ void* mg_resize(void* ptr, const len count, const len item_size, enum mg_memory_
         return NULL;
     }
 
-    mg_allocator_mark_used();
+    g_has_allocated = TRUE;
 
 #if MG_TRACK_MEMORY
-    mg_track_resize(old_bytes, new_bytes, tag);
+    mg_track(old_bytes, new_bytes, tag);
 
     /* Bytes past the old length are not zeroed: the allocator keeps realloc
      * semantics, and zeroing here would need a length it moved without. */
@@ -188,10 +256,10 @@ void mg_free(void* ptr, enum mg_memory_tag tag) {
     /* What goes back to the allocator is what came from it: the header's
      * address, not the caller's. */
     mg_alloc_header* header = (mg_alloc_header*)ptr - 1;
-    mg_track_free(header->size, tag);
-    mg_get_allocator()->free(header);
+    mg_track(header->size, 0, tag);
+    g_allocator->free(header);
 #else
     MG_UNUSED(tag);
-    mg_get_allocator()->free(ptr);
+    g_allocator->free(ptr);
 #endif
 }

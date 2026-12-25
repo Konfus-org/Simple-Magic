@@ -150,25 +150,3 @@
         MG_UNUSED_2_,                                                                           \
         MG_UNUSED_1_,                                                                           \
         0)(__VA_ARGS__))
-
-/**
- * @brief Reports the calling function as unimplemented and traps.
- * The whole body of a stub not yet written, so calling one is loud rather than
- * quietly wrong.
- */
-#define MG_NOT_IMPLEMENTED()                                                                    \
-    do {                                                                                           \
-        MG_FATAL("%s is not implemented", __func__);                                            \
-        MG_DEBUG_BREAK();                                                                       \
-    } while (0)
-
-/**
- * @brief MG_NOT_IMPLEMENTED for a stub that returns type.
- * The value is never read; a non-void function just has to return something.
- */
-#define MG_NOT_IMPLEMENTED_RETURN(type)                                                         \
-    do {                                                                                           \
-        type __mg_unreached = {0};                                                              \
-        MG_NOT_IMPLEMENTED();                                                                   \
-        return __mg_unreached;                                                                  \
-    } while (0)

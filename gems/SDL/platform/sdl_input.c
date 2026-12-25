@@ -26,7 +26,6 @@ static f32 g_button_values[MG_MAX_CONTROLLERS * MG_BUTTON_COUNT];
 static f32 g_axis_values[MG_MAX_CONTROLLERS * MG_AXIS_COUNT];
 
 /** @brief Wheel steps accumulated since the last gather. */
-static f32 g_wheel_sideways = 0;
 static f32 g_wheel_steps = 0;
 
 /** @brief The key map read the other way; built from it on the first lookup. */
@@ -167,8 +166,7 @@ static mg_input_array sdl_input_array_over(f32* values, const len count) {
     return array;
 }
 
-void sdl_note_wheel(const f32 sideways, const f32 steps) {
-    g_wheel_sideways += sideways;
+void sdl_note_wheel(const f32 steps) {
     g_wheel_steps += steps;
 }
 
@@ -246,7 +244,6 @@ void sdl_gather_input(mg_input_state* out_input, const u32 screen_width) {
      * sideways scrolling waits on a packing scheme like the position's. */
     g_axis_values[MG_AXIS_INDEX(0, MG_AXIS_MOUSE_WHEEL)] = g_wheel_steps;
     g_wheel_steps = 0;
-    g_wheel_sideways = 0;
 
     out_input->keyboard = sdl_input_array_over(g_key_values, MG_KEY_COUNT);
     out_input->buttons =

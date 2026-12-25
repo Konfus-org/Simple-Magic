@@ -67,30 +67,6 @@ static void mg_default_logger(
     fflush(stdout);
 }
 
-void mg_open_log(mg_log* log) {
-    MG_ASSERT_RETURN_IF(log, "Tried to initialize a null log");
-
-    /* The array is the storage: opening allocates the slots, closing frees
-     * them. Out of memory leaves a zero-capacity array, which register treats
-     * as full -- registrations drop rather than crash. */
-    log->loggers = mg_logger_array_new(MG_MAX_LOGGERS);
-
-    // An opened log is the one in use; no second call to make.
-    mg_use_log(log);
-}
-
-void mg_close_log(mg_log* log) {
-    MG_ASSERT_RETURN_IF(log, "Tried to destroy a null log");
-    mg_logger_array_free(&log->loggers);
-
-    /* A closed log's slots are freed, so were it left in use the next
-     * MG_INFO would dispatch through freed memory. Only the log holding the
-     * post gives it up. */
-    if (g_log == log) {
-        g_log = NULL;
-    }
-}
-
 void mg_use_log(mg_log* log) {
     g_log = log;
 }
@@ -116,13 +92,9 @@ void mg_unregister_logger(const mg_logger logger) {
     /* The swapping remove: the last logger fills the gap, O(1). Dispatch
      * order after an unregister is registration order no longer -- every
      * logger still gets every message; none depends on its turn. */
-    mg_logger_array* loggers = &g_log->loggers;
-    for (ind i = 0; i < loggers->count; i++) {
-        if (*mg_logger_array_at(loggers, i) != logger) {
-            continue;
-        }
-        mg_logger_array_remove(loggers, i);
-        return;
+    const ind index = mg_logger_array_index_of(&g_log->loggers, logger);
+    if (index != MG_NOT_FOUND) {
+        mg_logger_array_remove(&g_log->loggers, index);
     }
 }
 
@@ -149,9 +121,8 @@ void mg_trace(const mg_log_level level, const char* file, const i32 line, const 
         return;
     }
 
-    mg_logger_array_iter it = mg_logger_array_it(&g_log->loggers);
-    const mg_logger* logger;
-    while ((logger = mg_logger_array_iter_next(&it)) != NULL) {
+    mg_logger* logger;
+    mg_foreach(logger, &g_log->loggers) {
         (*logger)(level, file, line, message);
     }
 }

@@ -26,7 +26,8 @@ extern "C" {
 /* ========================================================================== */
 
 /**
- * @brief The severities the sink speaks: spdlog's own ladder, named here so
+ * @brief The severities the sink speaks: spdlog's own ladder, value for value
+ * (the sink casts rather than translates), named here so
  * neither half has to include the other's headers to say one. Spelled
  * MG_SPDLOG_ and not SPDLOG_LEVEL_, which spdlog itself has already taken as
  * macros. spdlog_gem.c maps mg_log_level onto this in a switch the compiler

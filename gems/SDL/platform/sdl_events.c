@@ -140,7 +140,7 @@ b8 sdl_poll_event(mg_event* out_event) {
     mg_event translated;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_MOUSE_WHEEL) {
-            sdl_note_wheel(event.wheel.x, event.wheel.y);
+            sdl_note_wheel(event.wheel.y);
         }
         if (!sdl_translate_event(&event, &translated)) {
             continue;

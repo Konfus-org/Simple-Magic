@@ -43,6 +43,11 @@
  * %.*s in the format. */
 #define MG_VIEW_ARGS(view) (int)(view).count, (const char*)(view).items
 
+/* The longest gem path the loader builds, on the stack: the folder, the file
+ * and, under hot reload, the copy's suffix. Linux's PATH_MAX, and far past
+ * Windows' MAX_PATH, so a path that does not fit could not have opened. */
+#define MG_GEM_PATH_MAX 4096
+
 #if defined(MG_HOT_RELOAD_GEMS)
 
 /* Copies are numbered rather than reusing one name: the delete on unload can
@@ -50,24 +55,6 @@
  * next load. The counter spans the process like the temp files it numbers,
  * so it is this module's own, not the app's. */
 static u32 g_gem_generation = 0;
-
-/** @brief Builds the path of the next throwaway copy of the gem. Caller frees. */
-static char* mg_gem_copy_path(const char* path) {
-    const int needed = snprintf(NULL, 0, "%s.%u.tmp", path, g_gem_generation);
-    if (needed < 0) {
-        return NULL;
-    }
-
-    const u64 size = (u64)needed + 1;
-    char* copy = mg_alloc_buffer(char, size, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
-    if (copy == NULL) {
-        return NULL;
-    }
-
-    snprintf(copy, size, "%s.%u.tmp", path, g_gem_generation);
-    g_gem_generation++;
-    return copy;
-}
 
 #endif // MG_HOT_RELOAD_GEMS
 
@@ -137,19 +124,19 @@ static void mg_unbind_gem(const mg_gem* gem) {
 static b8 mg_open_gem_lib(mg_gem* gem, const char* path) {
 #if defined(MG_HOT_RELOAD_GEMS)
 
-    char* copy = mg_gem_copy_path(path);
-    if (copy == NULL) {
-        MG_ERROR("Out of memory naming a copy of gem '%s'.", path);
+    char copy[MG_GEM_PATH_MAX];
+    const int written = snprintf(copy, sizeof(copy), "%s.%u.tmp", path, g_gem_generation);
+    if (written < 0 || (size_t)written >= sizeof(copy)) {
+        MG_ERROR("The path of gem '%s' is too long to copy for hot reload.", path);
         return FALSE;
     }
+    g_gem_generation++;
 
+    // mg_open_shared_lib keeps its own copy of the path; unload deletes that file.
     const b8 opened = mg_copy_shared_lib(path, copy) && mg_open_shared_lib(&gem->lib, copy);
     if (!opened) {
         remove(copy);
     }
-
-    // mg_open_shared_lib kept its own copy of the path; unload deletes that one.
-    mg_free(copy, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
     return opened;
 
 #else
@@ -215,16 +202,6 @@ static b8 mg_read_gem_desc(mg_gem* gem, const char* path) {
 }
 
 /**
- * @brief Forgets the image a gem was describing. The desc's strings and hooks
- * point into the library, so zeroing them is what stops a failed reopen from
- * calling into an unmapped page.
- */
-static void mg_detach_gem(mg_gem* gem) {
-    const mg_gem_desc no_desc = {0};
-    gem->desc = no_desc;
-}
-
-/**
  * @brief Gives back everything a gem holds without firing a hook: its image,
  * its path and itself. The teardown for a gem whose on_load never ran, so it
  * has no on_unload owing; mg_unload_gem is the one for a gem that is up.
@@ -250,22 +227,11 @@ static mg_gem* mg_open_gem(const char* path, mg_app* owner) {
 
     gem->owner = owner;
 
-    // Copied, not borrowed: this path has to outlive every reload.
+    /* The path is copied, not borrowed: it has to outlive every reload. Any
+     * failure from here frees the gem whole -- no hook has fired, so none is
+     * owed, and freeing what never opened is a no-op. */
     gem->path = mg_str_new(mg_view_cstr(path));
-    if (gem->path.items == NULL) {
-        MG_ERROR("Out of memory keeping the path of gem '%s'.", path);
-        mg_free(gem, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
-        return NULL;
-    }
-
-    if (!mg_open_gem_lib(gem, path)) {
-        mg_str_free(&gem->path);
-        mg_free(gem, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
-        return NULL;
-    }
-
-    // mg_free_gem and not mg_unload_gem: no hook has fired, so none is owed.
-    if (!mg_read_gem_desc(gem, path)) {
+    if (gem->path.items == NULL || !mg_open_gem_lib(gem, path) || !mg_read_gem_desc(gem, path)) {
         mg_free_gem(gem);
         return NULL;
     }
@@ -299,10 +265,9 @@ static void mg_activate_gem(mg_gem* gem) {
  * does.
  */
 static const mg_gem* mg_gem_named(const mg_gem_list* gems, const mg_str_view name) {
-    mg_gem_list_iter it = mg_gem_list_it(gems);
-    const mg_gem_ptr* slot;
-    while ((slot = mg_gem_list_iter_next(&it)) != NULL) {
-        if (*slot != NULL && mg_str_eq((*slot)->desc.name, name)) {
+    mg_gem_ptr* slot;
+    mg_where(slot, gems, *slot != NULL) {
+        if (mg_str_eq((*slot)->desc.name, name)) {
             return *slot;
         }
     }
@@ -320,188 +285,22 @@ static b8 mg_gem_deps_met(const mg_gem* gem, const mg_gem_list* loaded) {
 }
 
 /**
- * @brief Says why a gem could not be stood up, one line per dependency it is
- * still waiting on. A name another gem still in the pool answers to is a
- * cycle -- that one is waiting too, or it would have gone first; a name the
- * pool has none of is a gem the folder simply does not hold.
- * @param loaded The gems already standing, whose names are the met ones.
- * @param stuck The gems left in the pool, this one among them.
+ * @brief Opens the gem file named file inside folder and adds it to pool:
+ * open and described, but unbound and with no hook fired.
  */
-static void mg_report_unmet_deps(
-    const mg_gem* gem,
-    const mg_gem_list* loaded,
-    const mg_gem_list* stuck) {
-    for (len i = 0; i < gem->desc.dependency_count; i++) {
-        const mg_str_view needed = gem->desc.dependencies[i];
-        if (mg_gem_named(loaded, needed) != NULL) {
-            continue;
-        }
-
-        MG_ERROR(
-            "Gem '%.*s' is not loaded: it requires '%.*s', which %s.",
-            MG_VIEW_ARGS(gem->desc.name),
-            MG_VIEW_ARGS(needed),
-            mg_gem_named(stuck, needed) != NULL ? "is itself waiting on a dependency cycle"
-                                               : "no gem in the folder provides");
-    }
-}
-
-/**
- * @brief Stands the pooled gems up in dependency order, moving each into
- * loaded as it goes.
- * Passes over the pool until one takes nothing: each pass activates every gem
- * whose dependencies are already standing, so a chain comes up a link per
- * pass. A pass that takes nothing with gems still in the pool has found the
- * two cases nothing can fix -- a dependency the folder has none of, and a
- * cycle -- and those are reported and freed rather than stood up half way.
- * Quadratic in the gem count by construction, over a list one folder scan
- * bounds; the alternative is a graph built to save microseconds once at load.
- * @param pool The opened gems; emptied of every gem this takes or refuses.
- * @param loaded Receives each gem as it is stood up, in that order.
- */
-static void mg_activate_in_dependency_order(mg_gem_list* pool, mg_gem_list* loaded) {
-    b8 took_one = TRUE;
-    while (took_one) {
-        took_one = FALSE;
-
-        mg_gem_ptr* slot;
-        mg_where(slot, pool, *slot != NULL) {
-            if (!mg_gem_deps_met(*slot, loaded)) {
-                continue;
-            }
-
-            /* Out of the pool before it is stood up: on_load is the gem's
-             * first chance to look around, and what it finds should not
-             * include itself still waiting to be loaded. */
-            mg_gem* gem = *slot;
-            *slot = NULL;
-            took_one = TRUE;
-
-            mg_activate_gem(gem);
-            if (!mg_gem_list_push(loaded, gem)) {
-                MG_ERROR(
-                    "Out of memory keeping gem '%.*s'; unloading it again.",
-                    MG_VIEW_ARGS(gem->desc.name));
-                mg_unload_gem(gem);
-            }
-        }
-    }
-
-    // Whatever the passes could not take, and why.
-    mg_gem_ptr* left;
-    mg_where(left, pool, *left != NULL) {
-        mg_report_unmet_deps(*left, loaded, pool);
-        // Never stood up, so it has no on_unload owing.
-        mg_free_gem(*left);
-        *left = NULL;
-    }
-}
-
-/** @brief Builds folder/file with the engine's allocator. Caller frees. */
-static char* mg_gem_new_file_path(const char* folder, const char* file) {
-    const int needed = snprintf(NULL, 0, "%s/%s", folder, file);
-    if (needed < 0) {
-        return NULL;
-    }
-
-    const u64 size = (u64)needed + 1;
-    char* path = mg_alloc_buffer(char, size, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
-    if (path == NULL) {
-        return NULL;
-    }
-
-    snprintf(path, size, "%s/%s", folder, file);
-    return path;
-}
-
-/**
- * @brief Notes the gem file named file inside folder as one to open. The scan
- * only collects: with dependencies to order by, nothing can be stood up until
- * every candidate has been seen.
- */
-static void mg_collect_gem_path(mg_str_list* paths, const char* folder, const char* file) {
-    char* path = mg_gem_new_file_path(folder, file);
-    if (path == NULL) {
+static void mg_pool_gem(mg_gem_list* pool, const char* folder, const char* file, mg_app* owner) {
+    char path[MG_GEM_PATH_MAX];
+    const int written = snprintf(path, sizeof(path), "%s/%s", folder, file);
+    if (written < 0 || (size_t)written >= sizeof(path)) {
+        MG_ERROR("Gem '%s' is not loaded: its path is too long.", file);
         return;
     }
 
-    mg_str kept = mg_str_new(mg_view_cstr(path));
-    mg_free(path, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
-
-    if (kept.items == NULL) {
-        MG_ERROR("Out of memory noting the path of gem '%s'.", file);
-        return;
+    mg_gem* gem = mg_open_gem(path, owner);
+    if (gem != NULL && !mg_gem_list_push(pool, gem)) {
+        MG_ERROR("Out of memory pooling gem '%s'.", path);
+        mg_free_gem(gem);
     }
-    if (!mg_str_list_push(paths, kept)) {
-        MG_ERROR("Out of memory collecting the path of gem '%s'.", file);
-        mg_str_free(&kept);
-    }
-}
-
-/** @brief Frees every path a scan collected, and the list holding them. */
-static void mg_free_gem_paths(mg_str_list* paths) {
-    mg_str* path;
-    mg_foreach(path, paths) {
-        mg_str_free(path);
-    }
-    mg_str_list_free(paths);
-}
-
-/**
- * @brief The gem files in folder, one flat pass.
- * The engine's own scan, never the read_dir slot: gems are what fill the
- * slots, so the loader cannot ask a gem to find gems. A gem is any file
- * ending in the platform's library extension, and subfolders are not entered.
- * @return The paths, owned; hand them to mg_free_gem_paths.
- */
-static mg_str_list mg_scan_for_gems(const char* folder) {
-    mg_str_list paths = mg_str_list_construct();
-
-#if defined(MG_PLATFORM_WINDOWS)
-    char* pattern = mg_gem_new_file_path(folder, "*" MG_SHARED_LIB_EXT);
-    if (pattern == NULL) {
-        return paths;
-    }
-
-    WIN32_FIND_DATAA found;
-    const HANDLE find = FindFirstFileA(pattern, &found);
-    mg_free(pattern, MG_MEMORY_TAG_DYNAMIC_LIBRARY);
-    if (find == INVALID_HANDLE_VALUE) {
-        MG_WARN("No gems found in '%s'.", folder);
-        return paths;
-    }
-
-    do {
-        // A folder named like a library is not a gem.
-        if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
-            continue;
-        }
-        mg_collect_gem_path(&paths, folder, found.cFileName);
-    } while (FindNextFileA(find, &found) != 0);
-    FindClose(find);
-#elif defined(MG_PLATFORM_IOS) || defined(MG_PLATFORM_LINUX)
-    DIR* dir = opendir(folder);
-    if (dir == NULL) {
-        MG_WARN("No gems found in '%s': the folder did not open.", folder);
-        return paths;
-    }
-
-    const struct dirent* entry;
-    while ((entry = readdir(dir)) != NULL) {
-        /* Kept only when the name ends in the extension; that also skips the
-         * . and .. entries, which are too short to. */
-        const char* name = entry->d_name;
-        const size_t length = strlen(name);
-        const size_t ext_length = sizeof(MG_SHARED_LIB_EXT) - 1;
-        if (length <= ext_length || strcmp(name + (length - ext_length), MG_SHARED_LIB_EXT) != 0) {
-            continue;
-        }
-        mg_collect_gem_path(&paths, folder, name);
-    }
-    closedir(dir);
-#endif
-
-    return paths;
 }
 
 mg_gem* mg_load_gem(const char* path, mg_app* owner) {
@@ -556,9 +355,11 @@ void mg_reload_gem(mg_gem* gem) {
         gem->desc.hooks.on_reload(gem->owner, state);
     }
 
+    /* The desc's strings and hooks point into the image, so it is zeroed with
+     * the close: a failed reopen must not call into an unmapped page. */
     mg_unbind_gem(gem);
     mg_close_gem_lib(gem);
-    mg_detach_gem(gem);
+    gem->desc = (mg_gem_desc) {0};
 
     if (!mg_open_gem_lib(gem, path)) {
         mg_byte_list_free(&state);
@@ -571,7 +372,6 @@ void mg_reload_gem(mg_gem* gem) {
 
     if (!mg_read_gem_desc(gem, path)) {
         mg_close_gem_lib(gem);
-        mg_detach_gem(gem);
         mg_byte_list_free(&state);
         MG_ERROR("Gem '%s' reopened but did not attach, and is now unloaded.", path);
         return;
@@ -603,23 +403,111 @@ mg_gem_list mg_load_gems(const char* path, mg_app* owner) {
         return gems;
     }
 
-    mg_str_list paths = mg_scan_for_gems(path);
-
-    /* Every candidate opened before any is stood up: what a gem requires is
-     * in its desc, and a desc is only readable once its image is. The pool
-     * holds them open but unbound, hooks unfired, until the order is known. */
+    /* Step 1: open every gem file in the folder into the pool. Every
+     * candidate is opened before any is stood up: what a gem requires is in
+     * its desc, and a desc is only readable once its image is. The engine's
+     * own scan, never the read_dir slot: gems are what fill the slots, so the
+     * loader cannot ask a gem to find gems. One flat pass -- a gem is any
+     * file ending in the platform's library extension, and subfolders are not
+     * entered. */
     mg_gem_list pool = mg_gem_list_construct();
-    mg_str* file;
-    mg_foreach(file, &paths) {
-        mg_gem* gem = mg_open_gem(mg_str_to_cstr(*file), owner);
-        if (gem != NULL && !mg_gem_list_push(&pool, gem)) {
-            MG_ERROR("Out of memory pooling gem '%s'.", mg_str_to_cstr(*file));
-            mg_free_gem(gem);
+
+#if defined(MG_PLATFORM_WINDOWS)
+    char pattern[MG_GEM_PATH_MAX];
+    const int written = snprintf(pattern, sizeof(pattern), "%s/*" MG_SHARED_LIB_EXT, path);
+
+    WIN32_FIND_DATAA found;
+    const HANDLE find = written > 0 && (size_t)written < sizeof(pattern)
+        ? FindFirstFileA(pattern, &found)
+        : INVALID_HANDLE_VALUE;
+    if (find == INVALID_HANDLE_VALUE) {
+        MG_WARN("No gems found in '%s'.", path);
+    } else {
+        do {
+            // A folder named like a library is not a gem.
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+                mg_pool_gem(&pool, path, found.cFileName, owner);
+            }
+        } while (FindNextFileA(find, &found) != 0);
+        FindClose(find);
+    }
+#elif defined(MG_PLATFORM_IOS) || defined(MG_PLATFORM_LINUX)
+    DIR* dir = opendir(path);
+    if (dir == NULL) {
+        MG_WARN("No gems found in '%s': the folder did not open.", path);
+    } else {
+        const struct dirent* entry;
+        while ((entry = readdir(dir)) != NULL) {
+            /* Kept only when the name ends in the extension; that also skips
+             * the . and .. entries, which are too short to. */
+            const char* name = entry->d_name;
+            const size_t length = strlen(name);
+            const size_t ext_length = sizeof(MG_SHARED_LIB_EXT) - 1;
+            if (length > ext_length
+                && strcmp(name + (length - ext_length), MG_SHARED_LIB_EXT) == 0) {
+                mg_pool_gem(&pool, path, name, owner);
+            }
+        }
+        closedir(dir);
+    }
+#endif
+
+    /* Step 2: stand the pooled gems up in dependency order, moving each into
+     * gems as it goes. Passes over the pool until one takes nothing: each
+     * pass activates every gem whose dependencies are already standing, so a
+     * chain comes up a link per pass. Quadratic in the gem count by
+     * construction, over a list one folder scan bounds; the alternative is a
+     * graph built to save microseconds once at load. */
+    b8 took_one = TRUE;
+    while (took_one) {
+        took_one = FALSE;
+
+        mg_gem_ptr* slot;
+        mg_where(slot, &pool, *slot != NULL) {
+            if (!mg_gem_deps_met(*slot, &gems)) {
+                continue;
+            }
+
+            /* Out of the pool before it is stood up: on_load is the gem's
+             * first chance to look around, and what it finds should not
+             * include itself still waiting to be loaded. */
+            mg_gem* gem = *slot;
+            *slot = NULL;
+            took_one = TRUE;
+
+            mg_activate_gem(gem);
+            if (!mg_gem_list_push(&gems, gem)) {
+                MG_ERROR(
+                    "Out of memory keeping gem '%.*s'; unloading it again.",
+                    MG_VIEW_ARGS(gem->desc.name));
+                mg_unload_gem(gem);
+            }
         }
     }
-    mg_free_gem_paths(&paths);
 
-    mg_activate_in_dependency_order(&pool, &gems);
+    /* Step 3: whatever the passes could not take is reported, one line per
+     * dependency it is still waiting on, and freed -- never stood up, so it
+     * has no on_unload owing. A name another gem still in the pool answers to
+     * is a cycle: that one is waiting too, or it would have gone first. A
+     * name the pool has none of is a gem the folder simply does not hold. */
+    mg_gem_ptr* left;
+    mg_where(left, &pool, *left != NULL) {
+        const mg_gem* gem = *left;
+        for (len i = 0; i < gem->desc.dependency_count; i++) {
+            const mg_str_view needed = gem->desc.dependencies[i];
+            if (mg_gem_named(&gems, needed) != NULL) {
+                continue;
+            }
+            MG_ERROR(
+                "Gem '%.*s' is not loaded: it requires '%.*s', which %s.",
+                MG_VIEW_ARGS(gem->desc.name),
+                MG_VIEW_ARGS(needed),
+                mg_gem_named(&pool, needed) != NULL ? "is itself waiting on a dependency cycle"
+                                                    : "no gem in the folder provides");
+        }
+        mg_free_gem(*left);
+        *left = NULL;
+    }
     mg_gem_list_free(&pool);
 
     return gems;

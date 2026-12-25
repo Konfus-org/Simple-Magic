@@ -94,9 +94,6 @@ MG_DEFINE_ARRAY(mg_logger, NULL);
 
 /**
  * @brief Logging context: the loggers a log dispatches to.
- * The array owns its slots: mg_open_log allocates them, mg_close_log
- * releases them. A struct copy of an open log shares the original's slots, so
- * close only one of the two.
  * A log with nothing registered is not a silent one -- it writes through a
  * built-in stdio default, which stands down as soon as the first logger
  * registers. Silence is mg_use_log(NULL).
@@ -107,25 +104,10 @@ typedef struct mg_log {
 
 /**
  * @brief A log over static logger storage, as a constant expression: the one
- * form that initializes a file-scope log, like the app's. Ready with no
- * mg_open_log, and never mg_close_log one -- its storage was never
- * allocated, so there is nothing to free; clear the loggers instead.
+ * form that initializes a file-scope log, like the app's. Its storage was
+ * never allocated, so there is nothing to free; clear the loggers instead.
  */
 #define mg_log_construct() {.loggers = mg_array_construct(mg_logger, MG_MAX_LOGGERS)}
-
-/**
- * @brief Prepares a log in storage the caller owns, allocating its logger
- * slots, and puts it in use: an opened log is the one dispatched to, with no
- * second call to make. Out of memory opens a log that drops every
- * registration.
- */
-void mg_open_log(mg_log* log);
-
-/**
- * @brief Releases what a log owns; does not free the log itself. A log in
- * use stands down as it closes, so nothing dispatches through freed slots.
- */
-void mg_close_log(mg_log* log);
 
 /**
  * @brief Points the MG_* macros at the log they dispatch through, replacing

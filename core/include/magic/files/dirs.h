@@ -21,24 +21,5 @@
  */
 MG_EXPORT mg_str_list mg_read_dir(const char* path, const char* filter);
 
-/**
- * @brief Reads the contents of a directory recursively at the specified
- * path, optionally filtering by a pattern. NOT IMPLEMENTED yet: recursion is
- * missing, so only the top level comes back.
- */
-MG_EXPORT mg_str_list mg_read_dir_recursive(const char* path, const char* filter);
-
-/**
- * @brief Creates a directory at the specified path. NOT IMPLEMENTED yet: no
- * platform slot creates directories, so nothing is created.
- */
-MG_EXPORT b8 mg_create_dir(const char* path);
-
-/**
- * @brief Deletes a directory at the given path if it exists. NOT IMPLEMENTED
- * yet: no platform slot deletes directories, so nothing is deleted.
- */
-MG_EXPORT b8 mg_delete_dir(const char* path);
-
 /** @brief Checks if a directory exists at the given path. */
 MG_EXPORT b8 mg_dir_exists(const char* path);
