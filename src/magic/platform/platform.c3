@@ -50,9 +50,6 @@ fn bool Platform.pump(&self) => self.api.pump(&self.state);
 fn bool Platform.update(&self) => self.api.update(&self.state);
 
 <* @param [&in] self *>
-fn void Platform.sleep(&self, Millis ms) => self.api.sleep(ms);
-
-<* @param [&in] self *>
 fn Millis Platform.timestamp(&self) => self.api.timestamp();
 
 <* @param [&in] self *>
@@ -99,12 +96,6 @@ fn String[] Platform.read_dir(&self, Allocator allocator, String dir, String fil
 	}
 	return names[:kept];
 }
-
-<*
- @param [&in] self
- @return? io::FILE_NOT_FOUND, file::load! : "the file did not read"
-*>
-fn char[]? Platform.read_file(&self, Allocator allocator, String path) => self.api.read_file(allocator, path);
 
 <*
  @param [&in] self

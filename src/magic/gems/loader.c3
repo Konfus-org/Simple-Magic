@@ -46,21 +46,28 @@ fn void Loader.init(&self, App* owner)
 fn void Loader.load_all(&self, String folder)
 {
 	if (!folder.len) return; // No gem folder is a legitimate configuration.
+	Platform* platform = &self.owner.platform;
+	if (!platform.dir_exists(folder))
+	{
+		log::warn("No gems found in '%s': the folder did not open.", folder);
+		return;
+	}
 
-	// Every candidate opened before any is stood up: what a gem requires may
-	// come later in the folder.
+	// Step 1: open every shared library in the folder. Every candidate is
+	// opened before any is stood up: what a gem requires may come later.
 	List{Gem*} pool;
 	pool.init(memory::allocator(DYNAMIC_LIBRARY), 0);
 	defer pool.free();
-
 	@pool()
 	{
-		foreach (file : self.scan(folder))
+		foreach (name : platform.read_dir(tmem, folder))
 		{
-			if (try gem = self.open_gem(file)) pool.push(gem);
+			if (name.len <= SHARED_LIB_EXT.len || !name.ends_with(SHARED_LIB_EXT)) continue;
+			if (try gem = self.open_gem(string::tformat("%s/%s", folder, name))) pool.push(gem);
 		}
 	};
 
+	// Step 2: stand up whichever gems have everything they require, until a pass stands up none.
 	for (bool took_one = true; took_one;)
 	{
 		took_one = false;
@@ -74,10 +81,18 @@ fn void Loader.load_all(&self, String folder)
 		}
 	}
 
+	// Step 3: whatever is left never had its requirements met. Say why, and drop it.
 	foreach (gem : pool)
 	{
 		if (!gem) continue;
-		self.report_unmet_deps(gem, &pool);
+		foreach (needed : gem.desc.dependencies)
+		{
+			if (self.find(needed)) continue;
+			bool waiting = false;
+			foreach (other : pool) if (other && other.desc.name == needed) waiting = true;
+			log::error("Gem '%s' is not loaded: it requires '%s', which %s.", gem.desc.name, needed,
+				waiting ? "is itself waiting on a dependency cycle" : "no gem in the folder provides");
+		}
 		gem.free(); // Never stood up, so no on_unload is owed.
 	}
 }
@@ -126,24 +141,6 @@ fn void Loader.unload_all(&self)
 }
 
 <*
- Reload every gem. If any of them can only be warm reloaded, the app is
- asked for a warm reload instead, which reloads them all anyway.
-
- @param [&inout] self
- @return "how the gems are being reloaded"
-*>
-fn ReloadKind Loader.reload_all(&self)
-{
-	foreach (gem : self.loaded)
-	{
-		if (gem && self.wants_warm_reload(gem)) return self.request_warm_reload(gem);
-	}
-	// In load order: a gem's requirements get their new libraries first.
-	foreach (gem : self.loaded) if (gem) gem.hot_reload();
-	return HOT;
-}
-
-<*
  The loaded gem called `name`, or null if none is.
 
  @param [&in] self
@@ -189,19 +186,6 @@ fn Gem*? Loader.open_gem(&self, String path)
 }
 
 <*
- A gem is warm reloaded if it says so, or if another loaded gem requires it:
- that gem may be holding on to anything this one gave it.
-
- @param [&in] self
- @param [&in] gem
-*>
-fn bool Loader.wants_warm_reload(&self, Gem* gem)
-{
-	if (gem.desc.reload == WARM) return true;
-	return self.required_by(gem) != null;
-}
-
-<*
  A loaded gem that requires `gem`, or null if none does.
 
  @param [&in] self
@@ -221,62 +205,8 @@ fn Gem* Loader.required_by(&self, Gem* gem)
  @param [&in] self
  @param [&in] gem
 *>
-fn ReloadKind Loader.request_warm_reload(&self, Gem* gem) => @pool()
-{
-	Gem* dependent = self.required_by(gem);
-	String reason = gem.desc.reload == WARM || !dependent
-		? string::tformat("gem '%s' can only be warm reloaded", gem.desc.name)
-		: string::tformat("gem '%s' is required by '%s'", gem.desc.name, dependent.desc.name);
-	self.owner.request_warm_reload(reason);
-	return WARM;
-}
-
-<*
- @param [&in] self
- @param [&in] gem
-*>
 fn bool Loader.deps_met(&self, Gem* gem)
 {
 	foreach (needed : gem.desc.dependencies) if (!self.find(needed)) return false;
 	return true;
-}
-
-<*
- @param [&in] self
- @param [&in] gem
- @param [&in] stuck : "the gems still waiting on their requirements"
-*>
-fn void Loader.report_unmet_deps(&self, Gem* gem, List{Gem*}* stuck)
-{
-	foreach (needed : gem.desc.dependencies)
-	{
-		if (self.find(needed)) continue;
-		bool waiting = false;
-		foreach (other : *stuck) if (other && other.desc.name == needed) waiting = true;
-		log::error("Gem '%s' is not loaded: it requires '%s', which %s.", gem.desc.name, needed,
-			waiting ? "is itself waiting on a dependency cycle" : "no gem in the folder provides");
-	}
-}
-
-<*
- The shared libraries in `folder`, as temp-allocated paths.
-
- @param [&in] self
-*>
-fn String[] Loader.scan(&self, String folder)
-{
-	Platform* platform = &self.owner.platform;
-	if (!platform.dir_exists(folder))
-	{
-		log::warn("No gems found in '%s': the folder did not open.", folder);
-		return {};
-	}
-	List{String} found;
-	found.tinit();
-	foreach (name : platform.read_dir(tmem, folder))
-	{
-		if (name.len <= SHARED_LIB_EXT.len || !name.ends_with(SHARED_LIB_EXT)) continue;
-		found.push(string::tformat("%s/%s", folder, name));
-	}
-	return found.array_view();
 }

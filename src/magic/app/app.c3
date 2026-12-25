@@ -61,7 +61,7 @@ struct App
 	SlotRegistry slots;
 	gems::Loader gems;
 	Platform platform;
-	Renderer renderer;
+	graphics::Api renderer; // The render slot table: a graphics gem fills it.
 	input::History input;
 }
 
@@ -81,7 +81,7 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 		.dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" },
 		.hooks = hooks,
 		.platform.api = platform::DEFAULTS,
-		.renderer.api = graphics::DEFAULTS,
+		.renderer = graphics::DEFAULTS,
 	};
 
 	// The log first, so everything after it can be heard. An empty log writes
@@ -99,7 +99,10 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	// Copied after on_init, which may install a backing allocator only while
 	// nothing is allocated. The app owns its copy: a warm reload parses it again.
 	self.args = copy_args(args, memory::allocator(APPLICATION));
-	self.register_builtin_cmds();
+	self.cmds.bind(HELP, self, &on_builtin_cmd);
+	self.cmds.bind(NAME, self, &on_builtin_cmd);
+	self.cmds.bind(DIRS, self, &on_builtin_cmd);
+	self.cmds.bind(WINDOW, self, &on_builtin_cmd);
 	self.cmds.run_cmd_line(self.args);
 
 	if (self.hooks && &self.hooks.on_event) self.events.listen_any(self, &forward_event);
@@ -107,7 +110,7 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	self.events.listen(APP_REQUEST_EXIT, self, &on_request_exit);
 
 	self.slots.register_api(&self.platform.api);
-	self.slots.register_api(&self.renderer.api);
+	self.slots.register_api(&self.renderer);
 	self.gems.init(self);
 	self.gems.load_all(self.dirs.gem_folder);
 
@@ -189,7 +192,12 @@ fn bool? App.pump(&self)
 	if (!self.platform.pump()) self.state = EXITING;
 
 	self.input.update(&self.platform.state.input, self.platform.state.window.size);
-	self.renderer.draw(self.frame.dt, &self.platform.state);
+	// A false begin is the backend saying skip this frame (a minimized window, a swapchain not ready).
+	if (self.renderer.begin_frame(&self.platform.state))
+	{
+		self.renderer.draw_frame(self.frame.dt);
+		self.renderer.end_frame();
+	}
 
 	if (self.hooks && &self.hooks.on_update) self.hooks.on_update(self, self.frame.dt);
 
