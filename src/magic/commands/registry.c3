@@ -63,16 +63,19 @@ fn bool Registry.run(&self, Cmd cmd)
 *>
 fn void Registry.run_cmd_line(&self, String[] argv)
 {
-	Scanner scanner = { .argv = argv, .index = 1 };
-	while (try token = scanner.next())
+	for (usz i = 1; i < argv.len && is_cmd(argv[i]);)
 	{
-		Code code = match(token.name);
+		String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
+		usz first = ++i;
+		while (i < argv.len && !is_cmd(argv[i])) i++;
+
+		Code code = match(name);
 		if (code == NONE)
 		{
-			log::warn("unknown option: %s", token.name);
+			log::warn("unknown option: %s", name);
 			continue;
 		}
-		self.run({ code, token.args });
+		self.run({ code, argv[first:i - first] });
 	}
 }
 
@@ -85,4 +88,26 @@ fn void Registry.run_cmd_line(&self, String[] argv)
 fn sz Registry.forget_library(&self, void* base)
 {
 	return self.bindings.remove_using_test(fn (binding, context) => library::holds_code((void*)binding.handler, context), &base);
+}
+
+module magic::commands @private;
+
+fn bool is_cmd(String arg) => arg.len > 1 && arg[0] == '-';
+
+<*
+ The code `name` (as typed, dashes stripped) stands for, NONE if none: a
+ code's whole name in lower case, or just its first letter.
+*>
+fn Code match(String name)
+{
+	foreach (code : Code::values[1..])
+	{
+		String long_name = Code::names[code.ordinal];
+		if (name.len == 1 && name[0] == long_name[0].to_lower()) return code;
+		if (name.len != long_name.len) continue;
+		usz same = 0;
+		while (same < name.len && name[same] == long_name[same].to_lower()) same++;
+		if (same == name.len) return code;
+	}
+	return NONE;
 }

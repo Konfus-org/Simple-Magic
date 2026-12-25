@@ -124,10 +124,9 @@ src/magic/          the engine core, one folder per module:
   app/              the app, its main loop and the hooks your program implements
   chrono/           time, dates and frames
   commands/         commands, from the command line or anywhere else
-  ecs/              entities and components (work in progress)
   events/           events and who listens to them
   gems/             describing, loading, reloading and watching gems
-  graphics/         the renderer and its slot table
+  graphics/         the render slot table
   input/            key, button and axis codes, and input history
   library/          which loaded library an address lies in
   log/              logging

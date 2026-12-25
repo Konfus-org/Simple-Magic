@@ -22,11 +22,25 @@ struct Gem
  @param [&inout] self
  @return "how the gem is being reloaded"
 *>
-fn ReloadKind Gem.reload(&self)
+fn ReloadKind Gem.reload(&self) => @pool()
 {
+	App* app = self.owner;
 	// A warm reload already due reloads this gem too.
-	if (self.owner.state == RELOADING) return WARM;
-	if (self.owner.gems.wants_warm_reload(self)) return self.owner.gems.request_warm_reload(self);
+	if (app.state == RELOADING) return WARM;
+
+	if (self.desc.reload == WARM)
+	{
+		app.request_warm_reload(string::tformat("gem '%s' can only be warm reloaded", self.desc.name));
+		return WARM;
+	}
+	// A gem another loaded gem requires is warm reloaded too: that gem may be
+	// holding on to anything this one gave it.
+	Gem* dependent = app.gems.required_by(self);
+	if (dependent)
+	{
+		app.request_warm_reload(string::tformat("gem '%s' is required by '%s'", self.desc.name, dependent.desc.name));
+		return WARM;
+	}
 	self.hot_reload();
 	return HOT;
 }
