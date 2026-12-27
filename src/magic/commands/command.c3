@@ -13,6 +13,7 @@ enum Code : uint
 	HELP,
 	NAME,
 	WINDOW,
+	FPS,
 }
 
 struct Cmd

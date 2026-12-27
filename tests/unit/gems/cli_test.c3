@@ -89,3 +89,34 @@ fn void unloading_the_gem_unbinds_its_options() @test
 		test::eq(app.cmds.bindings.len(), 0);
 	};
 }
+
+fn void the_fps_option_logs_the_frame_rate() @test
+{
+	@with_probes({ CLI_GEM }, { "app", "--fps", "0" }, BUILT_GEMS; App* app, Heard* heard, String folder)
+	{
+		loaded(app, "CLI").desc.hooks.on_update(app, 16);
+
+		test::eq(heard.count("FPS: 62.5"), 1);
+	};
+}
+
+fn void without_the_fps_option_the_frame_rate_is_not_logged() @test
+{
+	@with_probes({ CLI_GEM }, { "app" }, BUILT_GEMS; App* app, Heard* heard, String folder)
+	{
+		loaded(app, "CLI").desc.hooks.on_update(app, 16);
+
+		test::eq(heard.count("FPS:"), 0);
+	};
+}
+
+fn void a_hot_reload_keeps_the_fps_option() @test
+{
+	@with_probes({ CLI_GEM }, { "app", "--fps", "0" }, BUILT_GEMS; App* app, Heard* heard, String folder)
+	{
+		loaded(app, "CLI").reload();
+		loaded(app, "CLI").desc.hooks.on_update(app, 16);
+
+		test::eq(heard.count("FPS: 62.5"), 1);
+	};
+}

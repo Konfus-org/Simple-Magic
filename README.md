@@ -109,9 +109,9 @@ it hears, and checks on exit that the loop ran and memory balanced. Rebuild a
 gem while it runs (`c3c build template`) and watch it reload.
 
 Command-line options come from the `CLI` gem: `--name <name>`,
-`--window <width> <height> <windowed|fullscreen>`, `--help`. Each also has a
-one-letter form (`-n`, `-w`, `-h`). The same gem logs the frame rate in debug
-builds. The folders an app uses (`app.dirs`: root, gems, assets) are the
+`--window <width> <height> <windowed|fullscreen>`, `--fps [seconds]` to log
+the frame rate, `--help`. Each also has a one-letter form (`-n`, `-w`, `-f`,
+`-h`). The folders an app uses (`app.dirs`: root, gems, assets) are the
 program's to set, in `on_init`.
 
 Build flags (`-D NAME`): `MAGIC_LOG_DEBUG`, `MAGIC_LOG_TRACE` and
