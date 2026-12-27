@@ -52,6 +52,11 @@ struct App
 	uint warm_reloads; // How many times this run has been warm reloaded.
 	String[] args;     // The command line, copied: parsed again on a warm reload.
 	Dirs dirs;
+	bool headless;          // No window and no renderer: the loop runs until asked to exit, or for `frame_limit` frames.
+	uint frame_cap;         // Frames per second to hold the loop to; 0 runs it flat out.
+	ulong frame_limit;      // Exit after this many frames; 0 for no limit.
+	ulong frames;           // How many frames have run.
+	Backend render_backend; // What the renderer is asked to draw with; NONE leaves it to the renderer.
 	Hooks hooks;       // The program it runs, if any. Not owned.
 	Frame frame;
 	Ledger memory;     // Every engine allocation is booked here.
@@ -108,9 +113,11 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	self.gems.init(self);
 	self.gems.load_all(self.dirs.gem_folder);
 
-	self.platform.setup();
-	// TODO: make the backend configurable.
-	self.renderer.api.init(&self.renderer, VULKAN, &self.platform.state);
+	if (!self.headless)
+	{
+		self.platform.setup();
+		self.renderer.api.init(&self.renderer, self.render_backend, &self.platform.state);
+	}
 
 	self.state = RUNNING;
 	if (self.hooks && &self.hooks.on_start) self.hooks.on_start(self);
@@ -178,11 +185,12 @@ fn bool? App.update(&self)
 	Event evt;
 	while (self.platform.poll_event(&evt)) self.events.queue(null, evt);
 
-	if (!self.platform.pump()) self.state = EXITING;
+	// Headless, there is no window to have gone.
+	if (!self.platform.pump() && !self.headless) self.state = EXITING;
 
 	self.input.update(&self.platform.state.input, self.platform.state.window.size);
 	// A false begin is the backend saying skip this frame (a minimized window, a swapchain not ready).
-	if (self.renderer.api.begin_frame(&self.renderer, &self.platform.state))
+	if (!self.headless && self.renderer.api.begin_frame(&self.renderer, &self.platform.state))
 	{
 		self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
 		self.renderer.api.end_frame(&self.renderer);
@@ -198,6 +206,13 @@ fn bool? App.update(&self)
 	self.events.process_queue();
 	// Last, between frames: a changed gem is reloaded with nothing of this frame in flight.
 	self.gems.update(now);
+
+	if (self.frame_limit && ++self.frames >= self.frame_limit) self.state = EXITING;
+	if (self.frame_cap)
+	{
+		Millis left = 1000.0 / self.frame_cap - (self.platform.timestamp() - now);
+		if (left > 0) self.platform.sleep(left);
+	}
 	return true;
 }
 

@@ -217,7 +217,8 @@ fn void the_help_option_lists_every_option() @test
 
 		app.cli.run(&app, { "app", "--help" });
 
-		test::eq(heard.count("--name") + heard.count("--window") + heard.count("--dirs") + heard.count("--fps"), 4);
+		test::eq(heard.count("--name") + heard.count("--window") + heard.count("--dirs") + heard.count("--fps")
+			+ heard.count("--frame-cap") + heard.count("--render-backend") + heard.count("headless,") + heard.count("--frames"), 8);
 	};
 }
 
@@ -350,4 +351,76 @@ fn void the_fps_option_with_seconds_that_are_no_number_logs_no_frame_rate() @tes
 
 		test::eq(heard.count("FPS:"), 0);
 	};
+}
+
+fn void the_frame_cap_option_sets_the_frames_per_second() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--frame-cap", "60" });
+
+	test::eq(app.frame_cap, 60u);
+}
+
+fn void the_frame_cap_option_with_no_number_leaves_the_loop_uncapped() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--frame-cap", "fast" });
+
+	test::eq(app.frame_cap, 0u);
+}
+
+fn void the_render_backend_option_sets_the_backend() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--render-backend", "vulkan" });
+
+	test::eq(app.render_backend, graphics::Backend.VULKAN);
+}
+
+fn void the_render_backend_option_reads_the_name_in_any_letter_case() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--render-backend", "Metal" });
+
+	test::eq(app.render_backend, graphics::Backend.METAL);
+}
+
+fn void the_render_backend_option_with_an_unknown_name_leaves_the_backend_alone() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--render-backend", "crayons" });
+
+	test::eq(app.render_backend, graphics::Backend.NONE);
+}
+
+fn void the_headless_option_makes_the_app_headless() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--headless" });
+
+	test::eq(app.headless, true);
+}
+
+fn void the_frames_option_sets_the_frame_limit() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--frames", "600" });
+
+	test::eq(app.frame_limit, 600UL);
+}
+
+fn void the_frames_option_with_no_number_sets_no_limit() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--frames" });
+
+	test::eq(app.frame_limit, 0UL);
 }

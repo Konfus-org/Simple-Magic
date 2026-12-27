@@ -118,7 +118,7 @@ fn void Qa.on_exit(&self, App* app) @dynamic
 		self.updates, self.fixed_updates, self.events_heard);
 	app.log.info("QA saw %d allocations and %d frees through its own allocator.", self.counting.allocs, self.counting.frees);
 	app.log.@check(self.updates > 0, "the loop never reached on_update");
-	app.log.@check(self.events_heard > 0, "the platform's events never reached on_event");
+	app.log.@check(app.headless || self.events_heard > 0, "the platform's events never reached on_event");
 	app.log.@check(self.counting.allocs > 0, "the engine never allocated through the allocator on_init installed");
 }
 

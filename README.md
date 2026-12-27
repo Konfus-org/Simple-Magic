@@ -86,7 +86,7 @@ A gem:
 module my_gem;
 import magic;
 
-fn void on_load(App* owner) => owner.log.info("Hello from my gem!");
+fn void on_load(App* owner, void** state) => owner.log.info("Hello from my gem!");
 
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
@@ -98,25 +98,43 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 
 ## Running it
 
-You need [c3c](https://github.com/c3lang/c3c/releases) 0.8.x and SDL 3.
+You need [c3c 0.8.7](https://github.com/c3lang/c3c/releases/tag/v0.8.7) and SDL 3.
+Older 0.8 compilers do not build it; CI uses exactly that version.
 
 ```sh
 ./build.sh                                 # build everything and run the tests
 SDL3_LIB_DIR=/path/to/sdl3/lib ./build.sh  # if SDL 3 is not installed system-wide
 ./build.sh --no-sdl                        # skip the SDL gems
+./build.sh template                        # rebuild just that gem
 
 cd build && ./magic-qa --name Demo --window 1280 720 windowed
 ```
 
 `magic-qa` is the test app. It runs with every gem in `build/Gems`, logs what
 it hears, and checks on exit that the loop ran and memory balanced. Rebuild a
-gem while it runs (`c3c build template`) and watch it reload.
+gem while it runs (`./build.sh template`) and watch it reload.
 
-Command-line options: `--name <name>`,
-`--window <width> <height> <windowed|fullscreen>`, `--dirs <root> <gems> <assets>`,
-`--fps [seconds]` to log the frame rate, `--help`. Each also has a one-letter
-form (`-n`, `-w`, `-d`, `-f`, `-h`). They are read before the gems load, so
-`--dirs` chooses the gem folder.
+Command-line options:
+
+| Option | What it does |
+| --- | --- |
+| `--help`, `-h` | list the options |
+| `--name <name>`, `-n` | name the app |
+| `--window <width> <height> <windowed\|fullscreen>`, `-w` | size the window |
+| `--dirs <root> <gems> <assets>`, `-d` | choose the folders |
+| `--fps [seconds]`, `-f` | log the frame rate |
+| `--frame-cap <frames per second>` | hold the loop to a frame rate; without it the loop runs flat out |
+| `--render-backend <vulkan\|d3d12\|metal\|...>` | choose what the renderer draws with; without it the renderer chooses |
+| `--headless` | run with no window and no renderer |
+| `--frames <count>` | exit after that many frames |
+
+They are read before the gems load, so `--dirs` chooses the gem folder. A
+program can set the same things in `on_init` (`app.headless`, `app.frame_cap`,
+`app.render_backend`, `app.frame_limit`).
+
+CI runs the same build on Linux, macOS and Windows for every push, then runs
+`magic-qa --headless --frames 600` on each. Both must pass before a change
+merges to `main`.
 
 Build flags (`-D NAME`): `MAGIC_LOG_DEBUG`, `MAGIC_LOG_TRACE` and
 `MAGIC_LOG_QUIET` set the log level. `MAGIC_HOT_RELOAD_GEMS` keeps gem
@@ -152,7 +170,8 @@ file is named after the file it tests: `tests/unit/gems/watcher_test.c3`.
 
 ## Contributing
 
-1. Branch from the main development branch, and keep each change to one topic.
+1. Branch from `main`, and keep each change to one topic. `main` takes changes
+   only through a pull request whose CI run passed.
 2. Run `./build.sh`. It must build without warnings and every test must pass.
 3. New behaviour comes with unit tests in `tests/unit`:
    - one behaviour per test, written as arrange / act / assert;
@@ -178,4 +197,6 @@ file is named after the file it tests: `tests/unit/gems/watcher_test.c3`.
    - Clean up with `defer` next to whatever needs cleaning up.
 5. A new gem starts as a copy of `gems/template`, with a target in
    `project.json` and a line in `build.sh`. Whatever `on_load` registers,
-   `on_unload` unregisters.
+   `on_unload` unregisters. What a gem keeps between calls goes in the state
+   slot its hooks are handed (`*state`), allocated from `owner.memory`: it is
+   kept across a hot reload, so the new library carries on with it.

@@ -51,7 +51,8 @@ fn bool Ledger.use_backing(&self, Allocator backing)
 fn Stats Ledger.usage_for(&self, Tag tag) => self.usage.tagged[tag.ordinal];
 
 <*
- Logs every tag whose books do not balance.
+ Warns about every tag whose books do not balance; the lifetime totals are
+ logged at debug level.
 
  @param [&in] self
  @param [&in] log
@@ -59,8 +60,8 @@ fn Stats Ledger.usage_for(&self, Tag tag) => self.usage.tagged[tag.ordinal];
 *>
 fn bool Ledger.report_leaks(&self, Log* log)
 {
-	log.info("Memory allocated over lifetime: %d bytes", self.usage.total.allocated);
-	log.info("Memory deallocated over lifetime: %d bytes", self.usage.total.deallocated);
+	log.debug("Memory allocated over lifetime: %d bytes", self.usage.total.allocated);
+	log.debug("Memory deallocated over lifetime: %d bytes", self.usage.total.deallocated);
 	foreach (tag : Tag::values)
 	{
 		Stats stats = self.usage.tagged[tag.ordinal];
