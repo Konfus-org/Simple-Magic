@@ -57,9 +57,7 @@ jobs:
       matrix:
         include:
           - { name: Linux, os: ubuntu-latest }
-          # macOS is off for now: GitHub has too few macOS runners, and it cancels a job that gets none.
-          # To turn it on again, remove the "#" below and add "macOS" to the checks in .github/rulesets/.
-          # - { name: macOS, os: macos-latest }
+          - { name: macOS, os: macos-latest }
           - { name: Windows, os: windows-latest }
     defaults:
       run:

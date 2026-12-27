@@ -17,5 +17,5 @@ Do these steps one time for the branch, in this order.
    - What you did not check.
    - Each public thing that you added, and its test.
 6. **Ask for the pull request:** "Is `<branch>` complete? Can I open the pull request into `dev`?" Wait for the yes.
-7. **Open the pull request.** CI must pass before the merge.
+7. **Open the pull request.** CI must pass on Linux, macOS and Windows before the merge.
 8. **Propose the next work** in one line, and stop.
