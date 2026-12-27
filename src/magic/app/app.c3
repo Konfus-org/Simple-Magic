@@ -8,7 +8,7 @@
        int score;
    }
 
-   fn void Game.on_update(&self, App* app, Millis dt) @dynamic
+   fn void Game.on_pump(&self, App* app, Millis dt) @dynamic
    {
        if (app.input.is_key_pressed(SPACE)) self.score++;
    }
@@ -185,7 +185,7 @@ fn bool? App.pump(&self)
 
 	if (!self.platform.pump()) self.state = EXITING;
 
-	self.input.update(&self.platform.state.input, self.platform.state.window.size);
+	self.input.pump(&self.platform.state.input, self.platform.state.window.size);
 	// A false begin is the backend saying skip this frame (a minimized window, a swapchain not ready).
 	if (self.renderer.begin_frame(&self.platform.state))
 	{
@@ -193,15 +193,15 @@ fn bool? App.pump(&self)
 		self.renderer.end_frame();
 	}
 
-	if (self.hooks && &self.hooks.on_update) self.hooks.on_update(self, self.frame.dt);
+	if (self.hooks && &self.hooks.on_pump) self.hooks.on_pump(self, self.frame.dt);
 	foreach (gem : self.gems.loaded)
 	{
-		if (gem && gem.desc.hooks.on_update) gem.desc.hooks.on_update(self, self.frame.dt);
+		if (gem && gem.desc.hooks.on_pump) gem.desc.hooks.on_pump(self, self.frame.dt);
 	}
 
 	for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
 	{
-		if (self.hooks && &self.hooks.on_fixed_update) self.hooks.on_fixed_update(self, chrono::FIXED_DT);
+		if (self.hooks && &self.hooks.on_fixed_pump) self.hooks.on_fixed_pump(self, chrono::FIXED_DT);
 	}
 
 	self.events.process_queue();
@@ -313,7 +313,7 @@ fn bool on_command_sent(void* listener, void* sender, Event* evt)
 {
 	App* app = listener;
 	bool handled = app.cmds.run(evt.data.command);
-	app.platform.update();
+	app.platform.apply_window();
 	return handled;
 }
 

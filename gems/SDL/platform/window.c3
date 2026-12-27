@@ -73,7 +73,7 @@ fn bool pump(platform::State* state)
 }
 
 <* @param [&in] state *>
-fn bool update(platform::State* state)
+fn bool apply_window(platform::State* state)
 {
 	if (!window) return false;
 	if (state.window.title)

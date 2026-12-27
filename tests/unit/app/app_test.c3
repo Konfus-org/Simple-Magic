@@ -153,7 +153,7 @@ fn void pump_fails_in_the_error_state() @test
 	};
 }
 
-fn void every_frame_updates_the_program_once() @test
+fn void every_frame_pumps_the_program_once() @test
 {
 	CountingHooks hooks;
 	support::@with_app(NO_GEMS, &hooks; App* app)
@@ -163,11 +163,11 @@ fn void every_frame_updates_the_program_once() @test
 		frame_at(app, 1000);
 		frame_at(app, 1016);
 
-		test::eq(hooks.updates, (usz)2);
+		test::eq(hooks.pumps, (usz)2);
 	};
 }
 
-fn void the_first_frame_runs_no_fixed_updates() @test
+fn void the_first_frame_runs_no_fixed_pumps() @test
 {
 	CountingHooks hooks;
 	support::@with_app(NO_GEMS, &hooks; App* app)
@@ -176,11 +176,11 @@ fn void the_first_frame_runs_no_fixed_updates() @test
 
 		frame_at(app, 1000);
 
-		test::eq(hooks.fixed_updates, (usz)0);
+		test::eq(hooks.fixed_pumps, (usz)0);
 	};
 }
 
-fn void a_long_frame_runs_one_fixed_update_per_fixed_step() @test
+fn void a_long_frame_runs_one_fixed_pump_per_fixed_step() @test
 {
 	CountingHooks hooks;
 	support::@with_app(NO_GEMS, &hooks; App* app)
@@ -190,7 +190,7 @@ fn void a_long_frame_runs_one_fixed_update_per_fixed_step() @test
 
 		frame_at(app, 1000 + 3.5 * chrono::FIXED_DT);
 
-		test::eq(hooks.fixed_updates, (usz)3);
+		test::eq(hooks.fixed_pumps, (usz)3);
 	};
 }
 
@@ -205,7 +205,7 @@ fn void a_short_frame_carries_its_time_to_the_next_fixed_step() @test
 
 		frame_at(app, 1000 + 1.2 * chrono::FIXED_DT);
 
-		test::eq(hooks.fixed_updates, (usz)1);
+		test::eq(hooks.fixed_pumps, (usz)1);
 	};
 }
 

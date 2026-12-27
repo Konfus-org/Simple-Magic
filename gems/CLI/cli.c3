@@ -115,7 +115,7 @@ fn void on_reloaded(App* owner, List{char}* state)
 }
 
 <* @param [&in] owner *>
-fn void on_update(App* owner, Millis dt)
+fn void on_pump(App* owner, Millis dt)
 {
 	if (!fps_on) return;
 	fps_frames++;
@@ -137,7 +137,7 @@ fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 			.on_reload = &on_reload,
 			.on_reloaded = &on_reloaded,
 			.on_unload = &on_unload,
-			.on_update = &on_update,
+			.on_pump = &on_pump,
 		});
 	return &desc;
 }

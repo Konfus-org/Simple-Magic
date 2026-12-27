@@ -1,6 +1,6 @@
 <*
  Input queries over the last three frames of platform input: row 0 is this
- frame, row 1 the last, row 2 the one before. The app owns one and updates it
+ frame, row 1 the last, row 2 the one before. The app owns one and pumps it
  every frame: `app.input.is_key_pressed(SPACE)`.
 *>
 module magic::input;
@@ -20,7 +20,7 @@ struct History
  @param [&inout] self
  @param [&in] state
 *>
-fn void History.update(&self, State* state, Size screen)
+fn void History.pump(&self, State* state, Size screen)
 {
 	for (usz row = HISTORY - 1; row > 0; row--) self.rows[row] = self.rows[row - 1];
 	self.rows[0] = *state;

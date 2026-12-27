@@ -31,7 +31,7 @@ fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 			.cleanup = &cleanup,
 			.poll_event = &poll_event,
 			.pump = &pump,
-			.update = &update,
+			.apply_window = &apply_window,
 			.sleep = &sleep,
 			.timestamp = &timestamp,
 			.datetime = &datetime,
