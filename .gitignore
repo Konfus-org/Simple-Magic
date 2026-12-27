@@ -1,8 +1,9 @@
 # ==============================================================================
-# CMake & Build Directories
+# Build output (c3c) and runtime logs
 # ==============================================================================
-# Ignore standard build output directories
+# Ignore build output and the file log gem's logs
 build/
+logs/
 
 # ==============================================================================
 # CLion & JetBrains IDEs
