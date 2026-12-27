@@ -21,8 +21,10 @@ The workflow has one job for each of Linux, macOS and Windows. Each job does the
 ## What applies the rules
 
 - The Branch job of the workflow fails a pull request with a bad branch name, and one into `main` that is not from `dev`.
-- The git hook in `.githooks/` refuses a bad branch name and a direct commit on `dev` or `main`, for an agent only.
-- To turn the git hook on, run `git config core.hooksPath .githooks` one time for each clone. A Claude Code session does it at its start.
+- The `commit-msg` hook refuses a bad branch name and a direct commit on `dev` or `main`, for an agent only.
+- The `pre-push` hook refuses a push to `dev` or `main`, for each person. `FORCE=1 git push` goes past it.
+- The `post-merge` hook runs after a pull of `dev`. It deletes each local branch whose work `dev` holds.
+- To turn the git hooks on, run `git config core.hooksPath .githooks` one time for each clone. A Claude Code session does it at its start.
 - GitHub does not block a push or a merge on the plan of this repository. The rules hold only if each person follows them.
 
 ## Versions
