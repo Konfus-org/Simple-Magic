@@ -22,15 +22,21 @@ gems=(template filelog)
 if [[ "${1:-}" != "--no-sdl" ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
 
 if [[ $# -gt 0 && "$1" != "--no-sdl" ]]; then
-	gems=("$@") # Just the gems named: the way to rebuild one while the app runs.
+    gems=("$@") # Just the gems named: the way to rebuild one while the app runs.
 else
-	"$C3C" build magic-qa
-	# The unit tests need nothing built and nothing on disk.
-	"$C3C" test magic-tests
+    # Spaces only (docs/CODE_STANDARDS.md, Layout).
+    if git grep -Il "$(printf '\t')" -- . >/dev/null 2>&1; then
+        echo "These files have a tab. Indent with 4 spaces:" >&2
+        git grep -Il "$(printf '\t')" -- . >&2
+        exit 1
+    fi
+    "$C3C" build magic-qa
+    # The unit tests need nothing built and nothing on disk.
+    "$C3C" test magic-tests
 fi
 for gem in "${gems[@]}"; do
-	# The ${x[@]+...} form is for macOS's bash 3, where an empty array counts as unset.
-	"$C3C" build "$gem" ${gem_args[@]+"${gem_args[@]}"} ${sdl_args[@]+"${sdl_args[@]}"}
+    # The ${x[@]+...} form is for macOS's bash 3, where an empty array counts as unset.
+    "$C3C" build "$gem" ${gem_args[@]+"${gem_args[@]}"} ${sdl_args[@]+"${sdl_args[@]}"}
 done
 
 echo

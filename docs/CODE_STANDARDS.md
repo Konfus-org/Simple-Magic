@@ -64,6 +64,11 @@ All code runs on Linux, macOS and Windows.
 - A number that is a time has its unit in its type or its name, such as `Millis`.
 - A file has the name of its main type. A test file has the name of the file that it tests, and `_test`.
 
+## Layout
+
+- Indent with 4 spaces. Do not use a tab in a file.
+- `.editorconfig` sets this for an editor, and `build.sh` refuses a file with a tab.
+
 ## Functions
 
 - A function reads from top to bottom: guard clauses, setup, the main path, the result.

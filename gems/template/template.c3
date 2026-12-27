@@ -14,24 +14,24 @@ import magic;
 <* @param [&in] owner *>
 fn void on_load(App* owner, void** state)
 {
-	// TODO
+    // TODO
 }
 
 <* @param [&in] owner *>
 fn void on_unload(App* owner, void** state)
 {
-	// TODO
+    // TODO
 }
 
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-	return gems::describe(desc, abi, "template", "1.0", "What this gem is for, in one line.", "Jeremy Hummel",
-		// requires: { "SDL_base" },
-		hooks: {
-			.on_load = &on_load,
-			.on_unload = &on_unload,
-		},
-		// implements: gems::@implements((platform::Api){ .setup = &my_setup }),
-		// reload: WARM,
-	);
+    return gems::describe(desc, abi, "template", "1.0", "What this gem is for, in one line.", "Jeremy Hummel",
+        // requires: { "SDL_base" },
+        hooks: {
+            .on_load = &on_load,
+            .on_unload = &on_unload,
+        },
+        // implements: gems::@implements((platform::Api){ .setup = &my_setup }),
+        // reload: WARM,
+    );
 }

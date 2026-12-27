@@ -8,9 +8,9 @@ module magic::tests::memory;
 *>
 macro char* @take(Allocator allocator, sz size, sz alignment = 0)
 {
-	char*? block = allocator.acquire(size, NO_ZERO, alignment);
-	if (catch err = block) test::@check(false, "the allocator refused %d bytes: %s", size, err);
-	return block ?? null;
+    char*? block = allocator.acquire(size, NO_ZERO, alignment);
+    if (catch err = block) test::@check(false, "the allocator refused %d bytes: %s", size, err);
+    return block ?? null;
 }
 
 <*
@@ -20,7 +20,7 @@ macro char* @take(Allocator allocator, sz size, sz alignment = 0)
 *>
 macro char* @grow(Allocator allocator, char* block, sz size, sz alignment = 0)
 {
-	char*? grown = allocator.resize(block, size, alignment);
-	if (catch err = grown) test::@check(false, "the allocator refused to grow to %d bytes: %s", size, err);
-	return grown ?? null;
+    char*? grown = allocator.resize(block, size, alignment);
+    if (catch err = grown) test::@check(false, "the allocator refused to grow to %d bytes: %s", size, err);
+    return grown ?? null;
 }

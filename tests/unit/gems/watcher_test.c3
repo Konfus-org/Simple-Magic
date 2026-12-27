@@ -4,151 +4,151 @@ import magic;
 
 fn void the_watcher_leaves_an_unchanged_gem_alone() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		watch_at(app, { 0, 250, 500, 750, 1000 });
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        watch_at(app, { 0, 250, 500, 750, 1000 });
 
-		test::eq(machine.heard.count("hot: unloaded"), 0);
-	};
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+    };
 }
 
 fn void the_watcher_reloads_a_changed_gem_once_it_settles() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		watch_at(app, { 0 });
-		machine.library(HOT_FILE).stamp = 2;
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(HOT_FILE).stamp = 2;
 
-		watch_at(app, { 250, 500 });
+        watch_at(app, { 250, 500 });
 
-		test::eq(machine.heard.count("hot: loaded, load 2"), 1);
-	};
+        test::eq(machine.heard.count("hot: loaded, load 2"), 1);
+    };
 }
 
 fn void the_watcher_waits_for_a_change_to_settle() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		app.gems.watcher.settle_time = 1000; // Longer than a poll, so polling alone would not wait.
-		watch_at(app, { 0 });
-		machine.library(HOT_FILE).stamp = 2;
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        app.gems.watcher.settle_time = 1000; // Longer than a poll, so polling alone would not wait.
+        watch_at(app, { 0 });
+        machine.library(HOT_FILE).stamp = 2;
 
-		watch_at(app, { 250, 500, 750, 1000 });
+        watch_at(app, { 250, 500, 750, 1000 });
 
-		test::eq(machine.heard.count("hot: unloaded"), 0);
-	};
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+    };
 }
 
 fn void the_watcher_waits_while_a_file_keeps_changing() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		watch_at(app, { 0 });
-		machine.library(HOT_FILE).stamp = 2;
-		watch_at(app, { 250 });
-		machine.library(HOT_FILE).stamp = 3;
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(HOT_FILE).stamp = 2;
+        watch_at(app, { 250 });
+        machine.library(HOT_FILE).stamp = 3;
 
-		watch_at(app, { 500 });
+        watch_at(app, { 500 });
 
-		test::eq(machine.heard.count("hot: unloaded"), 0);
-	};
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+    };
 }
 
 fn void the_watcher_waits_out_a_file_gone_mid_build() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		watch_at(app, { 0 });
-		machine.library(HOT_FILE).stamp = 0;
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(HOT_FILE).stamp = 0;
 
-		watch_at(app, { 250, 500, 750 });
+        watch_at(app, { 250, 500, 750 });
 
-		test::eq(machine.heard.count("hot: unloaded"), 0);
-	};
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+    };
 }
 
 fn void a_file_back_as_it_was_is_not_a_change() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		watch_at(app, { 0 });
-		machine.library(HOT_FILE).stamp = 2;
-		watch_at(app, { 250 });
-		machine.library(HOT_FILE).stamp = 1;
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(HOT_FILE).stamp = 2;
+        watch_at(app, { 250 });
+        machine.library(HOT_FILE).stamp = 1;
 
-		watch_at(app, { 500, 750 });
+        watch_at(app, { 500, 750 });
 
-		test::eq(machine.heard.count("hot: unloaded"), 0);
-	};
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+    };
 }
 
 fn void the_watcher_reloads_a_changed_gem_only_once() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		watch_at(app, { 0 });
-		machine.library(HOT_FILE).stamp = 2;
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(HOT_FILE).stamp = 2;
 
-		watch_at(app, { 250, 500, 750, 1000, 1250 });
+        watch_at(app, { 250, 500, 750, 1000, 1250 });
 
-		test::eq(machine.heard.count("hot: unloaded"), 1);
-	};
+        test::eq(machine.heard.count("hot: unloaded"), 1);
+    };
 }
 
 fn void the_watcher_polls_no_sooner_than_its_interval() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		app.gems.watcher.settle_time = 0;
-		watch_at(app, { 0 });
-		machine.library(HOT_FILE).stamp = 2;
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        app.gems.watcher.settle_time = 0;
+        watch_at(app, { 0 });
+        machine.library(HOT_FILE).stamp = 2;
 
-		watch_at(app, { 100, 200 });
+        watch_at(app, { 100, 200 });
 
-		test::eq(machine.heard.count("hot: unloaded"), 0);
-	};
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+    };
 }
 
 fn void the_watcher_asks_for_a_warm_reload_for_a_gem_that_needs_one() @test
 {
-	@with_gems({ WARM }; App* app, Machine* machine)
-	{
-		watch_at(app, { 0 });
-		machine.library(WARM_FILE).stamp = 2;
+    @with_gems({ WARM }; App* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(WARM_FILE).stamp = 2;
 
-		watch_at(app, { 250, 500 });
+        watch_at(app, { 250, 500 });
 
-		test::eq(app.state, app::State.RELOADING);
-	};
+        test::eq(app.state, app::State.RELOADING);
+    };
 }
 
 fn void the_app_watches_its_gems_every_frame() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		machine.running = true;
-		support::frame_at(app, machine, 1);
-		machine.library(HOT_FILE).stamp = 2;
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1);
+        machine.library(HOT_FILE).stamp = 2;
 
-		support::frame_at(app, machine, 300);
-		support::frame_at(app, machine, 600);
+        support::frame_at(app, machine, 300);
+        support::frame_at(app, machine, 600);
 
-		test::eq(machine.heard.count("hot: loaded, load 2"), 1);
-	};
+        test::eq(machine.heard.count("hot: loaded, load 2"), 1);
+    };
 }
 
 fn void a_disabled_watcher_reloads_nothing() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		app.gems.watcher.enabled = false;
-		watch_at(app, { 0 });
-		machine.library(HOT_FILE).stamp = 2;
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        app.gems.watcher.enabled = false;
+        watch_at(app, { 0 });
+        machine.library(HOT_FILE).stamp = 2;
 
-		watch_at(app, { 250, 500, 750 });
+        watch_at(app, { 250, 500, 750 });
 
-		test::eq(machine.heard.count("hot: unloaded"), 0);
-	};
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+    };
 }
 
 <* Stamps from another platform's clock: never equal to the first's. @param [&in] platform *>
@@ -156,13 +156,13 @@ fn long another_clock(Platform* platform, String path) => 99;
 
 fn void a_new_platform_clock_is_not_a_change() @test
 {
-	@with_gems({ HOT }; App* app, Machine* machine)
-	{
-		watch_at(app, { 0 });
-		app.platform.api.modified_time = &another_clock; // As a platform gem coming up would.
+    @with_gems({ HOT }; App* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        app.platform.api.modified_time = &another_clock; // As a platform gem coming up would.
 
-		watch_at(app, { 250, 500, 750 });
+        watch_at(app, { 250, 500, 750 });
 
-		test::eq(machine.heard.count("hot: unloaded"), 0);
-	};
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+    };
 }

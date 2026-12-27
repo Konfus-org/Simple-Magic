@@ -5,16 +5,16 @@ import std::collections::list, magic::log, magic::platform;
 <* One function of an Api table: where its pointer lives, and what to put back when the gem implementing it goes. *>
 struct ApiFn
 {
-	String name;
-	void** address;
-	void* fallback;
+    String name;
+    void** address;
+    void* fallback;
 }
 
 <* Every Api function the app's gems may implement, by name. *>
 struct Apis
 {
-	List{ApiFn} fns;
-	Log* log; // Not owned.
+    List{ApiFn} fns;
+    Log* log; // Not owned.
 }
 
 <*
@@ -23,8 +23,8 @@ struct Apis
 *>
 fn void Apis.init(&self, Allocator allocator, Log* log)
 {
-	self.fns.init(allocator, 0);
-	self.log = log;
+    self.fns.init(allocator, 0);
+    self.log = log;
 }
 
 <*
@@ -35,10 +35,10 @@ fn void Apis.init(&self, Allocator allocator, Log* log)
 *>
 macro void Apis.register(&self, api)
 {
-	var $Type = $Typeof(*api);
-	$foreach $member : $Type::members:
-		register_fn(self, $Type::qname +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member);
-	$endforeach
+    var $Type = $Typeof(*api);
+    $foreach $member : $Type::members:
+        register_fn(self, $Type::qname +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member);
+    $endforeach
 }
 
 <*
@@ -47,11 +47,11 @@ macro void Apis.register(&self, api)
 *>
 fn ApiFn*? Apis.find(&self, String name)
 {
-	foreach (&entry : self.fns)
-	{
-		if (entry.name == name) return entry;
-	}
-	return NOT_FOUND~;
+    foreach (&entry : self.fns)
+    {
+        if (entry.name == name) return entry;
+    }
+    return NOT_FOUND~;
 }
 
 <*
@@ -63,14 +63,14 @@ fn ApiFn*? Apis.find(&self, String name)
 *>
 fn sz Apis.reset_in_library(&self, Platform* platform, void* library)
 {
-	sz reset = 0;
-	foreach (entry : self.fns)
-	{
-		if (!platform.library_holds(library, *entry.address)) continue;
-		*entry.address = entry.fallback;
-		reset++;
-	}
-	return reset;
+    sz reset = 0;
+    foreach (entry : self.fns)
+    {
+        if (!platform.library_holds(library, *entry.address)) continue;
+        *entry.address = entry.fallback;
+        reset++;
+    }
+    return reset;
 }
 
 <* @param [&inout] self *>
@@ -88,11 +88,11 @@ import std::collections::list, magic::log;
 *>
 fn void register_fn(Apis* self, String name, void** address, void* fallback)
 {
-	foreach (entry : self.fns)
-	{
-		if (entry.name != name) continue;
-		if (entry.address != address) self.log.warn("Api function '%s' is already registered elsewhere; this one is dropped.", name);
-		return;
-	}
-	self.fns.push({ name, address, fallback });
+    foreach (entry : self.fns)
+    {
+        if (entry.name != name) continue;
+        if (entry.address != address) self.log.warn("Api function '%s' is already registered elsewhere; this one is dropped.", name);
+        return;
+    }
+    self.fns.push({ name, address, fallback });
 }

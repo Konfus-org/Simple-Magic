@@ -3,12 +3,12 @@ module magic::log;
 
 enum Level : char
 {
-	TRACE,
-	DEBUG,
-	INFO,
-	WARN,
-	ERROR,
-	FATAL,
+    TRACE,
+    DEBUG,
+    INFO,
+    WARN,
+    ERROR,
+    FATAL,
 }
 
 $featdef MAGIC_LOG_TRACE;

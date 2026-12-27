@@ -10,57 +10,57 @@ import magic;
 
 enum Code : uint
 {
-	NONE,
-	APP_INITIALIZED,
-	APP_REQUEST_EXIT,
-	APP_QUITING,
-	WINDOW_OPENED,
-	WINDOW_CLOSED,
-	WINDOW_MINIMIZED,
-	WINDOW_RESIZED,
-	INPUT_DEVICE_CONNECTED,
-	INPUT_DEVICE_DISCONNECTED,
-	INPUT_PRESSED,
-	INPUT_RELEASED,
-	INPUT_MOUSE_MOVED,
+    NONE,
+    APP_INITIALIZED,
+    APP_REQUEST_EXIT,
+    APP_QUITING,
+    WINDOW_OPENED,
+    WINDOW_CLOSED,
+    WINDOW_MINIMIZED,
+    WINDOW_RESIZED,
+    INPUT_DEVICE_CONNECTED,
+    INPUT_DEVICE_DISCONNECTED,
+    INPUT_PRESSED,
+    INPUT_RELEASED,
+    INPUT_MOUSE_MOVED,
 }
 
 struct WindowResize
 {
-	Size size;
+    Size size;
 }
 
 struct DeviceChange
 {
-	input::DeviceKind kind;
+    input::DeviceKind kind;
 }
 
 struct Press
 {
-	KeyCode key;
-	ButtonCode button;
+    KeyCode key;
+    ButtonCode button;
 }
 
 struct MouseMove
 {
-	float x, y;
-	float delta_x, delta_y;
+    float x, y;
+    float delta_x, delta_y;
 }
 
 <* Which member is live is told by the event's code. *>
 union Data
 {
-	WindowResize resize;
-	DeviceChange device;
-	Press press;
-	MouseMove move;
-	void* user;
+    WindowResize resize;
+    DeviceChange device;
+    Press press;
+    MouseMove move;
+    void* user;
 }
 
 struct Event
 {
-	Code code;
-	Data data;
+    Code code;
+    Data data;
 }
 
 <*

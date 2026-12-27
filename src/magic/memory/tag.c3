@@ -13,26 +13,26 @@ module magic::memory;
 
 enum Tag : char
 {
-	UNKNOWN,
-	ARRAY,
-	LIST,
-	STRING,
-	APPLICATION,
-	EVENT,
-	LOGGING,
-	PLATFORM,
-	INPUT,
-	RENDERING,
-	DYNAMIC_LIBRARY,
-	TEXTURE,
-	MATERIAL,
-	MODEL,
+    UNKNOWN,
+    ARRAY,
+    LIST,
+    STRING,
+    APPLICATION,
+    EVENT,
+    LOGGING,
+    PLATFORM,
+    INPUT,
+    RENDERING,
+    DYNAMIC_LIBRARY,
+    TEXTURE,
+    MATERIAL,
+    MODEL,
 }
 
 struct Stats
 {
-	sz allocated;
-	sz deallocated;
+    sz allocated;
+    sz deallocated;
 }
 
 <*
@@ -44,6 +44,6 @@ fn sz Stats.live(self) => self.allocated - self.deallocated;
 
 struct Usage
 {
-	Stats[Tag::len] tagged;
-	Stats total;
+    Stats[Tag::len] tagged;
+    Stats total;
 }

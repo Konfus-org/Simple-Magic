@@ -8,12 +8,12 @@ import magic;
 
 enum Backend : char
 {
-	NONE,
-	OPENGL,
-	VULKAN,
-	D3D11,
-	D3D12,
-	METAL,
+    NONE,
+    OPENGL,
+    VULKAN,
+    D3D11,
+    D3D12,
+    METAL,
 }
 
 <*
@@ -37,25 +37,25 @@ alias DrawFrameFn = fn void(Renderer* renderer, Millis dt);
 
 struct Api
 {
-	InitFn init;
-	ShutdownFn shutdown;
-	BeginFrameFn begin_frame;
-	DrawFrameFn draw_frame;
-	ShutdownFn end_frame;
+    InitFn init;
+    ShutdownFn shutdown;
+    BeginFrameFn begin_frame;
+    DrawFrameFn draw_frame;
+    ShutdownFn end_frame;
 }
 
 const Api DEFAULTS = {
-	.init = fn (renderer, backend, platform) => false,
-	.shutdown = fn (renderer) {},
-	.begin_frame = fn (renderer, platform) => false,
-	.draw_frame = fn (renderer, dt) {},
-	.end_frame = fn (renderer) {},
+    .init = fn (renderer, backend, platform) => false,
+    .shutdown = fn (renderer) {},
+    .begin_frame = fn (renderer, platform) => false,
+    .draw_frame = fn (renderer, dt) {},
+    .end_frame = fn (renderer) {},
 };
 
 <* The render Api and what its implementation needs. The app owns one. *>
 struct Renderer
 {
-	Api api;
-	Log* log;      // Where the backend logs. Not owned.
-	void* backend; // The backend's own: a graphics gem's device and such.
+    Api api;
+    Log* log;      // Where the backend logs. Not owned.
+    void* backend; // The backend's own: a graphics gem's device and such.
 }

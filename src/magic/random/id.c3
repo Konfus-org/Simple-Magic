@@ -4,8 +4,8 @@ module magic::random;
 <* A 128-bit identity: `Random.new_id` makes them. The nil id is all zeroes and never generated. *>
 struct Id
 {
-	ulong high;
-	ulong low;
+    ulong high;
+    ulong low;
 }
 
 const Id NIL_ID = {};

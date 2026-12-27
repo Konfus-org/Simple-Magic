@@ -8,19 +8,19 @@ import std::math::random;
 <* A random number generator, seeded from system entropy on first use. *>
 struct Random
 {
-	DefaultRandom generator;
-	bool seeded;
+    DefaultRandom generator;
+    bool seeded;
 }
 
 <* @param [&inout] self *>
 fn DefaultRandom* Random.source(&self)
 {
-	if (!self.seeded)
-	{
-		random::seed_entropy(&self.generator);
-		self.seeded = true;
-	}
-	return &self.generator;
+    if (!self.seeded)
+    {
+        random::seed_entropy(&self.generator);
+        self.seeded = true;
+    }
+    return &self.generator;
 }
 
 <*
@@ -42,8 +42,8 @@ fn ulong Random.next_ulong(&self) => self.source().next_long();
 *>
 fn Id Random.new_id(&self)
 {
-	Id id = { self.next_ulong(), self.next_ulong() };
-	id.high = (id.high & ~0xF000UL) | 0x4000;
-	id.low = (id.low & ~(0xC000UL << 48)) | (0x8000UL << 48);
-	return id;
+    Id id = { self.next_ulong(), self.next_ulong() };
+    id.high = (id.high & ~0xF000UL) | 0x4000;
+    id.low = (id.low & ~(0xC000UL << 48)) | (0x8000UL << 48);
+    return id;
 }

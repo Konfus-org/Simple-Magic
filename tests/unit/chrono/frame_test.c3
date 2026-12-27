@@ -4,42 +4,42 @@ import magic;
 
 fn void the_first_frame_has_no_delta() @test
 {
-	Frame frame;
+    Frame frame;
 
-	frame.next(5000);
+    frame.next(5000);
 
-	test::eq(frame.dt, 0.0);
+    test::eq(frame.dt, 0.0);
 }
 
 fn void a_frames_delta_is_the_time_since_the_last() @test
 {
-	Frame frame;
-	frame.next(1000);
+    Frame frame;
+    frame.next(1000);
 
-	frame.next(1016);
+    frame.next(1016);
 
-	test::eq(frame.dt, 16.0);
+    test::eq(frame.dt, 16.0);
 }
 
 fn void every_frame_adds_its_delta_to_the_accumulator() @test
 {
-	Frame frame;
-	frame.next(1000);
-	frame.next(1016);
+    Frame frame;
+    frame.next(1000);
+    frame.next(1016);
 
-	frame.next(1040);
+    frame.next(1040);
 
-	test::eq(frame.accumulator, 40.0);
+    test::eq(frame.accumulator, 40.0);
 }
 
 fn void time_taken_from_the_accumulator_is_not_added_back() @test
 {
-	Frame frame;
-	frame.next(1000);
-	frame.next(1016);
-	frame.accumulator -= 10;
+    Frame frame;
+    frame.next(1000);
+    frame.next(1016);
+    frame.accumulator -= 10;
 
-	frame.next(1020);
+    frame.next(1020);
 
-	test::eq(frame.accumulator, 10.0);
+    test::eq(frame.accumulator, 10.0);
 }

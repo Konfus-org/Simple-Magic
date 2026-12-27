@@ -20,95 +20,95 @@ const ulong WINDOW_RESIZABLE = 0x20;
 
 constset EventType : uint
 {
-	QUIT = 0x100,
-	WINDOW_SHOWN = 0x202,
-	WINDOW_RESIZED = 0x206,
-	WINDOW_MINIMIZED = 0x209,
-	WINDOW_CLOSE_REQUESTED = 0x210,
-	WINDOW_DESTROYED = 0x219,
-	KEY_DOWN = 0x300,
-	KEY_UP = 0x301,
-	KEYBOARD_ADDED = 0x305,
-	KEYBOARD_REMOVED = 0x306,
-	MOUSE_MOTION = 0x400,
-	MOUSE_BUTTON_DOWN = 0x401,
-	MOUSE_BUTTON_UP = 0x402,
-	MOUSE_WHEEL = 0x403,
-	MOUSE_ADDED = 0x404,
-	MOUSE_REMOVED = 0x405,
+    QUIT = 0x100,
+    WINDOW_SHOWN = 0x202,
+    WINDOW_RESIZED = 0x206,
+    WINDOW_MINIMIZED = 0x209,
+    WINDOW_CLOSE_REQUESTED = 0x210,
+    WINDOW_DESTROYED = 0x219,
+    KEY_DOWN = 0x300,
+    KEY_UP = 0x301,
+    KEYBOARD_ADDED = 0x305,
+    KEYBOARD_REMOVED = 0x306,
+    MOUSE_MOTION = 0x400,
+    MOUSE_BUTTON_DOWN = 0x401,
+    MOUSE_BUTTON_UP = 0x402,
+    MOUSE_WHEEL = 0x403,
+    MOUSE_ADDED = 0x404,
+    MOUSE_REMOVED = 0x405,
 }
 
 struct CommonEvent
 {
-	EventType type;
-	uint reserved;
-	ulong timestamp;
+    EventType type;
+    uint reserved;
+    ulong timestamp;
 }
 
 struct WindowEvent
 {
-	inline CommonEvent common;
-	uint window_id;
-	int data1;
-	int data2;
+    inline CommonEvent common;
+    uint window_id;
+    int data1;
+    int data2;
 }
 
 struct KeyboardEvent
 {
-	inline CommonEvent common;
-	uint window_id;
-	uint which;
-	uint scancode;
-	uint key;
-	ushort mod;
-	ushort raw;
-	bool down;
-	bool repeat;
+    inline CommonEvent common;
+    uint window_id;
+    uint which;
+    uint scancode;
+    uint key;
+    ushort mod;
+    ushort raw;
+    bool down;
+    bool repeat;
 }
 
 struct MouseMotionEvent
 {
-	inline CommonEvent common;
-	uint window_id;
-	uint which;
-	uint state;
-	float x, y;
-	float xrel, yrel;
+    inline CommonEvent common;
+    uint window_id;
+    uint which;
+    uint state;
+    float x, y;
+    float xrel, yrel;
 }
 
 struct MouseButtonEvent
 {
-	inline CommonEvent common;
-	uint window_id;
-	uint which;
-	char button;
-	bool down;
-	char clicks;
-	char padding;
-	float x, y;
+    inline CommonEvent common;
+    uint window_id;
+    uint which;
+    char button;
+    bool down;
+    char clicks;
+    char padding;
+    float x, y;
 }
 
 struct MouseWheelEvent
 {
-	inline CommonEvent common;
-	uint window_id;
-	uint which;
-	float x, y;
-	uint direction;
-	float mouse_x, mouse_y;
-	int integer_x, integer_y;
+    inline CommonEvent common;
+    uint window_id;
+    uint which;
+    float x, y;
+    uint direction;
+    float mouse_x, mouse_y;
+    int integer_x, integer_y;
 }
 
 union Event
 {
-	EventType type;
-	CommonEvent common;
-	WindowEvent window;
-	KeyboardEvent key;
-	MouseMotionEvent motion;
-	MouseButtonEvent button;
-	MouseWheelEvent wheel;
-	char[128] padding;
+    EventType type;
+    CommonEvent common;
+    WindowEvent window;
+    KeyboardEvent key;
+    MouseMotionEvent motion;
+    MouseButtonEvent button;
+    MouseWheelEvent wheel;
+    char[128] padding;
 }
 
 $assert Event::size == 128;
@@ -120,26 +120,26 @@ $assert MouseWheelEvent::members[3].offset == 24 &&& MouseWheelEvent::members[4]
 
 constset LogPriority : CInt
 {
-	INVALID,
-	TRACE,
-	VERBOSE,
-	DEBUG,
-	INFO,
-	WARN,
-	ERROR,
-	CRITICAL,
+    INVALID,
+    TRACE,
+    VERBOSE,
+    DEBUG,
+    INFO,
+    WARN,
+    ERROR,
+    CRITICAL,
 }
 
 constset LogCategory : CInt
 {
-	APPLICATION = 0,
-	ERROR = 1,
-	SYSTEM = 3,
-	AUDIO = 4,
-	VIDEO = 5,
-	RENDER = 6,
-	INPUT = 7,
-	GPU = 9,
+    APPLICATION = 0,
+    ERROR = 1,
+    SYSTEM = 3,
+    AUDIO = 4,
+    VIDEO = 5,
+    RENDER = 6,
+    INPUT = 7,
+    GPU = 9,
 }
 
 <* SDL passes any int as the category: LogCategory names the ones it defines. *>
@@ -160,25 +160,25 @@ const uint SCANCODE_COUNT = 512;
 
 struct DateTime
 {
-	CInt year, month, day, hour, minute, second, nanosecond, day_of_week, utc_offset;
+    CInt year, month, day, hour, minute, second, nanosecond, day_of_week, utc_offset;
 }
 $assert DateTime::size == 36;
 
 constset PathType : CInt
 {
-	NONE,
-	FILE,
-	DIRECTORY,
-	OTHER,
+    NONE,
+    FILE,
+    DIRECTORY,
+    OTHER,
 }
 
 struct PathInfo
 {
-	PathType type;
-	ulong size;
-	Time create_time;
-	Time modify_time;
-	Time access_time;
+    PathType type;
+    ulong size;
+    Time create_time;
+    Time modify_time;
+    Time access_time;
 }
 $assert PathInfo::size == 40;
 
@@ -191,23 +191,23 @@ constset GpuStoreOp : CInt { STORE, DONT_CARE, RESOLVE, RESOLVE_AND_STORE }
 
 struct FColor
 {
-	float r, g, b, a;
+    float r, g, b, a;
 }
 
 struct GpuColorTargetInfo
 {
-	GpuTexture texture;
-	uint mip_level;
-	uint layer_or_depth_plane;
-	FColor clear_color;
-	GpuLoadOp load_op;
-	GpuStoreOp store_op;
-	GpuTexture resolve_texture;
-	uint resolve_mip_level;
-	uint resolve_layer;
-	bool cycle;
-	bool cycle_resolve_texture;
-	char padding1, padding2;
+    GpuTexture texture;
+    uint mip_level;
+    uint layer_or_depth_plane;
+    FColor clear_color;
+    GpuLoadOp load_op;
+    GpuStoreOp store_op;
+    GpuTexture resolve_texture;
+    uint resolve_mip_level;
+    uint resolve_layer;
+    bool cycle;
+    bool cycle_resolve_texture;
+    char padding1, padding2;
 }
 $assert GpuColorTargetInfo::size == 64;
 $assert GpuColorTargetInfo::members[3].offset == 16 &&& GpuColorTargetInfo::members[4].offset == 32;

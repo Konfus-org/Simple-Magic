@@ -12,8 +12,8 @@ alias CountFn = fn int(int);
 
 struct TestApi
 {
-	GreetFn greet;
-	CountFn count;
+    GreetFn greet;
+    CountFn count;
 }
 
 const String GREET = "magic::tests::gems::TestApi.greet";
@@ -27,13 +27,13 @@ fn TestApi defaults() => { &default_greet, &default_count };
 
 macro @with_apis(; @body(Apis* registry, Heard* heard))
 {
-	support::@with_heard_log(; Log* log, Heard* heard)
-	{
-		Apis registry;
-		registry.init(mem, log);
-		defer registry.free();
-		@body(&registry, heard);
-	};
+    support::@with_heard_log(; Log* log, Heard* heard)
+    {
+        Apis registry;
+        registry.init(mem, log);
+        defer registry.free();
+        @body(&registry, heard);
+    };
 }
 
 // hot: reports its hooks in the log, counts its loads in its state slot,
@@ -43,8 +43,8 @@ macro @with_apis(; @body(Apis* registry, Heard* heard))
 <* @param [&in] listener : "the app" *>
 fn bool forgotten_listener(void* listener, void* sender, Event* evt)
 {
-	((App*)listener).log.info("hot: heard %s", evt.code);
-	return false;
+    ((App*)listener).log.info("hot: heard %s", evt.code);
+    return false;
 }
 
 <*
@@ -53,9 +53,9 @@ fn bool forgotten_listener(void* listener, void* sender, Event* evt)
 *>
 fn void hot_on_load(App* owner, void** state)
 {
-	*state = (void*)((uptr)*state + 1);
-	owner.log.info("hot: loaded, load %d", (uptr)*state);
-	owner.events.listen(WINDOW_RESIZED, owner, &forgotten_listener); // Never unlistened.
+    *state = (void*)((uptr)*state + 1);
+    owner.log.info("hot: loaded, load %d", (uptr)*state);
+    owner.events.listen(WINDOW_RESIZED, owner, &forgotten_listener); // Never unlistened.
 }
 
 <*
@@ -69,9 +69,9 @@ fn void hot_sleep(Platform* platform, Millis ms) => platform.log.info("hot: slep
 
 fn uint describe_hot(void* desc, uint abi)
 {
-	return gems::describe(desc, abi, "hot", "1.0", "Reloads hot", "The tests",
-		hooks: { .on_load = &hot_on_load, .on_unload = &hot_on_unload },
-		implements: gems::@implements((platform::Api){ .sleep = &hot_sleep }));
+    return gems::describe(desc, abi, "hot", "1.0", "Reloads hot", "The tests",
+        hooks: { .on_load = &hot_on_load, .on_unload = &hot_on_unload },
+        implements: gems::@implements((platform::Api){ .sleep = &hot_sleep }));
 }
 
 // warm: cannot be swapped while the app runs.
@@ -84,9 +84,9 @@ fn void warm_on_unload(App* owner, void** state) => owner.log.info("warm: unload
 
 fn uint describe_warm(void* desc, uint abi)
 {
-	return gems::describe(desc, abi, "warm", "1.0", "Reloads warm", "The tests",
-		hooks: { .on_load = &warm_on_load, .on_unload = &warm_on_unload },
-		reload: WARM);
+    return gems::describe(desc, abi, "warm", "1.0", "Reloads warm", "The tests",
+        hooks: { .on_load = &warm_on_load, .on_unload = &warm_on_unload },
+        reload: WARM);
 }
 
 // dependent: requires hot.
@@ -96,9 +96,9 @@ fn void dependent_on_load(App* owner, void** state) => owner.log.info("dependent
 
 fn uint describe_dependent(void* desc, uint abi)
 {
-	return gems::describe(desc, abi, "dependent", "1.0", "Requires hot", "The tests",
-		requires: { "hot" },
-		hooks: { .on_load = &dependent_on_load });
+    return gems::describe(desc, abi, "dependent", "1.0", "Requires hot", "The tests",
+        requires: { "hot" },
+        hooks: { .on_load = &dependent_on_load });
 }
 
 <* A gem built against another engine: it fills nothing in. *>
@@ -122,11 +122,11 @@ const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_w
 *>
 macro @with_gems(FakeLibrary[] libraries; @body(App* app, Machine* machine))
 {
-	support::@with_app(support::NO_OPTIONS, libraries; App* app, Machine* machine)
-	{
-		app.gems.watcher.enabled = true;
-		@body(app, machine);
-	};
+    support::@with_app(support::NO_OPTIONS, libraries; App* app, Machine* machine)
+    {
+        app.gems.watcher.enabled = true;
+        @body(app, machine);
+    };
 }
 
 <*
@@ -136,9 +136,9 @@ macro @with_gems(FakeLibrary[] libraries; @body(App* app, Machine* machine))
 *>
 fn Gem* loaded(App* app, String name)
 {
-	Gem* gem = app.gems.find(name);
-	if (!gem) test::@check(false, "'%s' is not loaded", name);
-	return gem;
+    Gem* gem = app.gems.find(name);
+    if (!gem) test::@check(false, "'%s' is not loaded", name);
+    return gem;
 }
 
 <*
@@ -149,5 +149,5 @@ fn Gem* loaded(App* app, String name)
 *>
 fn void watch_at(App* app, Millis[] times)
 {
-	foreach (now : times) app.gems.update(now);
+    foreach (now : times) app.gems.update(now);
 }
