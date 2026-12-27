@@ -25,7 +25,20 @@ The workflow has one job for each of Linux, macOS and Windows. Each job does the
 - The `pre-push` hook refuses a push to `dev` or `main`, for each person. `FORCE=1 git push` goes past it.
 - The `post-merge` hook runs after a pull of `dev`. It deletes each local branch whose work `dev` holds.
 - To turn the git hooks on, run `git config core.hooksPath .githooks` one time for each clone. A Claude Code session does it at its start.
-- GitHub does not block a push or a merge on the plan of this repository. The rules hold only if each person follows them.
+- The rulesets in `.github/rulesets/` make GitHub apply the rules. They refuse a push to `dev` or `main`.
+  They let a pull request merge only after the Branch, Linux, macOS and Windows jobs pass.
+- A repository admin can go past the rulesets.
+
+## Turn the rulesets on
+
+GitHub applies a ruleset to a private repository only on a paid plan. A public repository needs no plan.
+
+1. Make the repository public, or get GitHub Pro or GitHub Team for its owner.
+2. Run `gh api repos/<owner>/<repo>/rulesets --input .github/rulesets/dev.json`.
+3. Run the same command with `main.json`.
+
+Until then, GitHub does not block a push or a merge. Only the git hooks and the Branch job apply the rules.
+The rulesets name their checks by the names of the jobs. If you rename a job, change the rulesets too.
 
 ## Versions
 
