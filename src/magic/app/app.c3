@@ -56,7 +56,7 @@ struct App
 	Frame frame;
 	Log log;
 	events::Registry events;
-	commands::Registry cmds;
+	Cli cli;           // The command line's options, and the frame rate report --fps asks for.
 	Apis apis;
 	gems::Loader gems;
 	Platform platform;
@@ -65,7 +65,7 @@ struct App
 }
 
 <*
- Bring the app up: log, events, commands, the command line, gems, platform
+ Bring the app up: log, events, the command line, gems, platform
  and renderer, in that order.
 
  @param [&inout] self
@@ -88,7 +88,6 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	self.log.init();
 	log::use(&self.log);
 	self.events.init();
-	self.cmds.init();
 	self.apis.init();
 
 	// After the defaults, so an app may override them; before the command
@@ -98,18 +97,15 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	// Copied after on_init, which may install a backing allocator only while
 	// nothing is allocated. The app owns its copy: a warm reload parses it again.
 	self.args = copy_args(args, memory::allocator(APPLICATION));
+	self.cli.run(self, self.args);
 
 	if (self.hooks && &self.hooks.on_event) self.events.listen_any(self, &forward_event);
-	self.events.listen(COMMAND_SENT, self, &on_command_sent);
 	self.events.listen(APP_REQUEST_EXIT, self, &on_request_exit);
 
 	self.apis.register(&self.platform.api);
 	self.apis.register(&self.renderer);
 	self.gems.init(self);
 	self.gems.load_all(self.dirs.gem_folder);
-	// After the gems, which bind the options (the CLI gem's --name and --window);
-	// before the platform is set up, which reads what they set.
-	self.cmds.run_cmd_line(self.args);
 
 	self.platform.setup();
 	// TODO: make the backend configurable.
@@ -137,7 +133,6 @@ fn void App.close(&self)
 	self.gems.unload_all();
 	self.apis.free();
 	self.events.free();
-	self.cmds.free();
 	free_args(self.args, memory::allocator(APPLICATION)); // app.name may point into it.
 
 	// The loggers go, but the log stays in use: an empty log writes to stdout,
@@ -178,6 +173,7 @@ fn bool? App.update(&self)
 
 	Millis now = self.platform.timestamp();
 	self.frame.next(now);
+	self.cli.update(self.frame.dt);
 
 	// Platform events join the queue, to be fired at the end of the frame.
 	Event evt;
@@ -194,10 +190,6 @@ fn bool? App.update(&self)
 	}
 
 	if (self.hooks && &self.hooks.on_update) self.hooks.on_update(self, self.frame.dt);
-	foreach (gem : self.gems.loaded)
-	{
-		if (gem && gem.desc.hooks.on_update) gem.desc.hooks.on_update(self, self.frame.dt);
-	}
 
 	for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
 	{
@@ -303,18 +295,6 @@ fn bool forward_event(void* listener, void* sender, Event* evt)
 	App* app = listener;
 	app.hooks.on_event(app, sender, evt);
 	return false; // Hearing an event is not consuming it.
-}
-
-<*
- @param [&inout] listener : "the app"
- @param [&in] evt
-*>
-fn bool on_command_sent(void* listener, void* sender, Event* evt)
-{
-	App* app = listener;
-	bool handled = app.cmds.run(evt.data.command);
-	app.platform.set_window();
-	return handled;
 }
 
 <*

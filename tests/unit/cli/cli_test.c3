@@ -1,59 +1,123 @@
-<*
- The CLI gem's options, each run as the app would run it: its handler handed
- the app and a command. The gem's source is compiled into the test program,
- so no library is loaded.
-*>
+<* The command line: reading its options and applying them to the app. *>
 module magic::tests::cli;
-import std::collections::list, magic, cli;
+import magic;
 
-<* Run `code` with `args` against `app`, as the command registry would. *>
-fn bool run(App* app, commands::Code code, String[] args)
-{
-	Cmd cmd = { code, args };
-	return cli::on_cmd(app, &cmd);
-}
-
-fn void the_name_option_names_the_app() @test
+fn void an_option_runs_by_its_long_name() @test
 {
 	App app;
 
-	run(&app, NAME, { "Tested" });
+	app.cli.run(&app, { "app", "--name", "Tested" });
 
 	test::eq(app.name, "Tested");
+}
+
+fn void an_option_runs_by_its_first_letter() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "-n", "Tested" });
+
+	test::eq(app.name, "Tested");
+}
+
+fn void every_option_on_the_line_runs() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--name", "Tested", "--window", "800", "600", "fullscreen" });
+
+	test::eq(app.platform.state.window.size.width, 800u);
+}
+
+fn void an_option_takes_no_arguments_past_the_next_option() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--window", "800", "600", "--name", "Tested" });
+
+	test::eq(app.platform.state.window.size.width, 0u);
+}
+
+fn void option_names_are_lower_case() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--NAME", "Tested" });
+
+	test::eq(app.name, "");
+}
+
+fn void part_of_a_name_is_not_an_option() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--nam", "Tested" });
+
+	test::eq(app.name, "");
+}
+
+fn void the_program_name_is_not_an_option() @test
+{
+	App app;
+
+	app.cli.run(&app, { "--name", "Tested" });
+
+	test::eq(app.name, "");
+}
+
+fn void a_stray_argument_ends_the_command_line() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "stray", "--name", "Tested" });
+
+	test::eq(app.name, "");
+}
+
+fn void a_lone_dash_ends_the_command_line() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "-", "--name", "Tested" });
+
+	test::eq(app.name, "");
+}
+
+fn void an_unknown_option_is_skipped() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--bogus", "--name", "Tested" });
+
+	test::eq(app.name, "Tested");
+}
+
+fn void an_unknown_option_is_warned_about() @test
+{
+	support::@with_heard_log(; Heard* heard)
+	{
+		App app;
+
+		app.cli.run(&app, { "app", "--bogus" });
+
+		test::eq(heard.count("unknown option: bogus"), 1);
+	};
 }
 
 fn void the_name_option_names_the_window() @test
 {
 	App app;
 
-	run(&app, NAME, { "Tested" });
+	app.cli.run(&app, { "app", "--name", "Tested" });
 
 	test::eq(app.platform.state.name, "Tested");
-}
-
-fn void the_name_option_without_a_name_is_refused() @test
-{
-	App app;
-
-	bool taken = run(&app, NAME, {});
-
-	test::@check(!taken);
-}
-
-fn void the_window_option_sets_the_width() @test
-{
-	App app;
-
-	run(&app, WINDOW, { "800", "600", "windowed" });
-
-	test::eq(app.platform.state.window.size.width, 800u);
 }
 
 fn void the_window_option_sets_the_height() @test
 {
 	App app;
 
-	run(&app, WINDOW, { "800", "600", "windowed" });
+	app.cli.run(&app, { "app", "--window", "800", "600", "windowed" });
 
 	test::eq(app.platform.state.window.size.height, 600u);
 }
@@ -62,36 +126,81 @@ fn void the_window_option_sets_the_window_mode() @test
 {
 	App app;
 
-	run(&app, WINDOW, { "800", "600", "fullscreen" });
+	app.cli.run(&app, { "app", "--window", "800", "600", "fullscreen" });
 
 	test::eq(app.platform.state.window.mode, WindowMode.FULLSCREEN);
 }
 
-fn void the_window_option_with_an_unknown_mode_is_refused() @test
+fn void the_window_option_reads_the_mode_in_any_letter_case() @test
 {
 	App app;
 
-	bool taken = run(&app, WINDOW, { "800", "600", "sideways" });
+	app.cli.run(&app, { "app", "--window", "800", "600", "FullScreen" });
 
-	test::@check(!taken);
+	test::eq(app.platform.state.window.mode, WindowMode.FULLSCREEN);
 }
 
 fn void the_window_option_with_an_unknown_mode_leaves_the_size_alone() @test
 {
 	App app;
 
-	run(&app, WINDOW, { "800", "600", "sideways" });
+	app.cli.run(&app, { "app", "--window", "800", "600", "sideways" });
 
 	test::eq(app.platform.state.window.size.width, 0u);
 }
 
-fn void the_window_option_with_too_few_values_is_refused() @test
+fn void the_window_option_with_part_of_a_modes_name_leaves_the_size_alone() @test
 {
 	App app;
 
-	bool taken = run(&app, WINDOW, { "800", "600" });
+	app.cli.run(&app, { "app", "--window", "800", "600", "full" });
 
-	test::@check(!taken);
+	test::eq(app.platform.state.window.size.width, 0u);
+}
+
+fn void the_window_option_with_too_few_values_leaves_the_size_alone() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--window", "800", "600" });
+
+	test::eq(app.platform.state.window.size.width, 0u);
+}
+
+fn void the_dirs_option_sets_the_root() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--dirs", "root", "gems", "assets" });
+
+	test::eq(app.dirs.root, "root");
+}
+
+fn void the_dirs_option_sets_the_gem_folder() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--dirs", "root", "gems", "assets" });
+
+	test::eq(app.dirs.gem_folder, "gems");
+}
+
+fn void the_dirs_option_sets_the_asset_folder() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--dirs", "root", "gems", "assets" });
+
+	test::eq(app.dirs.asset_folder, "assets");
+}
+
+fn void the_dirs_option_with_too_few_values_leaves_the_folders_alone() @test
+{
+	App app;
+
+	app.cli.run(&app, { "app", "--dirs", "root", "gems" });
+
+	test::eq(app.dirs.root, "");
 }
 
 fn void the_help_option_lists_every_option() @test
@@ -100,19 +209,10 @@ fn void the_help_option_lists_every_option() @test
 	{
 		App app;
 
-		run(&app, HELP, {});
+		app.cli.run(&app, { "app", "--help" });
 
-		test::eq(heard.count("--name") + heard.count("--window") + heard.count("--fps"), 3);
+		test::eq(heard.count("--name") + heard.count("--window") + heard.count("--dirs") + heard.count("--fps"), 4);
 	};
-}
-
-fn void a_command_that_is_not_an_option_is_not_taken() @test
-{
-	App app;
-
-	bool taken = run(&app, NONE, {});
-
-	test::@check(!taken);
 }
 
 fn void the_fps_option_logs_the_frame_rate() @test
@@ -120,9 +220,38 @@ fn void the_fps_option_logs_the_frame_rate() @test
 	support::@with_heard_log(; Heard* heard)
 	{
 		App app;
-		run(&app, FPS, { "0" });
+		app.cli.run(&app, { "app", "--fps", "0" });
 
-		cli::on_update(&app, 16);
+		app.cli.update(16);
+
+		test::eq(heard.count("FPS: 62.5"), 1);
+	};
+}
+
+fn void the_frame_rate_is_averaged_over_the_frames_since_the_last_report() @test
+{
+	support::@with_heard_log(; Heard* heard)
+	{
+		App app;
+		app.cli.run(&app, { "app", "--fps", "0.1" });
+		app.cli.update(40);
+		app.cli.update(40);
+
+		app.cli.update(20);
+
+		test::eq(heard.count("FPS: 30.0"), 1);
+	};
+}
+
+fn void a_report_starts_the_next_average_afresh() @test
+{
+	support::@with_heard_log(; Heard* heard)
+	{
+		App app;
+		app.cli.run(&app, { "app", "--fps", "0" });
+		app.cli.update(1000);
+
+		app.cli.update(16);
 
 		test::eq(heard.count("FPS: 62.5"), 1);
 	};
@@ -133,9 +262,22 @@ fn void the_fps_option_waits_its_seconds_between_reports() @test
 	support::@with_heard_log(; Heard* heard)
 	{
 		App app;
-		run(&app, FPS, { "3600" });
+		app.cli.run(&app, { "app", "--fps", "2" });
 
-		cli::on_update(&app, 16);
+		app.cli.update(1999);
+
+		test::eq(heard.count("FPS:"), 0);
+	};
+}
+
+fn void without_the_fps_option_no_frame_rate_is_logged() @test
+{
+	support::@with_heard_log(; Heard* heard)
+	{
+		App app;
+		app.cli.run(&app, { "app", "--name", "Tested" });
+
+		app.cli.update(16);
 
 		test::eq(heard.count("FPS:"), 0);
 	};
@@ -146,75 +288,36 @@ fn void a_frame_rate_under_the_floor_is_warned_about() @test
 	support::@with_heard_log(; Heard* heard)
 	{
 		App app;
-		run(&app, FPS, { "0" });
+		app.cli.run(&app, { "app", "--fps", "0" });
 
-		cli::on_update(&app, 1000);
+		app.cli.update(1000);
 
 		test::eq(heard.count("FPS dropped below"), 1);
 	};
 }
 
-fn void the_fps_option_with_seconds_that_are_no_number_is_refused() @test
-{
-	App app;
-
-	bool taken = run(&app, FPS, { "soon" });
-
-	test::@check(!taken);
-}
-
-fn void a_hot_reload_is_handed_the_fps_interval() @test
-{
-	App app;
-	run(&app, FPS, { "2" });
-	List{char} state;
-	state.init(mem);
-	defer state.free();
-
-	cli::on_reload(&app, &state);
-
-	test::eq(*(Millis*)state.array_view().ptr, 2000.0);
-}
-
-fn void a_hot_reloaded_gem_takes_up_the_fps_interval_it_is_handed() @test
+fn void a_frame_rate_over_the_floor_is_not_warned_about() @test
 {
 	support::@with_heard_log(; Heard* heard)
 	{
 		App app;
-		run(&app, FPS, { "3600" });
-		Millis every_frame = 0;
-		List{char} state;
-		state.init(mem);
-		defer state.free();
-		state.push_all(((char*)&every_frame)[:Millis::size]);
+		app.cli.run(&app, { "app", "--fps", "0" });
 
-		cli::on_reloaded(&app, &state);
-		cli::on_update(&app, 16);
+		app.cli.update(16);
 
-		test::eq(heard.count("FPS: 62.5"), 1);
+		test::eq(heard.count("FPS dropped below"), 0);
 	};
 }
 
-fn void loading_the_gem_binds_its_options() @test
+fn void the_fps_option_with_seconds_that_are_no_number_logs_no_frame_rate() @test
 {
-	App app;
-	app.cmds.init();
-	defer app.cmds.free();
+	support::@with_heard_log(; Heard* heard)
+	{
+		App app;
+		app.cli.run(&app, { "app", "--fps", "soon" });
 
-	cli::on_load(&app);
-	app.cmds.run({ NAME, { "Bound" } });
+		app.cli.update(16);
 
-	test::eq(app.name, "Bound");
-}
-
-fn void unloading_the_gem_unbinds_its_options() @test
-{
-	App app;
-	app.cmds.init();
-	defer app.cmds.free();
-	cli::on_load(&app);
-
-	cli::on_unload(&app);
-
-	test::eq(app.cmds.bindings.len(), 0);
+		test::eq(heard.count("FPS:"), 0);
+	};
 }

@@ -23,7 +23,6 @@ enum Code : uint
 	INPUT_PRESSED,
 	INPUT_RELEASED,
 	INPUT_MOUSE_MOVED,
-	COMMAND_SENT,
 }
 
 struct WindowResize
@@ -55,7 +54,6 @@ union Data
 	DeviceChange device;
 	Press press;
 	MouseMove move;
-	Cmd command;
 	void* user;
 }
 

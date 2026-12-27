@@ -29,7 +29,7 @@ import std::collections::list, magic::app, magic::log, magic::memory, magic::chr
 
 <* Bumped whenever Desc or the entry point change shape. *>
 const uint ABI_VERSION = 6;
-const ZString ENTRY_POINT = "mg_gem_describe";
+const ZString ENTRY_POINT @private = "mg_gem_describe";
 
 <* @param [&inout] owner : "the app the gem is loaded into" *>
 alias LoadHook = fn void(App* owner);
@@ -38,14 +38,12 @@ alias LoadHook = fn void(App* owner);
  @param [&inout] state : "what the old library hands the new one"
 *>
 alias ReloadHook = fn void(App* owner, List{char}* state);
-<* @param [&inout] owner : "the app the gem is loaded into" *>
-alias UpdateHook = fn void(App* owner, Millis dt);
 <*
  The entry point's type. It is handed the host's `Log*` and `Ledger*` and
  answers a `Desc*`, all three as `void*`: c3c's C header generation for the
  gem library cannot walk engine types.
 *>
-alias DescribeFn = fn void*(void* log, void* memory);
+alias DescribeFn @private = fn void*(void* log, void* memory);
 
 struct Hooks
 {
@@ -53,7 +51,6 @@ struct Hooks
 	ReloadHook on_reload;   // About to be replaced: write what the new library needs into the state.
 	ReloadHook on_reloaded; // The new library, loaded: read the state back.
 	LoadHook on_unload;     // Going away, while everything it requires is still up.
-	UpdateHook on_update;   // Once a frame, after the program's own on_update.
 }
 
 <*

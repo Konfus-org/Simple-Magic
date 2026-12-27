@@ -46,7 +46,7 @@ fn ReloadKind Gem.reload(&self) => @pool()
 }
 
 <* @param [&in] self *>
-fn bool Gem.is_loaded(&self) => (void*)self.lib != null;
+fn bool Gem.is_loaded(&self) @private => (void*)self.lib != null;
 
 module magic::gems @private;
 import std::io, std::os, std::collections::list;
@@ -244,7 +244,6 @@ fn void Gem.sweep(&self)
 	App* app = self.owner;
 	sz dropped = app.log.forget_library(self.base)
 		+ app.events.forget_library(self.base)
-		+ app.cmds.forget_library(self.base)
 		+ app.apis.reset_in_library(self.base);
 	if (dropped)
 	{

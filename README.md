@@ -27,7 +27,7 @@ for its platform and GPU gems.
 
 ```
  ┌───────────── App ──────────────┐
- │ log · events · commands        │    your program (app::Hooks)
+ │ log · events · command line    │    your program (app::Hooks)
  │ platform · renderer · input    │◀── on_start, on_update, on_event, ...
  │ gem loader ── file watcher     │
  └───────┬────────────────────────┘
@@ -36,7 +36,7 @@ for its platform and GPU gems.
  SDL_base  SDL_platform  SDL_gpu    filelog  ...
 ```
 
-- **The App** owns everything: the log, the event and command registries, the
+- **The App** owns everything: the log, the event registry, the command line, the
   platform, the renderer, the input history and the gem loader. Your program
   implements the hooks it needs, and the app calls them each frame.
 - **Gems** implement **Apis**: the platform and renderer are tables of function
@@ -108,11 +108,11 @@ cd build && ./magic-qa --name Demo --window 1280 720 windowed
 it hears, and checks on exit that the loop ran and memory balanced. Rebuild a
 gem while it runs (`c3c build template`) and watch it reload.
 
-Command-line options come from the `CLI` gem: `--name <name>`,
-`--window <width> <height> <windowed|fullscreen>`, `--fps [seconds]` to log
-the frame rate, `--help`. Each also has a one-letter form (`-n`, `-w`, `-f`,
-`-h`). The folders an app uses (`app.dirs`: root, gems, assets) are the
-program's to set, in `on_init`.
+Command-line options: `--name <name>`,
+`--window <width> <height> <windowed|fullscreen>`, `--dirs <root> <gems> <assets>`,
+`--fps [seconds]` to log the frame rate, `--help`. Each also has a one-letter
+form (`-n`, `-w`, `-d`, `-f`, `-h`). They are read before the gems load, so
+`--dirs` chooses the gem folder.
 
 Build flags (`-D NAME`): `MAGIC_LOG_DEBUG`, `MAGIC_LOG_TRACE` and
 `MAGIC_LOG_QUIET` set the log level. `MAGIC_HOT_RELOAD_GEMS` keeps gem
@@ -125,7 +125,7 @@ reloading on in release builds; it is always on in debug builds. `MAGIC_GPU_DEBU
 src/magic/          the engine core, one folder per module:
   app/              the app, its main loop and the hooks your program implements
   chrono/           time, dates and frames
-  commands/         commands, from the command line or anywhere else
+  cli/              the command line and its options
   events/           events and who listens to them
   gems/             describing, loading, reloading and watching gems
   graphics/         the render Api table
@@ -136,7 +136,7 @@ src/magic/          the engine core, one folder per module:
   memory/           tagged allocators and the books they keep
   platform/         the window, input, time and files, and their Api table
   random/           random numbers and unique IDs
-gems/               SDL (base, platform, gpu), CLI, filelog, template
+gems/               SDL (base, platform, gpu), filelog, template
 tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/magic
 tests/integration/  tests that load real gems and work on real files (c3c test magic-integration)
 tests/gems/         small gems the integration tests load
