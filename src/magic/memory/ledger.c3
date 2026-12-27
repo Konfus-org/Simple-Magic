@@ -1,10 +1,11 @@
-<* The books every tagged allocation is kept in, and the ledger in use. *>
+<* The books every tagged allocation is kept in. *>
 module magic::memory;
 import magic::log;
 
 <*
  The books: who allocated what, plus the allocator everything is finally
- served from.
+ served from. The app owns one, `app.memory`; allocators it hands out point
+ back at it, so it must stay where it is while anything is allocated.
 *>
 struct Ledger
 {
@@ -13,25 +14,8 @@ struct Ledger
 	TaggedAllocator[Tag::len] tags;
 }
 
-Ledger default_ledger @private;
-
-Ledger* active @private = &default_ledger;
-
 <*
- The ledger in use: memory is ambient, like the log, so anything can allocate
- with or without an app in hand. A gem's copy of this module is told to use
- the host's ledger.
-*>
-fn Ledger* current() => active;
-
-<* @param [inout] ledger : "the ledger to book into; null for this library's own" *>
-fn void use(Ledger* ledger) => active = ledger ?: &default_ledger;
-
-<* The allocator to give anything that should be booked against `tag`, in the ledger in use. *>
-fn Allocator allocator(Tag tag) => active.allocator(tag);
-
-<*
- The allocator that books against `tag` in this ledger.
+ The allocator to give anything that should be booked against `tag`.
 
  @param [&inout] self
 *>
@@ -53,11 +37,7 @@ fn Allocator Ledger.allocator(&self, Tag tag)
 *>
 fn bool Ledger.use_backing(&self, Allocator backing)
 {
-	if (self.usage.total.live() > 0)
-	{
-		log::error("A backing allocator can only be installed while nothing is allocated.");
-		return false;
-	}
+	if (self.usage.total.live() > 0) return false;
 	self.backing = backing;
 	return true;
 }
@@ -69,17 +49,18 @@ fn Stats Ledger.usage_for(&self, Tag tag) => self.usage.tagged[tag.ordinal];
  Logs every tag whose books do not balance.
 
  @param [&in] self
+ @param [&in] log
  @return "true when everything allocated was freed"
 *>
-fn bool Ledger.report_leaks(&self)
+fn bool Ledger.report_leaks(&self, Log* log)
 {
-	log::info("Memory allocated over lifetime: %d bytes", self.usage.total.allocated);
-	log::info("Memory deallocated over lifetime: %d bytes", self.usage.total.deallocated);
+	log.info("Memory allocated over lifetime: %d bytes", self.usage.total.allocated);
+	log.info("Memory deallocated over lifetime: %d bytes", self.usage.total.deallocated);
 	foreach (tag : Tag::values)
 	{
 		Stats stats = self.usage.tagged[tag.ordinal];
 		if (stats.allocated == stats.deallocated) continue;
-		log::warn("  %s: %d bytes allocated, %d freed -- %d adrift",
+		log.warn("  %s: %d bytes allocated, %d freed -- %d adrift",
 			tag, stats.allocated, stats.deallocated, stats.live());
 	}
 	return self.usage.total.allocated == self.usage.total.deallocated;
@@ -88,10 +69,10 @@ fn bool Ledger.report_leaks(&self)
 module magic::memory @private;
 
 <* @param [&in] self *>
-fn Allocator Ledger.source(&self) @inline => self.backing ?: mem;
+fn Allocator source(Ledger* self) @inline => self.backing ?: mem;
 
 <* @param [&inout] self *>
-fn void Ledger.book(&self, Tag tag, sz allocated, sz deallocated)
+fn void book(Ledger* self, Tag tag, sz allocated, sz deallocated)
 {
 	Stats* tagged = &self.usage.tagged[tag.ordinal];
 	tagged.allocated += allocated;

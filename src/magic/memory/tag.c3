@@ -1,12 +1,12 @@
 <*
  Tagged memory accounting.
 
- The tag is part of the allocator: `memory::allocator(PLATFORM)` is a
+ The tag is part of the allocator: `app.memory.allocator(PLATFORM)` is a
  standard `Allocator`, so any std container (List, DString, HashMap...) can be
  handed one and its traffic is booked against that tag automatically.
 
    List{int} numbers;
-   numbers.init(memory::allocator(INPUT));
+   numbers.init(app.memory.allocator(INPUT));
    defer numbers.free();
 *>
 module magic::memory;

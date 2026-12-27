@@ -1,23 +1,5 @@
-<* What the memory tests share: a backing allocator that counts, and blocks to take and grow. *>
+<* What the memory tests share: blocks to take and grow. *>
 module magic::tests::memory;
-
-<* An allocator that is the heap with a tally on the side. *>
-struct CountingAllocator (Allocator)
-{
-	usz acquired;
-}
-
-<* @param [&inout] self *>
-fn void*? CountingAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
-{
-	self.acquired++;
-	return mem.acquire(size, init_type, alignment);
-}
-
-fn void*? CountingAllocator.resize(&self, void* ptr, sz new_size, sz alignment) @dynamic
-	=> mem.resize(ptr, new_size, alignment);
-
-fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic => mem.release(ptr, aligned);
 
 <*
  `size` bytes from the allocator, failing the test if it refuses.

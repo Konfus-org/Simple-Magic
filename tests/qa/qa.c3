@@ -50,16 +50,16 @@ fn void Qa.on_init(&self, App* app) @dynamic
 	// Allowed only while nothing is allocated: before the first allocation, and
 	// again on a warm reload, which frees everything before it comes back here.
 	// Called outside the check: @check compiles away entirely in release builds.
-	bool installed = memory::current().use_backing(&self.counting);
-	log::@check(installed, "the QA allocator was refused");
-	log::info("QA heard on_init (warm reloads so far: %d).", app.warm_reloads);
+	bool installed = app.memory.use_backing(&self.counting);
+	app.log.@check(installed, "the QA allocator was refused");
+	app.log.info("QA heard on_init (warm reloads so far: %d).", app.warm_reloads);
 }
 
 <*
  @param [&in] self
  @param [&in] app
 *>
-fn void Qa.on_start(&self, App* app) @dynamic => log::info("QA heard on_start.");
+fn void Qa.on_start(&self, App* app) @dynamic => app.log.info("QA heard on_start.");
 
 <*
  @param [&inout] self
@@ -72,19 +72,19 @@ fn void Qa.on_event(&self, App* app, void* sender, Event* evt) @dynamic
 	switch (evt.code)
 	{
 		case WINDOW_RESIZED:
-			log::info("QA heard %s: %d x %d", evt.code, evt.data.resize.size.width, evt.data.resize.size.height);
+			app.log.info("QA heard %s: %d x %d", evt.code, evt.data.resize.size.width, evt.data.resize.size.height);
 		case INPUT_PRESSED:
 		case INPUT_RELEASED:
-			log::info("QA heard %s: key %s, button %s", evt.code, evt.data.press.key, evt.data.press.button);
+			app.log.info("QA heard %s: key %s, button %s", evt.code, evt.data.press.key, evt.data.press.button);
 		case INPUT_DEVICE_CONNECTED:
 		case INPUT_DEVICE_DISCONNECTED:
-			log::info("QA heard %s: %s", evt.code, evt.data.device.kind);
+			app.log.info("QA heard %s: %s", evt.code, evt.data.device.kind);
 		case INPUT_MOUSE_MOVED:
 			// Trace: the mouse fires many of these a frame.
 			events::MouseMove move = evt.data.move;
-			log::trace("QA heard %s: %.1f, %.1f (moved %.1f, %.1f)", evt.code, move.x, move.y, move.delta_x, move.delta_y);
+			app.log.trace("QA heard %s: %.1f, %.1f (moved %.1f, %.1f)", evt.code, move.x, move.y, move.delta_x, move.delta_y);
 		default:
-			log::info("QA heard %s (%d)", evt.code, evt.code.ordinal);
+			app.log.info("QA heard %s (%d)", evt.code, evt.code.ordinal);
 	}
 }
 
@@ -94,11 +94,11 @@ fn void Qa.on_event(&self, App* app, void* sender, Event* evt) @dynamic
 *>
 fn void Qa.on_update(&self, App* app, Millis dt) @dynamic
 {
-	if (self.updates == 0) log::info("QA heard the first on_update, dt %f ms.", dt);
+	if (self.updates == 0) app.log.info("QA heard the first on_update, dt %f ms.", dt);
 	self.updates++;
 	self.stats_timer += dt;
 	if (self.stats_timer < 1000) return;
-	log::info("QA memory usage: %d bytes", memory::current().usage.total.live());
+	app.log.info("QA memory usage: %d bytes", app.memory.usage.total.live());
 	self.stats_timer = 0;
 }
 
@@ -114,12 +114,12 @@ fn void Qa.on_fixed_update(&self, App* app, Millis fixed_dt) @dynamic => self.fi
 *>
 fn void Qa.on_exit(&self, App* app) @dynamic
 {
-	log::info("QA heard on_exit after %d updates, %d fixed updates and %d events.",
+	app.log.info("QA heard on_exit after %d updates, %d fixed updates and %d events.",
 		self.updates, self.fixed_updates, self.events_heard);
-	log::info("QA saw %d allocations and %d frees through its own allocator.", self.counting.allocs, self.counting.frees);
-	log::@check(self.updates > 0, "the loop never reached on_update");
-	log::@check(self.events_heard > 0, "the platform's events never reached on_event");
-	log::@check(self.counting.allocs > 0, "the engine never allocated through the allocator on_init installed");
+	app.log.info("QA saw %d allocations and %d frees through its own allocator.", self.counting.allocs, self.counting.frees);
+	app.log.@check(self.updates > 0, "the loop never reached on_update");
+	app.log.@check(self.events_heard > 0, "the platform's events never reached on_event");
+	app.log.@check(self.counting.allocs > 0, "the engine never allocated through the allocator on_init installed");
 }
 
 fn int main(String[] args)

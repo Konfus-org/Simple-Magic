@@ -36,13 +36,19 @@ for its platform and GPU gems.
  SDL_base  SDL_platform  SDL_gpu    filelog  ...
 ```
 
-- **The App** owns everything: the log, the event registry, the command line, the
-  platform, the renderer, the input history and the gem loader. Your program
-  implements the hooks it needs, and the app calls them each frame.
+- **The App** owns everything: the memory books, the log, the event registry,
+  the command line, the platform, the renderer, the input history and the gem
+  loader. Your program implements the hooks it needs, and the app calls them
+  each frame.
+- **Nothing is global.** There is no engine state outside an app: whatever
+  logs, allocates or reads a file is handed what it does it with
+  (`app.log`, `app.memory`, `app.platform`). Two apps in one process share
+  nothing.
 - **Gems** implement **Apis**: the platform and renderer are tables of function
   pointers, and a gem supplies the ones it implements. The rest keep their
-  defaults. Time and files default to the standard library, so the engine runs
-  with no gems at all.
+  defaults. Time, files and library loading default to the standard library,
+  so the engine runs with no gems at all. Each function is handed the
+  `Platform` or `Renderer` it is called on, where a gem keeps its own state.
 - **The frame:** read the clock, queue the platform's events, update input,
   draw, call `on_update` and the fixed 60 Hz steps, deliver the queued events,
   then check whether any gem file changed.
@@ -80,13 +86,11 @@ A gem:
 module my_gem;
 import magic;
 
-fn void on_load(App* owner) => log::info("Hello from my gem!");
+fn void on_load(App* owner) => owner.log.info("Hello from my gem!");
 
-fn void* describe(void* log, void* memory) @export("mg_gem_describe")
+fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-	static gems::Desc desc;
-	desc = gems::describe(log, memory, "my_gem", "1.0", "Says hello", "Me", hooks: { .on_load = &on_load });
-	return &desc;
+	return gems::describe(desc, abi, "my_gem", "1.0", "Says hello", "Me", hooks: { .on_load = &on_load });
 }
 ```
 
@@ -130,16 +134,13 @@ src/magic/          the engine core, one folder per module:
   gems/             describing, loading, reloading and watching gems
   graphics/         the render Api table
   input/            key, button and axis codes, and input history
-  library/          which loaded library an address lies in
   log/              logging
   maths/            shared maths types
   memory/           tagged allocators and the books they keep
-  platform/         the window, input, time and files, and their Api table
+  platform/         the window, input, time, files and libraries, and their Api table
   random/           random numbers and unique IDs
 gems/               SDL (base, platform, gpu), filelog, template
 tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/magic
-tests/integration/  tests that load real gems and work on real files (c3c test magic-integration)
-tests/gems/         small gems the integration tests load
 tests/qa/           the magic-qa app
 project.json        build targets
 build.sh            builds everything and runs the tests
@@ -156,17 +157,17 @@ file is named after the file it tests: `tests/unit/gems/watcher_test.c3`.
 3. New behaviour comes with unit tests in `tests/unit`:
    - one behaviour per test, written as arrange / act / assert;
    - only through the public API: never make something public just to test it;
-   - one unit per test, with no files, libraries or network: stand in for the
-     platform by setting entries of its Api table;
+   - no files, windows, libraries or network: `tests/unit/support.c3` has a
+     `Machine`, a made-up platform, renderer and gem folder for one test;
+   - nothing shared between tests, so they can run side by side: no
+     module-level variables;
    - no tests of defaults, and nothing changed in the engine to suit a test;
    - a test must fail if the behaviour breaks. A test that cannot fail
      doesn't belong.
-
-   What can only be shown with a real gem library or a real file goes in
-   `tests/integration`.
 4. Code style:
-   - State lives in structs with methods; module-level functions are for things
-     with no instance (logging, pure helpers).
+   - State lives in structs with methods, and there are no module-level
+     variables: what a function uses is handed to it. Module-level functions
+     are for pure helpers.
    - Names don't repeat their module: `events::Registry`, not `EventRegistry`.
    - A new type goes in its module's folder, in a file of its own or beside
      the type it belongs with.

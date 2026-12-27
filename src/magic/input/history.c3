@@ -28,26 +28,26 @@ fn void History.update(&self, State* state, Size screen)
 }
 
 <* @param [&in] self *>
-fn bool History.is_key_pressed(&self, KeyCode key) => self.key_at(0, key) > 0;
+fn bool History.is_key_pressed(&self, KeyCode key) => key_at(self, 0, key) > 0;
 <* @param [&in] self *>
-fn bool History.was_key_pressed(&self, KeyCode key) => self.key_at(1, key) > 0;
+fn bool History.was_key_pressed(&self, KeyCode key) => key_at(self, 1, key) > 0;
 <* @param [&in] self *>
-fn bool History.is_key_released(&self, KeyCode key) => self.key_at(0, key) <= 0 && self.key_at(1, key) > 0;
+fn bool History.is_key_released(&self, KeyCode key) => key_at(self, 0, key) <= 0 && key_at(self, 1, key) > 0;
 <* @param [&in] self *>
-fn bool History.was_key_released(&self, KeyCode key) => self.key_at(1, key) <= 0 && self.key_at(2, key) > 0;
+fn bool History.was_key_released(&self, KeyCode key) => key_at(self, 1, key) <= 0 && key_at(self, 2, key) > 0;
 
 <* @param [&in] self *>
 fn bool History.is_button_pressed(&self, ButtonCode button, usz controller = 0)
-	=> controller < MAX_CONTROLLERS && self.button_at(0, controller, button) > 0;
+	=> controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) > 0;
 <* @param [&in] self *>
 fn bool History.was_button_pressed(&self, ButtonCode button, usz controller = 0)
-	=> controller < MAX_CONTROLLERS && self.button_at(1, controller, button) > 0;
+	=> controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) > 0;
 <* @param [&in] self *>
 fn bool History.is_button_released(&self, ButtonCode button, usz controller = 0)
-	=> controller < MAX_CONTROLLERS && self.button_at(0, controller, button) <= 0 && self.button_at(1, controller, button) > 0;
+	=> controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) <= 0 && button_at(self, 1, controller, button) > 0;
 <* @param [&in] self *>
 fn bool History.was_button_released(&self, ButtonCode button, usz controller = 0)
-	=> controller < MAX_CONTROLLERS && self.button_at(1, controller, button) <= 0 && self.button_at(2, controller, button) > 0;
+	=> controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) <= 0 && button_at(self, 2, controller, button) > 0;
 
 <*
  How far `axis` is tilted this frame.
@@ -104,8 +104,12 @@ fn float[<2>] unpack_mouse_pos(float packed, uint screen_width) @private
 	return { (float)(index % screen_width), (float)(index / screen_width) };
 }
 
+module magic::input @private;
+import magic;
+
 <* @param [&in] self *>
-fn float History.key_at(&self, usz row, KeyCode key) @private => self.rows[row].keyboard[key.ordinal];
+fn float key_at(History* self, usz row, KeyCode key) => self.rows[row].keyboard[key.ordinal];
+
 <* @param [&in] self *>
-fn float History.button_at(&self, usz row, usz controller, ButtonCode button) @private
+fn float button_at(History* self, usz row, usz controller, ButtonCode button)
 	=> self.rows[row].buttons[button_index(controller, button)];

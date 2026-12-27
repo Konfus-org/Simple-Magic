@@ -24,13 +24,6 @@
         "tests/unit/**"
       ]
     },
-    "magic-integration": {
-      "type": "test",
-      "test-sources": [
-        "tests/integration/**",
-        "tests/unit/support.c3"
-      ]
-    },
     "template": {
       "type": "dynamic-lib",
       "output": "build/Gems",
@@ -88,36 +81,6 @@
       ],
       "linked-libraries": [
         "SDL3"
-      ],
-      "link-args": [
-        "-Bsymbolic"
-      ]
-    },
-    "probe-hot": {
-      "type": "dynamic-lib",
-      "output": "build/TestGems",
-      "sources": [
-        "tests/gems/hot_probe.c3"
-      ],
-      "link-args": [
-        "-Bsymbolic"
-      ]
-    },
-    "probe-dependent": {
-      "type": "dynamic-lib",
-      "output": "build/TestGems",
-      "sources": [
-        "tests/gems/dependent_probe.c3"
-      ],
-      "link-args": [
-        "-Bsymbolic"
-      ]
-    },
-    "probe-warm": {
-      "type": "dynamic-lib",
-      "output": "build/TestGems",
-      "sources": [
-        "tests/gems/warm_probe.c3"
       ],
       "link-args": [
         "-Bsymbolic"

@@ -4,58 +4,68 @@ import magic;
 
 fn void implements_names_entries_as_apis_register_them() @test
 {
-	Impl[] impls = gems::@implements((TestApi){ .greet = &gem_greet });
+	Impls impls = gems::@implements((TestApi){ .greet = &gem_greet });
 
-	test::eq(impls[0].name, GREET);
+	test::eq(impls.fns[0].name, GREET);
 }
 
 fn void implements_points_at_the_gems_code() @test
 {
-	Impl[] impls = gems::@implements((TestApi){ .greet = &gem_greet });
+	Impls impls = gems::@implements((TestApi){ .greet = &gem_greet });
 
-	test::eq(impls[0].address, (void*)&gem_greet);
+	test::eq(impls.fns[0].address, (void*)&gem_greet);
 }
 
 fn void implements_skips_entries_the_gem_leaves_unset() @test
 {
-	Impl[] impls = gems::@implements((TestApi){ .greet = &gem_greet });
+	Impls impls = gems::@implements((TestApi){ .greet = &gem_greet });
 
-	test::eq(impls.len, 1);
+	test::eq(impls.count, (usz)1);
 }
 
 fn void describe_keeps_the_gems_requirements() @test
 {
-	gems::Desc desc = gems::describe(log::current(), memory::current(), "test", "1.0", "a test gem", "nobody", requires: { "a", "b" });
+	gems::Desc desc;
 
-	test::eq(desc.dependencies.len, 2);
-	test::eq(desc.dependencies[1], "b");
+	gems::describe(&desc, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody", requires: { "a", "b" });
+
+	test::eq(desc.requires().len, 2);
+	test::eq(desc.requires()[1], "b");
 }
 
-fn void describe_stamps_the_engines_abi_version() @test
+fn void describe_keeps_what_the_gem_implements() @test
 {
-	gems::Desc desc = gems::describe(log::current(), memory::current(), "test", "1.0", "a test gem", "nobody");
+	gems::Desc desc;
 
-	test::eq(desc.abi_version, gems::ABI_VERSION);
+	gems::describe(&desc, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody",
+		implements: gems::@implements((TestApi){ .greet = &gem_greet }));
+
+	test::eq(desc.implements().len, 1);
 }
 
 fn void describe_keeps_a_warm_reload_request() @test
 {
-	gems::Desc desc = gems::describe(log::current(), memory::current(), "test", "1.0", "a test gem", "nobody", reload: WARM);
+	gems::Desc desc;
+
+	gems::describe(&desc, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody", reload: WARM);
 
 	test::eq(desc.reload, ReloadKind.WARM);
 }
 
-fn void describe_puts_the_handed_log_and_ledger_in_use() @test
+fn void describe_answers_the_gems_abi_version() @test
 {
-	Log* log_before = log::current();
-	Ledger* memory_before = memory::current();
-	defer log::use(log_before);
-	defer memory::use(memory_before);
-	Log log;
-	Ledger ledger;
+	gems::Desc desc;
 
-	gems::describe(&log, &ledger, "test", "1.0", "a test gem", "nobody");
+	uint abi = gems::describe(&desc, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody");
 
-	test::eq((void*)log::current(), (void*)&log);
-	test::eq((void*)memory::current(), (void*)&ledger);
+	test::eq(abi, gems::ABI_VERSION);
+}
+
+fn void describe_fills_nothing_in_for_a_host_of_another_abi() @test
+{
+	gems::Desc desc;
+
+	gems::describe(&desc, gems::ABI_VERSION + 1, "test", "1.0", "a test gem", "nobody");
+
+	test::eq(desc.name, "");
 }

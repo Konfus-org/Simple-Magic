@@ -4,26 +4,39 @@ import magic, sdl3;
 
 const uint SUBSYSTEMS = sdl3::INIT_VIDEO | sdl3::INIT_EVENTS;
 
-<* @param [&in] owner *>
-fn void on_load(App* owner)
+<* What this gem keeps for the platform it implements: `platform.backend`. *>
+struct Sdl
 {
-	map_keys();
-	if (!sdl3::init_sub_system(SUBSYSTEMS)) log::error("SDL video and events did not come up: %s", sdl3::get_error());
+	sdl3::Window window;
+	bool running;
+	float wheel_steps; // Vertical wheel steps since the last pump.
+	uint[KeyCode::len] scancode_for_key;
+	KeyCode[sdl3::SCANCODE_COUNT] key_for_scancode;
 }
 
-<* @param [&in] owner *>
+<* @param [&inout] owner *>
+fn void on_load(App* owner)
+{
+	Sdl* sdl = alloc::new(owner.memory.allocator(PLATFORM), Sdl);
+	sdl.map_keys();
+	owner.platform.backend = sdl;
+	if (!sdl3::init_sub_system(SUBSYSTEMS)) owner.log.error("SDL video and events did not come up: %s", sdl3::get_error());
+}
+
+<* @param [&inout] owner *>
 fn void on_unload(App* owner)
 {
 	// Called directly, not through the platform Api: by unload time it may
 	// already point elsewhere.
-	cleanup();
+	cleanup(&owner.platform);
 	sdl3::quit_sub_system(SUBSYSTEMS);
+	alloc::free(owner.memory.allocator(PLATFORM), owner.platform.backend);
+	owner.platform.backend = null;
 }
 
-fn void* describe(void* log, void* memory) @export("mg_gem_describe")
+fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-	static gems::Desc desc;
-	desc = gems::describe(log, memory, "SDL_platform", "1.0", "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
+	return gems::describe(desc, abi, "SDL_platform", "1.0", "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
 		requires: { "SDL_base" },
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
 		implements: gems::@implements((platform::Api){
@@ -44,7 +57,6 @@ fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 			.read_dir = &read_dir,
 			.read_file = &read_file,
 		}),
-		// The window lives in this library and in SDL, out of the engine's reach.
+		// The window lives in SDL, out of the engine's reach.
 		reload: WARM);
-	return &desc;
 }
