@@ -1,13 +1,16 @@
-<*
- Events: fire-now or queue-for-end-of-frame messages between the engine,
- its gems and the app.
-
- An event carries its payload by value in a union, so a queued event owns its
- data outright: no boxes, no payload ring, nothing to free.
-*>
+<* Events: messages that fire now or wait in a queue for the end of the frame. *>
 module magic::events;
 import magic;
 
+<*
+ @param [in] listener : "the value that the hook was registered with"
+ @param [in] sender
+ @param [&in] evt
+ @return "true if the hook handled the event, which stops the event"
+*>
+alias Hook = fn bool(void* listener, void* sender, Event* evt);
+
+<* The kind of an event. *>
 enum Code : uint
 {
     NONE,
@@ -47,7 +50,7 @@ struct MouseMove
     float delta_x, delta_y;
 }
 
-<* Which member is live is told by the event's code. *>
+<* The payload of an event, where the code of the event says which member is set. *>
 union Data
 {
     WindowResize resize;
@@ -57,15 +60,10 @@ union Data
     void* user;
 }
 
+<* A message between the engine, its gems and the program. *>
 struct Event
 {
+    // The payload is in the event by value, so a queued event owns its data and has nothing to free.
     Code code;
     Data data;
 }
-
-<*
- Answer true to mark the event handled, which stops it travelling further.
-
- @param [&in] evt
-*>
-alias Handler = fn bool(void* listener, void* sender, Event* evt);

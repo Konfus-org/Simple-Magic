@@ -22,11 +22,13 @@ Write the engine as data that flows through functions.
 - The compiler gives a method the visibility of its type. Write internal code as a `@private` function, not as a method.
 - Each public function has a unit test ([Tests](TESTS.md)).
 - A type that only one gem uses stays in that gem.
+- In a gem, only the entry point is public.
 
 ## Gems
 
 - A new gem starts as a copy of `gems/template`. Add its target to `project.json` and its name to `build.sh`.
 - A gem has no module-level variable. It keeps its state in the state slot that its hooks get.
+  The one exception is the allocator of `gems/SDL/base`, because the memory functions of SDL get no context.
 - Allocate the state from `owner.memory`. The slot stays across a hot reload.
 - `on_unload` removes each thing that `on_load` registered.
 - An `Api` function gets the `Platform` or the `Renderer` as its first parameter.
@@ -44,6 +46,7 @@ Write the engine as data that flows through functions.
 ## Memory
 
 - Allocate through `app.memory.allocator(<tag>)`. Do not use the `UNKNOWN` tag.
+- Temporary memory in an `@pool` block is permitted, such as `tmem` and `string::tformat`. The block releases it.
 - Free each block with the allocator that gave it. The ledger must balance when the app closes.
 
 ## Cross platform
@@ -52,17 +55,21 @@ All code runs on Linux, macOS and Windows.
 
 - Use the disk, the clock and dynamic libraries only through `Platform`.
 - Do not write an OS name, a path separator or a library extension outside the platform module.
+  Use `platform::LIBRARY_EXT` for the extension.
 - Code that only one OS needs goes behind `env::LINUX`, `env::DARWIN` or `env::WIN32`.
 
 ## Names
 
 - A name does not repeat its module: `events::Registry`, not `EventRegistry`.
+  The main type of a module can have the name of the module, such as `log::Log`.
 - Put the action first and the subject second: `read_dir`, `open_library`.
 - Use the words that the code already uses. One word means one thing in all the code.
 - Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name.
-- `is`, `has`, `can` and `was` start a function that returns a bool.
+- A function that answers a question returns a bool, and its name starts with `is`, `has`, `can` or `was`.
+  A function that does work can return a bool that says if the work was done, such as `copy_file`.
 - A number that is a time has its unit in its type or its name, such as `Millis`.
 - A file has the name of its main type. A test file has the name of the file that it tests, and `_test`.
+- A file of bindings, such as `gems/SDL/sdl3.c3`, keeps the names of the library that it binds.
 
 ## Layout
 

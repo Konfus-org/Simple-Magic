@@ -1,44 +1,25 @@
-<*
- SDL_GPU render backend: one cleared render pass a frame, on the window the
- platform opened.
-*>
+<* A gem that implements the renderer `Api` with SDL_GPU: one cleared render pass each frame. *>
 module sdl_gpu;
 import magic, sdl3;
 
 $featdef MAGIC_GPU_DEBUG;
 
-const uint SHADER_FORMATS = sdl3::GPU_SHADERFORMAT_SPIRV | sdl3::GPU_SHADERFORMAT_DXIL | sdl3::GPU_SHADERFORMAT_MSL;
-const FColor CLEAR_COLOR = { 0.05, 0.05, 0.08, 1.0 };
+const uint SHADER_FORMATS @private = sdl3::GPU_SHADERFORMAT_SPIRV | sdl3::GPU_SHADERFORMAT_DXIL
+    | sdl3::GPU_SHADERFORMAT_MSL;
 
-<* What this gem keeps for the renderer it implements: `renderer.backend`. *>
-struct Gpu
+const FColor CLEAR_COLOR @private = { 0.05, 0.05, 0.08, 1.0 };
+
+<* The data of this gem, which `renderer.backend` points at. *>
+struct Gpu @private
 {
     GpuDevice device;
     sdl3::Window window;
-    // The frame in flight: both null between frames, both live between a true begin and its end.
+    // The frame: the two fields are set from a begin that returns true to its end.
     GpuCommandBuffer commands;
     GpuTexture swapchain;
 }
 
-<* @param [&inout] owner *>
-fn void on_load(App* owner, void** state)
-{
-    owner.renderer.backend = alloc::new(owner.memory.allocator(RENDERING), Gpu);
-    if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
-    {
-        owner.log.error("SDL video did not come up, so SDL_gpu has nothing to draw on: %s", sdl3::get_error());
-    }
-}
-
-<* @param [&inout] owner *>
-fn void on_unload(App* owner, void** state)
-{
-    shutdown(&owner.renderer);
-    sdl3::quit_sub_system(sdl3::INIT_VIDEO);
-    alloc::free(owner.memory.allocator(RENDERING), owner.renderer.backend);
-    owner.renderer.backend = null;
-}
-
+<* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
     return gems::describe(desc, abi, "SDL_gpu", "1.0", "SDL_GPU render backend", "Jeremy Hummel",
@@ -51,21 +32,36 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
             .draw_frame = &draw_frame,
             .end_frame = &end_frame,
         }),
-        // The GPU device and its window claim live in SDL, out of the engine's reach.
+        // The GPU device is in SDL, where the engine cannot keep it across a hot reload.
         reload: WARM);
 }
 
-<* SDL's name for the backend's driver: null lets SDL choose. *>
-fn ZString? driver_name(graphics::Backend backend) @private
+module sdl_gpu @private;
+import magic, sdl3;
+
+<*
+ @param [&inout] owner
+ @param [&inout] state
+*>
+fn void on_load(App* owner, void** state)
 {
-    switch (backend)
+    owner.renderer.backend = alloc::new(owner.memory.allocator(RENDERING), Gpu);
+    if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
     {
-        case NONE: return null;
-        case VULKAN: return "vulkan";
-        case D3D12: return "direct3d12";
-        case METAL: return "metal";
-        default: return NOT_FOUND~;
+        owner.log.error("SDL video did not come up, so SDL_gpu has nothing to draw on: %s", sdl3::get_error());
     }
+}
+
+<*
+ @param [&inout] owner
+ @param [&inout] state
+*>
+fn void on_unload(App* owner, void** state)
+{
+    shutdown(&owner.renderer);
+    sdl3::quit_sub_system(sdl3::INIT_VIDEO);
+    alloc::free(owner.memory.allocator(RENDERING), owner.renderer.backend);
+    owner.renderer.backend = null;
 }
 
 <*
@@ -144,7 +140,7 @@ fn bool begin_frame(Renderer* renderer, platform::State* platform)
         abandon_frame(gpu);
         return false;
     }
-    // No texture and no error is the driver saying not this frame (minimized, say).
+    // No texture and no error: the driver skips this frame, such as when the window is minimized.
     if (!gpu.swapchain)
     {
         abandon_frame(gpu);
@@ -154,7 +150,7 @@ fn bool begin_frame(Renderer* renderer, platform::State* platform)
 }
 
 <*
- Clears the swapchain texture. Nothing to draw on unless begin_frame answered true.
+ Clears the swapchain texture, if `begin_frame` returned true.
 
  @param [&inout] renderer
 *>
@@ -178,7 +174,7 @@ fn void draw_frame(Renderer* renderer, Millis dt)
 }
 
 <*
- Submits the frame begin_frame started, if it started one.
+ Submits the frame that `begin_frame` started, if there is one.
 
  @param [&inout] renderer
 *>
@@ -194,8 +190,21 @@ fn void end_frame(Renderer* renderer)
     gpu.swapchain = {};
 }
 
+<* Gives the SDL name of the driver of `backend`, or null to let SDL select the driver. *>
+fn ZString? driver_name(graphics::Backend backend)
+{
+    switch (backend)
+    {
+        case NONE: return null;
+        case VULKAN: return "vulkan";
+        case D3D12: return "direct3d12";
+        case METAL: return "metal";
+        default: return NOT_FOUND~;
+    }
+}
+
 <* @param [&inout] gpu *>
-fn void abandon_frame(Gpu* gpu) @private
+fn void abandon_frame(Gpu* gpu)
 {
     if (gpu.commands) sdl3::cancel_gpu_command_buffer(gpu.commands);
     gpu.commands = {};

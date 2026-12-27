@@ -1,43 +1,22 @@
-<*
- The app: the engine instance, its main loop and its lifecycle. It owns every
- registry, the gem loader, the platform and the renderer; gems and the
- program it runs reach all of them through it.
-
-   struct Game (app::Hooks)
-   {
-       int score;
-   }
-
-   fn void Game.on_update(&self, App* app, Millis dt) @dynamic
-   {
-       if (app.input.is_key_pressed(SPACE)) self.score++;
-   }
-
-   fn int main(String[] args)
-   {
-       Game game;
-       App app;
-       return app.run(args, &game);
-   }
-
- An open app is pointed at by its registries and gems: open it where it is
- going to stay, and do not copy it.
-*>
+<* The app: one instance of the engine, with its main loop and its lifecycle. *>
 module magic::app;
 import magic;
 
+<* The app is in the ERROR state. *>
+excuse FAILED;
+
+<* The step of the lifecycle that the app is in. *>
 enum State : char
 {
     UNINITIALIZED,
     RUNNING,
     SUSPENDED,
     EXITING,
-    RELOADING, // A warm reload is due: the loop closes the app and opens it again.
+    RELOADING, // A warm reload is due.
     ERROR,
 }
 
-excuse FAILED;
-
+<* The folders of an app. *>
 struct Dirs
 {
     String root;
@@ -45,24 +24,26 @@ struct Dirs
     String asset_folder;
 }
 
+<* The engine instance, which owns each registry, the gem loader, the platform and the renderer. *>
 struct App
 {
+    // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
     String name;
     State state;
-    uint warm_reloads; // How many times this run has been warm reloaded.
-    String[] args;     // The command line, copied: parsed again on a warm reload.
+    uint warm_reloads;      // The number of warm reloads in this run.
+    String[] args;          // A copy of the command line, which a warm reload reads again.
     Dirs dirs;
-    bool headless;          // No window and no renderer. The loop runs until an exit, or for `frame_limit` frames.
-    uint frame_cap;         // Frames per second to hold the loop to; 0 runs it flat out.
-    ulong frame_limit;      // Exit after this many frames; 0 for no limit.
-    ulong frames;           // How many frames have run.
-    Backend render_backend; // What the renderer is asked to draw with; NONE leaves it to the renderer.
-    Hooks hooks;       // The program it runs, if any. Not owned.
+    bool headless;          // With no window and no renderer.
+    uint frame_cap;         // The largest number of frames in one second. 0 for no cap.
+    ulong frame_limit;      // The app exits after this number of frames. 0 for no limit.
+    ulong frames;           // The number of frames that ran.
+    Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
+    Hooks hooks;            // The program that the app runs, if there is one. Not owned.
     Frame frame;
-    Ledger memory;     // Every engine allocation is booked here.
+    Ledger memory;          // The record of each engine allocation.
     Log log;
     events::Registry events;
-    Cli cli;           // The command line's options, and the frame rate report --fps asks for.
+    Cli cli;
     Apis apis;
     gems::Loader gems;
     Platform platform;
@@ -71,11 +52,10 @@ struct App
 }
 
 <*
- Bring the app up: memory, log, events, the command line, gems, platform
- and renderer, in that order.
+ Opens the app: memory, log, events, the command line, gems, platform and renderer, in that order.
 
  @param [&inout] self
- @param [in] args : "copied: the app keeps its own"
+ @param [in] args : "the app keeps a copy"
  @require self.state == UNINITIALIZED : "the app is already open"
 *>
 fn void App.open(&self, String[] args, Hooks hooks = null)
@@ -90,18 +70,16 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
         .renderer = { .api = graphics::DEFAULTS, .log = &self.log },
     };
 
-    // The log first, so everything after it can be heard. An empty log writes
-    // to stdout itself; a logging gem's on_load is what replaces that.
+    // The log is first, so that each later step can log. A log with no logger writes to stdout.
     self.log.init(self.memory.allocator(LOGGING));
     self.events.init(self.memory.allocator(EVENT));
     self.apis.init(self.memory.allocator(DYNAMIC_LIBRARY), &self.log);
 
-    // After the defaults, so an app may override them; before the command
-    // line, so the command line overrides the app.
+    // After the defaults, so that the program can change them. Before the command line, so that it wins.
     if (self.hooks && &self.hooks.on_init) self.hooks.on_init(self);
 
-    // Copied after on_init, which may install a backing allocator only while
-    // nothing is allocated. The app owns its copy: a warm reload parses it again.
+    // After on_init, which can install a backing allocator only while nothing is allocated.
+    // The app owns the copy, because a warm reload reads it again.
     self.args = copy_args(args, self.memory.allocator(APPLICATION));
     self.cli.run(self, self.args);
 
@@ -124,18 +102,18 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 }
 
 <*
- Tear the app down in the reverse order, then check the memory books.
+ Closes the app in the opposite order, then checks that the ledger balances.
 
  @param [&inout] self
  @require self.state != UNINITIALIZED : "the app is not open"
 *>
 fn void App.close(&self)
 {
-    // Before any teardown, so every subsystem is still alive to hear it.
+    // Before the app closes anything, so that the hook can use each part.
     if (self.hooks && &self.hooks.on_exit) self.hooks.on_exit(self);
 
-    // ORDER MATTERS. The renderer and platform run on gem code, so they go
-    // first; the gems go while the registries they unregister from are alive.
+    // The renderer and the platform run gem code, so they close before the gems unload.
+    // The gems unload while the registries that they use are open.
     self.renderer.api.shutdown(&self.renderer);
     self.platform.cleanup();
     self.gems.unload_all();
@@ -143,8 +121,8 @@ fn void App.close(&self)
     self.events.free();
     free_args(self.args, self.memory.allocator(APPLICATION)); // app.name may point into it.
 
-    // The loggers go first: an empty log writes to stdout, so the leak report
-    // below is still heard, and its list is freed in time to balance the books.
+    // The log frees its list before the leak report, so that the ledger can balance.
+    // A log with no logger writes to stdout, so the report is not lost.
     self.log.free();
     $if env::COMPILER_SAFE_MODE:
         self.log.@check(self.memory.report_leaks(&self.log),
@@ -155,10 +133,10 @@ fn void App.close(&self)
 }
 
 <*
- Run one frame.
+ Runs one frame.
 
  @param [&inout] self
- @return "false once the app is done, or due a warm reload"
+ @return "false when the app is done, or when a warm reload is due"
  @return? FAILED : "the app entered the ERROR state"
 *>
 fn bool? App.update(&self)
@@ -181,15 +159,15 @@ fn bool? App.update(&self)
     self.frame.next(now);
     self.cli.update(&self.log, self.frame.dt);
 
-    // Platform events join the queue, to be fired at the end of the frame.
+    // The events of the platform go into the queue, which fires at the end of the frame.
     Event evt;
     while (self.platform.poll_event(&evt)) self.events.queue(null, evt);
 
-    // Headless, there is no window to have gone.
+    // A headless app has no window that can close.
     if (!self.platform.pump() && !self.headless) self.state = EXITING;
 
     self.input.update(&self.platform.state.input, self.platform.state.window.size);
-    // A false begin is the backend saying skip this frame (a minimized window, a swapchain not ready).
+    // The backend returns false to skip a frame, such as when the window is minimized.
     if (!self.headless && self.renderer.api.begin_frame(&self.renderer, &self.platform.state))
     {
         self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
@@ -204,7 +182,7 @@ fn bool? App.update(&self)
     }
 
     self.events.process_queue();
-    // Last, between frames: a changed gem is reloaded with nothing of this frame in flight.
+    // Last, so that a gem reloads between two frames.
     self.gems.update(now);
 
     if (self.frame_limit && ++self.frames >= self.frame_limit) self.state = EXITING;
@@ -217,11 +195,11 @@ fn bool? App.update(&self)
 }
 
 <*
- Open, update until done, close. A warm reload closes and opens again in between.
+ Opens the app, updates it until it is done, and closes it.
 
  @param [&inout] self
  @param [in] args
- @return "the process exit code: 1 if the app failed"
+ @return "the exit code of the process: 1 if the app failed"
 *>
 fn int App.run(&self, String[] args, Hooks hooks = null)
 {
@@ -238,11 +216,10 @@ fn int App.run(&self, String[] args, Hooks hooks = null)
 }
 
 <*
- Ask for a warm reload: at the end of this frame the loop closes the app and
- opens it again. Ignored unless the app is running.
+ Asks for a warm reload at the end of this frame, if the app is running.
 
  @param [&inout] self
- @param reason : "why, for the log"
+ @param reason : "the cause, for the log"
 *>
 fn void App.request_warm_reload(&self, String reason)
 {
@@ -252,11 +229,7 @@ fn void App.request_warm_reload(&self, String reason)
 }
 
 <*
- Close the app and open it again with the same command line and hooks.
- Every gem is unloaded and loaded fresh from disk, every engine allocation is
- freed and the books are checked, and the loop starts over: for what cannot
- be hot reloaded. What the hooks keep outside the engine carries
- over, and `warm_reloads` lets them tell a warm reload from the first run.
+ Closes the app and opens it again with the same command line and the same hooks.
 
  @param [&inout] self
  @require self.state != UNINITIALIZED : "the app is not open"
@@ -269,11 +242,10 @@ fn void App.warm_reload(&self)
 
     @pool()
     {
-        // The app's own copy of the command line goes with it: carry a
-        // temporary one across the close.
+        // The close frees the command line of the app, so a temporary copy goes to the open.
         String[] args = copy_args(self.args, tmem);
         self.close();
-        self.warm_reloads = reloads; // close cleared the app; open keeps this.
+        self.warm_reloads = reloads; // The close cleared the app, and the open keeps this field.
         self.open(args, hooks);
     };
 }
@@ -282,7 +254,7 @@ module magic::app @private;
 import magic;
 
 <*
- A deep copy of `args`: the array and every string in it.
+ Copies the array `args` and each string in it.
 
  @param [in] args
 *>
@@ -302,17 +274,19 @@ fn void free_args(String[] args, Allocator allocator)
 
 <*
  @param [&inout] listener : "the app"
+ @param [in] sender
  @param [&in] evt
 *>
 fn bool forward_event(void* listener, void* sender, Event* evt)
 {
     App* app = listener;
     app.hooks.on_event(app, sender, evt);
-    return false; // Hearing an event is not consuming it.
+    return false; // The program hears the event, and the other listeners get it too.
 }
 
 <*
  @param [&inout] listener : "the app"
+ @param [in] sender
  @param [&in] evt
 *>
 fn bool on_request_exit(void* listener, void* sender, Event* evt)

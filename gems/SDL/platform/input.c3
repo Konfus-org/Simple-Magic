@@ -2,12 +2,16 @@
 module sdl_platform;
 import magic, sdl3;
 
+module sdl_platform @private;
+import magic, sdl3;
+
 <* @param [&in] self *>
-fn KeyCode Sdl.key_from_scancode(&self, uint scancode)
+fn KeyCode key_from_scancode(Sdl* self, uint scancode)
 {
     return scancode > 0 && scancode < sdl3::SCANCODE_COUNT ? self.key_for_scancode[scancode] : NONE;
 }
 
+<* Gives the engine code of an SDL mouse button. *>
 fn ButtonCode button_from_mouse(char button)
 {
     switch (button)
@@ -22,10 +26,12 @@ fn ButtonCode button_from_mouse(char button)
 }
 
 <*
+ Copies the keyboard and the mouse of SDL into `input`.
+
  @param [&inout] self
  @param [&out] input
 *>
-fn void Sdl.gather_input(&self, input::State* input, uint screen_width)
+fn void gather_input(Sdl* self, input::State* input, uint screen_width)
 {
     CInt key_count;
     bool* held = sdl3::get_keyboard_state(&key_count);
@@ -34,7 +40,7 @@ fn void Sdl.gather_input(&self, input::State* input, uint screen_width)
         input.keyboard[i] = held && scancode && scancode < (uint)key_count && held[scancode] ? 1 : 0;
     }
 
-    // Mouse buttons go in controller 0's row: there is only the one mouse.
+    // The mouse buttons go in the row of controller 0, because there is one mouse.
     float x, y;
     uint buttons = sdl3::get_mouse_state(&x, &y);
     char[] sdl_buttons = {
@@ -46,22 +52,21 @@ fn void Sdl.gather_input(&self, input::State* input, uint screen_width)
         input.buttons[index] = buttons & sdl3::button_mask(sdl_button) ? 1 : 0;
     }
 
-    // A zero-width window has no coordinates to pack.
+    // A window with a width of 0 has no position to pack.
     input.analog[input::axis_index(0, MOUSE)] = screen_width ? input::pack_mouse_pos(x, y, screen_width) : 0;
-    // One value per axis, so the vertical steps -- the usual wheel -- are it.
+    // An axis has one value, so the wheel gives its vertical steps.
     input.analog[input::axis_index(0, MOUSE_WHEEL)] = self.wheel_steps;
     self.wheel_steps = 0;
 }
 
 <*
- Engine key to SDL scancode, and the inverse built from it so the two can
- never disagree. Runs of keys that SDL numbers consecutively are filled by
- offset from their first member. Done once, in on_load.
+ Fills the table from engine key to SDL scancode, and the opposite table from it.
 
  @param [&inout] self
 *>
-fn void Sdl.map_keys(&self)
+fn void map_keys(Sdl* self)
 {
+    // The scancodes are from the USB HID usage table, which SDL uses (SDL_scancode.h).
     map_run(self, KeyCode.A, KeyCode.Z, 4);
     map_run(self, KeyCode.NUM_1, KeyCode.NUM_9, 30);
     map(self, NUM_0, 39);
@@ -116,14 +121,18 @@ fn void Sdl.map_keys(&self)
 }
 
 <* @param [&inout] self *>
-fn void map(Sdl* self, KeyCode key, uint scancode) @private
+fn void map(Sdl* self, KeyCode key, uint scancode)
 {
     self.scancode_for_key[key.ordinal] = scancode;
     self.key_for_scancode[scancode] = key;
 }
 
-<* @param [&inout] self *>
-fn void map_run(Sdl* self, KeyCode first, KeyCode last, uint first_scancode) @private
+<*
+ Maps the keys from `first` to `last`, which have scancodes that follow each other.
+
+ @param [&inout] self
+*>
+fn void map_run(Sdl* self, KeyCode first, KeyCode last, uint first_scancode)
 {
     for (usz i = first.ordinal; i <= last.ordinal; i++)
     {

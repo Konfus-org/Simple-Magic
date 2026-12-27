@@ -1,16 +1,24 @@
 <* An allocator that books what it hands out against a tag. *>
 module magic::memory;
 
-<*
- An allocator that books everything it hands out against one tag of a
- ledger, then forwards to the ledger's backing allocator.
-*>
+const sz HEADER @private = Header::size;
+
+<* An allocator that records each block against one tag of a ledger, and gets the memory from the ledger. *>
 struct TaggedAllocator (Allocator)
 {
     Ledger* ledger;
     Tag tag;
 }
 
+<* The data that each block has immediately before the memory of the caller. *>
+struct Header @private
+{
+    uint offset;  // From the start of the real block.
+    bool aligned; // A block goes back to the backing allocator in the same way that it came.
+    sz size;      // The `Allocator` interface does not give the size to `release`, and the ledger needs it.
+}
+
+<* @param [&inout] self *>
 fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
 {
     if (self.tag == UNKNOWN && self.ledger.log)
@@ -25,6 +33,10 @@ fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz al
     return ptr;
 }
 
+<*
+ @param [&inout] self
+ @param [&inout] old_ptr
+*>
 fn void*? TaggedAllocator.resize(&self, void* old_ptr, sz new_size, sz alignment) @dynamic
 {
     Header old = *header_of(old_ptr);
@@ -36,10 +48,10 @@ fn void*? TaggedAllocator.resize(&self, void* old_ptr, sz new_size, sz alignment
     }
     else
     {
-        // The alignment changed the header size: move the payload by hand.
+        // The new alignment gives a header of a different size, so the data moves to a new block.
         block = source(self.ledger).acquire(new_size + header, NO_ZERO, alignment)!;
         mem::copy(block + header, old_ptr, old.size < new_size ? old.size : new_size);
-        // Released the way it was acquired, not the way the new block is: the two differ on Windows.
+        // On Windows, an aligned block and an unaligned block have different release functions.
         source(self.ledger).release((char*)old_ptr - old.offset, old.aligned);
     }
     char* ptr = block + header;
@@ -48,6 +60,10 @@ fn void*? TaggedAllocator.resize(&self, void* old_ptr, sz new_size, sz alignment
     return ptr;
 }
 
+<*
+ @param [&inout] self
+ @param [inout] ptr
+*>
 fn void TaggedAllocator.release(&self, void* ptr, bool aligned) @dynamic
 {
     if (!ptr) return;
@@ -58,26 +74,11 @@ fn void TaggedAllocator.release(&self, void* ptr, bool aligned) @dynamic
 
 module magic::memory @private;
 
-<*
- Each block carries a small header just ahead of what the caller sees: how far
- back the real block starts, whether it was acquired aligned, and how big the
- caller asked for. Release has to know the size to balance the books, and the
- Allocator interface does not pass it in; and a block must go back to the
- backing allocator the way it came, whatever the caller says.
-*>
-struct Header
-{
-    uint offset;
-    bool aligned;
-    sz size;
-}
-
-const sz HEADER = Header::size;
-
 fn sz header_size(sz alignment) @inline
 {
     sz align = allocators::alignment_for_allocation(alignment);
     return align > HEADER ? align : HEADER;
 }
 
+<* @param [&in] ptr *>
 fn Header* header_of(void* ptr) @inline => (Header*)ptr - 1;

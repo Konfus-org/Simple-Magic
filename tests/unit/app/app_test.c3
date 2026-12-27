@@ -1,8 +1,4 @@
-<*
- The app: its command line, its frame, its lifecycle and its warm reloads.
- Where a test needs a platform, it implements the platform Api the way a
- platform gem would.
-*>
+<* Tests of the app: its command line, its frame, its lifecycle and its warm reload. *>
 module magic::tests::app;
 import magic, magic::tests::gems;
 
@@ -190,8 +186,6 @@ fn void the_render_backend_option_chooses_what_the_renderer_starts_with() @test
     };
 }
 
-// Headless
-
 fn void a_headless_app_sets_up_no_window_and_no_renderer() @test
 {
     support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
@@ -243,8 +237,6 @@ fn void the_program_can_ask_for_a_headless_app() @test
         test::eq(machine.calls.count("setup"), 0);
     };
 }
-
-// Frame limit and frame cap
 
 fn void the_app_exits_once_its_frame_limit_is_run() @test
 {
@@ -486,8 +478,6 @@ fn void a_warm_reload_reads_the_command_line_again() @test
         test::eq(app.name, "Warm");
     };
 }
-
-// Warm reloads: closing the app and opening it again, in place.
 
 fn void a_warm_reload_request_marks_the_app_reloading() @test
 {

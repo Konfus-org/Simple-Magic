@@ -1,7 +1,4 @@
-<*
- Input codes. Their names, for logging, come from reflection: `%s` on a code
- prints it, and `KeyCode::names` lists them all.
-*>
+<* The codes of the keys, the buttons and the axes. *>
 module magic::input;
 
 const usz MAX_CONTROLLERS = 8;
@@ -103,29 +100,4 @@ enum AxisCode : char
     RIGHT_STICK,
     LEFT_TRIGGER,
     RIGHT_TRIGGER,
-}
-
-<*
- Where a controller's button sits in a flat, controller-major array.
-
- @pure
-*>
-macro usz button_index(usz controller, ButtonCode button) => controller * ButtonCode::len + button.ordinal;
-<*
- Where a controller's axis sits in a flat, controller-major array.
-
- @pure
-*>
-macro usz axis_index(usz controller, AxisCode axis) => controller * AxisCode::len + axis.ordinal;
-
-<*
- One frame's raw input, as the platform reports it: 0 for up, anything above
- for down (or how far, for analog). Fixed arrays, so a state copies by value
- and owns nothing.
-*>
-struct State
-{
-    float[KeyCode::len] keyboard;
-    float[MAX_CONTROLLERS * ButtonCode::len] buttons;
-    float[MAX_CONTROLLERS * AxisCode::len] analog;
 }

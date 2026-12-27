@@ -1,18 +1,8 @@
-<*
- Engine logging. A `Log` is handed to whatever logs: the app owns one
- (`app.log`), and everything it opens is given it.
-
-   app.log.info("Loaded %d gems.", count);
-
- The level macros are compiled out entirely when their level is disabled:
-
-   features MAGIC_LOG_DEBUG / MAGIC_LOG_TRACE  turn on debug / trace (and debug)
-   feature  MAGIC_LOG_QUIET                    turns off info and warn
-*>
+<* The log of the engine. *>
 module magic::log;
 import std::io, std::collections::list, magic;
 
-<* @param context : "what the logger was registered with" *>
+<* @param [in] context : "the value that the logger was registered with" *>
 alias Logger = fn void(void* context, Level level, String file, int line, String message);
 
 struct Sink @private
@@ -21,11 +11,7 @@ struct Sink @private
     void* context;
 }
 
-<*
- Where log lines go: every registered Logger, in registration order. With none
- registered, lines go to stdout, so an engine with no logging gem is never
- silent.
-*>
+<* The loggers that get each log line, or stdout if there is no logger. *>
 struct Log
 {
     List{Sink} sinks;
@@ -39,16 +25,14 @@ fn void Log.free(&self) => self.sinks.free();
 
 <*
  @param [&inout] self
- @param context : "handed back to the logger with every line"
- @require [logger] logger != null : "Tried to register a null logger"
+ @param [in] context : "given to the logger with each line"
+ @require logger != null : "Tried to register a null logger"
 *>
 fn void Log.register(&self, Logger logger, void* context = null) => self.sinks.push({ logger, context });
 
 <*
- The loggers after it move up, keeping their registration order.
-
  @param [&inout] self
- @return "the context it was registered with; null if it was not registered"
+ @return "the context that the logger was registered with; null if it was not registered"
 *>
 fn void* Log.unregister(&self, Logger logger)
 {
@@ -62,18 +46,19 @@ fn void* Log.unregister(&self, Logger logger)
 }
 
 <*
- Drop every logger whose code lies in `library`, as `platform` tells it.
+ Removes each logger whose code is in `library`.
 
  @param [&inout] self
  @param [&inout] platform
- @return "how many were dropped"
+ @param [in] library : "a result of `Platform.library_of`"
+ @return "the number of loggers that it removed"
 *>
 fn sz Log.forget_library(&self, Platform* platform, void* library)
 {
     sz dropped = 0;
     foreach_r (i, sink : self.sinks)
     {
-        if (!platform.library_holds(library, (void*)sink.logger)) continue;
+        if (!platform.has_address(library, (void*)sink.logger)) continue;
         self.sinks.remove_at(i);
         dropped++;
     }
@@ -81,8 +66,7 @@ fn sz Log.forget_library(&self, Platform* platform, void* library)
 }
 
 <*
- Format and dispatch a line. Prefer the level macros, which fill in the call
- site and compile away when their level is off.
+ Formats one line and gives it to each logger.
 
  @param [&in] self
  @param [in] args
@@ -99,41 +83,52 @@ fn void Log.write(&self, Level level, String file, int line, String fmt, any[] a
     foreach (sink : self.sinks) sink.logger(sink.context, level, file, line, message);
 }
 
-<* Log at an explicit level and call site, for messages relayed from elsewhere. *>
+<*
+ Logs a line with a given level, file and line, for a message that comes from a different log.
+
+ @param [&in] self
+*>
 macro void Log.at(&self, Level level, String file, int line, String fmt, args...)
     => self.write(level, file, line, fmt, args);
 
+<* @param [&in] self *>
 macro void Log.trace(&self, String fmt, args...)
 {
     $if TRACE_ENABLED: self.write(TRACE, $$FILE, $$LINE, fmt, args); $endif
 }
 
+<* @param [&in] self *>
 macro void Log.debug(&self, String fmt, args...)
 {
     $if DEBUG_ENABLED: self.write(DEBUG, $$FILE, $$LINE, fmt, args); $endif
 }
 
+<* @param [&in] self *>
 macro void Log.info(&self, String fmt, args...)
 {
     $if INFO_ENABLED: self.write(INFO, $$FILE, $$LINE, fmt, args); $endif
 }
 
+<* @param [&in] self *>
 macro void Log.warn(&self, String fmt, args...)
 {
     $if WARN_ENABLED: self.write(WARN, $$FILE, $$LINE, fmt, args); $endif
 }
 
+<* @param [&in] self *>
 macro void Log.error(&self, String fmt, args...) => self.write(ERROR, $$FILE, $$LINE, fmt, args);
 
+<* @param [&in] self *>
 macro void Log.fatal(&self, String fmt, args...) => self.write(FATAL, $$FILE, $$LINE, fmt, args);
 
 <*
- Asserts `#condition`, reporting through the log at FATAL (so a file logger
- hears it too) before aborting. Compiled out of builds without safety checks
- -- condition and all, so it must not have side effects.
+ Logs a FATAL line and aborts if `#condition` is false, in a build with safety checks.
+
+ @param [&in] self
 *>
 macro void Log.@check(&self, #condition, String fmt = "", args...)
 {
+    // A build with no safety checks does not compile the condition, so it must have no side effect.
     $if env::COMPILER_SAFE_MODE:
         if (!#condition)
         {

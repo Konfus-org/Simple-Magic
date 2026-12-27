@@ -1,50 +1,31 @@
-<*
- The command line: the options every app understands, read once as the app
- opens, before its gems load.
-
-   --help                                               list the options
-   --name <name>                                        name the app
-   --window <width> <height> <windowed|fullscreen>      size the window
-   --dirs <root> <gems> <assets>                        say where things are
-   --fps [seconds]                                      log the frame rate
-   --frame-cap <frames per second>                      hold the loop to a frame rate
-   --render-backend <vulkan|d3d12|metal|...>            choose what the renderer draws with
-   --headless                                           run with no window and no renderer
-   --frames <count>                                     exit after that many frames
-
- The first five also go by their first letter (-h, -n, -w, -d, -f). An option takes the
- arguments up to the next one, and the first argument that is not an option
- ends the line. The app owns a `Cli`: `app.cli`.
-*>
+<* The options that each app reads from its command line. *>
 module magic::cli;
 import magic;
 
 const double FPS_DEFAULT_SECONDS @private = 30;
+
 const double FPS_FLOOR @private = 30;
 
-<*
- What the command line asked for that lasts past the reading of it: the frame
- rate report. The rate is averaged over a window rather than judged frame by
- frame: one long frame is a hitch, a slow window is worth a warning.
-*>
+<* The state of the frame rate report that `--fps` starts. *>
 struct Cli
 {
-    bool fps_on;         // Set by --fps.
-    Millis fps_interval; // How long a window is.
+    // The report gives the mean rate of a window of time, because one long frame is not a slow app.
+    bool fps_on;
+    Millis fps_interval; // The length of one window.
     Millis fps_window;
     usz fps_frames;
 }
 
 <*
- Run every option on the command line `argv`, in order. argv[0], the program,
- is skipped; an option this module does not know is warned about and skipped.
+ Runs each option of the command line `argv` in order, and warns about an option that it does not know.
 
  @param [&inout] self
- @param [&inout] app : "what the options are applied to"
- @param [in] argv
+ @param [&inout] app : "the options change it"
+ @param [in] argv : "the first entry is the program, which is not an option"
 *>
 fn void Cli.run(&self, App* app, String[] argv)
 {
+    // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
     for (usz i = 1; i < argv.len && is_option(argv[i]);)
     {
         String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
@@ -55,7 +36,7 @@ fn void Cli.run(&self, App* app, String[] argv)
 }
 
 <*
- Once a frame: count it, and report the rate if --fps asked and a window has passed.
+ Counts one frame, and logs the frame rate when `--fps` is on and a window of time is complete.
 
  @param [&inout] self
  @param [&in] log
@@ -81,7 +62,7 @@ fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-';
 <*
  @param [&inout] self
  @param [&inout] app
- @param [in] args : "the arguments that followed the option"
+ @param [in] args : "the arguments that came after the option"
 *>
 fn void run_option(Cli* self, App* app, String name, String[] args)
 {
@@ -174,7 +155,7 @@ fn void run_option(Cli* self, App* app, String name, String[] args)
 }
 
 <*
- The value of the enum `$Type` called `name`, in any letter case.
+ Gives the value of the enum `$Type` that has the name `name`, in upper case or lower case.
 
  @return? NOT_FOUND : "no value has that name"
 *>

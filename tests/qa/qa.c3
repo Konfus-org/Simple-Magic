@@ -1,9 +1,4 @@
-<*
- The QA app: runs the engine with whatever gems are in the gem folder until
- its window closes, reports what it hears, and checks on exit that the loop
- ran, events arrived and the engine allocated through the allocator installed
- in on_init. Automated checks are unit tests (tests/unit).
-*>
+<* The QA app: it runs the engine with the gems of the gem folder, and checks the run when the app exits. *>
 module qa;
 import std::io, magic;
 
@@ -14,23 +9,6 @@ struct CountingAllocator (Allocator)
     usz frees;
 }
 
-<* @param [&inout] self *>
-fn void*? CountingAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
-{
-    self.allocs++;
-    return mem.acquire(size, init_type, alignment);
-}
-
-fn void*? CountingAllocator.resize(&self, void* ptr, sz new_size, sz alignment) @dynamic
-    => mem.resize(ptr, new_size, alignment);
-
-<* @param [&inout] self *>
-fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
-{
-    if (ptr) self.frees++;
-    mem.release(ptr, aligned);
-}
-
 <* What QA keeps across frames, and across warm reloads. *>
 struct Qa (app::Hooks)
 {
@@ -39,6 +17,30 @@ struct Qa (app::Hooks)
     usz updates;
     usz fixed_updates;
     Millis stats_timer;
+}
+
+<* @param [&inout] self *>
+fn void*? CountingAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
+{
+    self.allocs++;
+    return mem.acquire(size, init_type, alignment);
+}
+
+<*
+ @param [&inout] self
+ @param [inout] ptr
+*>
+fn void*? CountingAllocator.resize(&self, void* ptr, sz new_size, sz alignment) @dynamic
+    => mem.resize(ptr, new_size, alignment);
+
+<*
+ @param [&inout] self
+ @param [inout] ptr
+*>
+fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
+{
+    if (ptr) self.frees++;
+    mem.release(ptr, aligned);
 }
 
 <*
@@ -64,6 +66,7 @@ fn void Qa.on_start(&self, App* app) @dynamic => app.log.info("QA heard on_start
 <*
  @param [&inout] self
  @param [&in] app
+ @param [in] sender
  @param [&in] evt
 *>
 fn void Qa.on_event(&self, App* app, void* sender, Event* evt) @dynamic

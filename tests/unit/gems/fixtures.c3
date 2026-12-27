@@ -1,14 +1,37 @@
-<*
- What the gems tests share: `TestApi`, a table of function pointers to
- register and implement, and three gems written here in the test program. A
- `Machine` serves them as the libraries in its gem folder, so loading and
- reloading them opens nothing.
-*>
+<* The `Api` table and the gems that the gems tests share. *>
 module magic::tests::gems;
 import magic;
 
 alias GreetFn = fn int();
+
 alias CountFn = fn int(int);
+
+const String GREET = "magic::tests::gems::TestApi.greet";
+
+const String COUNT = "magic::tests::gems::TestApi.count";
+
+const String HOT_FILE = "hot" +++ platform::LIBRARY_EXT;
+
+const String WARM_FILE = "warm" +++ platform::LIBRARY_EXT;
+
+const FakeLibrary HOT = { .file = HOT_FILE, .describe = &describe_hot, .code = &forgotten_listener };
+
+const FakeLibrary WARM = { .file = WARM_FILE, .describe = &describe_warm };
+
+// The name comes before "hot" in the folder, so the gem that it requires comes later.
+const FakeLibrary DEPENDENT = {
+    .file = "dependent" +++ platform::LIBRARY_EXT,
+    .describe = &describe_dependent,
+};
+
+const FakeLibrary ANOTHER_ABI = {
+    .file = "another_abi" +++ platform::LIBRARY_EXT,
+    .describe = &describe_another_abi,
+};
+
+const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
+
+const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
 
 struct TestApi
 {
@@ -16,11 +39,10 @@ struct TestApi
     CountFn count;
 }
 
-const String GREET = "magic::tests::gems::TestApi.greet";
-const String COUNT = "magic::tests::gems::TestApi.count";
-
 fn int default_greet() => 1;
+
 fn int default_count(int x) => x;
+
 fn int gem_greet() => 2;
 
 fn TestApi defaults() => { &default_greet, &default_count };
@@ -36,11 +58,11 @@ macro @with_apis(; @body(Apis* registry, Heard* heard))
     };
 }
 
-// hot: reports its hooks in the log, counts its loads in its state slot,
-// implements the platform's sleep, and leaves an event listener registered on
-// purpose, so the loader's sweep has something to drop.
-
-<* @param [&in] listener : "the app" *>
+<*
+ @param [&in] listener : "the app"
+ @param [in] sender
+ @param [&in] evt
+*>
 fn bool forgotten_listener(void* listener, void* sender, Event* evt)
 {
     ((App*)listener).log.info("hot: heard %s", evt.code);
@@ -67,6 +89,7 @@ fn void hot_on_unload(App* owner, void** state) => owner.log.info("hot: unloaded
 <* @param [&inout] platform *>
 fn void hot_sleep(Platform* platform, Millis ms) => platform.log.info("hot: slept");
 
+<* @param [&out] desc *>
 fn uint describe_hot(void* desc, uint abi)
 {
     return gems::describe(desc, abi, "hot", "1.0", "Reloads hot", "The tests",
@@ -74,14 +97,13 @@ fn uint describe_hot(void* desc, uint abi)
         implements: gems::@implements((platform::Api){ .sleep = &hot_sleep }));
 }
 
-// warm: cannot be swapped while the app runs.
-
 <* @param [&inout] owner *>
 fn void warm_on_load(App* owner, void** state) => owner.log.info("warm: loaded");
 
 <* @param [&inout] owner *>
 fn void warm_on_unload(App* owner, void** state) => owner.log.info("warm: unloaded");
 
+<* @param [&out] desc *>
 fn uint describe_warm(void* desc, uint abi)
 {
     return gems::describe(desc, abi, "warm", "1.0", "Reloads warm", "The tests",
@@ -89,14 +111,16 @@ fn uint describe_warm(void* desc, uint abi)
         reload: WARM);
 }
 
-// dependent: requires hot.
-
-<* @param [&inout] owner *>
+<*
+ @param [&inout] owner
+ @param [&inout] state
+*>
 fn void dependent_on_load(App* owner, void** state)
 {
     owner.log.info("dependent: loaded, hot is %s", owner.gems.find("hot") ? "up" : "missing");
 }
 
+<* @param [&out] desc *>
 fn uint describe_dependent(void* desc, uint abi)
 {
     return gems::describe(desc, abi, "dependent", "1.0", "Requires hot", "The tests",
@@ -104,29 +128,19 @@ fn uint describe_dependent(void* desc, uint abi)
         hooks: { .on_load = &dependent_on_load });
 }
 
-<* A gem built against another engine: it fills nothing in. *>
+<*
+ The entry point of a gem with a different ABI version, which fills in nothing.
+
+ @param [&out] desc
+*>
 fn uint describe_another_abi(void* desc, uint abi) => gems::ABI_VERSION + 1;
 
-const String HOT_FILE = "hot" +++ gems::SHARED_LIB_EXT;
-const String WARM_FILE = "warm" +++ gems::SHARED_LIB_EXT;
-
-const FakeLibrary HOT = { .file = HOT_FILE, .describe = &describe_hot, .code = &forgotten_listener };
-const FakeLibrary WARM = { .file = WARM_FILE, .describe = &describe_warm };
-// Named to be listed ahead of hot: what it requires comes later in the folder.
-const FakeLibrary DEPENDENT = { .file = "dependent" +++ gems::SHARED_LIB_EXT, .describe = &describe_dependent };
-const FakeLibrary ANOTHER_ABI = { .file = "another_abi" +++ gems::SHARED_LIB_EXT, .describe = &describe_another_abi };
-const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ gems::SHARED_LIB_EXT };
-const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
-
-<*
- Run the body with an app open on a machine whose gem folder holds
- `libraries`. The app's file watcher is on, whatever the build: the tests
- that change files update it by hand.
-*>
+<* Runs the body with an open app, on a machine that has `libraries` in its gem folder. *>
 macro @with_gems(FakeLibrary[] libraries; @body(App* app, Machine* machine))
 {
     support::@with_app(support::NO_OPTIONS, libraries; App* app, Machine* machine)
     {
+        // The watcher is on in each build, because the tests that change a file update it directly.
         app.gems.watcher.enabled = true;
         @body(app, machine);
     };

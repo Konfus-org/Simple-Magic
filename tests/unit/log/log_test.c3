@@ -5,25 +5,37 @@ import magic;
 <* @param [&inout] context : "a Heard" *>
 fn void hear(void* context, log::Level level, String file, int line, String message)
 {
-    @pool() { ((Heard*)context).add(string::tformat("first %s:%s", level, message)); };
+    @pool()
+    {
+        ((Heard*)context).add(string::tformat("first %s:%s", level, message));
+    };
 }
 
 <* @param [&inout] context : "a Heard" *>
 fn void hear_second(void* context, log::Level level, String file, int line, String message)
 {
-    @pool() { ((Heard*)context).add(string::tformat("second %s", message)); };
+    @pool()
+    {
+        ((Heard*)context).add(string::tformat("second %s", message));
+    };
 }
 
 <* @param [&inout] context : "a Heard" *>
 fn void hear_third(void* context, log::Level level, String file, int line, String message)
 {
-    @pool() { ((Heard*)context).add(string::tformat("third %s", message)); };
+    @pool()
+    {
+        ((Heard*)context).add(string::tformat("third %s", message));
+    };
 }
 
 <* @param [&inout] context : "a Heard" *>
 fn void hear_call_site(void* context, log::Level level, String file, int line, String message)
 {
-    @pool() { ((Heard*)context).add(string::tformat("%s:%d", file, line)); };
+    @pool()
+    {
+        ((Heard*)context).add(string::tformat("%s:%d", file, line));
+    };
 }
 
 <* Run the body with a log nothing is registered with yet, and a `heard` to register loggers with. *>

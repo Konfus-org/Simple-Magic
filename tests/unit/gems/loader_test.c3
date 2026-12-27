@@ -124,7 +124,7 @@ fn void a_missing_file_does_not_load() @test
 {
     @with_gems({ WARM }; App* app, Machine* machine)
     {
-        Gem*? gem = app.gems.load("Gems/missing" +++ gems::SHARED_LIB_EXT);
+        Gem*? gem = app.gems.load("Gems/missing" +++ platform::LIBRARY_EXT);
 
         test::eq(@ok(gem), false);
     };
@@ -198,8 +198,6 @@ fn void closing_the_app_unloads_its_gems() @test
         test::eq(machine.calls.count("close_library hot"), 1);
     };
 }
-
-// Hot reloads
 
 fn void a_gem_hot_reloads_unless_it_says_otherwise() @test
 {
@@ -314,8 +312,6 @@ fn void a_gem_whose_file_is_gone_is_unloaded_by_a_hot_reload() @test
         test::eq(machine.heard.count("did not reload and is now unloaded"), 1);
     };
 }
-
-// Warm reloads
 
 fn void a_gem_that_cannot_hot_reload_asks_for_a_warm_reload() @test
 {

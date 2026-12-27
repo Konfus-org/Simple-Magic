@@ -1,15 +1,17 @@
-<* The standard library behind the platform defaults: time, files and libraries with no platform gem. *>
+<* The defaults of the platform `Api`, which use the C3 standard library. *>
 module magic::platform @private;
 import std::io, std::os, std::time, std::thread, libc, magic;
 
+<* @param [&in] platform *>
 fn void std_sleep(Platform* platform, Millis ms)
 {
     if (ms > 0) (void)thread::sleep(time::us((long)(ms * 1000)));
 }
 
-<* The monotonic clock: counted from wherever the system counts it, which is all a frame's delta needs. *>
+<* @param [&in] platform *>
 fn Millis std_timestamp(Platform* platform) => (Millis)std::time::clock::now() / 1_000_000.0;
 
+<* @param [&in] platform *>
 fn chrono::DateTime std_datetime(Platform* platform)
 {
     std::time::DateTime now = datetime::now();
@@ -24,6 +26,7 @@ fn chrono::DateTime std_datetime(Platform* platform)
     };
 }
 
+<* @param [&in] platform *>
 fn bool std_copy_file(Platform* platform, String from, String to) => @pool()
 {
     char[]? data = file::load_temp(from);
@@ -31,19 +34,22 @@ fn bool std_copy_file(Platform* platform, String from, String to) => @pool()
     return @ok(file::save(to, data));
 }
 
+<* @param [&in] platform *>
 fn bool std_move_file(Platform* platform, String from, String to) => @pool()
 {
     return libc::rename(from.zstr_tcopy(), to.zstr_tcopy()) == 0;
 }
 
-<* The standard library only has whole seconds: microseconds, scaled to nanoseconds. *>
-fn long std_modified_time(Platform* platform, String path)
+<* @param [&in] platform *>
+fn Nanos std_modified_time(Platform* platform, String path)
 {
     Time? modified = file::last_modified(path);
     if (catch modified) return 0;
-    return (long)modified * 1000;
+    // The standard library gives microseconds.
+    return (Nanos)modified * 1000;
 }
 
+<* @param [&in] platform *>
 fn String[] std_read_dir(Platform* platform, Allocator allocator, String dir, bool recursive) => @pool()
 {
     PathList? found = path::ls(tmem, path::tnew(dir) ?? (Path)dir, recursive: recursive);
@@ -53,6 +59,19 @@ fn String[] std_read_dir(Platform* platform, Allocator allocator, String dir, bo
     return names;
 }
 
+<*
+ @param [&in] platform
+ @param [in] data
+*>
+fn bool std_write_file(Platform* platform, String path, char[] data)
+{
+    File? file = file::open(path, "ab");
+    if (catch file) return false;
+    bool written = @ok(file.write(data));
+    return @ok(file.close()) && written;
+}
+
+<* @param [&in] platform *>
 fn void* std_open_library(Platform* platform, String path) => @pool()
 {
     DylibHandle? library = os::dlopen_try(path.zstr_tcopy(), { .resolve_now = true });
@@ -64,12 +83,25 @@ fn void* std_open_library(Platform* platform, String path) => @pool()
     return (void*)library;
 }
 
+<*
+ @param [&in] platform
+ @param [&in] library
+*>
 fn void std_close_library(Platform* platform, void* library) => ((DylibHandle)library).close();
 
+<*
+ @param [&in] platform
+ @param [&in] library
+*>
 fn void* std_find_symbol(Platform* platform, void* library, ZString name)
     => os::dlsym_try((DylibHandle)library, name) ?? null;
 
-<* A library is known by where it is mapped. *>
+<*
+ Gives the address where the library of `address` is mapped.
+
+ @param [&in] platform
+ @param [&in] address
+*>
 fn void* std_library_of(Platform* platform, void* address)
 {
     $switch:

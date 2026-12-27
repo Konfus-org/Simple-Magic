@@ -1,36 +1,23 @@
-<*
- The platform: a window, its events and input, time, files and libraries.
-
- What the platform can do is a table of function pointers, `Api`.
- A platform gem supplies the entries it implements; the rest keep their
- defaults. The window entries default to doing nothing (no window, so the app
- stops on its first pump), but time, files and libraries default to the C3
- standard library, so the engine can sleep, tell the time, read files and
- load gems with no platform gem at all.
-
- The app owns a `Platform`: the table and the state it works on, with a
- method for everything the table can do. Entries are named by reflection
- (`magic::platform::Api.setup`, ...): see `Apis.register` and
- `gems::@implements`.
-*>
+<* The platform of an app: a window, its events and input, time, files and libraries. *>
 module magic::platform;
 import std::io, magic;
 
+<* The window and the input of one frame, as the app and the platform share them. *>
 struct State
 {
     String name;
     Window window;
     input::State input;
-    void* native_window; // The platform's own window handle, for a render backend to draw on.
+    void* native_window; // The window handle of the platform. A render backend draws on it.
 }
 
-<* The platform Api, the state it works on, and what its implementation needs. *>
+<* The `Api` of a platform, the state that it works on, and the data of its implementation. *>
 struct Platform
 {
     Api api;
     State state;
-    Log* log;      // Where the implementation logs. Not owned.
-    void* backend; // The implementation's own: a platform gem's window and such.
+    Log* log;      // The implementation logs here. Not owned.
+    void* backend; // The data of the implementation, such as the window of a platform gem.
 }
 
 <* @param [&inout] self *>
@@ -70,10 +57,10 @@ fn bool Platform.delete_file(&self, String path) => self.api.delete_file(self, p
 fn bool Platform.move_file(&self, String from, String to) => self.api.move_file(self, from, to);
 
 <* @param [&inout] self *>
-fn bool Platform.file_exists(&self, String path) => self.api.file_exists(self, path);
+fn bool Platform.has_file(&self, String path) => self.api.has_file(self, path);
 
 <* @param [&inout] self *>
-fn bool Platform.dir_exists(&self, String path) => self.api.dir_exists(self, path);
+fn bool Platform.has_dir(&self, String path) => self.api.has_dir(self, path);
 
 <* @param [&inout] self *>
 fn bool Platform.create_dir(&self, String dir) => self.api.create_dir(self, dir);
@@ -81,15 +68,17 @@ fn bool Platform.create_dir(&self, String dir) => self.api.create_dir(self, dir)
 <* @param [&inout] self *>
 fn bool Platform.delete_dir(&self, String dir) => self.api.delete_dir(self, dir);
 
-<* @param [&inout] self *>
-fn long Platform.modified_time(&self, String path) => self.api.modified_time(self, path);
+<*
+ @param [&inout] self
+ @return "a stamp that changes when the file changes; 0 if there is no such file"
+*>
+fn Nanos Platform.modified_time(&self, String path) => self.api.modified_time(self, path);
 
 <*
- The entries of `dir` whose names contain `filter` (all of them if it is
- empty), allocated with `allocator`. Easiest with the temp allocator, inside
- an `@pool`.
+ Gives the entries of `dir` that have `filter` in their names, or all the entries if `filter` is empty.
 
  @param [&inout] self
+ @return "names from `allocator`: free each name, then the array"
 *>
 fn String[] Platform.read_dir(&self, Allocator allocator, String dir, String filter = "", bool recursive = false)
 {
@@ -116,30 +105,45 @@ fn String? Platform.read_text(&self, Allocator allocator, String path)
     => (String)self.api.read_file(self, allocator, path);
 
 <*
+ Writes `data` at the end of the file `path`, and makes the file if there is none.
+
+ @param [&inout] self
+ @param [in] data
+ @return "false if the file did not take the data"
+*>
+fn bool Platform.write_file(&self, String path, char[] data) => self.api.write_file(self, path, data);
+
+<*
  @param [&inout] self
  @return "the opened library; null if it did not open"
 *>
 fn void* Platform.open_library(&self, String path) => self.api.open_library(self, path);
 
-<* @param [&inout] self *>
+<*
+ @param [&inout] self
+ @param [&in] library
+*>
 fn void Platform.close_library(&self, void* library) => self.api.close_library(self, library);
 
 <*
  @param [&inout] self
- @return "where `name` is in the library; null if it exports no such thing"
+ @param [&in] library
+ @return "where `name` is in the library; null if the library exports no such name"
 *>
 fn void* Platform.find_symbol(&self, void* library, ZString name) => self.api.find_symbol(self, library, name);
 
 <*
- The library `address` lies in, as something to compare: see `library_holds`.
-
  @param [&inout] self
+ @param [in] address
+ @return "a value that only the library of `address` has, to compare with `has_address`; null if there is none"
 *>
 fn void* Platform.library_of(&self, void* address) => address ? self.api.library_of(self, address) : null;
 
 <*
- True if `address` lies in `library` (what `library_of` answered). A null library holds nothing.
+ Says if `address` is in `library`, where `library` is a result of `library_of`.
 
  @param [&inout] self
+ @param [in] library : "null has no address"
+ @param [in] address
 *>
-fn bool Platform.library_holds(&self, void* library, void* address) => library && self.library_of(address) == library;
+fn bool Platform.has_address(&self, void* library, void* address) => library && self.library_of(address) == library;
