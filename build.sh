@@ -29,7 +29,8 @@ else
 	"$C3C" test magic-tests
 fi
 for gem in "${gems[@]}"; do
-	"$C3C" build "$gem" "${gem_args[@]}" "${sdl_args[@]}"
+	# The ${x[@]+...} form is for macOS's bash 3, where an empty array counts as unset.
+	"$C3C" build "$gem" ${gem_args[@]+"${gem_args[@]}"} ${sdl_args[@]+"${sdl_args[@]}"}
 done
 
 echo

@@ -32,7 +32,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install c3c
         run: |
@@ -41,7 +41,7 @@ jobs:
           case "$RUNNER_OS" in
             Linux)   curl -fsSL -o c3.tar.gz "$base/c3-linux.tar.gz" && tar -xzf c3.tar.gz ;;
             macOS)   curl -fsSL -o c3.zip "$base/c3-macos.zip" && unzip -q c3.zip ;;
-            Windows) curl -fsSL -o c3.zip "$base/c3-windows.zip" && unzip -q c3.zip ;;
+            Windows) curl -fsSL -o c3.zip "$base/c3-windows.zip" && 7z x -y c3.zip > /dev/null ;;
           esac
           c3c="$(find "$PWD" -type f \( -name c3c -o -name c3c.exe \) | head -n 1)"
           chmod +x "$c3c"
@@ -80,7 +80,7 @@ jobs:
             Windows)
               cd "$RUNNER_TEMP"
               curl -fsSL -o sdl.zip "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-devel-$SDL_VERSION-VC.zip"
-              unzip -q sdl.zip
+              7z x -y sdl.zip > /dev/null
               lib="$RUNNER_TEMP/SDL3-$SDL_VERSION/lib/x64" ;;
           esac
           echo "SDL3_LIB_DIR=$lib" >> "$GITHUB_ENV"
