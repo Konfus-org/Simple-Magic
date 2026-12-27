@@ -170,33 +170,10 @@ file is named after the file it tests: `tests/unit/gems/watcher_test.c3`.
 
 ## Contributing
 
-1. Branch from `main`, and keep each change to one topic. `main` takes changes
-   only through a pull request whose CI run passed.
-2. Run `./build.sh`. It must build without warnings and every test must pass.
-3. New behaviour comes with unit tests in `tests/unit`:
-   - one behaviour per test, written as arrange / act / assert;
-   - only through the public API: never make something public just to test it;
-   - no files, windows, libraries or network: `tests/unit/support.c3` has a
-     `Machine`, a made-up platform, renderer and gem folder for one test;
-   - nothing shared between tests, so they can run side by side: no
-     module-level variables;
-   - no tests of defaults, and nothing changed in the engine to suit a test;
-   - a test must fail if the behaviour breaks. A test that cannot fail
-     doesn't belong.
-4. Code style:
-   - State lives in structs with methods, and there are no module-level
-     variables: what a function uses is handed to it. Module-level functions
-     are for pure helpers.
-   - Names don't repeat their module: `events::Registry`, not `EventRegistry`.
-   - A new type goes in its module's folder, in a file of its own or beside
-     the type it belongs with.
-   - Every function says what it does to its pointers with `@param [&in]`,
-     `[&out]` or `[&inout]` (`&` means it must not be null). A pointer that may
-     be null gets no `&`, and the code handles the null.
-   - Optionals and faults are always handled where they come back: never `!!`.
-   - Clean up with `defer` next to whatever needs cleaning up.
-5. A new gem starts as a copy of `gems/template`, with a target in
-   `project.json` and a line in `build.sh`. Whatever `on_load` registers,
-   `on_unload` unregisters. What a gem keeps between calls goes in the state
-   slot its hooks are handed (`*state`), allocated from `owner.memory`: it is
-   kept across a hot reload, so the new library carries on with it.
+1. Branch from `dev`, and keep each change to one topic. Name the branch `<type>/<feature>`.
+2. Follow the [Code Standards](docs/CODE_STANDARDS.md) and [Tests](docs/TESTS.md).
+3. Run `./build.sh`. It must show no warning and no failed test.
+4. Open a pull request into `dev`. [CI](docs/CI.md) must pass before the merge.
+5. A release is a pull request from `dev` into `main`.
+
+Agents follow [AGENTS.md](AGENTS.md).
