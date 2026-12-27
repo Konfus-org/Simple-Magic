@@ -1,8 +1,4 @@
-<*
- The renderer: what a render backend can do is a table of function pointers a
- graphics gem implements. Every entry is handed the `Renderer` it is called
- on, and through it the log and whatever the backend keeps in `backend`.
-*>
+<* The renderer: the table of functions that a graphics gem can replace. *>
 module magic::graphics;
 import magic;
 
@@ -18,7 +14,7 @@ alias ShutdownFn = fn void(Renderer* renderer);
 <*
  @param [&inout] renderer
  @param [&in] platform
- @return "false to skip this frame (a minimized window, a swapchain not ready)"
+ @return "false to skip this frame, such as when the window is minimized"
 *>
 alias BeginFrameFn = fn bool(Renderer* renderer, platform::State* platform);
 
@@ -33,6 +29,7 @@ const Api DEFAULTS = {
     .end_frame = fn (renderer) {},
 };
 
+<* The graphics library that a renderer draws with. *>
 enum Backend : char
 {
     NONE,
@@ -43,6 +40,7 @@ enum Backend : char
     METAL,
 }
 
+<* The functions of a renderer, each of which a graphics gem can replace. *>
 struct Api
 {
     InitFn init;
@@ -52,10 +50,10 @@ struct Api
     ShutdownFn end_frame;
 }
 
-<* The render Api and what its implementation needs. The app owns one. *>
+<* The `Api` of a renderer and the data of its implementation. *>
 struct Renderer
 {
     Api api;
-    Log* log;      // Where the backend logs. Not owned.
-    void* backend; // The backend's own: a graphics gem's device and such.
+    Log* log;      // The backend logs here. Not owned.
+    void* backend; // The data of the backend, such as the device of a graphics gem.
 }

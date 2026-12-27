@@ -1,34 +1,33 @@
-<* One loaded gem: its library, its description, and how it reloads. *>
+<* One gem: its library, its description and its reload. *>
 module magic::gems;
 import std::io, std::collections::list, magic::app, magic::memory, magic::platform;
 
+<* The library has no entry point or describes nothing, or it has a different ABI version. *>
 excuse NOT_A_GEM, WRONG_ABI @private;
 
+<* One gem of an app. *>
 struct Gem
 {
-    void* lib;          // As the platform opened it; null while it is not loaded.
+    void* lib;          // From `Platform.open_library`. Null while the gem is not loaded.
     Desc desc;
-    String path;        // The file the gem came from. Owned.
-    String loaded_from; // With hot reload, the numbered copy actually opened. Owned.
-    void* state;        // The gem's own: its hooks are handed this slot.
-    void* base;         // What the platform tells its code by: what the sweep before unmapping looks for.
+    String path;        // The file of the gem. Owned.
+    String loaded_from; // With hot reload, the copy of the file that is open. Owned.
+    void* state;        // The state slot that the hooks of the gem get.
+    void* base;         // From `Platform.library_of`, for the sweep before the library closes.
     FileWatch watch;
     App* owner;
 }
 
 <*
- Give the gem a fresh library from its file. A gem that can only be warm
- reloaded, or that other gems require, gets a warm reload of the whole app at
- the end of the frame; any other gem is hot reloaded on the spot, unless a
- warm reload is already due.
+ Gives the gem a new library from its file, with a hot reload if that is possible.
 
  @param [&inout] self
- @return "how the gem is being reloaded"
+ @return "WARM if the reload waits for a warm reload of the app at the end of the frame"
 *>
 fn ReloadKind Gem.reload(&self) => @pool()
 {
     App* app = self.owner;
-    // A warm reload already due reloads this gem too.
+    // A warm reload that is already due reloads this gem too.
     if (app.state == RELOADING) return WARM;
 
     if (self.desc.reload == WARM)
@@ -36,8 +35,7 @@ fn ReloadKind Gem.reload(&self) => @pool()
         app.request_warm_reload(string::tformat("gem '%s' can only be warm reloaded", self.desc.name));
         return WARM;
     }
-    // A gem another loaded gem requires is warm reloaded too: that gem may be
-    // holding on to anything this one gave it.
+    // A gem that requires this gem can hold data that this gem gave it.
     Gem* dependent = required_by(&app.gems, self);
     if (dependent)
     {
@@ -55,8 +53,7 @@ import std::io, std::collections::list, magic::app, magic::memory, magic::platfo
 fn bool is_loaded(Gem* self) => self.lib != null;
 
 <*
- Swap the gem's library while the app runs: a full unload and load. The
- gem's state slot is kept, so the new library is handed what the old one left.
+ Unloads the library of the gem and loads the new one while the app runs, and keeps the state slot.
 
  @param [&inout] self
 *>
@@ -89,8 +86,7 @@ fn void hot_reload(Gem* self)
 }
 
 <*
- Run the gem's on_unload, take everything it implemented or left registered back,
- and free it.
+ Runs `on_unload`, removes each thing that the gem replaced or registered, and frees the gem.
 
  @param [&inout] self : "freed: not to be used afterwards"
 *>
@@ -123,12 +119,12 @@ fn void? open_lib(Gem* self) => @pool()
 {
     String opened = self.path;
     $if HOT_RELOAD:
-        // Opened from a numbered copy, so the original can be rebuilt while it is loaded.
+        // The gem opens from a copy, so that a build can write the file while the gem is loaded.
         opened = string::tformat("%s.%d.tmp", self.path, self.owner.gems.copies++);
         if (!self.owner.platform.copy_file(self.path, opened)) return io::FILE_NOT_FOUND~;
     $endif
 
-    // Stamped before opening: a rebuild landing after this is a change to pick up.
+    // The stamp comes before the open, so that a later build is a change.
     self.watch = { .seen = self.owner.platform.modified_time(self.path) };
     self.lib = self.owner.platform.open_library(opened);
     $if HOT_RELOAD:
@@ -182,7 +178,7 @@ fn void? read_desc(Gem* self)
     }
 }
 
-<* @param [&in] self *>
+<* @param [&inout] self *>
 fn void activate(Gem* self)
 {
     bind(self);
@@ -190,51 +186,53 @@ fn void activate(Gem* self)
     self.owner.log.info("Loaded gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
 }
 
-<* @param [&in] self *>
+<*
+ Puts each function of the gem into the `Api` entry that it replaces.
+
+ @param [&in] self
+*>
 fn void bind(Gem* self)
 {
-    foreach (impl : self.desc.implements())
+    foreach (entry : self.desc.implements())
     {
-        ApiFn*? entry = self.owner.apis.find(impl.name);
-        if (catch entry)
+        ApiFn*? api_fn = self.owner.apis.find(entry.name);
+        if (catch api_fn)
         {
-            self.owner.log.warn("Gem '%s' implements '%s', which no registered Api has.", self.desc.name, impl.name);
+            self.owner.log.warn("Gem '%s' implements '%s', which no registered Api has.", self.desc.name, entry.name);
             continue;
         }
-        void* bound = *entry.address;
-        if (bound && bound != entry.fallback && bound != impl.address)
+        void* bound = *api_fn.address;
+        if (bound && bound != api_fn.fallback && bound != entry.address)
         {
-            self.owner.log.warn("Gem '%s' is taking over '%s' from another provider.", self.desc.name, impl.name);
+            self.owner.log.warn("Gem '%s' is taking over '%s' from another provider.", self.desc.name, entry.name);
         }
-        *entry.address = impl.address;
+        *api_fn.address = entry.address;
     }
 }
 
 <*
- Every Api function still pointing into this gem goes back to its fallback.
+ Gives its fallback back to each `Api` entry that has a function of this gem.
 
  @param [&in] self
 *>
 fn void unbind(Gem* self)
 {
-    foreach (impl : self.desc.implements())
+    foreach (entry : self.desc.implements())
     {
-        if (try entry = self.owner.apis.find(impl.name))
-        {
-            if (*entry.address == impl.address) *entry.address = entry.fallback;
-        }
+        ApiFn*? api_fn = self.owner.apis.find(entry.name);
+        if (catch api_fn) continue;
+        if (*api_fn.address == entry.address) *api_fn.address = api_fn.fallback;
     }
 }
 
 <*
- The safety net before the library goes: anything the gem left registered that
- still points into its code would be a call into unmapped memory. Dropped,
- and the gem named, so it can be fixed to clean up in on_unload.
+ Removes each thing that the gem left registered, and warns about it.
 
  @param [&in] self
 *>
 fn void sweep(Gem* self)
 {
+    // A call to a function of a closed library is a crash.
     if (!self.base) return;
     App* app = self.owner;
     sz dropped = app.log.forget_library(&app.platform, self.base)

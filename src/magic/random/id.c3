@@ -1,9 +1,10 @@
-<* Unique IDs. *>
+<* A unique identity. *>
 module magic::random;
 
+<* The id that `Random.new_id` does not make. *>
 const Id NIL_ID = {};
 
-<* A 128-bit identity: `Random.new_id` makes them. The nil id is all zeroes and never generated. *>
+<* A 128-bit identity that `Random.new_id` makes. *>
 struct Id
 {
     ulong high;
@@ -14,4 +15,4 @@ struct Id
 fn bool Id.is_valid(self) => self.high != 0 || self.low != 0;
 
 <* @pure *>
-fn bool Id.eq(self, Id other) @operator(==) => self.high == other.high && self.low == other.low;
+fn bool Id.is_equal(self, Id other) @operator(==) => self.high == other.high && self.low == other.low;

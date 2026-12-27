@@ -124,7 +124,7 @@ fn void a_missing_file_does_not_load() @test
 {
     @with_gems({ WARM }; App* app, Machine* machine)
     {
-        Gem*? gem = app.gems.load("Gems/missing" +++ gems::SHARED_LIB_EXT);
+        Gem*? gem = app.gems.load("Gems/missing" +++ platform::LIBRARY_EXT);
 
         test::eq(@ok(gem), false);
     };

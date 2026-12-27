@@ -17,8 +17,6 @@ const usz MAX_LIBRARIES = 4;
 <* A command line with no options. *>
 const String[] NO_OPTIONS = { "app" };
 
-// The platform and renderer: every entry of both tables.
-
 const platform::Api PLATFORM = {
     .setup = fn (p) => machine_of(p).did("setup"),
     .cleanup = fn (p) => (void)machine_of(p).did("cleanup"),
@@ -32,13 +30,14 @@ const platform::Api PLATFORM = {
     .copy_file = fn (p, from, to) => machine_of(p).did("copy_file %s %s", from, to),
     .delete_file = fn (p, path) => machine_of(p).did("delete_file %s", path),
     .move_file = fn (p, from, to) => machine_of(p).did("move_file %s %s", from, to),
-    .file_exists = fn (p, path) => machine_of(p).did("file_exists %s", path),
-    .dir_exists = fn (p, path) => machine_of(p).did("dir_exists %s", path),
+    .has_file = fn (p, path) => machine_of(p).did("has_file %s", path),
+    .has_dir = fn (p, path) => machine_of(p).did("has_dir %s", path),
     .create_dir = fn (p, path) => machine_of(p).did("create_dir %s", path),
     .delete_dir = fn (p, path) => machine_of(p).did("delete_dir %s", path),
     .modified_time = &modified_time,
     .read_dir = &read_dir,
     .read_file = &read_file,
+    .write_file = fn (p, path, data) => machine_of(p).did("write_file %s %s", path, (String)data),
     .open_library = &open_library,
     .close_library = fn (p, library) => (void)machine_of(p).did("close_library %s", ((FakeLibrary*)library).file),
     .find_symbol = fn (p, library, name) => (void*)((FakeLibrary*)library).describe,
@@ -73,7 +72,7 @@ struct FakeLibrary
     String file;       // Its name in the gem folder.
     Describe describe; // Its `mg_gem_describe`; null for a library that is no gem.
     void* code;        // Other code of its own: a callback it registers, say.
-    long stamp;        // Its file's modification stamp; 0 for a file that is gone.
+    Nanos stamp;       // Its file's modification stamp; 0 for a file that is gone.
 }
 
 <*
@@ -262,8 +261,6 @@ fn void frame_at(App* app, Machine* machine, Millis now)
     if (catch err = app.update()) test::@check(false, "the frame failed: %s", err);
 }
 
-// The program: the hooks, counted.
-
 <*
  @param [&inout] self
  @param [&inout] app
@@ -335,7 +332,7 @@ fn Millis timestamp(Platform* platform)
 }
 
 <* @param [&in] platform *>
-fn long modified_time(Platform* platform, String path)
+fn Nanos modified_time(Platform* platform, String path)
 {
     if (try library = library_at(platform.backend, path)) return library.stamp;
     return 0;

@@ -2,10 +2,11 @@
 module sdl_platform;
 import magic, sdl3;
 
+module sdl_platform @private;
+import magic, sdl3;
+
 <*
- The next SDL event the engine has a code for, translated. The payload
- travels inside the engine event by value, so there is no payload ring to
- keep alive between poll and processing.
+ Gives the next SDL event that the engine has a code for, as an engine event.
 
  @param [&inout] platform
  @param [&out] out
@@ -26,13 +27,13 @@ fn bool poll_event(Platform* platform, events::Event* out)
     return false;
 }
 
-module sdl_platform @private;
-import magic, sdl3;
-
 <*
+ Makes the engine event of an SDL event.
+
  @param [&in] sdl
  @param [&in] event
  @param [&out] out
+ @return "false if the engine has no code for the event"
 *>
 fn bool translate(Sdl* sdl, sdl3::Event* event, events::Event* out)
 {
@@ -66,7 +67,7 @@ fn bool translate(Sdl* sdl, sdl3::Event* event, events::Event* out)
         case KEY_UP:
             *out = {
                 .code = event.type == KEY_DOWN ? INPUT_PRESSED : INPUT_RELEASED,
-                .data.press = { .key = sdl.key_from_scancode(event.key.scancode), .button = NONE },
+                .data.press = { .key = key_from_scancode(sdl, event.key.scancode), .button = NONE },
             };
         case MOUSE_BUTTON_DOWN:
         case MOUSE_BUTTON_UP:

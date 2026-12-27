@@ -2,11 +2,14 @@
 module sdl_platform;
 import magic, sdl3;
 
-const String DEFAULT_TITLE = "Magic";
+const String DEFAULT_TITLE @private = "Magic";
 
-const CInt DEFAULT_WIDTH = 1280;
+const CInt DEFAULT_WIDTH @private = 1280;
 
-const CInt DEFAULT_HEIGHT = 720;
+const CInt DEFAULT_HEIGHT @private = 720;
+
+module sdl_platform @private;
+import magic, sdl3;
 
 <* @param [&inout] platform *>
 fn bool setup(Platform* platform)
@@ -55,14 +58,14 @@ fn void cleanup(Platform* platform)
     sdl3::destroy_window(sdl.window);
     sdl.window = {};
     platform.state.native_window = null;
-    // No SDL_Quit: the library is SDL_base's to put down.
+    // No SDL_Quit, because the SDL_base gem owns the library.
 }
 
 <*
- The window and input as they are now. With no window open there is nothing
- to run: false, as with no platform at all.
+ Copies the window and the input of SDL into the state of the platform.
 
  @param [&inout] platform
+ @return "false if no window is open, as the default does"
 *>
 fn bool pump(Platform* platform)
 {
@@ -76,7 +79,7 @@ fn bool pump(Platform* platform)
     state.window.size = { (uint)width, (uint)height };
     state.window.mode = sdl3::get_window_flags(window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
     state.native_window = (void*)window;
-    sdl.gather_input(&state.input, (uint)width);
+    gather_input(sdl, &state.input, (uint)width);
     return sdl.running;
 }
 
@@ -88,7 +91,10 @@ fn bool set_window(Platform* platform)
     if (!window) return false;
     if (state.window.title)
     {
-        @pool() { sdl3::set_window_title(window, state.window.title.zstr_tcopy()); };
+        @pool()
+        {
+            sdl3::set_window_title(window, state.window.title.zstr_tcopy());
+        };
     }
     if (state.window.size.width > 0 && state.window.size.height > 0)
     {

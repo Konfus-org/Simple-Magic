@@ -1,21 +1,18 @@
-<*
- Input queries over the last three frames of platform input: row 0 is this
- frame, row 1 the last, row 2 the one before. The app owns one and updates it
- every frame: `app.input.is_key_pressed(SPACE)`.
-*>
+<* The input of the last three frames, and the questions that a program asks about it. *>
 module magic::input;
 import magic;
 
 const usz HISTORY = 3;
 
+<* The input of the last frames. *>
 struct History
 {
-    State[HISTORY] rows;
+    State[HISTORY] rows; // Row 0 is this frame, row 1 is the last frame.
     Size screen;
 }
 
 <*
- Shift the history back a frame and take `state` as this frame's.
+ Moves each frame back by one row and copies `state` into the row of this frame.
 
  @param [&inout] self
  @param [&in] state
@@ -58,7 +55,7 @@ fn bool History.was_button_released(&self, ButtonCode button, usz controller = 0
     && button_at(self, 2, controller, button) > 0;
 
 <*
- How far `axis` is tilted this frame.
+ Gives the tilt of `axis` in this frame.
 
  @param [&in] self
 *>
@@ -66,7 +63,7 @@ fn float History.tilt(&self, AxisCode axis, usz controller = 0)
     => controller < MAX_CONTROLLERS ? self.rows[0].analog[axis_index(controller, axis)] : 0;
 
 <*
- The mouse position this frame, in window pixels.
+ Gives the position of the mouse in this frame, in window pixels.
 
  @param [&in] self
 *>
@@ -74,7 +71,7 @@ fn float[<2>] History.mouse_position(&self)
     => unpack_mouse_pos(self.rows[0].analog[axis_index(0, MOUSE)], self.screen.width);
 
 <*
- How far the mouse moved since last frame.
+ Gives the movement of the mouse since the last frame.
 
  @param [&in] self
 *>
@@ -86,14 +83,14 @@ fn float[<2>] History.mouse_delta(&self)
 }
 
 <*
- Wheel steps this frame.
+ Gives the steps of the mouse wheel in this frame.
 
  @param [&in] self
 *>
 fn float History.mouse_wheel(&self) => self.rows[0].analog[axis_index(0, MOUSE_WHEEL)];
 
 <*
- Packs a position into one axis value: row-major pixel index.
+ Packs a position into one axis value, as the index of its pixel.
 
  @pure
 *>
@@ -103,8 +100,7 @@ module magic::input @private;
 import magic;
 
 <*
- The inverse of pack_mouse_pos, with integer division to match it.
- A zero width has no coordinates, so gives the origin.
+ Gives the position that `pack_mouse_pos` packed, or the origin for a width of 0.
 
  @pure
 *>

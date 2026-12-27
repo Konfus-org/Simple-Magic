@@ -1,22 +1,19 @@
-<* The books every tagged allocation is kept in. *>
+<* The ledger: the record of each tagged allocation. *>
 module magic::memory;
 import magic::log;
 
-<*
- The books: who allocated what, plus the allocator everything is finally
- served from. The app owns one, `app.memory`; allocators it hands out point
- back at it, so it must stay where it is while anything is allocated.
-*>
+<* The record of the bytes that each tag holds, and the allocator that gives all the memory. *>
 struct Ledger
 {
+    // Each allocator that the ledger gives points at the ledger. Do not move it while a block is allocated.
     Usage usage;
     Allocator backing;
-    Log* log; // Where the ledger says what it refuses or warns about, if set. Not owned.
+    Log* log; // The ledger logs here, if set. Not owned.
     TaggedAllocator[Tag::len] tags;
 }
 
 <*
- The allocator to give anything that should be booked against `tag`.
+ Gives the allocator that records its blocks against `tag`.
 
  @param [&inout] self
 *>
@@ -28,16 +25,15 @@ fn Allocator Ledger.allocator(&self, Tag tag)
 }
 
 <*
- Serve every allocation from `backing` instead of the heap. Only allowed
- while nothing is allocated (before the first allocation, or between a warm
- reload's close and open): memory already handed out must go back to the
- allocator it came from. Null resets to the heap.
+ Makes `backing` give all the memory, which is possible only while no block is allocated.
 
  @param [&inout] self
- @return "false (and nothing changed) if anything is still allocated"
+ @param backing : "null for the heap"
+ @return "false, with no change, if a block is allocated"
 *>
 fn bool Ledger.use_backing(&self, Allocator backing)
 {
+    // A block must go back to the allocator that gave it.
     if (self.usage.total.live() > 0)
     {
         if (self.log) self.log.error("A backing allocator can only be installed while nothing is allocated.");
@@ -51,12 +47,11 @@ fn bool Ledger.use_backing(&self, Allocator backing)
 fn Stats Ledger.usage_for(&self, Tag tag) => self.usage.tagged[tag.ordinal];
 
 <*
- Warns about every tag whose books do not balance; the lifetime totals are
- logged at debug level.
+ Warns about each tag that does not balance.
 
  @param [&in] self
  @param [&in] log
- @return "true when everything allocated was freed"
+ @return "true if each allocated byte was freed"
 *>
 fn bool Ledger.report_leaks(&self, Log* log)
 {

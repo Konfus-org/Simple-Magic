@@ -15,20 +15,20 @@ const String GREET = "magic::tests::gems::TestApi.greet";
 
 const String COUNT = "magic::tests::gems::TestApi.count";
 
-const String HOT_FILE = "hot" +++ gems::SHARED_LIB_EXT;
+const String HOT_FILE = "hot" +++ platform::LIBRARY_EXT;
 
-const String WARM_FILE = "warm" +++ gems::SHARED_LIB_EXT;
+const String WARM_FILE = "warm" +++ platform::LIBRARY_EXT;
 
 const FakeLibrary HOT = { .file = HOT_FILE, .describe = &describe_hot, .code = &forgotten_listener };
 
 const FakeLibrary WARM = { .file = WARM_FILE, .describe = &describe_warm };
 
 // Named to be listed ahead of hot: what it requires comes later in the folder.
-const FakeLibrary DEPENDENT = { .file = "dependent" +++ gems::SHARED_LIB_EXT, .describe = &describe_dependent };
+const FakeLibrary DEPENDENT = { .file = "dependent" +++ platform::LIBRARY_EXT, .describe = &describe_dependent };
 
-const FakeLibrary ANOTHER_ABI = { .file = "another_abi" +++ gems::SHARED_LIB_EXT, .describe = &describe_another_abi };
+const FakeLibrary ANOTHER_ABI = { .file = "another_abi" +++ platform::LIBRARY_EXT, .describe = &describe_another_abi };
 
-const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ gems::SHARED_LIB_EXT };
+const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
 const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
 

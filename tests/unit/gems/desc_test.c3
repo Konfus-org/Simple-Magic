@@ -4,23 +4,23 @@ import magic;
 
 fn void implements_names_entries_as_apis_register_them() @test
 {
-    Impls impls = gems::@implements((TestApi){ .greet = &gem_greet });
+    Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
 
-    test::eq(impls.fns[0].name, GREET);
+    test::eq(entries.fns[0].name, GREET);
 }
 
 fn void implements_points_at_the_gems_code() @test
 {
-    Impls impls = gems::@implements((TestApi){ .greet = &gem_greet });
+    Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
 
-    test::eq(impls.fns[0].address, (void*)&gem_greet);
+    test::eq(entries.fns[0].address, (void*)&gem_greet);
 }
 
 fn void implements_skips_entries_the_gem_leaves_unset() @test
 {
-    Impls impls = gems::@implements((TestApi){ .greet = &gem_greet });
+    Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
 
-    test::eq(impls.count, (usz)1);
+    test::eq(entries.count, (usz)1);
 }
 
 fn void describe_keeps_the_gems_requirements() @test

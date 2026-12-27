@@ -1,4 +1,4 @@
-<* How much a message matters, and which levels a build keeps. *>
+<* The levels of the log, and the levels that a build keeps. *>
 module magic::log;
 
 $featdef MAGIC_LOG_TRACE;
@@ -15,6 +15,7 @@ const bool INFO_ENABLED = !$feat(MAGIC_LOG_QUIET);
 
 const bool WARN_ENABLED = !$feat(MAGIC_LOG_QUIET);
 
+<* How important a log line is. *>
 enum Level : char
 {
     TRACE,

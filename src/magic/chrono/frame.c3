@@ -1,19 +1,16 @@
 <* A frame and its delta. *>
 module magic::chrono;
 
-<*
- Zero-initialize it: a zero last_poll means never polled, so the first frame
- has a zero delta rather than the whole time since the platform started.
-*>
+<* The time of one frame. *>
 struct Frame
 {
     Millis dt;
-    Millis last_poll;
+    Millis last_poll;   // 0 before the first frame, so that the first frame has a delta of 0.
     Millis accumulator;
 }
 
 <*
- Start the frame at `now`: its delta is the time since the last one.
+ Starts the frame at `now`, with the time since the last frame as its delta.
 
  @param [&inout] self
 *>

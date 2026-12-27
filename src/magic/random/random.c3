@@ -1,11 +1,8 @@
-<*
- Random numbers and IDs, on the standard library's generators.
- A `Random` is a generator to own: numbers and ids come from it.
-*>
+<* Random numbers and ids, from the generators of the C3 standard library. *>
 module magic::random;
 import std::math::random;
 
-<* A random number generator, seeded from system entropy on first use. *>
+<* A random number generator that gets its seed from the system on its first use. *>
 struct Random
 {
     DefaultRandom generator;
@@ -36,7 +33,7 @@ fn uint Random.next_uint(&self) => self.source().next_int();
 fn ulong Random.next_ulong(&self) => self.source().next_long();
 
 <*
- A fresh random id, laid out as a version 4 UUID.
+ Makes a random id with the layout of a version 4 UUID.
 
  @param [&inout] self
 *>

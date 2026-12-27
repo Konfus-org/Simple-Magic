@@ -165,9 +165,9 @@ fn void file_exists_hands_on_the_path() @test
 {
     @with_platform(; Platform* platform, Machine* machine)
     {
-        platform.file_exists("there");
+        platform.has_file("there");
 
-        test::eq(machine.calls.at(0), "file_exists there");
+        test::eq(machine.calls.at(0), "has_file there");
     };
 }
 
@@ -175,9 +175,9 @@ fn void dir_exists_hands_on_the_path() @test
 {
     @with_platform(; Platform* platform, Machine* machine)
     {
-        platform.dir_exists("folder");
+        platform.has_dir("folder");
 
-        test::eq(machine.calls.at(0), "dir_exists folder");
+        test::eq(machine.calls.at(0), "has_dir folder");
     };
 }
 
@@ -362,7 +362,7 @@ fn void a_library_holds_its_own_code() @test
     {
         void* library = platform.library_of(&in_the_library);
 
-        bool holds = platform.library_holds(library, &in_the_library);
+        bool holds = platform.has_address(library, &in_the_library);
 
         test::eq(holds, true);
     };
@@ -374,7 +374,7 @@ fn void a_library_does_not_hold_code_from_outside_it() @test
     {
         void* library = platform.library_of(&in_the_library);
 
-        bool holds = platform.library_holds(library, &outside_the_library);
+        bool holds = platform.has_address(library, &outside_the_library);
 
         test::eq(holds, false);
     };
@@ -386,7 +386,7 @@ fn void no_library_holds_code_that_lies_in_none() @test
     {
         void* library = platform.library_of(&outside_the_library);
 
-        bool holds = platform.library_holds(library, &outside_the_library);
+        bool holds = platform.has_address(library, &outside_the_library);
 
         test::eq(holds, false);
     };
