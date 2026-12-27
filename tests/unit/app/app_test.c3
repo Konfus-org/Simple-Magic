@@ -101,75 +101,6 @@ fn void close_frees_everything_open_allocated() @test
 	test::eq(ledger.usage.total.live(), 0);
 }
 
-fn void the_name_option_names_the_app() @test
-{
-	support::@with_app({ "app", "--name", "Tested" }; App* app)
-	{
-		test::eq(app.name, "Tested");
-	};
-}
-
-fn void the_name_option_names_the_window() @test
-{
-	support::@with_app({ "app", "--name", "Tested" }; App* app)
-	{
-		test::eq(app.platform.state.name, "Tested");
-	};
-}
-
-fn void the_window_option_sizes_the_window() @test
-{
-	support::@with_app({ "app", "--window", "800", "600", "windowed" }; App* app)
-	{
-		test::eq(app.platform.state.window.size.width, 800u);
-		test::eq(app.platform.state.window.size.height, 600u);
-	};
-}
-
-fn void the_window_option_sets_the_window_mode() @test
-{
-	support::@with_app({ "app", "--window", "800", "600", "fullscreen" }; App* app)
-	{
-		test::eq(app.platform.state.window.mode, WindowMode.FULLSCREEN);
-	};
-}
-
-fn void the_window_option_reads_the_mode_in_any_case() @test
-{
-	support::@with_app({ "app", "--window", "800", "600", "FullScreen" }; App* app)
-	{
-		test::eq(app.platform.state.window.mode, WindowMode.FULLSCREEN);
-	};
-}
-
-fn void an_unknown_window_mode_leaves_the_window_as_it_was() @test
-{
-	support::@with_app({ "app", "--window", "800", "600", "sideways" }; App* app)
-	{
-		test::eq(app.platform.state.window.size.width, 0u);
-	};
-}
-
-fn void the_dirs_option_sets_the_folders() @test
-{
-	support::@with_app({ "app", "--dirs", "root", "", "assets" }; App* app)
-	{
-		test::eq(app.dirs.root, "root");
-		test::eq(app.dirs.gem_folder, "");
-		test::eq(app.dirs.asset_folder, "assets");
-	};
-}
-
-fn void the_command_line_overrides_on_init() @test
-{
-	CountingHooks hooks = { .name_on_init = "FromInit" };
-
-	support::@with_app({ "app", "--name", "FromCommandLine" }, &hooks; App* app)
-	{
-		test::eq(app.name, "FromCommandLine");
-	};
-}
-
 fn void open_leaves_the_app_running() @test
 {
 	support::@with_app(NO_GEMS; App* app)
@@ -306,11 +237,19 @@ fn void events_queued_in_a_frame_are_delivered_by_its_end() @test
 	};
 }
 
+<* @param [&in] cmd *>
+fn bool name_the_app(void* listener, Cmd* cmd)
+{
+	((App*)listener).name = cmd.args[0];
+	return true;
+}
+
 fn void a_sent_command_runs() @test
 {
 	support::@with_app(NO_GEMS; App* app)
 	{
 		String[] args = { "Sent" };
+		app.cmds.bind(NAME, app, &name_the_app);
 
 		app.events.fire(null, { .code = COMMAND_SENT, .data.command = { .code = NAME, .args = args } });
 
@@ -370,16 +309,6 @@ fn void a_warm_reload_is_counted() @test
 		app.warm_reload();
 
 		test::eq(app.warm_reloads, 1u);
-	};
-}
-
-fn void a_warm_reload_reads_the_command_line_again() @test
-{
-	support::@with_app({ "app", "--name", "Warm" }; App* app)
-	{
-		app.warm_reload();
-
-		test::eq(app.name, "Warm");
 	};
 }
 

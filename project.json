@@ -44,6 +44,16 @@
         "-Bsymbolic"
       ]
     },
+    "CLI": {
+      "type": "dynamic-lib",
+      "output": "build/Gems",
+      "sources": [
+        "gems/CLI/**"
+      ],
+      "link-args": [
+        "-Bsymbolic"
+      ]
+    },
     "SDL_base": {
       "type": "dynamic-lib",
       "output": "build/Gems",

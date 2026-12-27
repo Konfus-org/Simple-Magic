@@ -12,7 +12,6 @@ enum Code : uint
 	NONE,
 	HELP,
 	NAME,
-	DIRS,
 	WINDOW,
 }
 

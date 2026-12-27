@@ -101,16 +101,18 @@ You need [c3c](https://github.com/c3lang/c3c/releases) 0.8.x and SDL 3.
 SDL3_LIB_DIR=/path/to/sdl3/lib ./build.sh  # if SDL 3 is not installed system-wide
 ./build.sh --no-sdl                        # skip the SDL gems
 
-cd build && ./magic-qa --name Demo --window 1280 720 0
+cd build && ./magic-qa --name Demo --window 1280 720 windowed
 ```
 
 `magic-qa` is the test app. It runs with every gem in `build/Gems`, logs what
 it hears, and checks on exit that the loop ran and memory balanced. Rebuild a
 gem while it runs (`c3c build template`) and watch it reload.
 
-Command-line options: `--name <name>`, `--window <width> <height> <windowed|fullscreen>`,
-`--dirs <root> <gems> <assets>`, `--help`. Each also has a one-letter form
-(`-n`, `-w`, `-d`, `-h`).
+Command-line options come from the `CLI` gem: `--name <name>`,
+`--window <width> <height> <windowed|fullscreen>`, `--help`. Each also has a
+one-letter form (`-n`, `-w`, `-h`). The same gem logs the frame rate in debug
+builds. The folders an app uses (`app.dirs`: root, gems, assets) are the
+program's to set, in `on_init`.
 
 Build flags (`-D NAME`): `MAGIC_LOG_DEBUG`, `MAGIC_LOG_TRACE` and
 `MAGIC_LOG_QUIET` set the log level. `MAGIC_HOT_RELOAD_GEMS` keeps gem
@@ -134,7 +136,7 @@ src/magic/          the engine core, one folder per module:
   memory/           tagged allocators and the books they keep
   platform/         the window, input, time and files, and their Api table
   random/           random numbers and unique IDs
-gems/               SDL (base, platform, gpu), filelog, template
+gems/               SDL (base, platform, gpu), CLI, filelog, template
 tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/magic
 tests/gems/         small gems the unit tests load
 tests/qa/           the magic-qa app

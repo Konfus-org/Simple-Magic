@@ -54,7 +54,6 @@ struct App
 	Dirs dirs;
 	Hooks hooks;       // The program it runs, if any. Not owned.
 	Frame frame;
-	FpsWatch fps;
 	Log log;
 	events::Registry events;
 	commands::Registry cmds;
@@ -99,11 +98,6 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	// Copied after on_init, which may install a backing allocator only while
 	// nothing is allocated. The app owns its copy: a warm reload parses it again.
 	self.args = copy_args(args, memory::allocator(APPLICATION));
-	self.cmds.bind(HELP, self, &on_builtin_cmd);
-	self.cmds.bind(NAME, self, &on_builtin_cmd);
-	self.cmds.bind(DIRS, self, &on_builtin_cmd);
-	self.cmds.bind(WINDOW, self, &on_builtin_cmd);
-	self.cmds.run_cmd_line(self.args);
 
 	if (self.hooks && &self.hooks.on_event) self.events.listen_any(self, &forward_event);
 	self.events.listen(COMMAND_SENT, self, &on_command_sent);
@@ -113,6 +107,9 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	self.apis.register(&self.renderer);
 	self.gems.init(self);
 	self.gems.load_all(self.dirs.gem_folder);
+	// After the gems, which bind the options (the CLI gem's --name and --window);
+	// before the platform is set up, which reads what they set.
+	self.cmds.run_cmd_line(self.args);
 
 	self.platform.setup();
 	// TODO: make the backend configurable.
@@ -181,9 +178,6 @@ fn bool? App.pump(&self)
 
 	Millis now = self.platform.timestamp();
 	self.frame.next(now);
-	$if env::COMPILER_SAFE_MODE:
-		self.fps.watch(self.frame.dt);
-	$endif
 
 	// Platform events join the queue, to be fired at the end of the frame.
 	Event evt;
@@ -200,6 +194,10 @@ fn bool? App.pump(&self)
 	}
 
 	if (self.hooks && &self.hooks.on_update) self.hooks.on_update(self, self.frame.dt);
+	foreach (gem : self.gems.loaded)
+	{
+		if (gem && gem.desc.hooks.on_update) gem.desc.hooks.on_update(self, self.frame.dt);
+	}
 
 	for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
 	{
