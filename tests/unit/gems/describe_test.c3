@@ -1,26 +1,26 @@
-<* What a gem describes about itself: `gems::describe` and `gems::@fills`. *>
+<* What a gem describes about itself: `gems::describe` and `gems::@implements`. *>
 module magic::tests::gems;
 import magic;
 
-fn void fills_names_entries_as_slots_are_named() @test
+fn void implements_names_entries_as_apis_register_them() @test
 {
-	Symbol[] symbols = gems::@fills((TestApi){ .greet = &gem_greet });
+	Impl[] impls = gems::@implements((TestApi){ .greet = &gem_greet });
 
-	test::eq(symbols[0].name, GREET);
+	test::eq(impls[0].name, GREET);
 }
 
-fn void fills_points_at_the_gems_code() @test
+fn void implements_points_at_the_gems_code() @test
 {
-	Symbol[] symbols = gems::@fills((TestApi){ .greet = &gem_greet });
+	Impl[] impls = gems::@implements((TestApi){ .greet = &gem_greet });
 
-	test::eq(symbols[0].address, (void*)&gem_greet);
+	test::eq(impls[0].address, (void*)&gem_greet);
 }
 
-fn void fills_skips_entries_the_gem_leaves_unset() @test
+fn void implements_skips_entries_the_gem_leaves_unset() @test
 {
-	Symbol[] symbols = gems::@fills((TestApi){ .greet = &gem_greet });
+	Impl[] impls = gems::@implements((TestApi){ .greet = &gem_greet });
 
-	test::eq(symbols.len, 1);
+	test::eq(impls.len, 1);
 }
 
 fn void describe_keeps_the_gems_requirements() @test

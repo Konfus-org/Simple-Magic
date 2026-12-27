@@ -77,7 +77,7 @@ fn void Gem.hot_reload(&self)
 
 	if (catch self.open_lib())
 	{
-		log::error("Gem '%s' did not reload and is now unloaded. Its slots are back to their defaults.", self.path);
+		log::error("Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.", self.path);
 		return;
 	}
 	if (catch self.read_desc())
@@ -94,7 +94,7 @@ fn void Gem.hot_reload(&self)
 }
 
 <*
- Run the gem's on_unload, take everything it filled or left registered back,
+ Run the gem's on_unload, take everything it implemented or left registered back,
  and free it.
 
  @param [&inout] self : "freed: not to be used afterwards"
@@ -201,35 +201,35 @@ fn void Gem.activate(&self)
 <* @param [&in] self *>
 fn void Gem.bind(&self)
 {
-	foreach (symbol : self.desc.symbols)
+	foreach (impl : self.desc.impls)
 	{
-		Slot*? slot = self.owner.slots.find(symbol.name);
-		if (catch slot)
+		ApiFn*? entry = self.owner.apis.find(impl.name);
+		if (catch entry)
 		{
-			log::warn("Gem '%s' fills '%s', which no registered slot answers to.", self.desc.name, symbol.name);
+			log::warn("Gem '%s' implements '%s', which no registered Api has.", self.desc.name, impl.name);
 			continue;
 		}
-		void* bound = *slot.address;
-		if (bound && bound != slot.fallback && bound != symbol.address)
+		void* bound = *entry.address;
+		if (bound && bound != entry.fallback && bound != impl.address)
 		{
-			log::warn("Gem '%s' is taking over '%s' from another provider.", self.desc.name, symbol.name);
+			log::warn("Gem '%s' is taking over '%s' from another provider.", self.desc.name, impl.name);
 		}
-		*slot.address = symbol.address;
+		*entry.address = impl.address;
 	}
 }
 
 <*
- Every slot still pointing into this gem goes back to its fallback.
+ Every Api function still pointing into this gem goes back to its fallback.
 
  @param [&in] self
 *>
 fn void Gem.unbind(&self)
 {
-	foreach (symbol : self.desc.symbols)
+	foreach (impl : self.desc.impls)
 	{
-		if (try slot = self.owner.slots.find(symbol.name))
+		if (try entry = self.owner.apis.find(impl.name))
 		{
-			if (*slot.address == symbol.address) *slot.address = slot.fallback;
+			if (*entry.address == impl.address) *entry.address = entry.fallback;
 		}
 	}
 }
@@ -248,7 +248,7 @@ fn void Gem.sweep(&self)
 	sz dropped = app.log.forget_library(self.base)
 		+ app.events.forget_library(self.base)
 		+ app.cmds.forget_library(self.base)
-		+ app.slots.reset_in_library(self.base);
+		+ app.apis.reset_in_library(self.base);
 	if (dropped)
 	{
 		log::warn("Gem '%s' left %d callback(s) registered after on_unload; they were dropped before it was unmapped.",

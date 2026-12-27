@@ -51,7 +51,7 @@ fn void* describe() @export("mg_gem_describe")
 			.on_reloaded = &on_reloaded,
 			.on_unload = &on_unload,
 		},
-		// fills: gems::@fills((platform::Api){ .setup = &my_setup }),
+		// implements: gems::@implements((platform::Api){ .setup = &my_setup }),
 		// reload: WARM,
 	);
 	return &desc;

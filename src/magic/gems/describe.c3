@@ -3,7 +3,7 @@
 
  A gem is a dynamic library that exports one function, `mg_gem_describe`,
  returning a `Desc`: its name and version, the gems it needs, its lifecycle
- hooks and the slots it fills. The app's `Loader` loads, reloads and
+ hooks and the engine functions it implements. The app's `Loader` loads, reloads and
  unloads them; every hook is handed the app, and through it the registries:
 
    fn void on_load(App* owner) => owner.events.listen(WINDOW_RESIZED, null, &on_resize);
@@ -14,7 +14,7 @@
        desc = gems::describe("my_gem", "1.0", "What it does", "Me",
            requires: { "SDL_base" },
            hooks: { .on_load = &on_load, .on_unload = &on_unload },
-           fills: gems::@fills((platform::Api){ .setup = &my_setup }),
+           implements: gems::@implements((platform::Api){ .setup = &my_setup }),
            reload: WARM); // Only if the gem cannot be swapped while the app runs.
        return &desc;
    }
@@ -70,8 +70,8 @@ enum ReloadKind : char
 	WARM,
 }
 
-<* A slot the gem fills: the slot's name and the gem's implementation. *>
-struct Symbol
+<* One Api function the gem implements: the function's name and the gem's own. *>
+struct Impl
 {
 	String name;
 	void* address;
@@ -86,7 +86,7 @@ struct Desc
 	String author;
 	String[] dependencies;
 	Hooks hooks;
-	Symbol[] symbols;
+	Impl[] impls;
 	BindHostFn bind_host;
 	ReloadKind reload;
 }
@@ -126,7 +126,7 @@ const usz MAX_DEPENDENCIES = 8;
  @require requires.len <= MAX_DEPENDENCIES : "too many dependencies"
 *>
 macro Desc describe(String name, String version, String description, String author,
-	String[] requires = {}, Hooks hooks = {}, Symbol[] fills = {}, ReloadKind reload = HOT)
+	String[] requires = {}, Hooks hooks = {}, Impl[] implements = {}, ReloadKind reload = HOT)
 {
 	static String[MAX_DEPENDENCIES] dependencies;
 	dependencies[:requires.len] = requires[..];
@@ -138,22 +138,22 @@ macro Desc describe(String name, String version, String description, String auth
 		.author = author,
 		.dependencies = dependencies[:requires.len],
 		.hooks = hooks,
-		.symbols = fills,
+		.impls = implements,
 		.bind_host = &bind_host,
 		.reload = reload,
 	};
 }
 
 <*
- The symbols for every entry of a slot table (`platform::Api`, `graphics::Api`, or
+ An Impl for every entry of an Api table (`platform::Api`, `graphics::Api`, or
  any struct of function pointers) that `api` sets, named as
- `SlotRegistry.register_api` names the slots: `magic::platform::Api.setup`. Each use of
+ `Apis.register` names them: `magic::platform::Api.setup`. Each use of
  the macro gets its own static table.
 *>
-macro Symbol[] @fills(api)
+macro Impl[] @implements(api)
 {
 	var $Type = $Typeof(api);
-	static Symbol[$Type::members.len] table;
+	static Impl[$Type::members.len] table;
 	usz count = 0;
 	$foreach $member : $Type::members:
 		if (api.$member) table[count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };

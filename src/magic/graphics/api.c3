@@ -1,4 +1,4 @@
-<* What a render backend can do: a table of function pointers a graphics gem fills. *>
+<* What a render backend can do: a table of function pointers a graphics gem implements. *>
 module magic::graphics;
 import magic;
 

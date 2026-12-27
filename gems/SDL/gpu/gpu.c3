@@ -38,7 +38,7 @@ fn void* describe() @export("mg_gem_describe")
 	desc = gems::describe("SDL_gpu", "1.0", "SDL_GPU render backend", "Jeremy Hummel",
 		requires: { "SDL_base" },
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
-		fills: gems::@fills((graphics::Api){
+		implements: gems::@implements((graphics::Api){
 			.init = &init,
 			.shutdown = &shutdown,
 			.begin_frame = &begin_frame,

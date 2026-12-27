@@ -1,5 +1,5 @@
 <*
- SDL brought up, allocating and logging through the engine. Fills no slot:
+ SDL brought up, allocating and logging through the engine. Implements no Api:
  the other SDL gems require this one.
 *>
 module sdl_base;

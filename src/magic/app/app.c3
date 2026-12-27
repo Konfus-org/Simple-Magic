@@ -58,10 +58,10 @@ struct App
 	Log log;
 	events::Registry events;
 	commands::Registry cmds;
-	SlotRegistry slots;
+	Apis apis;
 	gems::Loader gems;
 	Platform platform;
-	graphics::Api renderer; // The render slot table: a graphics gem fills it.
+	graphics::Api renderer; // The render Api: a graphics gem implements it.
 	input::History input;
 }
 
@@ -90,7 +90,7 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	log::use(&self.log);
 	self.events.init();
 	self.cmds.init();
-	self.slots.init();
+	self.apis.init();
 
 	// After the defaults, so an app may override them; before the command
 	// line, so the command line overrides the app.
@@ -109,8 +109,8 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	self.events.listen(COMMAND_SENT, self, &on_command_sent);
 	self.events.listen(APP_REQUEST_EXIT, self, &on_request_exit);
 
-	self.slots.register_api(&self.platform.api);
-	self.slots.register_api(&self.renderer);
+	self.apis.register(&self.platform.api);
+	self.apis.register(&self.renderer);
 	self.gems.init(self);
 	self.gems.load_all(self.dirs.gem_folder);
 
@@ -138,7 +138,7 @@ fn void App.close(&self)
 	self.renderer.shutdown();
 	self.platform.cleanup();
 	self.gems.unload_all();
-	self.slots.free();
+	self.apis.free();
 	self.events.free();
 	self.cmds.free();
 	free_args(self.args, memory::allocator(APPLICATION)); // app.name may point into it.

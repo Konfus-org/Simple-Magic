@@ -5,7 +5,7 @@
  before the tests run. Each test loads copies of them from a folder of its
  own, so a test can change a gem's file without touching the build.
 
- And `TestApi`, a table of function pointers for slots to be made from.
+ And `TestApi`, a table of function pointers to register and implement.
 *>
 module magic::tests::gems;
 import std::io, libc, magic;
@@ -121,9 +121,9 @@ fn int gem_greet() => 2;
 
 fn TestApi defaults() => { &default_greet, &default_count };
 
-macro @with_slots(; @body(SlotRegistry* registry))
+macro @with_apis(; @body(Apis* registry))
 {
-	SlotRegistry registry;
+	Apis registry;
 	registry.init();
 	defer registry.free();
 	@body(&registry);

@@ -2,7 +2,7 @@
  The platform: a window, its events and input, time and files.
 
  What the platform can do is a table of function pointers, `Api`.
- A platform gem fills in the entries it implements; the rest keep their
+ A platform gem supplies the entries it implements; the rest keep their
  defaults. The window entries default to doing nothing (no window, so the app
  stops on its first pump), but time and files default to the C3 standard
  library, so the engine can sleep, tell the time and read files with no gem
@@ -10,8 +10,8 @@
 
  The app owns a `Platform`: the table and the state it works on, with a
  method for everything the table can do (and the file helpers built on it).
- Slots are named by reflection (`magic::platform::Api.setup`, ...): see
- `SlotRegistry.register_api` and `gems::@fills`.
+ Entries are named by reflection (`magic::platform::Api.setup`, ...): see
+ `Apis.register` and `gems::@implements`.
 *>
 module magic::platform;
 import std::io, magic;
@@ -24,7 +24,7 @@ struct State
 	void* native_window; // The platform's own window handle, for a render backend to draw on.
 }
 
-<* The platform slot table and the state it works on. *>
+<* The platform Api and the state it works on. *>
 struct Platform
 {
 	Api api;
