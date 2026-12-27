@@ -10,9 +10,6 @@
   "sources": [
     "src/**"
   ],
-  "test-sources": [
-    "tests/unit/**"
-  ],
   "output": "build",
   "targets": {
     "magic-qa": {
@@ -22,7 +19,20 @@
       ]
     },
     "magic-tests": {
-      "type": "test"
+      "type": "test",
+      "sources": [
+        "gems/CLI/**"
+      ],
+      "test-sources": [
+        "tests/unit/**"
+      ]
+    },
+    "magic-integration": {
+      "type": "test",
+      "test-sources": [
+        "tests/integration/**",
+        "tests/unit/support.c3"
+      ]
     },
     "template": {
       "type": "dynamic-lib",

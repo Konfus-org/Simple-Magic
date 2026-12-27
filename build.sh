@@ -15,13 +15,14 @@ gems=(template filelog)
 if [[ "${1:-}" != "--no-sdl" ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
 
 "$C3C" build magic-qa
-# The reload tests load these real gems from build/TestGems.
+# The unit tests need nothing built and nothing on disk.
+"$C3C" test magic-tests
+# The integration tests load real gems: the probes from build/TestGems and CLI from build/Gems.
 "$C3C" build probe-hot
 "$C3C" build probe-warm
 "$C3C" build probe-dependent
-# The command-line tests load the real CLI gem from build/Gems.
 "$C3C" build CLI
-"$C3C" test magic-tests
+"$C3C" test magic-integration
 for gem in "${gems[@]}"; do
 	"$C3C" build "$gem" "${sdl_args[@]}"
 done

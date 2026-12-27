@@ -138,7 +138,8 @@ src/magic/          the engine core, one folder per module:
   random/           random numbers and unique IDs
 gems/               SDL (base, platform, gpu), CLI, filelog, template
 tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/magic
-tests/gems/         small gems the unit tests load
+tests/integration/  tests that load real gems and work on real files (c3c test magic-integration)
+tests/gems/         small gems the integration tests load
 tests/qa/           the magic-qa app
 project.json        build targets
 build.sh            builds everything and runs the tests
@@ -146,7 +147,7 @@ build.sh            builds everything and runs the tests
 
 A module is a folder, and each file in it holds one type or one concern:
 `gems/loader.c3` is the `Loader`, `gems/watcher.c3` the file watcher. A test
-file is named after the file it tests: `tests/unit/gems/loader_test.c3`.
+file is named after the file it tests: `tests/unit/gems/watcher_test.c3`.
 
 ## Contributing
 
@@ -155,8 +156,14 @@ file is named after the file it tests: `tests/unit/gems/loader_test.c3`.
 3. New behaviour comes with unit tests in `tests/unit`:
    - one behaviour per test, written as arrange / act / assert;
    - only through the public API: never make something public just to test it;
+   - one unit per test, with no files, libraries or network: stand in for the
+     platform by setting entries of its Api table;
+   - no tests of defaults, and nothing changed in the engine to suit a test;
    - a test must fail if the behaviour breaks. A test that cannot fail
      doesn't belong.
+
+   What can only be shown with a real gem library or a real file goes in
+   `tests/integration`.
 4. Code style:
    - State lives in structs with methods; module-level functions are for things
      with no instance (logging, pure helpers).

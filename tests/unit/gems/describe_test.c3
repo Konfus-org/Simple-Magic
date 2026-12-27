@@ -38,13 +38,6 @@ fn void describe_stamps_the_engines_abi_version() @test
 	test::eq(desc.abi_version, gems::ABI_VERSION);
 }
 
-fn void describe_asks_for_hot_reloads_by_default() @test
-{
-	gems::Desc desc = gems::describe(log::current(), memory::current(), "test", "1.0", "a test gem", "nobody");
-
-	test::eq(desc.reload, ReloadKind.HOT);
-}
-
 fn void describe_keeps_a_warm_reload_request() @test
 {
 	gems::Desc desc = gems::describe(log::current(), memory::current(), "test", "1.0", "a test gem", "nobody", reload: WARM);
