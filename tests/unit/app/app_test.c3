@@ -6,7 +6,7 @@
 module magic::tests::app;
 import magic;
 
-const String[] NO_GEMS = support::NO_GEMS;
+const String[] NO_OPTIONS = support::NO_OPTIONS;
 
 // A platform that keeps running, on a clock the test sets.
 Millis fake_now;
@@ -53,7 +53,7 @@ fn void run_answers_zero_when_the_platform_stops() @test
 {
 	App app;
 
-	int code = app.run(NO_GEMS);
+	int code = app.run(NO_OPTIONS, &support::no_gems);
 
 	test::eq(code, 0);
 }
@@ -63,7 +63,7 @@ fn void run_starts_the_program_once() @test
 	App app;
 	CountingHooks hooks;
 
-	app.run(NO_GEMS, &hooks);
+	app.run(NO_OPTIONS, &hooks);
 
 	test::eq(hooks.starts, (usz)1);
 }
@@ -73,7 +73,7 @@ fn void run_exits_the_program_once() @test
 	App app;
 	CountingHooks hooks;
 
-	app.run(NO_GEMS, &hooks);
+	app.run(NO_OPTIONS, &hooks);
 
 	test::eq(hooks.exits, (usz)1);
 }
@@ -82,7 +82,7 @@ fn void run_leaves_the_app_closed() @test
 {
 	App app;
 
-	app.run(NO_GEMS);
+	app.run(NO_OPTIONS, &support::no_gems);
 
 	test::eq(app.state, app::State.UNINITIALIZED);
 }
@@ -94,7 +94,7 @@ fn void close_frees_everything_open_allocated() @test
 	memory::use(&ledger);
 	defer memory::use(null);
 	App app;
-	app.open(NO_GEMS);
+	app.open(NO_OPTIONS, &support::no_gems);
 
 	app.close();
 
@@ -103,7 +103,7 @@ fn void close_frees_everything_open_allocated() @test
 
 fn void open_leaves_the_app_running() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		test::eq(app.state, app::State.RUNNING);
 	};
@@ -111,7 +111,7 @@ fn void open_leaves_the_app_running() @test
 
 fn void an_exit_request_makes_the_app_exit() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		app.events.fire(null, { .code = APP_REQUEST_EXIT });
 
@@ -121,7 +121,7 @@ fn void an_exit_request_makes_the_app_exit() @test
 
 fn void the_app_exits_when_the_platform_stops() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		(void)app.update();
 
@@ -131,7 +131,7 @@ fn void the_app_exits_when_the_platform_stops() @test
 
 fn void update_answers_false_once_the_app_is_exiting() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		app.events.fire(null, { .code = APP_REQUEST_EXIT });
 
@@ -143,7 +143,7 @@ fn void update_answers_false_once_the_app_is_exiting() @test
 
 fn void update_fails_in_the_error_state() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		app.state = ERROR;
 
@@ -156,7 +156,7 @@ fn void update_fails_in_the_error_state() @test
 fn void every_frame_updates_the_program_once() @test
 {
 	CountingHooks hooks;
-	support::@with_app(NO_GEMS, &hooks; App* app)
+	support::@with_app(NO_OPTIONS, &hooks; App* app)
 	{
 		use_fake_platform(app);
 
@@ -170,7 +170,7 @@ fn void every_frame_updates_the_program_once() @test
 fn void the_first_frame_runs_no_fixed_updates() @test
 {
 	CountingHooks hooks;
-	support::@with_app(NO_GEMS, &hooks; App* app)
+	support::@with_app(NO_OPTIONS, &hooks; App* app)
 	{
 		use_fake_platform(app);
 
@@ -183,7 +183,7 @@ fn void the_first_frame_runs_no_fixed_updates() @test
 fn void a_long_frame_runs_one_fixed_update_per_fixed_step() @test
 {
 	CountingHooks hooks;
-	support::@with_app(NO_GEMS, &hooks; App* app)
+	support::@with_app(NO_OPTIONS, &hooks; App* app)
 	{
 		use_fake_platform(app);
 		frame_at(app, 1000);
@@ -197,7 +197,7 @@ fn void a_long_frame_runs_one_fixed_update_per_fixed_step() @test
 fn void a_short_frame_carries_its_time_to_the_next_fixed_step() @test
 {
 	CountingHooks hooks;
-	support::@with_app(NO_GEMS, &hooks; App* app)
+	support::@with_app(NO_OPTIONS, &hooks; App* app)
 	{
 		use_fake_platform(app);
 		frame_at(app, 1000);
@@ -212,7 +212,7 @@ fn void a_short_frame_carries_its_time_to_the_next_fixed_step() @test
 fn void platform_events_reach_the_program() @test
 {
 	CountingHooks hooks;
-	support::@with_app(NO_GEMS, &hooks; App* app)
+	support::@with_app(NO_OPTIONS, &hooks; App* app)
 	{
 		use_fake_platform(app);
 		fake_events = 2;
@@ -226,7 +226,7 @@ fn void platform_events_reach_the_program() @test
 fn void events_queued_in_a_frame_are_delivered_by_its_end() @test
 {
 	CountingHooks hooks;
-	support::@with_app(NO_GEMS, &hooks; App* app)
+	support::@with_app(NO_OPTIONS, &hooks; App* app)
 	{
 		use_fake_platform(app);
 		app.events.queue(null, { .code = WINDOW_OPENED });
@@ -246,7 +246,7 @@ fn bool name_the_app(void* listener, Cmd* cmd)
 
 fn void a_sent_command_runs() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		String[] args = { "Sent" };
 		app.cmds.bind(NAME, app, &name_the_app);
@@ -261,7 +261,7 @@ fn void a_sent_command_runs() @test
 
 fn void a_warm_reload_request_marks_the_app_reloading() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		app.request_warm_reload("the test asked for one");
 
@@ -271,7 +271,7 @@ fn void a_warm_reload_request_marks_the_app_reloading() @test
 
 fn void update_answers_false_once_a_warm_reload_is_due() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		app.request_warm_reload("the test asked for one");
 
@@ -292,7 +292,7 @@ fn void a_warm_reload_request_is_ignored_while_the_app_is_closed() @test
 
 fn void a_warm_reload_leaves_the_app_running() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		app.request_warm_reload("the test asked for one");
 
@@ -304,7 +304,7 @@ fn void a_warm_reload_leaves_the_app_running() @test
 
 fn void a_warm_reload_is_counted() @test
 {
-	support::@with_app(NO_GEMS; App* app)
+	support::@with_app(NO_OPTIONS; App* app)
 	{
 		app.warm_reload();
 
@@ -315,7 +315,7 @@ fn void a_warm_reload_is_counted() @test
 fn void a_warm_reload_exits_the_program() @test
 {
 	CountingHooks hooks;
-	support::@with_app(NO_GEMS, &hooks; App* app)
+	support::@with_app(NO_OPTIONS, &hooks; App* app)
 	{
 		app.warm_reload();
 
@@ -326,7 +326,7 @@ fn void a_warm_reload_exits_the_program() @test
 fn void a_warm_reload_starts_the_program_again() @test
 {
 	CountingHooks hooks;
-	support::@with_app(NO_GEMS, &hooks; App* app)
+	support::@with_app(NO_OPTIONS, &hooks; App* app)
 	{
 		app.warm_reload();
 
@@ -341,7 +341,7 @@ fn void a_warm_reload_leaks_nothing() @test
 	memory::use(&ledger);
 	defer memory::use(null);
 	App app;
-	app.open(NO_GEMS);
+	app.open(NO_OPTIONS, &support::no_gems);
 	defer app.close();
 	sz after_open = ledger.usage.total.live();
 
@@ -355,7 +355,7 @@ fn void run_carries_on_after_a_warm_reload() @test
 	App app;
 	CountingHooks hooks = { .warm_reload_on_start = true };
 
-	app.run(NO_GEMS, &hooks);
+	app.run(NO_OPTIONS, &hooks);
 
 	test::eq(hooks.starts, (usz)2);
 }
@@ -365,7 +365,7 @@ fn void run_answers_zero_after_a_warm_reload() @test
 	App app;
 	CountingHooks hooks = { .warm_reload_on_start = true };
 
-	int code = app.run(NO_GEMS, &hooks);
+	int code = app.run(NO_OPTIONS, &hooks);
 
 	test::eq(code, 0);
 }

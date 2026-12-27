@@ -5,7 +5,7 @@
  while one is listening.
 *>
 module magic::tests::support;
-import std::io, std::os, std::collections::list, magic;
+import std::collections::list, libc, magic;
 
 <* What the loggers heard while one test ran, copied to the heap. *>
 struct Heard
@@ -52,42 +52,32 @@ fn sz Heard.count(&self, String text)
 	return count;
 }
 
-<*
- Run the body with a fresh, empty folder of the test's own under the system
- temp folder, deleted after. A folder that cannot be made fails the test.
-*>
-macro @with_temp_folder(String name; @body(String folder))
+<* The running test's `Heard`, while `@with_heard_log` listens. *>
+Heard* listening @private;
+
+fn void hear(log::Level level, String file, int line, String message) @private
 {
-	@pool()
-	{
-		Path? temp = path::temp_directory(tmem);
-		if (catch err = temp)
-		{
-			test::@check(false, "no temp directory: %s", err);
-			return;
-		}
-		String folder = string::tformat("%s/%s", temp, name);
-		remove_tree(folder); // Left over from an earlier run, or nothing.
-		if (catch err = path::mkdir(folder, recursive: true))
-		{
-			test::@check(false, "'%s' was not created: %s", folder, err);
-			return;
-		}
-		defer remove_tree(folder);
-		@body(folder);
-	};
+	if (listening) listening.add(message);
 }
 
-<* Removes `dir` and everything in it; nothing there is not a failure. *>
-fn void remove_tree(String dir)
+<* Run the body with a log of the test's own in use and `heard` keeping every message written to it. *>
+macro @with_heard_log(; @body(Heard* heard))
 {
-	if (try tree = path::tnew(dir)) (void)path::rmtree(tree);
-}
+	Heard heard;
+	heard.init();
+	defer heard.free();
+	listening = &heard;
+	defer listening = null;
 
-<* Write `text` to `file`, failing the test if it cannot. *>
-fn void write_file(String file, String text)
-{
-	if (catch err = file::save(file, text)) test::@check(false, "'%s' was not written: %s", file, err);
+	@reset_ambient_after_test();
+	Log heard_log;
+	heard_log.init();
+	defer heard_log.free();
+	heard_log.register(&hear);
+	log::use(&heard_log);
+	defer log::use(null);
+
+	@body(&heard);
 }
 
 fn void no_setup() {}
@@ -126,6 +116,7 @@ struct CountingHooks (app::Hooks)
 fn void CountingHooks.on_init(&self, App* app) @dynamic
 {
 	self.inits++;
+	app.dirs.gem_folder = ""; // No gems: nothing is read from disk.
 	if (self.name_on_init) app.name = self.name_on_init;
 }
 
@@ -164,11 +155,20 @@ fn void CountingHooks.on_fixed_update(&self, App* app, Millis dt) @dynamic => se
 *>
 fn void CountingHooks.on_exit(&self, App* app) @dynamic => self.exits++;
 
+<* A program that does nothing but leave the app without a gem folder, so opening it reads nothing from disk. *>
+struct NoGems (app::Hooks) { char unused; }
+
+<* @param [&inout] app *>
+fn void NoGems.on_init(&self, App* app) @dynamic => app.dirs.gem_folder = "";
+
+NoGems no_gems;
+
 <*
  Run the body with `app` open on `args` and a ledger of the test's own in
  use, so the app's books are the test's alone; the app is closed after.
+ Without hooks of its own, the app runs `no_gems`.
 *>
-macro @with_app(String[] args, app::Hooks hooks = null; @body(App* app))
+macro @with_app(String[] args, app::Hooks hooks = &no_gems; @body(App* app))
 {
 	@reset_ambient_after_test();
 	Ledger ledger;
@@ -180,44 +180,20 @@ macro @with_app(String[] args, app::Hooks hooks = null; @body(App* app))
 	@body(&app);
 }
 
-<* A command line with no options: the default gem folder, `Gems`, is not there where the tests run. *>
-const String[] NO_GEMS = { "app" };
+<* A command line with no options. *>
+const String[] NO_OPTIONS = { "app" };
 
 <* The test program's own code: every test function lies in it. *>
 fn void* this_library() => library::base_of((void*)&this_library);
 
 <*
- Another loaded library: the C library's, found at run time so no stub in this
- program answers for it. Fails the test if there is none to find.
+ Another loaded library: the C library's, found from the address of one of its
+ functions, so nothing is opened to find it. Fails the test if that address
+ lies in this program (a statically linked C library).
 *>
 fn void* another_library()
 {
-	$switch:
-		$case env::LINUX:
-			String library = "libc.so.6";
-			String symbol = "printf";
-		$case env::DARWIN:
-			String library = "/usr/lib/libSystem.B.dylib";
-			String symbol = "printf";
-		$case env::WIN32:
-			String library = "kernel32.dll";
-			String symbol = "GetTickCount";
-		$default:
-			String library = "";
-			String symbol = "";
-	$endswitch
-	void* base = library_of_symbol(library, symbol);
-	if (!base) test::@check(false, "no second library found in '%s'", library);
+	void* base = library::base_of((void*)&libc::malloc);
+	if (!base || base == this_library()) test::@check(false, "the C library is not a second library here");
 	return base;
-}
-
-<* The base of `library`, found through one of its symbols; null if it does not load. *>
-fn void* library_of_symbol(String library, String symbol) => @pool()
-{
-	DylibHandle? handle = os::dlopen_try(library.zstr_tcopy(), { .resolve_now = true });
-	if (catch handle) return null;
-	defer handle.close();
-	void*? address = os::dlsym_try(handle, symbol.zstr_tcopy());
-	if (catch address) return null;
-	return library::base_of(address);
 }

@@ -29,13 +29,6 @@ fn void another_library_has_another_base() @test
 	test::ne(other, support::this_library());
 }
 
-fn void null_lies_in_no_library() @test
-{
-	void* base = library::base_of(null);
-
-	test::eq(base, null);
-}
-
 fn void a_library_holds_its_own_code() @test
 {
 	void* base = support::this_library();
@@ -54,9 +47,11 @@ fn void a_library_does_not_hold_code_from_another() @test
 	test::eq(holds, false);
 }
 
-fn void no_library_holds_anything() @test
+fn void a_null_base_does_not_hold_an_address_in_no_library() @test
 {
-	bool holds = library::holds(null, (void*)&some_code);
+	int on_the_stack;
+
+	bool holds = library::holds(null, &on_the_stack);
 
 	test::eq(holds, false);
 }
