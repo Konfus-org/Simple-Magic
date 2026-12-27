@@ -16,8 +16,8 @@ struct Watcher
 	ModifiedTimeFn clock; // What the stamps in hand were taken with.
 }
 
-const Millis WATCH_POLL_INTERVAL = 250;
-const Millis WATCH_SETTLE_TIME = 250;
+const Millis WATCH_POLL_INTERVAL @private = 250;
+const Millis WATCH_SETTLE_TIME @private = 250;
 
 <* What the watcher last saw of one file. *>
 struct FileWatch @private

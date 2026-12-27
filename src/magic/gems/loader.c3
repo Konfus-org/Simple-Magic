@@ -13,7 +13,7 @@ import magic;
 const String SHARED_LIB_EXT = env::WIN32 ? ".dll" : env::DARWIN ? ".dylib" : ".so";
 $featdef MAGIC_HOT_RELOAD_GEMS;
 <* Gems open from numbered copies and are watched: in debug builds, or with MAGIC_HOT_RELOAD_GEMS. *>
-const bool HOT_RELOAD = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
+const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
 
 <* The gems of one app. *>
 struct Loader

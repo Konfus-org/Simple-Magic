@@ -46,7 +46,7 @@ fn ReloadKind Gem.reload(&self) => @pool()
 }
 
 <* @param [&in] self *>
-fn bool Gem.is_loaded(&self) => (void*)self.lib != null;
+fn bool Gem.is_loaded(&self) @private => (void*)self.lib != null;
 
 module magic::gems @private;
 import std::io, std::os, std::collections::list;

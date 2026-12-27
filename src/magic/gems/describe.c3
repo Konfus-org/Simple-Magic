@@ -29,7 +29,7 @@ import std::collections::list, magic::app, magic::log, magic::memory, magic::chr
 
 <* Bumped whenever Desc or the entry point change shape. *>
 const uint ABI_VERSION = 6;
-const ZString ENTRY_POINT = "mg_gem_describe";
+const ZString ENTRY_POINT @private = "mg_gem_describe";
 
 <* @param [&inout] owner : "the app the gem is loaded into" *>
 alias LoadHook = fn void(App* owner);
@@ -43,7 +43,7 @@ alias ReloadHook = fn void(App* owner, List{char}* state);
  answers a `Desc*`, all three as `void*`: c3c's C header generation for the
  gem library cannot walk engine types.
 *>
-alias DescribeFn = fn void*(void* log, void* memory);
+alias DescribeFn @private = fn void*(void* log, void* memory);
 
 struct Hooks
 {

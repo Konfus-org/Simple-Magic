@@ -15,8 +15,8 @@
 module magic::cli;
 import magic;
 
-const double FPS_DEFAULT_SECONDS = 30;
-const double FPS_FLOOR = 30;
+const double FPS_DEFAULT_SECONDS @private = 30;
+const double FPS_FLOOR @private = 30;
 
 <*
  What the command line asked for that lasts past the reading of it: the frame

@@ -26,7 +26,7 @@ fn void Apis.init(&self) => self.fns.init(memory::allocator(DYNAMIC_LIBRARY), 0)
  @param [&inout] self
  @param [&inout] address : "the function pointer a gem may implement"
 *>
-fn void Apis.register_fn(&self, String name, void** address, void* fallback)
+fn void Apis.register_fn(&self, String name, void** address, void* fallback) @private
 {
 	foreach (entry : self.fns)
 	{

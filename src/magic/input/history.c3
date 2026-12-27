@@ -105,7 +105,7 @@ fn float[<2>] unpack_mouse_pos(float packed, uint screen_width) @private
 }
 
 <* @param [&in] self *>
-fn float History.key_at(&self, usz row, KeyCode key) => self.rows[row].keyboard[key.ordinal];
+fn float History.key_at(&self, usz row, KeyCode key) @private => self.rows[row].keyboard[key.ordinal];
 <* @param [&in] self *>
-fn float History.button_at(&self, usz row, usz controller, ButtonCode button)
+fn float History.button_at(&self, usz row, usz controller, ButtonCode button) @private
 	=> self.rows[row].buttons[button_index(controller, button)];
