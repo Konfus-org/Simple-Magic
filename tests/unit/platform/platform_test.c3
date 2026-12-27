@@ -8,6 +8,8 @@ import std::io, magic;
 
 const FakeLibrary[] THREE_FILES = { { .file = "a.txt" }, { .file = "b.dat" }, { .file = "c.txt" } };
 
+const FakeLibrary[] ONE_LIBRARY = { { .file = "one.so", .code = &in_the_library } };
+
 <* Run the body with a platform on a machine holding `files`. *>
 macro @with_platform(FakeLibrary[] files = {}; @body(Platform* platform, Machine* machine))
 {
@@ -308,9 +310,8 @@ fn void read_dir_passes_on_a_request_for_subfolders() @test => @pool()
 // Libraries
 
 fn int in_the_library() => 1;
-fn int outside_the_library() => 2;
 
-const FakeLibrary[] ONE_LIBRARY = { { .file = "one.so", .code = &in_the_library } };
+fn int outside_the_library() => 2;
 
 fn void open_library_opens_the_file_named() @test
 {

@@ -73,6 +73,7 @@ fn bool Ledger.report_leaks(&self, Log* log)
 }
 
 module magic::memory @private;
+import magic::log;
 
 <* @param [&in] self *>
 fn Allocator source(Ledger* self) @inline => self.backing ?: mem;

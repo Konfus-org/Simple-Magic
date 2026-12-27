@@ -35,15 +35,15 @@ struct Stats
     sz deallocated;
 }
 
+struct Usage
+{
+    Stats[Tag::len] tagged;
+    Stats total;
+}
+
 <*
  Bytes still held.
 
  @pure
 *>
 fn sz Stats.live(self) => self.allocated - self.deallocated;
-
-struct Usage
-{
-    Stats[Tag::len] tagged;
-    Stats total;
-}

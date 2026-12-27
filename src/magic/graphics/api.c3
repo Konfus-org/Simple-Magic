@@ -6,16 +6,6 @@
 module magic::graphics;
 import magic;
 
-enum Backend : char
-{
-    NONE,
-    OPENGL,
-    VULKAN,
-    D3D11,
-    D3D12,
-    METAL,
-}
-
 <*
  @param [&inout] renderer
  @param [&in] platform
@@ -35,6 +25,24 @@ alias BeginFrameFn = fn bool(Renderer* renderer, platform::State* platform);
 <* @param [&inout] renderer *>
 alias DrawFrameFn = fn void(Renderer* renderer, Millis dt);
 
+const Api DEFAULTS = {
+    .init = fn (renderer, backend, platform) => false,
+    .shutdown = fn (renderer) {},
+    .begin_frame = fn (renderer, platform) => false,
+    .draw_frame = fn (renderer, dt) {},
+    .end_frame = fn (renderer) {},
+};
+
+enum Backend : char
+{
+    NONE,
+    OPENGL,
+    VULKAN,
+    D3D11,
+    D3D12,
+    METAL,
+}
+
 struct Api
 {
     InitFn init;
@@ -43,14 +51,6 @@ struct Api
     DrawFrameFn draw_frame;
     ShutdownFn end_frame;
 }
-
-const Api DEFAULTS = {
-    .init = fn (renderer, backend, platform) => false,
-    .shutdown = fn (renderer) {},
-    .begin_frame = fn (renderer, platform) => false,
-    .draw_frame = fn (renderer, dt) {},
-    .end_frame = fn (renderer) {},
-};
 
 <* The render Api and what its implementation needs. The app owns one. *>
 struct Renderer

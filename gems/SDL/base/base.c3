@@ -5,6 +5,16 @@
 module sdl_base;
 import magic, sdl3;
 
+// ---- Memory: SDL's allocations are booked under PLATFORM. ----
+
+// SDL's memory functions are handed no context of ours, so what they allocate
+// from has to sit where they can find it: the one thing this gem keeps itself.
+Allocator sdl_memory;
+
+const usz USZ_MAX @private = ~(usz)0;
+
+const usz SZ_MAX @private = USZ_MAX >> 1;
+
 <* @param [&inout] owner *>
 fn void on_load(App* owner, void** state)
 {
@@ -34,15 +44,6 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 
 module sdl_base @private;
 import magic, sdl3;
-
-// ---- Memory: SDL's allocations are booked under PLATFORM. ----
-
-// SDL's memory functions are handed no context of ours, so what they allocate
-// from has to sit where they can find it: the one thing this gem keeps itself.
-Allocator sdl_memory;
-
-const usz USZ_MAX = ~(usz)0;
-const usz SZ_MAX = USZ_MAX >> 1;
 
 <* A size SDL asks for, as the allocator takes it: at least a byte, and refused (0) past the largest sz. *>
 fn sz block_size(usz size) => size > SZ_MAX ? 0 : (sz)(size ?: 1);

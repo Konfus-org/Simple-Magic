@@ -2,6 +2,10 @@
 module magic::gems;
 import magic;
 
+const Millis WATCH_POLL_INTERVAL @private = 250;
+
+const Millis WATCH_SETTLE_TIME @private = 250;
+
 <*
  Polls the files of the loaded gems and reloads any that changed. A change is
  only acted on once the file has stayed the same for `settle_time`, so a
@@ -15,9 +19,6 @@ struct Watcher
     Millis next_poll;
     ModifiedTimeFn clock; // What the stamps in hand were taken with.
 }
-
-const Millis WATCH_POLL_INTERVAL @private = 250;
-const Millis WATCH_SETTLE_TIME @private = 250;
 
 <* What the watcher last saw of one file. *>
 struct FileWatch @private

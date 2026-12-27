@@ -8,6 +8,13 @@
 module magic::events;
 import magic;
 
+<*
+ Answer true to mark the event handled, which stops it travelling further.
+
+ @param [&in] evt
+*>
+alias Handler = fn bool(void* listener, void* sender, Event* evt);
+
 enum Code : uint
 {
     NONE,
@@ -62,10 +69,3 @@ struct Event
     Code code;
     Data data;
 }
-
-<*
- Answer true to mark the event handled, which stops it travelling further.
-
- @param [&in] evt
-*>
-alias Handler = fn bool(void* listener, void* sender, Event* evt);

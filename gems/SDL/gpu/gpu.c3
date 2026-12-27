@@ -8,6 +8,7 @@ import magic, sdl3;
 $featdef MAGIC_GPU_DEBUG;
 
 const uint SHADER_FORMATS = sdl3::GPU_SHADERFORMAT_SPIRV | sdl3::GPU_SHADERFORMAT_DXIL | sdl3::GPU_SHADERFORMAT_MSL;
+
 const FColor CLEAR_COLOR = { 0.05, 0.05, 0.08, 1.0 };
 
 <* What this gem keeps for the renderer it implements: `renderer.backend`. *>
@@ -53,19 +54,6 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         }),
         // The GPU device and its window claim live in SDL, out of the engine's reach.
         reload: WARM);
-}
-
-<* SDL's name for the backend's driver: null lets SDL choose. *>
-fn ZString? driver_name(graphics::Backend backend) @private
-{
-    switch (backend)
-    {
-        case NONE: return null;
-        case VULKAN: return "vulkan";
-        case D3D12: return "direct3d12";
-        case METAL: return "metal";
-        default: return NOT_FOUND~;
-    }
 }
 
 <*
@@ -194,8 +182,24 @@ fn void end_frame(Renderer* renderer)
     gpu.swapchain = {};
 }
 
+module sdl_gpu @private;
+import magic, sdl3;
+
+<* SDL's name for the backend's driver: null lets SDL choose. *>
+fn ZString? driver_name(graphics::Backend backend)
+{
+    switch (backend)
+    {
+        case NONE: return null;
+        case VULKAN: return "vulkan";
+        case D3D12: return "direct3d12";
+        case METAL: return "metal";
+        default: return NOT_FOUND~;
+    }
+}
+
 <* @param [&inout] gpu *>
-fn void abandon_frame(Gpu* gpu) @private
+fn void abandon_frame(Gpu* gpu)
 {
     if (gpu.commands) sdl3::cancel_gpu_command_buffer(gpu.commands);
     gpu.commands = {};

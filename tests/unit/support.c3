@@ -7,10 +7,106 @@
 module magic::tests::support;
 import std::collections::list, std::io, magic;
 
+<* A gem's entry point. *>
+alias Describe = fn uint(void* desc, uint abi);
+
+const String GEM_FOLDER = "Gems";
+
+const usz MAX_LIBRARIES = 4;
+
+<* A command line with no options. *>
+const String[] NO_OPTIONS = { "app" };
+
+// The platform and renderer: every entry of both tables.
+
+const platform::Api PLATFORM = {
+    .setup = fn (p) => machine_of(p).did("setup"),
+    .cleanup = fn (p) => (void)machine_of(p).did("cleanup"),
+    .poll_event = &poll_event,
+    .pump = fn (p) => machine_of(p).running,
+    .set_window = fn (p) => machine_of(p).did("set_window"),
+    .sleep = fn (p, ms) => (void)machine_of(p).did("sleep %s", ms),
+    .timestamp = &timestamp,
+    .datetime = fn (p) => { .year = 2024, .month = 2, .day = 29, .hour = 13,
+        .minute = 14, .second = 15, .millisecond = 16 },
+    .copy_file = fn (p, from, to) => machine_of(p).did("copy_file %s %s", from, to),
+    .delete_file = fn (p, path) => machine_of(p).did("delete_file %s", path),
+    .move_file = fn (p, from, to) => machine_of(p).did("move_file %s %s", from, to),
+    .file_exists = fn (p, path) => machine_of(p).did("file_exists %s", path),
+    .dir_exists = fn (p, path) => machine_of(p).did("dir_exists %s", path),
+    .create_dir = fn (p, path) => machine_of(p).did("create_dir %s", path),
+    .delete_dir = fn (p, path) => machine_of(p).did("delete_dir %s", path),
+    .modified_time = &modified_time,
+    .read_dir = &read_dir,
+    .read_file = &read_file,
+    .open_library = &open_library,
+    .close_library = fn (p, library) => (void)machine_of(p).did("close_library %s", ((FakeLibrary*)library).file),
+    .find_symbol = fn (p, library, name) => (void*)((FakeLibrary*)library).describe,
+    .library_of = &library_of,
+};
+
+const graphics::Api RENDERER = {
+    .init = fn (r, backend, platform) => ((Machine*)r.backend).did("init %s", backend),
+    .shutdown = fn (r) => (void)((Machine*)r.backend).did("shutdown"),
+    .begin_frame = fn (r, platform) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
+    .draw_frame = fn (r, dt) => (void)((Machine*)r.backend).did("draw_frame %s", dt),
+    .end_frame = fn (r) => (void)((Machine*)r.backend).did("end_frame"),
+};
+
 <* Lines kept for a test to look at: what a log heard, or what a `Machine` was asked to do. *>
 struct Heard
 {
     List{String} messages;
+}
+
+<* The heap, counting the blocks it has out. *>
+struct Backing (Allocator)
+{
+    sz acquired;
+    sz live;
+    sz released_aligned; // How many blocks were released as aligned ones.
+}
+
+<* A library in a `Machine`'s gem folder. Nothing is on disk: opening it finds `describe`. *>
+struct FakeLibrary
+{
+    String file;       // Its name in the gem folder.
+    Describe describe; // Its `mg_gem_describe`; null for a library that is no gem.
+    void* code;        // Other code of its own: a callback it registers, say.
+    long stamp;        // Its file's modification stamp; 0 for a file that is gone.
+}
+
+<*
+ A computer made up for one test: it is the program the app runs (counting
+ the hooks it hears) and the platform and renderer under it. Its files and
+ libraries are the `FakeLibrary`s it was given, its clock and window do what
+ the test says, and `calls` keeps what it was asked to do.
+*>
+struct Machine (app::Hooks)
+{
+    Heard heard; // Every line the app logged.
+    Heard calls; // What the platform and renderer were asked to do.
+    FakeLibrary[MAX_LIBRARIES] libraries;
+    Backing backing; // Everything the app allocates comes from here.
+
+    bool refuses;       // If set, the platform answers false to everything it can.
+    bool running;       // What pump answers: unset, the app exits on its first frame.
+    bool skips_frames;  // If set, the renderer begins no frame.
+    Millis now;
+    Millis tick;        // How far the clock moves on each time it is read.
+    usz pending_events; // How many WINDOW_OPENED events poll_event still has to give.
+
+    String name_on_init;       // If set, on_init names the app this.
+    bool warm_reload_on_start; // If set, the first on_start asks for a warm reload.
+    bool headless_on_init;     // If set, on_init asks for a headless app.
+    bool fails_on_start;       // If set, on_start puts the app in the ERROR state.
+    sz gems_at_init;           // How many gems were loaded when on_init was heard.
+    usz inits;
+    usz starts;
+    usz events;
+    usz updates;
+    usz fixed_updates;
+    usz exits;
 }
 
 <* @param [&inout] self *>
@@ -72,14 +168,6 @@ macro @with_heard_log(; @body(Log* log, Heard* heard))
     @body(&log, &heard);
 }
 
-<* The heap, counting the blocks it has out. *>
-struct Backing (Allocator)
-{
-    sz acquired;
-    sz live;
-    sz released_aligned; // How many blocks were released as aligned ones.
-}
-
 <* @param [&inout] self *>
 fn void*? Backing.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
 {
@@ -96,54 +184,6 @@ fn void Backing.release(&self, void* ptr, bool aligned) @dynamic
     if (ptr) self.live--;
     if (ptr && aligned) self.released_aligned++;
     mem.release(ptr, aligned);
-}
-
-<* A gem's entry point. *>
-alias Describe = fn uint(void* desc, uint abi);
-
-<* A library in a `Machine`'s gem folder. Nothing is on disk: opening it finds `describe`. *>
-struct FakeLibrary
-{
-    String file;       // Its name in the gem folder.
-    Describe describe; // Its `mg_gem_describe`; null for a library that is no gem.
-    void* code;        // Other code of its own: a callback it registers, say.
-    long stamp;        // Its file's modification stamp; 0 for a file that is gone.
-}
-
-const String GEM_FOLDER = "Gems";
-const usz MAX_LIBRARIES = 4;
-
-<*
- A computer made up for one test: it is the program the app runs (counting
- the hooks it hears) and the platform and renderer under it. Its files and
- libraries are the `FakeLibrary`s it was given, its clock and window do what
- the test says, and `calls` keeps what it was asked to do.
-*>
-struct Machine (app::Hooks)
-{
-    Heard heard; // Every line the app logged.
-    Heard calls; // What the platform and renderer were asked to do.
-    FakeLibrary[MAX_LIBRARIES] libraries;
-    Backing backing; // Everything the app allocates comes from here.
-
-    bool refuses;       // If set, the platform answers false to everything it can.
-    bool running;       // What pump answers: unset, the app exits on its first frame.
-    bool skips_frames;  // If set, the renderer begins no frame.
-    Millis now;
-    Millis tick;        // How far the clock moves on each time it is read.
-    usz pending_events; // How many WINDOW_OPENED events poll_event still has to give.
-
-    String name_on_init;       // If set, on_init names the app this.
-    bool warm_reload_on_start; // If set, the first on_start asks for a warm reload.
-    bool headless_on_init;     // If set, on_init asks for a headless app.
-    bool fails_on_start;       // If set, on_start puts the app in the ERROR state.
-    sz gems_at_init;           // How many gems were loaded when on_init was heard.
-    usz inits;
-    usz starts;
-    usz events;
-    usz updates;
-    usz fixed_updates;
-    usz exits;
 }
 
 <*
@@ -197,9 +237,6 @@ macro @with_machine(FakeLibrary[] libraries = {}; @body(Machine* machine))
     defer machine.free();
     @body(&machine);
 }
-
-<* A command line with no options. *>
-const String[] NO_OPTIONS = { "app" };
 
 <* Run the body with an app open on a machine holding `libraries`; the app is closed after. *>
 macro @with_app(String[] args = NO_OPTIONS, FakeLibrary[] libraries = {}; @body(App* app, Machine* machine))
@@ -269,50 +306,17 @@ fn void Machine.on_fixed_update(&self, App* app, Millis dt) @dynamic => self.fix
 <* @param [&inout] self *>
 fn void Machine.on_exit(&self, App* app) @dynamic => self.exits++;
 
-// The platform and renderer: every entry of both tables.
-
-const platform::Api PLATFORM = {
-    .setup = fn (p) => machine_of(p).did("setup"),
-    .cleanup = fn (p) => (void)machine_of(p).did("cleanup"),
-    .poll_event = &poll_event,
-    .pump = fn (p) => machine_of(p).running,
-    .set_window = fn (p) => machine_of(p).did("set_window"),
-    .sleep = fn (p, ms) => (void)machine_of(p).did("sleep %s", ms),
-    .timestamp = &timestamp,
-    .datetime = fn (p) => { .year = 2024, .month = 2, .day = 29, .hour = 13,
-        .minute = 14, .second = 15, .millisecond = 16 },
-    .copy_file = fn (p, from, to) => machine_of(p).did("copy_file %s %s", from, to),
-    .delete_file = fn (p, path) => machine_of(p).did("delete_file %s", path),
-    .move_file = fn (p, from, to) => machine_of(p).did("move_file %s %s", from, to),
-    .file_exists = fn (p, path) => machine_of(p).did("file_exists %s", path),
-    .dir_exists = fn (p, path) => machine_of(p).did("dir_exists %s", path),
-    .create_dir = fn (p, path) => machine_of(p).did("create_dir %s", path),
-    .delete_dir = fn (p, path) => machine_of(p).did("delete_dir %s", path),
-    .modified_time = &modified_time,
-    .read_dir = &read_dir,
-    .read_file = &read_file,
-    .open_library = &open_library,
-    .close_library = fn (p, library) => (void)machine_of(p).did("close_library %s", ((FakeLibrary*)library).file),
-    .find_symbol = fn (p, library, name) => (void*)((FakeLibrary*)library).describe,
-    .library_of = &library_of,
-};
-
-const graphics::Api RENDERER = {
-    .init = fn (r, backend, platform) => ((Machine*)r.backend).did("init %s", backend),
-    .shutdown = fn (r) => (void)((Machine*)r.backend).did("shutdown"),
-    .begin_frame = fn (r, platform) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
-    .draw_frame = fn (r, dt) => (void)((Machine*)r.backend).did("draw_frame %s", dt),
-    .end_frame = fn (r) => (void)((Machine*)r.backend).did("end_frame"),
-};
+module magic::tests::support @private;
+import std::collections::list, std::io, magic;
 
 <* @param [&in] platform *>
-fn Machine* machine_of(Platform* platform) @private => platform.backend;
+fn Machine* machine_of(Platform* platform) => platform.backend;
 
 <*
  @param [&in] platform
  @param [&out] out
 *>
-fn bool poll_event(Platform* platform, Event* out) @private
+fn bool poll_event(Platform* platform, Event* out)
 {
     Machine* machine = platform.backend;
     if (!machine.pending_events) return false;
@@ -322,7 +326,7 @@ fn bool poll_event(Platform* platform, Event* out) @private
 }
 
 <* @param [&in] platform *>
-fn Millis timestamp(Platform* platform) @private
+fn Millis timestamp(Platform* platform)
 {
     Machine* machine = platform.backend;
     Millis now = machine.now;
@@ -331,7 +335,7 @@ fn Millis timestamp(Platform* platform) @private
 }
 
 <* @param [&in] platform *>
-fn long modified_time(Platform* platform, String path) @private
+fn long modified_time(Platform* platform, String path)
 {
     if (try library = library_at(platform.backend, path)) return library.stamp;
     return 0;
@@ -342,7 +346,7 @@ fn long modified_time(Platform* platform, String path) @private
 
  @param [&in] platform
 *>
-fn String[] read_dir(Platform* platform, Allocator allocator, String path, bool recursive) @private
+fn String[] read_dir(Platform* platform, Allocator allocator, String path, bool recursive)
 {
     Machine* machine = platform.backend;
     if (!machine.did("read_dir %s%s", path, recursive ? " and below" : "")) return {};
@@ -353,14 +357,14 @@ fn String[] read_dir(Platform* platform, Allocator allocator, String path, bool 
 }
 
 <* @param [&in] platform *>
-fn char[]? read_file(Platform* platform, Allocator allocator, String path) @private
+fn char[]? read_file(Platform* platform, Allocator allocator, String path)
 {
     if (!machine_of(platform).did("read_file %s", path)) return io::FILE_NOT_FOUND~;
     return (char[])string::format(allocator, "the text of %s", path);
 }
 
 <* @param [&in] platform *>
-fn void* open_library(Platform* platform, String path) @private
+fn void* open_library(Platform* platform, String path)
 {
     Machine* machine = platform.backend;
     FakeLibrary*? library = library_at(machine, path);
@@ -370,7 +374,7 @@ fn void* open_library(Platform* platform, String path) @private
 }
 
 <* @param [&in] platform *>
-fn void* library_of(Platform* platform, void* address) @private
+fn void* library_of(Platform* platform, void* address)
 {
     foreach (&library : machine_of(platform).libraries)
     {
@@ -385,7 +389,7 @@ fn void* library_of(Platform* platform, void* address) @private
  @param [&inout] machine
  @return? NOT_FOUND
 *>
-fn FakeLibrary*? library_at(Machine* machine, String path) @private => @pool()
+fn FakeLibrary*? library_at(Machine* machine, String path) => @pool()
 {
     foreach (&library : machine.libraries)
     {

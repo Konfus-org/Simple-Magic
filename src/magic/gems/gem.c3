@@ -1,6 +1,8 @@
 <* One loaded gem: its library, its description, and how it reloads. *>
 module magic::gems;
-import magic::app;
+import std::io, std::collections::list, magic::app, magic::memory, magic::platform;
+
+excuse NOT_A_GEM, WRONG_ABI @private;
 
 struct Gem
 {
@@ -47,10 +49,7 @@ fn ReloadKind Gem.reload(&self) => @pool()
 }
 
 module magic::gems @private;
-import std::io, std::collections::list;
-import magic::app, magic::memory, magic::platform;
-
-excuse NOT_A_GEM, WRONG_ABI;
+import std::io, std::collections::list, magic::app, magic::memory, magic::platform;
 
 <* @param [&in] self *>
 fn bool is_loaded(Gem* self) => self.lib != null;

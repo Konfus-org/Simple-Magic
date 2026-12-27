@@ -2,6 +2,8 @@
 module magic::tests::gems;
 import magic;
 
+const FakeLibrary[] A_GEM = { { .file = "gem.so", .code = &gem_greet } };
+
 fn void every_entry_of_a_table_is_registered() @test
 {
     @with_apis(; Apis* registry, Heard* heard)
@@ -82,8 +84,6 @@ fn void the_same_table_registered_again_is_not_warned_about() @test
         test::eq(heard.len(), 0);
     };
 }
-
-const FakeLibrary[] A_GEM = { { .file = "gem.so", .code = &gem_greet } };
 
 fn void resetting_its_library_puts_a_fn_back_to_its_default() @test
 {

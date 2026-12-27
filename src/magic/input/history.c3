@@ -29,23 +29,29 @@ fn void History.update(&self, State* state, Size screen)
 
 <* @param [&in] self *>
 fn bool History.is_key_pressed(&self, KeyCode key) => key_at(self, 0, key) > 0;
+
 <* @param [&in] self *>
 fn bool History.was_key_pressed(&self, KeyCode key) => key_at(self, 1, key) > 0;
+
 <* @param [&in] self *>
 fn bool History.is_key_released(&self, KeyCode key) => key_at(self, 0, key) <= 0 && key_at(self, 1, key) > 0;
+
 <* @param [&in] self *>
 fn bool History.was_key_released(&self, KeyCode key) => key_at(self, 1, key) <= 0 && key_at(self, 2, key) > 0;
 
 <* @param [&in] self *>
 fn bool History.is_button_pressed(&self, ButtonCode button, usz controller = 0)
     => controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) > 0;
+
 <* @param [&in] self *>
 fn bool History.was_button_pressed(&self, ButtonCode button, usz controller = 0)
     => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) > 0;
+
 <* @param [&in] self *>
 fn bool History.is_button_released(&self, ButtonCode button, usz controller = 0)
     => controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) <= 0
     && button_at(self, 1, controller, button) > 0;
+
 <* @param [&in] self *>
 fn bool History.was_button_released(&self, ButtonCode button, usz controller = 0)
     => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) <= 0
@@ -93,21 +99,21 @@ fn float History.mouse_wheel(&self) => self.rows[0].analog[axis_index(0, MOUSE_W
 *>
 fn float pack_mouse_pos(float x, float y, uint screen_width) => y * screen_width + x;
 
+module magic::input @private;
+import magic;
+
 <*
  The inverse of pack_mouse_pos, with integer division to match it.
  A zero width has no coordinates, so gives the origin.
 
  @pure
 *>
-fn float[<2>] unpack_mouse_pos(float packed, uint screen_width) @private
+fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
 {
     if (screen_width == 0) return {};
     uint index = (uint)packed;
     return { (float)(index % screen_width), (float)(index / screen_width) };
 }
-
-module magic::input @private;
-import magic;
 
 <* @param [&in] self *>
 fn float key_at(History* self, usz row, KeyCode key) => self.rows[row].keyboard[key.ordinal];

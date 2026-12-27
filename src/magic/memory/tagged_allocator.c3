@@ -1,6 +1,8 @@
 <* An allocator that books what it hands out against a tag. *>
 module magic::memory;
 
+const sz HEADER @private = Header::size;
+
 <*
  An allocator that books everything it hands out against one tag of a
  ledger, then forwards to the ledger's backing allocator.
@@ -9,6 +11,20 @@ struct TaggedAllocator (Allocator)
 {
     Ledger* ledger;
     Tag tag;
+}
+
+<*
+ Each block carries a small header just ahead of what the caller sees: how far
+ back the real block starts, whether it was acquired aligned, and how big the
+ caller asked for. Release has to know the size to balance the books, and the
+ Allocator interface does not pass it in; and a block must go back to the
+ backing allocator the way it came, whatever the caller says.
+*>
+struct Header @private
+{
+    uint offset;
+    bool aligned;
+    sz size;
 }
 
 fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
@@ -57,22 +73,6 @@ fn void TaggedAllocator.release(&self, void* ptr, bool aligned) @dynamic
 }
 
 module magic::memory @private;
-
-<*
- Each block carries a small header just ahead of what the caller sees: how far
- back the real block starts, whether it was acquired aligned, and how big the
- caller asked for. Release has to know the size to balance the books, and the
- Allocator interface does not pass it in; and a block must go back to the
- backing allocator the way it came, whatever the caller says.
-*>
-struct Header
-{
-    uint offset;
-    bool aligned;
-    sz size;
-}
-
-const sz HEADER = Header::size;
 
 fn sz header_size(sz alignment) @inline
 {

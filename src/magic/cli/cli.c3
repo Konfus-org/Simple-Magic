@@ -20,6 +20,7 @@ module magic::cli;
 import magic;
 
 const double FPS_DEFAULT_SECONDS @private = 30;
+
 const double FPS_FLOOR @private = 30;
 
 <*

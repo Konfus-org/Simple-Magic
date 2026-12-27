@@ -14,6 +14,16 @@ struct CountingAllocator (Allocator)
     usz frees;
 }
 
+<* What QA keeps across frames, and across warm reloads. *>
+struct Qa (app::Hooks)
+{
+    CountingAllocator counting;
+    usz events_heard;
+    usz updates;
+    usz fixed_updates;
+    Millis stats_timer;
+}
+
 <* @param [&inout] self *>
 fn void*? CountingAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
 {
@@ -29,16 +39,6 @@ fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
 {
     if (ptr) self.frees++;
     mem.release(ptr, aligned);
-}
-
-<* What QA keeps across frames, and across warm reloads. *>
-struct Qa (app::Hooks)
-{
-    CountingAllocator counting;
-    usz events_heard;
-    usz updates;
-    usz fixed_updates;
-    Millis stats_timer;
 }
 
 <*

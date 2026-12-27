@@ -70,6 +70,31 @@ alias FindSymbolFn = fn void*(Platform* platform, void* library, ZString name);
 *>
 alias LibraryOfFn = fn void*(Platform* platform, void* address);
 
+const Api DEFAULTS = {
+    .setup = fn (platform) => false,
+    .cleanup = fn (platform) {},
+    .poll_event = fn (platform, out) => false,
+    .pump = fn (platform) => false,
+    .set_window = fn (platform) => false,
+    .sleep = &std_sleep,
+    .timestamp = &std_timestamp,
+    .datetime = &std_datetime,
+    .copy_file = &std_copy_file,
+    .delete_file = fn (platform, p) => @ok(file::delete(p)),
+    .move_file = &std_move_file,
+    .file_exists = fn (platform, p) => file::is_file(p),
+    .dir_exists = fn (platform, p) => file::is_dir(p),
+    .create_dir = fn (platform, p) => path::mkdir(p, true) ?? false,
+    .delete_dir = fn (platform, p) => path::rmdir(p) ?? false,
+    .modified_time = &std_modified_time,
+    .read_dir = &std_read_dir,
+    .read_file = fn (platform, allocator, p) => file::load(allocator, p),
+    .open_library = &std_open_library,
+    .close_library = &std_close_library,
+    .find_symbol = &std_find_symbol,
+    .library_of = &std_library_of,
+};
+
 struct Api
 {
     SetupFn setup;           // Open the window `state` asks for.
@@ -95,28 +120,3 @@ struct Api
     FindSymbolFn find_symbol;
     LibraryOfFn library_of;
 }
-
-const Api DEFAULTS = {
-    .setup = fn (platform) => false,
-    .cleanup = fn (platform) {},
-    .poll_event = fn (platform, out) => false,
-    .pump = fn (platform) => false,
-    .set_window = fn (platform) => false,
-    .sleep = &std_sleep,
-    .timestamp = &std_timestamp,
-    .datetime = &std_datetime,
-    .copy_file = &std_copy_file,
-    .delete_file = fn (platform, p) => @ok(file::delete(p)),
-    .move_file = &std_move_file,
-    .file_exists = fn (platform, p) => file::is_file(p),
-    .dir_exists = fn (platform, p) => file::is_dir(p),
-    .create_dir = fn (platform, p) => path::mkdir(p, true) ?? false,
-    .delete_dir = fn (platform, p) => path::rmdir(p) ?? false,
-    .modified_time = &std_modified_time,
-    .read_dir = &std_read_dir,
-    .read_file = fn (platform, allocator, p) => file::load(allocator, p),
-    .open_library = &std_open_library,
-    .close_library = &std_close_library,
-    .find_symbol = &std_find_symbol,
-    .library_of = &std_library_of,
-};

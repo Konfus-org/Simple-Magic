@@ -115,15 +115,18 @@ fn void Sdl.map_keys(&self)
     map(self, RIGHT_SUPER, 231);
 }
 
+module sdl_platform @private;
+import magic, sdl3;
+
 <* @param [&inout] self *>
-fn void map(Sdl* self, KeyCode key, uint scancode) @private
+fn void map(Sdl* self, KeyCode key, uint scancode)
 {
     self.scancode_for_key[key.ordinal] = scancode;
     self.key_for_scancode[scancode] = key;
 }
 
 <* @param [&inout] self *>
-fn void map_run(Sdl* self, KeyCode first, KeyCode last, uint first_scancode) @private
+fn void map_run(Sdl* self, KeyCode first, KeyCode last, uint first_scancode)
 {
     for (usz i = first.ordinal; i <= last.ordinal; i++)
     {

@@ -29,6 +29,7 @@ import std::collections::list, magic::app;
 
 <* Bumped whenever Desc or the entry point change shape. *>
 const uint ABI_VERSION = 8;
+
 const ZString ENTRY_POINT @private = "mg_gem_describe";
 
 <*
@@ -43,6 +44,10 @@ alias Hook = fn void(App* owner, void** state);
  host's ABI version; it answers its own, and fills nothing if they differ.
 *>
 alias DescribeFn @private = fn uint(void* desc, uint abi);
+
+const usz MAX_DEPENDENCIES = 8;
+
+const usz MAX_IMPLS = 32;
 
 struct Hooks
 {
@@ -73,9 +78,6 @@ struct Impl
     String name;
     void* address;
 }
-
-const usz MAX_DEPENDENCIES = 8;
-const usz MAX_IMPLS = 32;
 
 <* The Api functions a gem implements. *>
 struct Impls

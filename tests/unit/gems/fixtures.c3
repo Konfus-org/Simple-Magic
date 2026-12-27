@@ -8,7 +8,29 @@ module magic::tests::gems;
 import magic;
 
 alias GreetFn = fn int();
+
 alias CountFn = fn int(int);
+
+const String GREET = "magic::tests::gems::TestApi.greet";
+
+const String COUNT = "magic::tests::gems::TestApi.count";
+
+const String HOT_FILE = "hot" +++ gems::SHARED_LIB_EXT;
+
+const String WARM_FILE = "warm" +++ gems::SHARED_LIB_EXT;
+
+const FakeLibrary HOT = { .file = HOT_FILE, .describe = &describe_hot, .code = &forgotten_listener };
+
+const FakeLibrary WARM = { .file = WARM_FILE, .describe = &describe_warm };
+
+// Named to be listed ahead of hot: what it requires comes later in the folder.
+const FakeLibrary DEPENDENT = { .file = "dependent" +++ gems::SHARED_LIB_EXT, .describe = &describe_dependent };
+
+const FakeLibrary ANOTHER_ABI = { .file = "another_abi" +++ gems::SHARED_LIB_EXT, .describe = &describe_another_abi };
+
+const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ gems::SHARED_LIB_EXT };
+
+const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
 
 struct TestApi
 {
@@ -16,11 +38,10 @@ struct TestApi
     CountFn count;
 }
 
-const String GREET = "magic::tests::gems::TestApi.greet";
-const String COUNT = "magic::tests::gems::TestApi.count";
-
 fn int default_greet() => 1;
+
 fn int default_count(int x) => x;
+
 fn int gem_greet() => 2;
 
 fn TestApi defaults() => { &default_greet, &default_count };
@@ -106,17 +127,6 @@ fn uint describe_dependent(void* desc, uint abi)
 
 <* A gem built against another engine: it fills nothing in. *>
 fn uint describe_another_abi(void* desc, uint abi) => gems::ABI_VERSION + 1;
-
-const String HOT_FILE = "hot" +++ gems::SHARED_LIB_EXT;
-const String WARM_FILE = "warm" +++ gems::SHARED_LIB_EXT;
-
-const FakeLibrary HOT = { .file = HOT_FILE, .describe = &describe_hot, .code = &forgotten_listener };
-const FakeLibrary WARM = { .file = WARM_FILE, .describe = &describe_warm };
-// Named to be listed ahead of hot: what it requires comes later in the folder.
-const FakeLibrary DEPENDENT = { .file = "dependent" +++ gems::SHARED_LIB_EXT, .describe = &describe_dependent };
-const FakeLibrary ANOTHER_ABI = { .file = "another_abi" +++ gems::SHARED_LIB_EXT, .describe = &describe_another_abi };
-const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ gems::SHARED_LIB_EXT };
-const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
 
 <*
  Run the body with an app open on a machine whose gem folder holds

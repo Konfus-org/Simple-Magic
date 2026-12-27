@@ -26,6 +26,8 @@
 module magic::app;
 import magic;
 
+excuse FAILED;
+
 enum State : char
 {
     UNINITIALIZED,
@@ -35,8 +37,6 @@ enum State : char
     RELOADING, // A warm reload is due: the loop closes the app and opens it again.
     ERROR,
 }
-
-excuse FAILED;
 
 struct Dirs
 {

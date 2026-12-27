@@ -77,7 +77,7 @@ fn sz Apis.reset_in_library(&self, Platform* platform, void* library)
 fn void Apis.free(&self) => self.fns.free();
 
 module magic::gems @private;
-import std::collections::list, magic::log;
+import std::collections::list, magic::log, magic::platform;
 
 <*
  Register one function. The same one registered again is ignored; a different

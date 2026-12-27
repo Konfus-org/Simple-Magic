@@ -7,11 +7,12 @@
  reloads any gem whose file changes. The app updates it once a frame.
 *>
 module magic::gems;
-import std::io, std::collections::list;
-import magic;
+import std::io, std::collections::list, magic;
 
 const String SHARED_LIB_EXT = env::WIN32 ? ".dll" : env::DARWIN ? ".dylib" : ".so";
+
 $featdef MAGIC_HOT_RELOAD_GEMS;
+
 <* Gems open from numbered copies and are watched: in debug builds, or with MAGIC_HOT_RELOAD_GEMS. *>
 const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
 
@@ -159,8 +160,7 @@ fn Gem* Loader.find(&self, String name)
 fn void Loader.update(&self, Millis now) => self.watcher.update(self, now);
 
 module magic::gems @private;
-import std::io, std::collections::list;
-import magic::memory, magic::platform;
+import std::io, std::collections::list, magic;
 
 <*
  @param [&inout] self

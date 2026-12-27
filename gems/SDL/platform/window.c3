@@ -3,7 +3,9 @@ module sdl_platform;
 import magic, sdl3;
 
 const String DEFAULT_TITLE = "Magic";
+
 const CInt DEFAULT_WIDTH = 1280;
+
 const CInt DEFAULT_HEIGHT = 720;
 
 <* @param [&inout] platform *>

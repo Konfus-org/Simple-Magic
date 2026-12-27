@@ -26,12 +26,15 @@ fn bool poll_event(Platform* platform, events::Event* out)
     return false;
 }
 
+module sdl_platform @private;
+import magic, sdl3;
+
 <*
  @param [&in] sdl
  @param [&in] event
  @param [&out] out
 *>
-fn bool translate(Sdl* sdl, sdl3::Event* event, events::Event* out) @private
+fn bool translate(Sdl* sdl, sdl3::Event* event, events::Event* out)
 {
     switch (event.type)
     {
