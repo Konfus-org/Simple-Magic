@@ -170,9 +170,10 @@ file is named after the file it tests: `tests/unit/gems/watcher_test.c3`.
 
 ## Contributing
 
-1. Branch from `main`, and keep each change to one topic.
+1. Branch from `dev`, and keep each change to one topic. Name the branch `<type>/<feature>`.
 2. Follow the [Code Standards](docs/CODE_STANDARDS.md) and [Tests](docs/TESTS.md).
 3. Run `./build.sh`. It must show no warning and no failed test.
-4. Open a pull request into `main`. [CI](docs/CI.md) must pass before the merge.
+4. Open a pull request into `dev`. [CI](docs/CI.md) must pass before the merge.
+5. A release is a pull request from `dev` into `main`.
 
 Agents follow [AGENTS.md](AGENTS.md).

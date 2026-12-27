@@ -12,7 +12,10 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
 - **New behaviour gets a unit test.** For a fix, write the test first and see it fail ([Tests](docs/TESTS.md)).
 - **Run `./build.sh` before you say that the work is complete.** It must show no warning and no failed test.
 - **Give each command a time limit** (the timeouts skill).
-- **Do not commit on `main`.** `main` changes only through a pull request that CI passed ([CI](docs/CI.md)).
+- **Branch from `dev`, and merge back into `dev`.** `main` takes only the merge of `dev` ([CI](docs/CI.md)).
+- **Name the branch `<type>/<feature>`,** such as `fix/aligned-block-release`. If the session gives you a different
+  name, rename the branch before the first commit.
+- **Do not commit on `dev` or `main`.** They change only through a pull request that CI passed.
   The one exception: the user tells you to, and the subject starts with `FORCE:`.
 - **Stop and report** when the same fix failed two times, or when the work leaves the request.
 - **Docs and comments say why, not what** (the ste-docs skill).

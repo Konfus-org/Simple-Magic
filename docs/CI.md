@@ -1,6 +1,6 @@
 # Continuous integration
 
-GitHub runs `.github/workflows/ci.yml` on each push.
+GitHub runs `.github/workflows/ci.yml` on each push, and on each pull request into `dev` or `main`.
 
 The workflow has one job for each of Linux, macOS and Windows. Each job does these steps:
 
@@ -8,11 +8,22 @@ The workflow has one job for each of Linux, macOS and Windows. Each job does the
 2. It runs `./build.sh`: the build of the QA app, the unit tests and the build of each gem.
 3. It runs `magic-qa --headless --frames 600`.
 
-## The merge into `main`
+## Branches
 
-- `main` changes only through a pull request.
-- The Linux, macOS and Windows jobs must pass before the merge.
-- A direct commit on `main` needs the user's yes and a subject that starts with `FORCE:`.
+- Work starts on a branch from `dev`. The branch merges back into `dev` through a pull request.
+- `main` takes only the merge of `dev`, through a pull request. That merge is a release.
+- The name of a branch is `<type>/<feature>`, such as `fix/aligned-block-release`.
+- The type is `feature`, `fix`, `refactor`, `docs`, `test`, `build` or `ci`.
+- The feature is lower case, with `-` between words and no random suffix.
+- The Linux, macOS and Windows jobs must pass before a merge.
+- A direct commit on `dev` or `main` needs the user's yes and a subject that starts with `FORCE:`.
+
+## What applies the rules
+
+- The Branch job of the workflow fails a pull request with a bad branch name, and one into `main` that is not from `dev`.
+- The git hook in `.githooks/` refuses a bad branch name and a direct commit on `dev` or `main`, for an agent only.
+- To turn the git hook on, run `git config core.hooksPath .githooks` one time for each clone. A Claude Code session does it at its start.
+- GitHub does not block a push or a merge on the plan of this repository. The rules hold only if each person follows them.
 
 ## Versions
 
