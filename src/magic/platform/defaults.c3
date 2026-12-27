@@ -85,8 +85,8 @@ fn void* std_library_of(Platform* platform, void* address)
             const Win32_DWORD FROM_ADDRESS = 0x4;
             const Win32_DWORD UNCHANGED_REFCOUNT = 0x2;
             Win32_HMODULE handle;
-            bool found = win32::getModuleHandleExW(FROM_ADDRESS | UNCHANGED_REFCOUNT, (Win32_LPCWSTR)address, &handle);
-            if (!found) return null;
+            const Win32_DWORD FLAGS = FROM_ADDRESS | UNCHANGED_REFCOUNT;
+            if (!win32::getModuleHandleExW(FLAGS, (Win32_LPCWSTR)address, &handle)) return null;
             return (void*)handle;
         $default:
             return null;
