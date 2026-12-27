@@ -66,7 +66,7 @@ fn void write_line(void* context, log::Level level, String file, int line, Strin
 }
 
 <* @param [&inout] owner *>
-fn void on_load(App* owner)
+fn void on_load(App* owner, void** state)
 {
 	LogFile* log_file = alloc::new(owner.memory.allocator(LOGGING), LogFile);
 	@pool()
@@ -80,16 +80,18 @@ fn void on_load(App* owner)
 		}
 	};
 	owner.log.register(&write_line, log_file);
+	*state = log_file;
 }
 
 <* @param [&inout] owner *>
-fn void on_unload(App* owner)
+fn void on_unload(App* owner, void** state)
 {
 	// Unregistered before the file closes, and both before this library is unmapped.
-	LogFile* log_file = owner.log.unregister(&write_line);
-	if (!log_file) return;
+	owner.log.unregister(&write_line);
+	LogFile* log_file = *state;
 	log_file.close();
 	alloc::free(owner.memory.allocator(LOGGING), log_file);
+	*state = null;
 }
 
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")

@@ -8,6 +8,7 @@ struct Gem
 	Desc desc;
 	String path;        // The file the gem came from. Owned.
 	String loaded_from; // With hot reload, the numbered copy actually opened. Owned.
+	void* state;        // The gem's own: its hooks are handed this slot.
 	void* base;         // What the platform tells its code by: what the sweep before unmapping looks for.
 	FileWatch watch;
 	App* owner;
@@ -55,21 +56,16 @@ excuse NOT_A_GEM, WRONG_ABI;
 fn bool is_loaded(Gem* self) => self.lib != null;
 
 <*
- Swap the gem's library while the app runs: a full unload and load, with
- on_reload and on_reloaded around it to carry state across.
+ Swap the gem's library while the app runs: a full unload and load. The
+ gem's state slot is kept, so the new library is handed what the old one left.
 
  @param [&inout] self
 *>
 fn void hot_reload(Gem* self)
 {
-	List{char} state;
-	state.init(self.owner.memory.allocator(DYNAMIC_LIBRARY), 0);
-	defer state.free();
-
 	if (is_loaded(self))
 	{
-		if (self.desc.hooks.on_reload) self.desc.hooks.on_reload(self.owner, &state);
-		if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self.owner);
+		if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self.owner, &self.state);
 		unbind(self);
 		sweep(self);
 		close_lib(self);
@@ -88,8 +84,7 @@ fn void hot_reload(Gem* self)
 	}
 
 	bind(self);
-	if (self.desc.hooks.on_load) self.desc.hooks.on_load(self.owner);
-	if (self.desc.hooks.on_reloaded) self.desc.hooks.on_reloaded(self.owner, &state);
+	if (self.desc.hooks.on_load) self.desc.hooks.on_load(self.owner, &self.state);
 	self.owner.log.info("Hot reloaded gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
 }
 
@@ -104,7 +99,7 @@ fn void unload_gem(Gem* self)
 	if (is_loaded(self))
 	{
 		self.owner.log.info("Unloading gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
-		if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self.owner);
+		if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self.owner, &self.state);
 		unbind(self);
 		sweep(self);
 	}
@@ -190,7 +185,7 @@ fn void? read_desc(Gem* self)
 fn void activate(Gem* self)
 {
 	bind(self);
-	if (self.desc.hooks.on_load) self.desc.hooks.on_load(self.owner);
+	if (self.desc.hooks.on_load) self.desc.hooks.on_load(self.owner, &self.state);
 	self.owner.log.info("Loaded gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
 }
 

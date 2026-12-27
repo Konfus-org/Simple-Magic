@@ -86,7 +86,7 @@ fn void report_leaks_fails_unbalanced_books() @test
 	};
 }
 
-fn void report_leaks_logs_the_lifetime_totals() @test
+fn void report_leaks_warns_about_nothing_when_the_books_balance() @test
 {
 	support::@with_heard_log(; Log* log, Heard* heard)
 	{
@@ -95,7 +95,7 @@ fn void report_leaks_logs_the_lifetime_totals() @test
 
 		ledger.report_leaks(log);
 
-		test::eq(heard.at(0), "Memory allocated over lifetime: 8 bytes");
+		test::eq(heard.count("adrift"), 0);
 	};
 }
 

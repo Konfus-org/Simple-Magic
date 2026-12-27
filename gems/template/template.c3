@@ -2,40 +2,23 @@
  A gem to copy from: rename the module, fill in describe(), delete any hook
  the gem does not need.
 
- A hot reload runs on_reload, on_unload, then the new library's on_load and
- on_reloaded: undo in on_unload everything on_load registered. A gem that
+ A hot reload runs on_unload, then the new library's on_load: undo in
+ on_unload everything on_load registered. What the gem keeps between calls
+ goes in `*state`, allocated from `owner.memory`. A gem that
  cannot be swapped while the app runs says `reload: WARM`, and reloading it
  restarts the whole app instead.
 *>
 module template;
-import std::collections::list, magic;
+import magic;
 
 <* @param [&in] owner *>
-fn void on_load(App* owner)
+fn void on_load(App* owner, void** state)
 {
 	// TODO
 }
 
-<*
- @param [&in] owner
- @param [&inout] state
-*>
-fn void on_reload(App* owner, List{char}* state)
-{
-	// TODO: write what the new library needs to carry on into `state`.
-}
-
-<*
- @param [&in] owner
- @param [&inout] state
-*>
-fn void on_reloaded(App* owner, List{char}* state)
-{
-	// TODO: read it back.
-}
-
 <* @param [&in] owner *>
-fn void on_unload(App* owner)
+fn void on_unload(App* owner, void** state)
 {
 	// TODO
 }
@@ -46,8 +29,6 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 		// requires: { "SDL_base" },
 		hooks: {
 			.on_load = &on_load,
-			.on_reload = &on_reload,
-			.on_reloaded = &on_reloaded,
 			.on_unload = &on_unload,
 		},
 		// implements: gems::@implements((platform::Api){ .setup = &my_setup }),

@@ -6,7 +6,7 @@
  hooks and the engine functions it implements. The app's `Loader` loads, reloads and
  unloads them; every hook is handed the app, and through it the registries:
 
-   fn void on_load(App* owner) => owner.events.listen(WINDOW_RESIZED, null, &on_resize);
+   fn void on_load(App* owner, void** state) => owner.events.listen(WINDOW_RESIZED, null, &on_resize);
 
    fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
    {
@@ -20,22 +20,23 @@
  The engine core is compiled into every gem as well as the host, and a gem
  has nothing of its own to reach the engine with: everything comes through
  the app its hooks are handed (`owner.log`, `owner.memory`, ...) or the
- `Platform` or `Renderer` its Api functions are handed.
+ `Platform` or `Renderer` its Api functions are handed. What a gem keeps
+ between calls goes in the state slot its hooks are handed, allocated from
+ `owner.memory`.
 *>
 module magic::gems;
 import std::collections::list, magic::app;
 
 <* Bumped whenever Desc or the entry point change shape. *>
-const uint ABI_VERSION = 7;
+const uint ABI_VERSION = 8;
 const ZString ENTRY_POINT @private = "mg_gem_describe";
 
-<* @param [&inout] owner : "the app the gem is loaded into" *>
-alias LoadHook = fn void(App* owner);
 <*
  @param [&inout] owner : "the app the gem is loaded into"
- @param [&inout] state : "what the old library hands the new one"
+ @param [&inout] state : "the gem's own to keep: null until the gem sets it"
 *>
-alias ReloadHook = fn void(App* owner, List{char}* state);
+alias Hook = fn void(App* owner, void** state);
+
 <*
  The entry point's type. It is handed a `Desc*` to fill (as `void*`: c3c's C
  header generation for the gem library cannot walk engine types) and the
@@ -45,17 +46,17 @@ alias DescribeFn @private = fn uint(void* desc, uint abi);
 
 struct Hooks
 {
-	LoadHook on_load;       // Stood up: every gem it requires is already loaded.
-	ReloadHook on_reload;   // About to be replaced: write what the new library needs into the state.
-	ReloadHook on_reloaded; // The new library, loaded: read the state back.
-	LoadHook on_unload;     // Going away, while everything it requires is still up.
+	Hook on_load;   // Stood up: every gem it requires is already loaded.
+	Hook on_unload; // Going away, while everything it requires is still up.
 }
 
 <*
  How a gem takes a new library of itself.
 
- HOT swaps the library while the app runs: on_reload, on_unload, the new library,
- on_load, on_reloaded. A gem whose state lives outside the engine (a window,
+ HOT swaps the library while the app runs: on_unload, the new library, on_load.
+ The gem's state slot is kept across the swap, so the new library's on_load is
+ handed whatever the old one's on_unload left there. A gem whose state lives
+ outside the engine (a window,
  a GPU device, a C library holding pointers into its code) cannot be swapped
  like that, and asks for WARM: the whole app closes, every engine allocation
  is freed and checked, and the app opens again with every gem loaded fresh.

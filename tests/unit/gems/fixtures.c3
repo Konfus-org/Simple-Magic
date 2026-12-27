@@ -5,7 +5,7 @@
  reloading them opens nothing.
 *>
 module magic::tests::gems;
-import std::collections::list, magic;
+import magic;
 
 alias GreetFn = fn int();
 alias CountFn = fn int(int);
@@ -36,7 +36,7 @@ macro @with_apis(; @body(Apis* registry, Heard* heard))
 	};
 }
 
-// hot: reports its hooks in the log, carries a note across a hot reload,
+// hot: reports its hooks in the log, counts its loads in its state slot,
 // implements the platform's sleep, and leaves an event listener registered on
 // purpose, so the loader's sweep has something to drop.
 
@@ -47,24 +47,22 @@ fn bool forgotten_listener(void* listener, void* sender, Event* evt)
 	return false;
 }
 
-<* @param [&inout] owner *>
-fn void hot_on_load(App* owner)
+<*
+ @param [&inout] owner
+ @param [&inout] state : "how many times the gem has been loaded"
+*>
+fn void hot_on_load(App* owner, void** state)
 {
-	owner.log.info("hot: loaded");
+	*state = (void*)((uptr)*state + 1);
+	owner.log.info("hot: loaded, load %d", (uptr)*state);
 	owner.events.listen(WINDOW_RESIZED, owner, &forgotten_listener); // Never unlistened.
 }
-
-<* @param [&inout] owner *>
-fn void hot_on_unload(App* owner) => owner.log.info("hot: unloaded");
-
-<* @param [&inout] state *>
-fn void hot_on_reload(App* owner, List{char}* state) => state.push_all("carried");
 
 <*
  @param [&inout] owner
  @param [&in] state
 *>
-fn void hot_on_reloaded(App* owner, List{char}* state) => owner.log.info("hot: reloaded with '%s'", (String)state.array_view());
+fn void hot_on_unload(App* owner, void** state) => owner.log.info("hot: unloaded after load %d", (uptr)*state);
 
 <* @param [&inout] platform *>
 fn void hot_sleep(Platform* platform, Millis ms) => platform.log.info("hot: slept");
@@ -72,17 +70,17 @@ fn void hot_sleep(Platform* platform, Millis ms) => platform.log.info("hot: slep
 fn uint describe_hot(void* desc, uint abi)
 {
 	return gems::describe(desc, abi, "hot", "1.0", "Reloads hot", "The tests",
-		hooks: { .on_load = &hot_on_load, .on_unload = &hot_on_unload, .on_reload = &hot_on_reload, .on_reloaded = &hot_on_reloaded },
+		hooks: { .on_load = &hot_on_load, .on_unload = &hot_on_unload },
 		implements: gems::@implements((platform::Api){ .sleep = &hot_sleep }));
 }
 
 // warm: cannot be swapped while the app runs.
 
 <* @param [&inout] owner *>
-fn void warm_on_load(App* owner) => owner.log.info("warm: loaded");
+fn void warm_on_load(App* owner, void** state) => owner.log.info("warm: loaded");
 
 <* @param [&inout] owner *>
-fn void warm_on_unload(App* owner) => owner.log.info("warm: unloaded");
+fn void warm_on_unload(App* owner, void** state) => owner.log.info("warm: unloaded");
 
 fn uint describe_warm(void* desc, uint abi)
 {
@@ -94,7 +92,7 @@ fn uint describe_warm(void* desc, uint abi)
 // dependent: requires hot.
 
 <* @param [&inout] owner *>
-fn void dependent_on_load(App* owner) => owner.log.info("dependent: loaded, hot is %s", owner.gems.find("hot") ? "up" : "missing");
+fn void dependent_on_load(App* owner, void** state) => owner.log.info("dependent: loaded, hot is %s", owner.gems.find("hot") ? "up" : "missing");
 
 fn uint describe_dependent(void* desc, uint abi)
 {

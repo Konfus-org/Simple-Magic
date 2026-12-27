@@ -29,9 +29,6 @@
       "output": "build/Gems",
       "sources": [
         "gems/template/**"
-      ],
-      "link-args": [
-        "-Bsymbolic"
       ]
     },
     "filelog": {
@@ -39,9 +36,6 @@
       "output": "build/Gems",
       "sources": [
         "gems/filelog/**"
-      ],
-      "link-args": [
-        "-Bsymbolic"
       ]
     },
     "SDL_base": {
@@ -53,9 +47,6 @@
       ],
       "linked-libraries": [
         "SDL3"
-      ],
-      "link-args": [
-        "-Bsymbolic"
       ]
     },
     "SDL_platform": {
@@ -67,9 +58,6 @@
       ],
       "linked-libraries": [
         "SDL3"
-      ],
-      "link-args": [
-        "-Bsymbolic"
       ]
     },
     "SDL_gpu": {
@@ -81,9 +69,6 @@
       ],
       "linked-libraries": [
         "SDL3"
-      ],
-      "link-args": [
-        "-Bsymbolic"
       ]
     }
   }
