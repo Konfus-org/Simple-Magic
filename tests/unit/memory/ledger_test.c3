@@ -112,3 +112,31 @@ fn void report_leaks_names_the_tag_that_leaked() @test
 		test::eq(heard.count("STRING: 8 bytes allocated, 0 freed -- 8 adrift"), 1);
 	};
 }
+
+fn void a_refused_backing_allocator_is_logged_as_an_error() @test
+{
+	support::@with_heard_log(; Log* log, Heard* heard)
+	{
+		Ledger ledger = { .log = log };
+		char* block = @take(ledger.allocator(STRING), 8);
+		defer ledger.allocator(STRING).release(block, false);
+		Backing counting;
+
+		ledger.use_backing(&counting);
+
+		test::eq(heard.at(0), "A backing allocator can only be installed while nothing is allocated.");
+	};
+}
+
+fn void an_accepted_backing_allocator_logs_nothing() @test
+{
+	support::@with_heard_log(; Log* log, Heard* heard)
+	{
+		Ledger ledger = { .log = log };
+		Backing counting;
+
+		ledger.use_backing(&counting);
+
+		test::eq(heard.len(), 0);
+	};
+}

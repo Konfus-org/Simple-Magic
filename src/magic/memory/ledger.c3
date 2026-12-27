@@ -11,7 +11,7 @@ struct Ledger
 {
 	Usage usage;
 	Allocator backing;
-	Log* log; // Where an allocation under the UNKNOWN tag is warned about, if set. Not owned.
+	Log* log; // Where the ledger says what it refuses or warns about, if set. Not owned.
 	TaggedAllocator[Tag::len] tags;
 }
 
@@ -38,7 +38,11 @@ fn Allocator Ledger.allocator(&self, Tag tag)
 *>
 fn bool Ledger.use_backing(&self, Allocator backing)
 {
-	if (self.usage.total.live() > 0) return false;
+	if (self.usage.total.live() > 0)
+	{
+		if (self.log) self.log.error("A backing allocator can only be installed while nothing is allocated.");
+		return false;
+	}
 	self.backing = backing;
 	return true;
 }
