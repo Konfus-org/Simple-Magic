@@ -42,7 +42,7 @@ fn void Listening.on_init(&self, App* app) @dynamic
  test's own, and `heard` listening to its log. The app's file watcher is on,
  whatever the build: the tests that change files update it by hand.
 *>
-macro @with_probes(String[] probes, String[] args = { "app" }, String from_folder = PROBES; @body(App* app, Heard* heard, String folder))
+macro @with_probes(String[] probes; @body(App* app, Heard* heard, String folder))
 {
 	Heard heard;
 	heard.init();
@@ -54,7 +54,7 @@ macro @with_probes(String[] probes, String[] args = { "app" }, String from_folde
 		Platform files = { .api = platform::DEFAULTS };
 		foreach (probe : probes)
 		{
-			String from = string::tformat("%s/%s", from_folder, probe);
+			String from = string::tformat("%s/%s", PROBES, probe);
 			if (!files.copy_file(from, string::tformat("%s/%s", folder, probe)))
 			{
 				test::@check(false, "'%s' did not copy: build.sh builds it before the tests", from);
@@ -63,7 +63,7 @@ macro @with_probes(String[] probes, String[] args = { "app" }, String from_folde
 		}
 
 		Listening hooks = { &heard, folder };
-		support::@with_app(args, &hooks; App* app)
+		support::@with_app(support::NO_OPTIONS, &hooks; App* app)
 		{
 			app.gems.watcher.enabled = true;
 			@body(app, &heard, folder);

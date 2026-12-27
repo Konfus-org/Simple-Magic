@@ -20,9 +20,6 @@
     },
     "magic-tests": {
       "type": "test",
-      "sources": [
-        "gems/CLI/**"
-      ],
       "test-sources": [
         "tests/unit/**"
       ]
@@ -49,16 +46,6 @@
       "output": "build/Gems",
       "sources": [
         "gems/filelog/**"
-      ],
-      "link-args": [
-        "-Bsymbolic"
-      ]
-    },
-    "CLI": {
-      "type": "dynamic-lib",
-      "output": "build/Gems",
-      "sources": [
-        "gems/CLI/**"
       ],
       "link-args": [
         "-Bsymbolic"

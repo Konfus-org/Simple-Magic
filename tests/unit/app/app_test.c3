@@ -237,23 +237,27 @@ fn void events_queued_in_a_frame_are_delivered_by_its_end() @test
 	};
 }
 
-<* @param [&in] cmd *>
-fn bool name_the_app(void* listener, Cmd* cmd)
+fn void the_command_line_overrides_on_init() @test
 {
-	((App*)listener).name = cmd.args[0];
-	return true;
+	CountingHooks hooks = { .name_on_init = "FromInit" };
+
+	support::@with_app({ "app", "--name", "FromCommandLine" }, &hooks; App* app)
+	{
+		test::eq(app.name, "FromCommandLine");
+	};
 }
 
-fn void a_sent_command_runs() @test
+fn void a_warm_reload_reads_the_command_line_again() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	CountingHooks hooks;
+
+	support::@with_app({ "app", "--name", "Warm" }, &hooks; App* app)
 	{
-		String[] args = { "Sent" };
-		app.cmds.bind(NAME, app, &name_the_app);
+		app.name = "Changed";
 
-		app.events.fire(null, { .code = COMMAND_SENT, .data.command = { .code = NAME, .args = args } });
+		app.warm_reload();
 
-		test::eq(app.name, "Sent");
+		test::eq(app.name, "Warm");
 	};
 }
 

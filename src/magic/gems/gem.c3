@@ -244,7 +244,6 @@ fn void Gem.sweep(&self)
 	App* app = self.owner;
 	sz dropped = app.log.forget_library(self.base)
 		+ app.events.forget_library(self.base)
-		+ app.cmds.forget_library(self.base)
 		+ app.apis.reset_in_library(self.base);
 	if (dropped)
 	{
