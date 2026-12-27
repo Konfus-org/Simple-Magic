@@ -80,6 +80,7 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 		.warm_reloads = self.warm_reloads,
 		.dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" },
 		.hooks = hooks,
+		.memory.log = &self.log,
 		.platform = { .api = platform::DEFAULTS, .log = &self.log },
 		.renderer = { .api = graphics::DEFAULTS, .log = &self.log },
 	};

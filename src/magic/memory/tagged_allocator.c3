@@ -13,6 +13,7 @@ struct TaggedAllocator (Allocator)
 
 fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
 {
+	if (self.tag == UNKNOWN && self.ledger.log) self.ledger.log.warn("Allocating %d bytes with the UNKNOWN memory tag.", size);
 	sz header = header_size(alignment);
 	char* block = source(self.ledger).acquire(size + header, init_type, alignment)!;
 	char* ptr = block + header;

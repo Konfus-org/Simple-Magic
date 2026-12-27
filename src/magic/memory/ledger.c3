@@ -11,6 +11,7 @@ struct Ledger
 {
 	Usage usage;
 	Allocator backing;
+	Log* log; // Where an allocation under the UNKNOWN tag is warned about, if set. Not owned.
 	TaggedAllocator[Tag::len] tags;
 }
 
