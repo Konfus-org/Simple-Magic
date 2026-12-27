@@ -22,6 +22,7 @@ The workflow has one job for each of Linux, macOS and Windows. Each job does the
 
 - The Branch job of the workflow fails a pull request with a bad branch name, and one into `main` that is not from `dev`.
 - The `commit-msg` hook refuses a bad branch name and a direct commit on `dev` or `main`, for an agent only.
+- The `commit-msg` hook also refuses a commit that names an agent as its author or co-author.
 - The `pre-push` hook refuses a push to `dev` or `main`, for each person. `FORCE=1 git push` goes past it.
 - The `post-merge` hook runs after a pull of `dev`. It deletes each local branch whose work `dev` holds.
 - To turn the git hooks on, run `git config core.hooksPath .githooks` one time for each clone. A Claude Code session does it at its start.
