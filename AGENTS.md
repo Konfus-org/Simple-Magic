@@ -1,0 +1,50 @@
+# Agent guidelines
+
+These rules apply to each task. Use a skill in `.claude/skills/` when its trigger fits.
+
+## Always
+
+- **One change, one topic.** If a request needs more than one logical change, propose the split first.
+- **Ask before a decision that is hard to reverse:** a public API, the gem ABI, a new dependency or a new module.
+- **Fix the cause.** Do not make a test weaker, skip it or delete it. Do not hide a warning or a fault.
+- **Fix the copies.** If the same bug is in other places, fix them in the same change.
+- **Simplest first.** Follow [Simplest First](.claude/skills/cleanup/SKILL.md#simplest-first).
+- **New behaviour gets a unit test.** For a fix, write the test first and see it fail ([Tests](docs/TESTS.md)).
+- **Run `./build.sh` before you say that the work is complete.** It must show no warning and no failed test.
+- **Give each command a time limit** (the timeouts skill).
+- **Do not commit on `main`.** `main` changes only through a pull request that CI passed ([CI](docs/CI.md)).
+  The one exception: the user tells you to, and the subject starts with `FORCE:`.
+- **Stop and report** when the same fix failed two times, or when the work leaves the request.
+- **Docs and comments say why, not what** (the ste-docs skill).
+
+## Before you edit
+
+| Document | Read |
+| --- | --- |
+| [README](README.md) | When you do not know what Magic is, or where a thing is |
+| [Code Standards](docs/CODE_STANDARDS.md) | Before you edit a `.c3` file |
+| [Tests](docs/TESTS.md) | Before you run or change a test |
+| [CI](docs/CI.md) | Before you change the workflow or `build.sh` |
+
+## Writing
+
+Write replies, docs and comments in Simplified Technical English (the ste-docs skill).
+
+- Give the result first, in one sentence. Then give only what the reader needs.
+- Write short sentences in the active voice, with one topic each.
+- Use one name for one thing: the name that the code uses.
+- Use a list for separate items and a table to compare items.
+- Do not repeat what the user can see.
+- End with one question or one next step, if there is one.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| gem | A plugin: a dynamic library that the engine loads, reloads and unloads. |
+| hook | A function of a gem or a program that the engine calls, such as `on_load`. |
+| Api | A table of functions that a gem can replace, such as `platform::Api`. |
+| hot reload | The engine swaps one gem while the app runs. The state slot of the gem stays. |
+| warm reload | The engine closes the app and opens it again in the same process. |
+| QA app | `magic-qa`: the test program that runs the engine with each gem. |
+| Machine | The fake platform, renderer and gem folder of one unit test. |
