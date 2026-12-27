@@ -77,6 +77,7 @@ struct Backing (Allocator)
 {
 	sz acquired;
 	sz live;
+	sz released_aligned; // How many blocks were released as aligned ones.
 }
 
 <* @param [&inout] self *>
@@ -93,6 +94,7 @@ fn void*? Backing.resize(&self, void* ptr, sz new_size, sz alignment) @dynamic =
 fn void Backing.release(&self, void* ptr, bool aligned) @dynamic
 {
 	if (ptr) self.live--;
+	if (ptr && aligned) self.released_aligned++;
 	mem.release(ptr, aligned);
 }
 
