@@ -21,7 +21,7 @@ fn void the_watcher_reloads_a_changed_gem_once_it_settles() @test
 
 		watch_at(app, { 250, 500 });
 
-		test::eq(machine.heard.count("hot: reloaded with 'carried'"), 1);
+		test::eq(machine.heard.count("hot: loaded, load 2"), 1);
 	};
 }
 
@@ -133,7 +133,7 @@ fn void the_app_watches_its_gems_every_frame() @test
 		support::frame_at(app, machine, 300);
 		support::frame_at(app, machine, 600);
 
-		test::eq(machine.heard.count("hot: reloaded"), 1);
+		test::eq(machine.heard.count("hot: loaded, load 2"), 1);
 	};
 }
 

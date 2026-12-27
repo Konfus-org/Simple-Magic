@@ -7,8 +7,12 @@
    --window <width> <height> <windowed|fullscreen>      size the window
    --dirs <root> <gems> <assets>                        say where things are
    --fps [seconds]                                      log the frame rate
+   --frame-cap <frames per second>                      hold the loop to a frame rate
+   --render-backend <vulkan|d3d12|metal|...>            choose what the renderer draws with
+   --headless                                           run with no window and no renderer
+   --frames <count>                                     exit after that many frames
 
- Each also goes by its first letter (-h, -n, -w, -d, -f). An option takes the
+ The first five also go by their first letter (-h, -n, -w, -d, -f). An option takes the
  arguments up to the next one, and the first argument that is not an option
  ends the line. The app owns a `Cli`: `app.cli`.
 *>
@@ -90,6 +94,10 @@ fn void run_option(Cli* self, App* app, String name, String[] args)
 			app.log.info("w, window, Define window properties: --window <width> <height> <windowed|fullscreen>");
 			app.log.info("d, dirs, Define directories: --dirs <root> <gems> <assets>");
 			app.log.info("f, fps, Log the frame rate: --fps [seconds between reports, default %d]", (int)FPS_DEFAULT_SECONDS);
+			app.log.info("frame-cap, Hold the loop to a frame rate: --frame-cap <frames per second>");
+			app.log.info("render-backend, Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>");
+			app.log.info("headless, Run with no window and no renderer");
+			app.log.info("frames, Exit after a number of frames: --frames <count>");
 		case "n":
 		case "name":
 			if (args.len < 1)
@@ -106,7 +114,7 @@ fn void run_option(Cli* self, App* app, String name, String[] args)
 				app.log.warn("--window needs 3 values");
 				return;
 			}
-			WindowMode? mode = window_mode_named(args[2]);
+			WindowMode? mode = @named(WindowMode, args[2]);
 			if (catch mode)
 			{
 				app.log.warn("--window: '%s' is not a window mode (windowed or fullscreen)", args[2]);
@@ -132,21 +140,47 @@ fn void run_option(Cli* self, App* app, String name, String[] args)
 			}
 			self.fps_on = true;
 			self.fps_interval = seconds * 1000;
+		case "frame-cap":
+			uint? cap = args.len ? args[0].to_uint() : NOT_FOUND~;
+			if (catch cap)
+			{
+				app.log.warn("--frame-cap needs a number of frames per second");
+				return;
+			}
+			app.frame_cap = cap;
+		case "render-backend":
+			Backend? backend = args.len ? @named(Backend, args[0]) : NOT_FOUND~;
+			if (catch backend)
+			{
+				app.log.warn("--render-backend needs a render backend (vulkan, d3d12, metal, ...)");
+				return;
+			}
+			app.render_backend = backend;
+		case "headless":
+			app.headless = true;
+		case "frames":
+			ulong? count = args.len ? args[0].to_ulong() : NOT_FOUND~;
+			if (catch count)
+			{
+				app.log.warn("--frames needs a number of frames");
+				return;
+			}
+			app.frame_limit = count;
 		default:
 			app.log.warn("unknown option: %s", name);
 	}
 }
 
 <*
- The window mode called `name`, in any letter case.
+ The value of the enum `$Type` called `name`, in any letter case.
 
- @return? NOT_FOUND : "no mode has that name"
+ @return? NOT_FOUND : "no value has that name"
 *>
-fn WindowMode? window_mode_named(String name)
+macro @named($Type, String name)
 {
-	foreach (i, mode_name : WindowMode::names)
+	foreach (i, value_name : $Type::names)
 	{
-		if (!name.compare_to_ignore_case(mode_name)) return WindowMode::from_ordinal(i);
+		if (!name.compare_to_ignore_case(value_name)) return $Type::from_ordinal(i);
 	}
 	return NOT_FOUND~;
 }

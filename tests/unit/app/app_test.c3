@@ -111,7 +111,7 @@ fn void open_starts_the_renderer_once_the_platform_is_up() @test
 	support::@with_app(; App* app, Machine* machine)
 	{
 		test::eq(machine.calls.at(0), "setup");
-		test::eq(machine.calls.at(1), "init VULKAN");
+		test::eq(machine.calls.at(1), "init NONE");
 	};
 }
 
@@ -179,6 +179,142 @@ fn void a_frame_takes_the_platforms_input() @test
 		support::frame_at(app, machine, 1000);
 
 		test::eq(app.input.is_key_pressed(SPACE), true);
+	};
+}
+
+fn void the_render_backend_option_chooses_what_the_renderer_starts_with() @test
+{
+	support::@with_app({ "app", "--render-backend", "metal" }; App* app, Machine* machine)
+	{
+		test::eq(machine.calls.count("init METAL"), 1);
+	};
+}
+
+// Headless
+
+fn void a_headless_app_sets_up_no_window_and_no_renderer() @test
+{
+	support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
+	{
+		test::eq(machine.calls.count("setup") + machine.calls.count("init"), 0);
+	};
+}
+
+fn void a_headless_app_keeps_running_with_no_window() @test
+{
+	support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
+	{
+		support::frame_at(app, machine, 1000);
+
+		test::eq(app.state, app::State.RUNNING);
+	};
+}
+
+fn void a_headless_app_draws_nothing() @test
+{
+	support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
+	{
+		support::frame_at(app, machine, 1000);
+
+		test::eq(machine.calls.count("begin_frame"), 0);
+	};
+}
+
+fn void a_headless_app_still_updates_the_program() @test
+{
+	support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
+	{
+		support::frame_at(app, machine, 1000);
+
+		test::eq(machine.updates, (usz)1);
+	};
+}
+
+fn void the_program_can_ask_for_a_headless_app() @test
+{
+	support::@with_machine(; Machine* machine)
+	{
+		machine.headless_on_init = true;
+		App app;
+
+		app.open(NO_OPTIONS, machine);
+		defer app.close();
+
+		test::eq(machine.calls.count("setup"), 0);
+	};
+}
+
+// Frame limit and frame cap
+
+fn void the_app_exits_once_its_frame_limit_is_run() @test
+{
+	support::@with_app({ "app", "--headless", "--frames", "2" }; App* app, Machine* machine)
+	{
+		support::frame_at(app, machine, 1000);
+		support::frame_at(app, machine, 1016);
+
+		test::eq(app.state, app::State.EXITING);
+	};
+}
+
+fn void the_app_runs_on_until_its_frame_limit() @test
+{
+	support::@with_app({ "app", "--headless", "--frames", "2" }; App* app, Machine* machine)
+	{
+		support::frame_at(app, machine, 1000);
+
+		test::eq(app.state, app::State.RUNNING);
+	};
+}
+
+fn void run_runs_exactly_its_frame_limit() @test
+{
+	support::@with_machine(; Machine* machine)
+	{
+		App app;
+
+		app.run({ "app", "--headless", "--frames", "5" }, machine);
+
+		test::eq(machine.updates, (usz)5);
+	};
+}
+
+fn void a_capped_frame_sleeps_off_what_is_left_of_it() @test
+{
+	support::@with_app({ "app", "--frame-cap", "100" }; App* app, Machine* machine)
+	{
+		machine.running = true;
+		machine.tick = 4; // The frame takes 4 of its 10 milliseconds.
+
+		support::frame_at(app, machine, 1000);
+
+		test::eq(machine.calls.count("sleep 6.000000"), 1);
+	};
+}
+
+fn void a_capped_frame_that_ran_long_does_not_sleep() @test
+{
+	support::@with_app({ "app", "--frame-cap", "100" }; App* app, Machine* machine)
+	{
+		machine.running = true;
+		machine.tick = 12;
+
+		support::frame_at(app, machine, 1000);
+
+		test::eq(machine.calls.count("sleep"), 0);
+	};
+}
+
+fn void an_uncapped_frame_does_not_sleep() @test
+{
+	support::@with_app(; App* app, Machine* machine)
+	{
+		machine.running = true;
+		machine.tick = 4;
+
+		support::frame_at(app, machine, 1000);
+
+		test::eq(machine.calls.count("sleep"), 0);
 	};
 }
 

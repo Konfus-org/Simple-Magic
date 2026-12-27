@@ -86,7 +86,7 @@ A gem:
 module my_gem;
 import magic;
 
-fn void on_load(App* owner) => owner.log.info("Hello from my gem!");
+fn void on_load(App* owner, void** state) => owner.log.info("Hello from my gem!");
 
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
@@ -98,25 +98,43 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 
 ## Running it
 
-You need [c3c](https://github.com/c3lang/c3c/releases) 0.8.x and SDL 3.
+You need [c3c 0.8.7](https://github.com/c3lang/c3c/releases/tag/v0.8.7) and SDL 3.
+Older 0.8 compilers do not build it; CI uses exactly that version.
 
 ```sh
 ./build.sh                                 # build everything and run the tests
 SDL3_LIB_DIR=/path/to/sdl3/lib ./build.sh  # if SDL 3 is not installed system-wide
 ./build.sh --no-sdl                        # skip the SDL gems
+./build.sh template                        # rebuild just that gem
 
 cd build && ./magic-qa --name Demo --window 1280 720 windowed
 ```
 
 `magic-qa` is the test app. It runs with every gem in `build/Gems`, logs what
 it hears, and checks on exit that the loop ran and memory balanced. Rebuild a
-gem while it runs (`c3c build template`) and watch it reload.
+gem while it runs (`./build.sh template`) and watch it reload.
 
-Command-line options: `--name <name>`,
-`--window <width> <height> <windowed|fullscreen>`, `--dirs <root> <gems> <assets>`,
-`--fps [seconds]` to log the frame rate, `--help`. Each also has a one-letter
-form (`-n`, `-w`, `-d`, `-f`, `-h`). They are read before the gems load, so
-`--dirs` chooses the gem folder.
+Command-line options:
+
+| Option | What it does |
+| --- | --- |
+| `--help`, `-h` | list the options |
+| `--name <name>`, `-n` | name the app |
+| `--window <width> <height> <windowed\|fullscreen>`, `-w` | size the window |
+| `--dirs <root> <gems> <assets>`, `-d` | choose the folders |
+| `--fps [seconds]`, `-f` | log the frame rate |
+| `--frame-cap <frames per second>` | hold the loop to a frame rate; without it the loop runs flat out |
+| `--render-backend <vulkan\|d3d12\|metal\|...>` | choose what the renderer draws with; without it the renderer chooses |
+| `--headless` | run with no window and no renderer |
+| `--frames <count>` | exit after that many frames |
+
+They are read before the gems load, so `--dirs` chooses the gem folder. A
+program can set the same things in `on_init` (`app.headless`, `app.frame_cap`,
+`app.render_backend`, `app.frame_limit`).
+
+CI runs the same build on Linux, macOS and Windows for every push, then runs
+`magic-qa --headless --frames 600` on each. Both must pass before a change
+merges to `main`.
 
 Build flags (`-D NAME`): `MAGIC_LOG_DEBUG`, `MAGIC_LOG_TRACE` and
 `MAGIC_LOG_QUIET` set the log level. `MAGIC_HOT_RELOAD_GEMS` keeps gem
@@ -152,30 +170,10 @@ file is named after the file it tests: `tests/unit/gems/watcher_test.c3`.
 
 ## Contributing
 
-1. Branch from the main development branch, and keep each change to one topic.
-2. Run `./build.sh`. It must build without warnings and every test must pass.
-3. New behaviour comes with unit tests in `tests/unit`:
-   - one behaviour per test, written as arrange / act / assert;
-   - only through the public API: never make something public just to test it;
-   - no files, windows, libraries or network: `tests/unit/support.c3` has a
-     `Machine`, a made-up platform, renderer and gem folder for one test;
-   - nothing shared between tests, so they can run side by side: no
-     module-level variables;
-   - no tests of defaults, and nothing changed in the engine to suit a test;
-   - a test must fail if the behaviour breaks. A test that cannot fail
-     doesn't belong.
-4. Code style:
-   - State lives in structs with methods, and there are no module-level
-     variables: what a function uses is handed to it. Module-level functions
-     are for pure helpers.
-   - Names don't repeat their module: `events::Registry`, not `EventRegistry`.
-   - A new type goes in its module's folder, in a file of its own or beside
-     the type it belongs with.
-   - Every function says what it does to its pointers with `@param [&in]`,
-     `[&out]` or `[&inout]` (`&` means it must not be null). A pointer that may
-     be null gets no `&`, and the code handles the null.
-   - Optionals and faults are always handled where they come back: never `!!`.
-   - Clean up with `defer` next to whatever needs cleaning up.
-5. A new gem starts as a copy of `gems/template`, with a target in
-   `project.json` and a line in `build.sh`. Whatever `on_load` registers,
-   `on_unload` unregisters.
+1. Branch from `dev`, and keep each change to one topic. Name the branch `<type>/<feature>`.
+2. Follow the [Code Standards](docs/CODE_STANDARDS.md) and [Tests](docs/TESTS.md).
+3. Run `./build.sh`. It must show no warning and no failed test.
+4. Open a pull request into `dev`. [CI](docs/CI.md) must pass before the merge.
+5. A release is a pull request from `dev` into `main`.
+
+Agents follow [AGENTS.md](AGENTS.md).

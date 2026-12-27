@@ -164,3 +164,30 @@ fn void allocating_under_a_known_tag_is_not_warned_about() @test
 		test::eq(heard.len(), 0);
 	};
 }
+
+fn void growing_to_a_larger_alignment_releases_the_old_block_the_way_it_was_acquired() @test
+{
+	Backing backing;
+	Ledger ledger;
+	ledger.use_backing(&backing);
+	Allocator texture = ledger.allocator(TEXTURE);
+	char* block = @take(texture, 4); // Not aligned.
+
+	block = @grow(texture, block, 1000, 256);
+	defer texture.release(block, true);
+
+	test::eq(backing.released_aligned, 0);
+}
+
+fn void a_block_is_released_the_way_it_was_acquired_whatever_the_caller_says() @test
+{
+	Backing backing;
+	Ledger ledger;
+	ledger.use_backing(&backing);
+	Allocator texture = ledger.allocator(TEXTURE);
+	char* block = @take(texture, 4); // Not aligned.
+
+	texture.release(block, true);
+
+	test::eq(backing.released_aligned, 0);
+}

@@ -15,7 +15,7 @@ struct Sdl
 }
 
 <* @param [&inout] owner *>
-fn void on_load(App* owner)
+fn void on_load(App* owner, void** state)
 {
 	Sdl* sdl = alloc::new(owner.memory.allocator(PLATFORM), Sdl);
 	sdl.map_keys();
@@ -24,7 +24,7 @@ fn void on_load(App* owner)
 }
 
 <* @param [&inout] owner *>
-fn void on_unload(App* owner)
+fn void on_unload(App* owner, void** state)
 {
 	// Called directly, not through the platform Api: by unload time it may
 	// already point elsewhere.

@@ -77,6 +77,7 @@ struct Backing (Allocator)
 {
 	sz acquired;
 	sz live;
+	sz released_aligned; // How many blocks were released as aligned ones.
 }
 
 <* @param [&inout] self *>
@@ -93,6 +94,7 @@ fn void*? Backing.resize(&self, void* ptr, sz new_size, sz alignment) @dynamic =
 fn void Backing.release(&self, void* ptr, bool aligned) @dynamic
 {
 	if (ptr) self.live--;
+	if (ptr && aligned) self.released_aligned++;
 	mem.release(ptr, aligned);
 }
 
@@ -128,10 +130,12 @@ struct Machine (app::Hooks)
 	bool running;       // What pump answers: unset, the app exits on its first frame.
 	bool skips_frames;  // If set, the renderer begins no frame.
 	Millis now;
+	Millis tick;        // How far the clock moves on each time it is read.
 	usz pending_events; // How many WINDOW_OPENED events poll_event still has to give.
 
 	String name_on_init;       // If set, on_init names the app this.
 	bool warm_reload_on_start; // If set, the first on_start asks for a warm reload.
+	bool headless_on_init;     // If set, on_init asks for a headless app.
 	bool fails_on_start;       // If set, on_start puts the app in the ERROR state.
 	sz gems_at_init;           // How many gems were loaded when on_init was heard.
 	usz inits;
@@ -239,6 +243,7 @@ fn void Machine.on_init(&self, App* app) @dynamic
 	app.renderer.backend = self;
 	app.dirs.gem_folder = self.libraries[0].file ? GEM_FOLDER : "";
 	if (self.name_on_init) app.name = self.name_on_init;
+	app.headless = self.headless_on_init;
 }
 
 <*
@@ -273,7 +278,7 @@ const platform::Api PLATFORM = {
 	.pump = fn (p) => machine_of(p).running,
 	.set_window = fn (p) => machine_of(p).did("set_window"),
 	.sleep = fn (p, ms) => (void)machine_of(p).did("sleep %s", ms),
-	.timestamp = fn (p) => machine_of(p).now,
+	.timestamp = &timestamp,
 	.datetime = fn (p) => { .year = 2024, .month = 2, .day = 29, .hour = 13, .minute = 14, .second = 15, .millisecond = 16 },
 	.copy_file = fn (p, from, to) => machine_of(p).did("copy_file %s %s", from, to),
 	.delete_file = fn (p, path) => machine_of(p).did("delete_file %s", path),
@@ -313,6 +318,15 @@ fn bool poll_event(Platform* platform, Event* out) @private
 	machine.pending_events--;
 	*out = { .code = WINDOW_OPENED };
 	return true;
+}
+
+<* @param [&in] platform *>
+fn Millis timestamp(Platform* platform) @private
+{
+	Machine* machine = platform.backend;
+	Millis now = machine.now;
+	machine.now += machine.tick;
+	return now;
 }
 
 <* @param [&in] platform *>

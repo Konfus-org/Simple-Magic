@@ -6,7 +6,7 @@ module sdl_base;
 import magic, sdl3;
 
 <* @param [&inout] owner *>
-fn void on_load(App* owner)
+fn void on_load(App* owner, void** state)
 {
 	route_memory_to_magic(owner);
 	sdl3::set_log_priorities(TRACE);
@@ -16,7 +16,7 @@ fn void on_load(App* owner)
 }
 
 <* @param [&in] owner *>
-fn void on_unload(App* owner)
+fn void on_unload(App* owner, void** state)
 {
 	sdl3::quit();
 	// After the quit, so anything SDL says on its way out is still heard.

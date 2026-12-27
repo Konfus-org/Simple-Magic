@@ -21,7 +21,7 @@ struct Gpu
 }
 
 <* @param [&inout] owner *>
-fn void on_load(App* owner)
+fn void on_load(App* owner, void** state)
 {
 	owner.renderer.backend = alloc::new(owner.memory.allocator(RENDERING), Gpu);
 	if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
@@ -31,7 +31,7 @@ fn void on_load(App* owner)
 }
 
 <* @param [&inout] owner *>
-fn void on_unload(App* owner)
+fn void on_unload(App* owner, void** state)
 {
 	shutdown(&owner.renderer);
 	sdl3::quit_sub_system(sdl3::INIT_VIDEO);

@@ -251,13 +251,23 @@ fn void a_hot_reload_opens_the_library_again() @test
 	};
 }
 
-fn void a_hot_reload_carries_state_across() @test
+fn void a_gems_hooks_share_its_state() @test
+{
+	@with_gems({ HOT }; App* app, Machine* machine)
+	{
+		app.gems.unload(loaded(app, "hot"));
+
+		test::eq(machine.heard.count("hot: unloaded after load 1"), 1);
+	};
+}
+
+fn void a_hot_reload_hands_the_new_library_the_state_the_old_one_left() @test
 {
 	@with_gems({ HOT }; App* app, Machine* machine)
 	{
 		loaded(app, "hot").reload();
 
-		test::eq(machine.heard.count("hot: reloaded with 'carried'"), 1);
+		test::eq(machine.heard.count("hot: loaded, load 2"), 1);
 	};
 }
 
@@ -370,13 +380,12 @@ fn void a_warm_reload_unloads_every_gem() @test
 	};
 }
 
-fn void a_warm_reload_loads_every_gem_fresh() @test
+fn void a_warm_reload_loads_every_gem_fresh_with_no_state_kept() @test
 {
 	@with_gems({ HOT, WARM }; App* app, Machine* machine)
 	{
 		app.warm_reload();
 
-		test::eq(machine.heard.count("hot: loaded"), 2);
-		test::eq(machine.heard.count("hot: reloaded"), 0);
+		test::eq(machine.heard.count("hot: loaded, load 1"), 2);
 	};
 }
