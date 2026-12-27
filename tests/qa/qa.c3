@@ -82,7 +82,8 @@ fn void Qa.on_event(&self, App* app, void* sender, Event* evt) @dynamic
         case INPUT_MOUSE_MOVED:
             // Trace: the mouse fires many of these a frame.
             events::MouseMove move = evt.data.move;
-            app.log.trace("QA heard %s: %.1f, %.1f (moved %.1f, %.1f)", evt.code, move.x, move.y, move.delta_x, move.delta_y);
+            app.log.trace("QA heard %s: %.1f, %.1f (moved %.1f, %.1f)",
+                evt.code, move.x, move.y, move.delta_x, move.delta_y);
         default:
             app.log.info("QA heard %s (%d)", evt.code, evt.code.ordinal);
     }
@@ -116,7 +117,8 @@ fn void Qa.on_exit(&self, App* app) @dynamic
 {
     app.log.info("QA heard on_exit after %d updates, %d fixed updates and %d events.",
         self.updates, self.fixed_updates, self.events_heard);
-    app.log.info("QA saw %d allocations and %d frees through its own allocator.", self.counting.allocs, self.counting.frees);
+    app.log.info("QA saw %d allocations and %d frees through its own allocator.",
+        self.counting.allocs, self.counting.frees);
     app.log.@check(self.updates > 0, "the loop never reached on_update");
     app.log.@check(app.headless || self.events_heard > 0, "the platform's events never reached on_event");
     app.log.@check(self.counting.allocs > 0, "the engine never allocated through the allocator on_init installed");

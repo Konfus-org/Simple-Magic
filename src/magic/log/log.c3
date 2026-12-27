@@ -100,7 +100,8 @@ fn void Log.write(&self, Level level, String file, int line, String fmt, any[] a
 }
 
 <* Log at an explicit level and call site, for messages relayed from elsewhere. *>
-macro void Log.at(&self, Level level, String file, int line, String fmt, args...) => self.write(level, file, line, fmt, args);
+macro void Log.at(&self, Level level, String file, int line, String fmt, args...)
+    => self.write(level, file, line, fmt, args);
 
 macro void Log.trace(&self, String fmt, args...)
 {

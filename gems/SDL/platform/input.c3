@@ -1,3 +1,4 @@
+<* The keyboard, mouse and controller state from SDL. *>
 module sdl_platform;
 import magic, sdl3;
 
@@ -36,9 +37,13 @@ fn void Sdl.gather_input(&self, input::State* input, uint screen_width)
     // Mouse buttons go in controller 0's row: there is only the one mouse.
     float x, y;
     uint buttons = sdl3::get_mouse_state(&x, &y);
-    foreach (sdl_button : (char[]){ sdl3::BUTTON_LEFT, sdl3::BUTTON_MIDDLE, sdl3::BUTTON_RIGHT, sdl3::BUTTON_X1, sdl3::BUTTON_X2 })
+    char[] sdl_buttons = {
+        sdl3::BUTTON_LEFT, sdl3::BUTTON_MIDDLE, sdl3::BUTTON_RIGHT, sdl3::BUTTON_X1, sdl3::BUTTON_X2,
+    };
+    foreach (sdl_button : sdl_buttons)
     {
-        input.buttons[input::button_index(0, button_from_mouse(sdl_button))] = buttons & sdl3::button_mask(sdl_button) ? 1 : 0;
+        usz index = input::button_index(0, button_from_mouse(sdl_button));
+        input.buttons[index] = buttons & sdl3::button_mask(sdl_button) ? 1 : 0;
     }
 
     // A zero-width window has no coordinates to pack.
@@ -120,5 +125,8 @@ fn void map(Sdl* self, KeyCode key, uint scancode) @private
 <* @param [&inout] self *>
 fn void map_run(Sdl* self, KeyCode first, KeyCode last, uint first_scancode) @private
 {
-    for (usz i = first.ordinal; i <= last.ordinal; i++) map(self, KeyCode::from_ordinal(i), first_scancode + (uint)(i - first.ordinal));
+    for (usz i = first.ordinal; i <= last.ordinal; i++)
+    {
+        map(self, KeyCode::from_ordinal(i), first_scancode + (uint)(i - first.ordinal));
+    }
 }

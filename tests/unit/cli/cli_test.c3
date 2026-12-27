@@ -218,7 +218,8 @@ fn void the_help_option_lists_every_option() @test
         app.cli.run(&app, { "app", "--help" });
 
         test::eq(heard.count("--name") + heard.count("--window") + heard.count("--dirs") + heard.count("--fps")
-            + heard.count("--frame-cap") + heard.count("--render-backend") + heard.count("headless,") + heard.count("--frames"), 8);
+            + heard.count("--frame-cap") + heard.count("--render-backend")
+            + heard.count("headless,") + heard.count("--frames"), 8);
     };
 }
 

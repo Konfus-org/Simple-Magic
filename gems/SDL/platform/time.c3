@@ -1,3 +1,4 @@
+<* The clock and the calendar through SDL. *>
 module sdl_platform;
 import magic, sdl3;
 

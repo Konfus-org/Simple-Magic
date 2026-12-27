@@ -66,7 +66,7 @@ alias FindSymbolFn = fn void*(Platform* platform, void* library, ZString name);
 
 <*
  @param [&inout] platform
- @return "what tells the library `address` lies in from every other (the program counts as one); null if it lies in none"
+ @return "what tells the library `address` lies in from every other; null if it lies in none (the program is one)"
 *>
 alias LibraryOfFn = fn void*(Platform* platform, void* address);
 

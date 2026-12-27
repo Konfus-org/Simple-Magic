@@ -1,3 +1,4 @@
+<* The SDL window. *>
 module sdl_platform;
 import magic, sdl3;
 

@@ -112,7 +112,8 @@ fn String[] Platform.read_dir(&self, Allocator allocator, String dir, String fil
  @param [&inout] self
  @return? io::FILE_NOT_FOUND, file::load! : "the file did not read"
 *>
-fn String? Platform.read_text(&self, Allocator allocator, String path) => (String)self.api.read_file(self, allocator, path);
+fn String? Platform.read_text(&self, Allocator allocator, String path)
+    => (String)self.api.read_file(self, allocator, path);
 
 <*
  @param [&inout] self

@@ -222,7 +222,8 @@ extern fn uint was_init(uint flags) @cname("SDL_WasInit");
 extern fn ZString get_error() @cname("SDL_GetError");
 
 // Memory
-extern fn bool set_memory_functions(MallocFunc malloc, CallocFunc calloc, ReallocFunc realloc, FreeFunc free) @cname("SDL_SetMemoryFunctions");
+extern fn bool set_memory_functions(MallocFunc malloc, CallocFunc calloc, ReallocFunc realloc, FreeFunc free)
+    @cname("SDL_SetMemoryFunctions");
 extern fn CInt get_num_allocations() @cname("SDL_GetNumAllocations");
 extern fn void free(void* mem) @cname("SDL_free");
 
@@ -267,8 +268,12 @@ extern fn ZString get_gpu_device_driver(GpuDevice device) @cname("SDL_GetGPUDevi
 extern fn bool claim_window_for_gpu_device(GpuDevice device, Window window) @cname("SDL_ClaimWindowForGPUDevice");
 extern fn void release_window_from_gpu_device(GpuDevice device, Window window) @cname("SDL_ReleaseWindowFromGPUDevice");
 extern fn GpuCommandBuffer acquire_gpu_command_buffer(GpuDevice device) @cname("SDL_AcquireGPUCommandBuffer");
-extern fn bool wait_and_acquire_gpu_swapchain_texture(GpuCommandBuffer cmd, Window window, GpuTexture* texture, uint* w, uint* h) @cname("SDL_WaitAndAcquireGPUSwapchainTexture");
+extern fn bool wait_and_acquire_gpu_swapchain_texture(
+    GpuCommandBuffer cmd, Window window, GpuTexture* texture, uint* w, uint* h)
+    @cname("SDL_WaitAndAcquireGPUSwapchainTexture");
 extern fn bool cancel_gpu_command_buffer(GpuCommandBuffer cmd) @cname("SDL_CancelGPUCommandBuffer");
 extern fn bool submit_gpu_command_buffer(GpuCommandBuffer cmd) @cname("SDL_SubmitGPUCommandBuffer");
-extern fn GpuRenderPass begin_gpu_render_pass(GpuCommandBuffer cmd, GpuColorTargetInfo* color_targets, uint count, void* depth_stencil) @cname("SDL_BeginGPURenderPass");
+extern fn GpuRenderPass begin_gpu_render_pass(
+    GpuCommandBuffer cmd, GpuColorTargetInfo* color_targets, uint count, void* depth_stencil)
+    @cname("SDL_BeginGPURenderPass");
 extern fn void end_gpu_render_pass(GpuRenderPass pass) @cname("SDL_EndGPURenderPass");

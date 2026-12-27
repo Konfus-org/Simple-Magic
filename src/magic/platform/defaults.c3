@@ -66,7 +66,8 @@ fn void* std_open_library(Platform* platform, String path) => @pool()
 
 fn void std_close_library(Platform* platform, void* library) => ((DylibHandle)library).close();
 
-fn void* std_find_symbol(Platform* platform, void* library, ZString name) => os::dlsym_try((DylibHandle)library, name) ?? null;
+fn void* std_find_symbol(Platform* platform, void* library, ZString name)
+    => os::dlsym_try((DylibHandle)library, name) ?? null;
 
 <* A library is known by where it is mapped. *>
 fn void* std_library_of(Platform* platform, void* address)
@@ -84,7 +85,8 @@ fn void* std_library_of(Platform* platform, void* address)
             const Win32_DWORD FROM_ADDRESS = 0x4;
             const Win32_DWORD UNCHANGED_REFCOUNT = 0x2;
             Win32_HMODULE handle;
-            if (!win32::getModuleHandleExW(FROM_ADDRESS | UNCHANGED_REFCOUNT, (Win32_LPCWSTR)address, &handle)) return null;
+            bool found = win32::getModuleHandleExW(FROM_ADDRESS | UNCHANGED_REFCOUNT, (Win32_LPCWSTR)address, &handle);
+            if (!found) return null;
             return (void*)handle;
         $default:
             return null;

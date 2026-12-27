@@ -25,7 +25,8 @@ fn void on_unload(App* owner, void** state)
 
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    return gems::describe(desc, abi, "SDL_base", "1.0", "SDL brought up, allocating and logging through the engine", "Jeremy Hummel",
+    return gems::describe(desc, abi, "SDL_base", "1.0",
+        "SDL brought up, allocating and logging through the engine", "Jeremy Hummel",
         hooks: { .on_load = &on_load, .on_unload = &on_unload },
         // SDL holds pointers into this library, and quitting it takes the window down.
         reload: WARM);

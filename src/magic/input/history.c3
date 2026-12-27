@@ -44,10 +44,12 @@ fn bool History.was_button_pressed(&self, ButtonCode button, usz controller = 0)
     => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) > 0;
 <* @param [&in] self *>
 fn bool History.is_button_released(&self, ButtonCode button, usz controller = 0)
-    => controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) <= 0 && button_at(self, 1, controller, button) > 0;
+    => controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) <= 0
+    && button_at(self, 1, controller, button) > 0;
 <* @param [&in] self *>
 fn bool History.was_button_released(&self, ButtonCode button, usz controller = 0)
-    => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) <= 0 && button_at(self, 2, controller, button) > 0;
+    => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) <= 0
+    && button_at(self, 2, controller, button) > 0;
 
 <*
  How far `axis` is tilted this frame.

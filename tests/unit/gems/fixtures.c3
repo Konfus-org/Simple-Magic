@@ -92,7 +92,10 @@ fn uint describe_warm(void* desc, uint abi)
 // dependent: requires hot.
 
 <* @param [&inout] owner *>
-fn void dependent_on_load(App* owner, void** state) => owner.log.info("dependent: loaded, hot is %s", owner.gems.find("hot") ? "up" : "missing");
+fn void dependent_on_load(App* owner, void** state)
+{
+    owner.log.info("dependent: loaded, hot is %s", owner.gems.find("hot") ? "up" : "missing");
+}
 
 fn uint describe_dependent(void* desc, uint abi)
 {

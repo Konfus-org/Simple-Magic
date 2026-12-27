@@ -52,7 +52,7 @@ struct App
     uint warm_reloads; // How many times this run has been warm reloaded.
     String[] args;     // The command line, copied: parsed again on a warm reload.
     Dirs dirs;
-    bool headless;          // No window and no renderer: the loop runs until asked to exit, or for `frame_limit` frames.
+    bool headless;          // No window and no renderer. The loop runs until an exit, or for `frame_limit` frames.
     uint frame_cap;         // Frames per second to hold the loop to; 0 runs it flat out.
     ulong frame_limit;      // Exit after this many frames; 0 for no limit.
     ulong frames;           // How many frames have run.

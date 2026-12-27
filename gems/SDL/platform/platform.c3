@@ -20,7 +20,10 @@ fn void on_load(App* owner, void** state)
     Sdl* sdl = alloc::new(owner.memory.allocator(PLATFORM), Sdl);
     sdl.map_keys();
     owner.platform.backend = sdl;
-    if (!sdl3::init_sub_system(SUBSYSTEMS)) owner.log.error("SDL video and events did not come up: %s", sdl3::get_error());
+    if (!sdl3::init_sub_system(SUBSYSTEMS))
+    {
+        owner.log.error("SDL video and events did not come up: %s", sdl3::get_error());
+    }
 }
 
 <* @param [&inout] owner *>
@@ -36,7 +39,8 @@ fn void on_unload(App* owner, void** state)
 
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    return gems::describe(desc, abi, "SDL_platform", "1.0", "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
+    return gems::describe(desc, abi, "SDL_platform", "1.0",
+        "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
         requires: { "SDL_base" },
         hooks: { .on_load = &on_load, .on_unload = &on_unload },
         implements: gems::@implements((platform::Api){

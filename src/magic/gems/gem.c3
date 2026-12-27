@@ -73,7 +73,8 @@ fn void hot_reload(Gem* self)
 
     if (catch open_lib(self))
     {
-        self.owner.log.error("Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.", self.path);
+        self.owner.log.error(
+            "Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.", self.path);
         return;
     }
     if (catch read_desc(self))
@@ -171,7 +172,8 @@ fn void? read_desc(Gem* self)
     uint abi = ((DescribeFn)describe_export)(&self.desc, ABI_VERSION);
     if (abi != ABI_VERSION)
     {
-        self.owner.log.error("Gem '%s' was built against gem ABI %d, this engine speaks %d.", self.path, abi, ABI_VERSION);
+        self.owner.log.error("Gem '%s' was built against gem ABI %d, this engine speaks %d.",
+            self.path, abi, ABI_VERSION);
         return WRONG_ABI~;
     }
     if (!self.desc.name)
@@ -241,7 +243,8 @@ fn void sweep(Gem* self)
         + app.apis.reset_in_library(&app.platform, self.base);
     if (dropped)
     {
-        self.owner.log.warn("Gem '%s' left %d callback(s) registered after on_unload; they were dropped before it was unmapped.",
+        self.owner.log.warn(
+            "Gem '%s' left %d callback(s) registered after on_unload; they were dropped before it was unmapped.",
             self.desc.name, dropped);
     }
 }

@@ -344,7 +344,8 @@ fn void close_library_closes_the_library_handed_in() @test
 
 fn void find_symbol_looks_in_the_library_handed_in() @test
 {
-    @with_platform({ { .file = "one.so" }, { .file = "gem.so", .describe = &describes_nothing } }; Platform* platform, Machine* machine)
+    FakeLibrary[] libraries = { { .file = "one.so" }, { .file = "gem.so", .describe = &describes_nothing } };
+    @with_platform(libraries; Platform* platform, Machine* machine)
     {
         void* found = platform.find_symbol(machine.library("gem.so"), "mg_gem_describe");
 

@@ -93,9 +93,11 @@ fn void run_option(Cli* self, App* app, String name, String[] args)
             app.log.info("n, name, Define name of application: --name <name>");
             app.log.info("w, window, Define window properties: --window <width> <height> <windowed|fullscreen>");
             app.log.info("d, dirs, Define directories: --dirs <root> <gems> <assets>");
-            app.log.info("f, fps, Log the frame rate: --fps [seconds between reports, default %d]", (int)FPS_DEFAULT_SECONDS);
+            app.log.info("f, fps, Log the frame rate: --fps [seconds between reports, default %d]",
+                (int)FPS_DEFAULT_SECONDS);
             app.log.info("frame-cap, Hold the loop to a frame rate: --frame-cap <frames per second>");
-            app.log.info("render-backend, Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>");
+            app.log.info(
+                "render-backend, Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>");
             app.log.info("headless, Run with no window and no renderer");
             app.log.info("frames, Exit after a number of frames: --frames <count>");
         case "n":

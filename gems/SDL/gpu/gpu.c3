@@ -96,7 +96,8 @@ fn bool init(Renderer* renderer, graphics::Backend backend, platform::State* pla
     gpu.device = sdl3::create_gpu_device(SHADER_FORMATS, $feat(MAGIC_GPU_DEBUG), driver);
     if (!gpu.device)
     {
-        renderer.log.error("SDL_gpu could not create a device for '%s': %s", driver ?: (ZString)"the default driver", sdl3::get_error());
+        renderer.log.error("SDL_gpu could not create a device for '%s': %s",
+            driver ?: (ZString)"the default driver", sdl3::get_error());
         return false;
     }
     if (!sdl3::claim_window_for_gpu_device(gpu.device, target))
@@ -185,7 +186,10 @@ fn void end_frame(Renderer* renderer)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.commands) return;
-    if (!sdl3::submit_gpu_command_buffer(gpu.commands)) renderer.log.error("SDL_gpu could not submit the frame: %s", sdl3::get_error());
+    if (!sdl3::submit_gpu_command_buffer(gpu.commands))
+    {
+        renderer.log.error("SDL_gpu could not submit the frame: %s", sdl3::get_error());
+    }
     gpu.commands = {};
     gpu.swapchain = {};
 }

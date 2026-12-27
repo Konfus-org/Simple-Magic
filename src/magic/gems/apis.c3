@@ -91,7 +91,10 @@ fn void register_fn(Apis* self, String name, void** address, void* fallback)
     foreach (entry : self.fns)
     {
         if (entry.name != name) continue;
-        if (entry.address != address) self.log.warn("Api function '%s' is already registered elsewhere; this one is dropped.", name);
+        if (entry.address != address)
+        {
+            self.log.warn("Api function '%s' is already registered elsewhere; this one is dropped.", name);
+        }
         return;
     }
     self.fns.push({ name, address, fallback });

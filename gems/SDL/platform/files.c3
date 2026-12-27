@@ -1,9 +1,16 @@
+<* Files and folders through SDL. *>
 module sdl_platform;
 import std::io, magic, sdl3;
 
-fn bool copy_file(Platform* platform, String from, String to) => @pool() { return sdl3::copy_file(from.zstr_tcopy(), to.zstr_tcopy()); }
+fn bool copy_file(Platform* platform, String from, String to) => @pool()
+{
+    return sdl3::copy_file(from.zstr_tcopy(), to.zstr_tcopy());
+}
 fn bool delete_file(Platform* platform, String path) => @pool() { return sdl3::remove_path(path.zstr_tcopy()); }
-fn bool move_file(Platform* platform, String from, String to) => @pool() { return sdl3::rename_path(from.zstr_tcopy(), to.zstr_tcopy()); }
+fn bool move_file(Platform* platform, String from, String to) => @pool()
+{
+    return sdl3::rename_path(from.zstr_tcopy(), to.zstr_tcopy());
+}
 fn bool file_exists(Platform* platform, String path) => path_is(path, FILE);
 fn bool dir_exists(Platform* platform, String path) => path_is(path, DIRECTORY);
 

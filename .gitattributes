@@ -1,0 +1,2 @@
+# Each text file has Unix line endings, in the repository and in a checkout (docs/CODE_STANDARDS.md, Layout).
+* text=auto eol=lf
