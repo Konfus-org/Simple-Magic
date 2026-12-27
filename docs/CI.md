@@ -47,4 +47,8 @@ The workflow file sets the versions of `c3c` and SDL. Change a version there and
 
 ## Time limit
 
-Each job stops after 15 minutes. A job that gets to this limit has a hang. Find the cause. Do not make the limit longer.
+Each step of a job has its own time limit. A step that gets to its limit has a hang. Find the cause. Do not make
+the limit longer.
+
+The job has no limit of its own. A limit on the job also counts the wait for a runner, and the macOS runners of
+GitHub can make a job wait for many minutes.
