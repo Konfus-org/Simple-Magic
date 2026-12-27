@@ -17,6 +17,8 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
   name, rename the branch before the first commit.
 - **Do not commit on `dev` or `main`.** They change only through a pull request that CI passed.
   The one exception: the user tells you to, and the subject starts with `FORCE:`.
+- **A commit does not name an agent.** Do not add a `Co-Authored-By` line or a "Generated with" line to a commit
+  or a pull request. The author of a commit is the user, not Claude.
 - **Stop and report** when the same fix failed two times, or when the work leaves the request.
 - **Docs and comments say why, not what** (the ste-docs skill).
 
