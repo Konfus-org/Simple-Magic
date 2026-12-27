@@ -54,7 +54,6 @@ struct App
 	Dirs dirs;
 	Hooks hooks;       // The program it runs, if any. Not owned.
 	Frame frame;
-	FpsWatch fps;
 	Log log;
 	events::Registry events;
 	commands::Registry cmds;
@@ -99,11 +98,6 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	// Copied after on_init, which may install a backing allocator only while
 	// nothing is allocated. The app owns its copy: a warm reload parses it again.
 	self.args = copy_args(args, memory::allocator(APPLICATION));
-	self.cmds.bind(HELP, self, &on_builtin_cmd);
-	self.cmds.bind(NAME, self, &on_builtin_cmd);
-	self.cmds.bind(DIRS, self, &on_builtin_cmd);
-	self.cmds.bind(WINDOW, self, &on_builtin_cmd);
-	self.cmds.run_cmd_line(self.args);
 
 	if (self.hooks && &self.hooks.on_event) self.events.listen_any(self, &forward_event);
 	self.events.listen(COMMAND_SENT, self, &on_command_sent);
@@ -113,6 +107,9 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 	self.apis.register(&self.renderer);
 	self.gems.init(self);
 	self.gems.load_all(self.dirs.gem_folder);
+	// After the gems, which bind the options (the CLI gem's --name and --window);
+	// before the platform is set up, which reads what they set.
+	self.cmds.run_cmd_line(self.args);
 
 	self.platform.setup();
 	// TODO: make the backend configurable.
@@ -163,7 +160,7 @@ fn void App.close(&self)
  @return "false once the app is done, or due a warm reload"
  @return? FAILED : "the app entered the ERROR state"
 *>
-fn bool? App.pump(&self)
+fn bool? App.update(&self)
 {
 	switch (self.state)
 	{
@@ -181,9 +178,6 @@ fn bool? App.pump(&self)
 
 	Millis now = self.platform.timestamp();
 	self.frame.next(now);
-	$if env::COMPILER_SAFE_MODE:
-		self.fps.watch(self.frame.dt);
-	$endif
 
 	// Platform events join the queue, to be fired at the end of the frame.
 	Event evt;
@@ -200,6 +194,10 @@ fn bool? App.pump(&self)
 	}
 
 	if (self.hooks && &self.hooks.on_update) self.hooks.on_update(self, self.frame.dt);
+	foreach (gem : self.gems.loaded)
+	{
+		if (gem && gem.desc.hooks.on_update) gem.desc.hooks.on_update(self, self.frame.dt);
+	}
 
 	for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
 	{
@@ -208,12 +206,12 @@ fn bool? App.pump(&self)
 
 	self.events.process_queue();
 	// Last, between frames: a changed gem is reloaded with nothing of this frame in flight.
-	self.gems.pump(now);
+	self.gems.update(now);
 	return true;
 }
 
 <*
- Open, pump until done, close. A warm reload closes and opens again in between.
+ Open, update until done, close. A warm reload closes and opens again in between.
 
  @param [&inout] self
  @param [in] args
@@ -225,7 +223,7 @@ fn int App.run(&self, String[] args, Hooks hooks = null)
 	defer self.close();
 	while (true)
 	{
-		bool? running = self.pump();
+		bool? running = self.update();
 		if (catch running) return 1;
 		if (running) continue;
 		if (self.state != RELOADING) return 0;
@@ -315,7 +313,7 @@ fn bool on_command_sent(void* listener, void* sender, Event* evt)
 {
 	App* app = listener;
 	bool handled = app.cmds.run(evt.data.command);
-	app.platform.update();
+	app.platform.set_window();
 	return handled;
 }
 

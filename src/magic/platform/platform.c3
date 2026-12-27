@@ -47,7 +47,7 @@ fn bool Platform.poll_event(&self, Event* out) => self.api.poll_event(out);
 fn bool Platform.pump(&self) => self.api.pump(&self.state);
 
 <* @param [&in] self *>
-fn bool Platform.update(&self) => self.api.update(&self.state);
+fn bool Platform.set_window(&self) => self.api.set_window(&self.state);
 
 <* @param [&in] self *>
 fn Millis Platform.timestamp(&self) => self.api.timestamp();

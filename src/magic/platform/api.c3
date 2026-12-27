@@ -14,7 +14,7 @@ alias PollEventFn = fn bool(Event* out);
 alias PumpFn = fn bool(State* state);
 
 <* @param [&in] state : "the window as the app wants it" *>
-alias UpdateFn = fn bool(State* state);
+alias SetWindowFn = fn bool(State* state);
 
 alias SleepFn = fn void(Millis ms);
 
@@ -40,7 +40,7 @@ struct Api
 	CleanupFn cleanup;
 	PollEventFn poll_event;
 	PumpFn pump;
-	UpdateFn update;
+	SetWindowFn set_window;
 	SleepFn sleep;
 	TimestampFn timestamp;
 	DateTimeFn datetime;
@@ -59,7 +59,7 @@ const Api DEFAULTS = {
 	.cleanup = fn () {},
 	.poll_event = fn (out) => false,
 	.pump = fn (state) => false,
-	.update = fn (state) => false,
+	.set_window = fn (state) => false,
 	.sleep = &std_sleep,
 	.timestamp = &std_timestamp,
 	.datetime = &std_datetime,

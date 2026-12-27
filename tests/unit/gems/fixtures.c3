@@ -27,6 +27,7 @@ fn void hear(log::Level level, String file, int line, String message)
 struct Listening (app::Hooks)
 {
 	Heard* heard;
+	String gem_folder; // Where the app loads its gems from.
 }
 
 <* @param [&inout] app *>
@@ -34,14 +35,15 @@ fn void Listening.on_init(&self, App* app) @dynamic
 {
 	listening = self.heard;
 	app.log.register(&hear);
+	app.dirs.gem_folder = self.gem_folder;
 }
 
 <*
  Run the body with an app open on copies of `probes`, in a folder of the
  test's own, and `heard` listening to its log. The app's file watcher is on,
- whatever the build: the tests that change files pump it by hand.
+ whatever the build: the tests that change files update it by hand.
 *>
-macro @with_probes(String[] probes; @body(App* app, Heard* heard, String folder))
+macro @with_probes(String[] probes, String[] args = { "app" }, String from_folder = PROBES; @body(App* app, Heard* heard, String folder))
 {
 	Heard heard;
 	heard.init();
@@ -53,7 +55,7 @@ macro @with_probes(String[] probes; @body(App* app, Heard* heard, String folder)
 		Platform files = { .api = platform::DEFAULTS };
 		foreach (probe : probes)
 		{
-			String from = string::tformat("%s/%s", PROBES, probe);
+			String from = string::tformat("%s/%s", from_folder, probe);
 			if (!files.copy_file(from, string::tformat("%s/%s", folder, probe)))
 			{
 				test::@check(false, "'%s' did not copy: build.sh builds it before the tests", from);
@@ -61,8 +63,8 @@ macro @with_probes(String[] probes; @body(App* app, Heard* heard, String folder)
 			}
 		}
 
-		Listening hooks = { &heard };
-		support::@with_app({ "app", "--dirs", ".", folder, "Assets" }, &hooks; App* app)
+		Listening hooks = { &heard, folder };
+		support::@with_app(args, &hooks; App* app)
 		{
 			app.gems.watcher.enabled = true;
 			@body(app, &heard, folder);
@@ -93,14 +95,14 @@ fn void touch(String folder, String probe, Time_t when = 1_000_000_000)
 }
 
 <*
- Pump the watcher at each of `times`, in milliseconds since the app opened.
+ Update the watcher at each of `times`, in milliseconds since the app opened.
 
  @param [&inout] app
  @param [in] times
 *>
 fn void watch_at(App* app, Millis[] times)
 {
-	foreach (now : times) app.gems.pump(now);
+	foreach (now : times) app.gems.update(now);
 }
 
 alias GreetFn = fn int();

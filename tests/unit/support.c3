@@ -180,7 +180,8 @@ macro @with_app(String[] args, app::Hooks hooks = null; @body(App* app))
 	@body(&app);
 }
 
-const String[] NO_GEMS = { "app", "--dirs", ".", "", "Assets" };
+<* A command line with no options: the default gem folder, `Gems`, is not there where the tests run. *>
+const String[] NO_GEMS = { "app" };
 
 <* The test program's own code: every test function lies in it. *>
 fn void* this_library() => library::base_of((void*)&this_library);

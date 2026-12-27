@@ -12,8 +12,8 @@ enum Code : uint
 	NONE,
 	HELP,
 	NAME,
-	DIRS,
 	WINDOW,
+	FPS,
 }
 
 struct Cmd
