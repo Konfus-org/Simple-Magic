@@ -32,13 +32,13 @@ fn void on_unload(App* owner)
 	sdl3::quit_sub_system(sdl3::INIT_VIDEO);
 }
 
-fn void* describe() @export("mg_gem_describe")
+fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 {
 	static gems::Desc desc;
-	desc = gems::describe("SDL_gpu", "1.0", "SDL_GPU render backend", "Jeremy Hummel",
+	desc = gems::describe(log, memory, "SDL_gpu", "1.0", "SDL_GPU render backend", "Jeremy Hummel",
 		requires: { "SDL_base" },
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
-		fills: gems::@fills((graphics::Api){
+		implements: gems::@implements((graphics::Api){
 			.init = &init,
 			.shutdown = &shutdown,
 			.begin_frame = &begin_frame,

@@ -14,19 +14,19 @@ fn void on_load(App* owner)
 <* @param [&in] owner *>
 fn void on_unload(App* owner)
 {
-	// Called directly, not through the slot: by unload time the slot may
+	// Called directly, not through the platform Api: by unload time it may
 	// already point elsewhere.
 	cleanup();
 	sdl3::quit_sub_system(SUBSYSTEMS);
 }
 
-fn void* describe() @export("mg_gem_describe")
+fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 {
 	static gems::Desc desc;
-	desc = gems::describe("SDL_platform", "1.0", "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
+	desc = gems::describe(log, memory, "SDL_platform", "1.0", "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
 		requires: { "SDL_base" },
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
-		fills: gems::@fills((platform::Api){
+		implements: gems::@implements((platform::Api){
 			.setup = &setup,
 			.cleanup = &cleanup,
 			.poll_event = &poll_event,

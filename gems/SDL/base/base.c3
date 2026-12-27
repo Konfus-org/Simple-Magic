@@ -1,5 +1,5 @@
 <*
- SDL brought up, allocating and logging through the engine. Fills no slot:
+ SDL brought up, allocating and logging through the engine. Implements no Api:
  the other SDL gems require this one.
 *>
 module sdl_base;
@@ -22,10 +22,10 @@ fn void on_unload(App* owner)
 	sdl3::set_log_output_function(sdl3::get_default_log_output_function(), null);
 }
 
-fn void* describe() @export("mg_gem_describe")
+fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 {
 	static gems::Desc desc;
-	desc = gems::describe("SDL_base", "1.0", "SDL brought up, allocating and logging through the engine", "Jeremy Hummel",
+	desc = gems::describe(log, memory, "SDL_base", "1.0", "SDL brought up, allocating and logging through the engine", "Jeremy Hummel",
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
 		// SDL holds pointers into this library, and quitting it takes the window down.
 		reload: WARM);

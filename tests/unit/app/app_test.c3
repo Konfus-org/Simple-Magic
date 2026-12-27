@@ -1,6 +1,6 @@
 <*
  The app: its command line, its frame, its lifecycle and its warm reloads.
- Where a test needs a platform, it fills the platform slots the way a
+ Where a test needs a platform, it implements the platform Api the way a
  platform gem would.
 *>
 module magic::tests::app;

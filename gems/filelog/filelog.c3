@@ -90,10 +90,10 @@ fn void on_unload(App* owner)
 	log_file.close();
 }
 
-fn void* describe() @export("mg_gem_describe")
+fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 {
 	static gems::Desc desc;
-	desc = gems::describe("filelog", "1.0", "Console and file logging", "Jeremy Hummel",
+	desc = gems::describe(log, memory, "filelog", "1.0", "Console and file logging", "Jeremy Hummel",
 		hooks: { .on_load = &on_load, .on_unload = &on_unload });
 	return &desc;
 }

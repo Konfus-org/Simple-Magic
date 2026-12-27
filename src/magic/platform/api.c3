@@ -1,4 +1,4 @@
-<* What a platform can do: a table of function pointers a platform gem fills. *>
+<* What a platform can do: a table of function pointers a platform gem implements. *>
 module magic::platform;
 import std::io, magic;
 

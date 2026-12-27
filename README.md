@@ -15,7 +15,7 @@ for its platform and GPU gems.
   part of the engine uses and the app checks on exit that everything was freed.
   Events carry their data by value, and a frame does only the work you give it.
 - **Modular.** Everything beyond the core is a gem: a shared library that
-  describes itself, lists the gems it needs, and fills in whichever engine
+  describes itself, lists the gems it needs, and implements whichever engine
   functions it provides. Don't want SDL? Write a different platform gem. Want
   file logging? Drop the `filelog` gem in the gem folder.
 - **Easy.** Change a gem, rebuild it, and the running app picks it up within
@@ -39,8 +39,8 @@ for its platform and GPU gems.
 - **The App** owns everything: the log, the event and command registries, the
   platform, the renderer, the input history and the gem loader. Your program
   implements the hooks it needs, and the app calls them each frame.
-- **Gems** fill **slots**: the platform and renderer are tables of function
-  pointers, and a gem fills in the ones it implements. The rest keep their
+- **Gems** implement **Apis**: the platform and renderer are tables of function
+  pointers, and a gem supplies the ones it implements. The rest keep their
   defaults. Time and files default to the standard library, so the engine runs
   with no gems at all.
 - **The frame:** read the clock, queue the platform's events, update input,
@@ -82,10 +82,10 @@ import magic;
 
 fn void on_load(App* owner) => log::info("Hello from my gem!");
 
-fn void* describe() @export("mg_gem_describe")
+fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 {
 	static gems::Desc desc;
-	desc = gems::describe("my_gem", "1.0", "Says hello", "Me", hooks: { .on_load = &on_load });
+	desc = gems::describe(log, memory, "my_gem", "1.0", "Says hello", "Me", hooks: { .on_load = &on_load });
 	return &desc;
 }
 ```
@@ -126,13 +126,13 @@ src/magic/          the engine core, one folder per module:
   commands/         commands, from the command line or anywhere else
   events/           events and who listens to them
   gems/             describing, loading, reloading and watching gems
-  graphics/         the render slot table
+  graphics/         the render Api table
   input/            key, button and axis codes, and input history
   library/          which loaded library an address lies in
   log/              logging
   maths/            shared maths types
   memory/           tagged allocators and the books they keep
-  platform/         the window, input, time and files, and their slot table
+  platform/         the window, input, time and files, and their Api table
   random/           random numbers and unique IDs
 gems/               SDL (base, platform, gpu), filelog, template
 tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/magic
