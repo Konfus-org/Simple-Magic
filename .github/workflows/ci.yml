@@ -51,7 +51,7 @@ jobs:
     name: ${{ matrix.name }}
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Each step has its own time limit, so that the result names the step that hangs.
     strategy:
       fail-fast: false
       matrix:
@@ -66,6 +66,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Install c3c
+        timeout-minutes: 5
         run: |
           base="https://github.com/c3lang/c3c/releases/download/v$C3C_VERSION"
           mkdir -p "$RUNNER_TEMP/c3" && cd "$RUNNER_TEMP/c3"
@@ -89,6 +90,7 @@ jobs:
 
       - name: Build SDL (Linux)
         if: runner.os == 'Linux' && steps.sdl-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 15
         run: |
           cd "$RUNNER_TEMP"
           curl -fsSL -o sdl.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
@@ -101,6 +103,7 @@ jobs:
           cmake --install sdl-build
 
       - name: Install SDL
+        timeout-minutes: 10
         run: |
           case "$RUNNER_OS" in
             Linux)
@@ -117,9 +120,11 @@ jobs:
           echo "SDL3_LIB_DIR=$lib" >> "$GITHUB_ENV"
 
       - name: Build and test
+        timeout-minutes: 10
         run: ./build.sh
 
       - name: QA run, headless
+        timeout-minutes: 2
         env:
           SDL_VIDEODRIVER: dummy
         run: |

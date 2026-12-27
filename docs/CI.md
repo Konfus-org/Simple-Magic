@@ -1,6 +1,7 @@
 # Continuous integration
 
-GitHub runs `.github/workflows/ci.yml` on each push, and on each pull request into `dev` or `main`.
+GitHub runs `.github/workflows/ci.yml` on each push, and on each pull request into `dev` or `main`. The macOS job
+can wait a long time for a runner.
 
 The workflow has one job for each of Linux, macOS and Windows. Each job does these steps:
 
@@ -47,4 +48,16 @@ The workflow file sets the versions of `c3c` and SDL. Change a version there and
 
 ## Time limit
 
-Each job stops after 15 minutes. A job that gets to this limit has a hang. Find the cause. Do not make the limit longer.
+Each step of a job has its own time limit. A step that gets to its limit has a hang. Find the cause. Do not make
+the limit longer.
+
+The limit is on the step, so that the result names the step that hangs.
+
+## A job that gets no runner
+
+GitHub sometimes has too few macOS runners. It cancels a job that gets no runner in 15 minutes, and the run fails.
+
+`.github/workflows/retry.yml` starts such a job again, up to 5 times for one run. It does not start a job again
+that failed in a step.
+
+GitHub runs this workflow only from the file on `main`. A change to it has no effect before a release.

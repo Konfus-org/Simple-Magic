@@ -1,0 +1,34 @@
+# Starts a CI job again when GitHub cancelled it because it got no runner (docs/CI.md).
+# GitHub runs this workflow only from the file on main.
+name: Retry
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    name: Retry jobs that got no runner
+    # A run that a newer push cancelled has the conclusion "cancelled", and stays cancelled.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 6
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the jobs again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          jobs="repos/$REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100"
+          # A job that got no runner is cancelled and has no step.
+          no_runner="$(gh api "$jobs" --jq '[.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0)] | length')"
+          failed="$(gh api "$jobs" --jq '[.jobs[] | select(.conclusion == "failure")] | length')"
+          echo "Jobs with no runner: $no_runner. Jobs that failed in a step: $failed."
+          if [ "$no_runner" -gt 0 ] && [ "$failed" -eq 0 ]; then
+            gh api -X POST "repos/$REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs"
+          fi
