@@ -83,35 +83,49 @@ fn void Log.write(&self, Level level, String file, int line, String fmt, any[] a
     foreach (sink : self.sinks) sink.logger(sink.context, level, file, line, message);
 }
 
-<* Logs a line with a given level, file and line, for a message that comes from a different log. *>
+<*
+ Logs a line with a given level, file and line, for a message that comes from a different log.
+
+ @param [&in] self
+*>
 macro void Log.at(&self, Level level, String file, int line, String fmt, args...)
     => self.write(level, file, line, fmt, args);
 
+<* @param [&in] self *>
 macro void Log.trace(&self, String fmt, args...)
 {
     $if TRACE_ENABLED: self.write(TRACE, $$FILE, $$LINE, fmt, args); $endif
 }
 
+<* @param [&in] self *>
 macro void Log.debug(&self, String fmt, args...)
 {
     $if DEBUG_ENABLED: self.write(DEBUG, $$FILE, $$LINE, fmt, args); $endif
 }
 
+<* @param [&in] self *>
 macro void Log.info(&self, String fmt, args...)
 {
     $if INFO_ENABLED: self.write(INFO, $$FILE, $$LINE, fmt, args); $endif
 }
 
+<* @param [&in] self *>
 macro void Log.warn(&self, String fmt, args...)
 {
     $if WARN_ENABLED: self.write(WARN, $$FILE, $$LINE, fmt, args); $endif
 }
 
+<* @param [&in] self *>
 macro void Log.error(&self, String fmt, args...) => self.write(ERROR, $$FILE, $$LINE, fmt, args);
 
+<* @param [&in] self *>
 macro void Log.fatal(&self, String fmt, args...) => self.write(FATAL, $$FILE, $$LINE, fmt, args);
 
-<* Logs a FATAL line and aborts if `#condition` is false, in a build with safety checks. *>
+<*
+ Logs a FATAL line and aborts if `#condition` is false, in a build with safety checks.
+
+ @param [&in] self
+*>
 macro void Log.@check(&self, #condition, String fmt = "", args...)
 {
     // A build with no safety checks does not compile the condition, so it must have no side effect.

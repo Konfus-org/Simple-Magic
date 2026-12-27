@@ -1,7 +1,4 @@
-<*
- Tagged allocators: what they hand out, and how they book it.
- Each test keeps its own ledger, so no other test's traffic is counted.
-*>
+<* Tests of the tagged allocator: the blocks that it gives and how it records them. *>
 module magic::tests::memory;
 import std::collections::list, magic;
 

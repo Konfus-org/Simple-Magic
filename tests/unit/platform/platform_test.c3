@@ -1,8 +1,4 @@
-<*
- The platform: each of its methods asks its Api table, handing on what it was
- given, and read_dir filters what the table lists. The table here is a
- `Machine`'s, so nothing touches a disk or a window.
-*>
+<* Tests of the platform: each method calls its `Api` entry, and `read_dir` filters the names. *>
 module magic::tests::platform;
 import std::io, magic;
 
@@ -161,7 +157,7 @@ fn void delete_file_hands_on_the_path() @test
     };
 }
 
-fn void file_exists_hands_on_the_path() @test
+fn void has_file_hands_on_the_path() @test
 {
     @with_platform(; Platform* platform, Machine* machine)
     {
@@ -171,7 +167,7 @@ fn void file_exists_hands_on_the_path() @test
     };
 }
 
-fn void dir_exists_hands_on_the_path() @test
+fn void has_dir_hands_on_the_path() @test
 {
     @with_platform(; Platform* platform, Machine* machine)
     {
@@ -222,6 +218,28 @@ fn void modified_time_is_the_files_stamp() @test
         long stamp = platform.modified_time("Gems/b.dat");
 
         test::eq(stamp, 77L);
+    };
+}
+
+fn void write_file_hands_on_the_path_and_the_data() @test
+{
+    @with_platform(; Platform* platform, Machine* machine)
+    {
+        platform.write_file("notes.txt", "a line");
+
+        test::eq(machine.calls.at(0), "write_file notes.txt a line");
+    };
+}
+
+fn void write_file_says_when_the_file_did_not_take_the_data() @test
+{
+    @with_platform(; Platform* platform, Machine* machine)
+    {
+        machine.refuses = true;
+
+        bool written = platform.write_file("notes.txt", "a line");
+
+        test::@check(!written);
     };
 }
 
@@ -307,8 +325,6 @@ fn void read_dir_passes_on_a_request_for_subfolders() @test => @pool()
     };
 }
 
-// Libraries
-
 fn int in_the_library() => 1;
 
 fn int outside_the_library() => 2;
@@ -354,9 +370,10 @@ fn void find_symbol_looks_in_the_library_handed_in() @test
     };
 }
 
+<* @param [&out] desc *>
 fn uint describes_nothing(void* desc, uint abi) => 0;
 
-fn void a_library_holds_its_own_code() @test
+fn void a_library_has_the_address_of_its_own_code() @test
 {
     @with_platform(ONE_LIBRARY; Platform* platform, Machine* machine)
     {
@@ -380,7 +397,7 @@ fn void a_library_does_not_hold_code_from_outside_it() @test
     };
 }
 
-fn void no_library_holds_code_that_lies_in_none() @test
+fn void no_library_has_an_address_that_is_in_none() @test
 {
     @with_platform(ONE_LIBRARY; Platform* platform, Machine* machine)
     {

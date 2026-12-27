@@ -151,8 +151,12 @@ fn void a_disabled_watcher_reloads_nothing() @test
     };
 }
 
-<* Stamps from another platform's clock: never equal to the first's. @param [&in] platform *>
-fn long another_clock(Platform* platform, String path) => 99;
+<*
+ Gives a stamp that the first function does not give.
+
+ @param [&in] platform
+*>
+fn Nanos another_clock(Platform* platform, String path) => 99;
 
 fn void a_new_platform_clock_is_not_a_change() @test
 {

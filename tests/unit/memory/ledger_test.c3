@@ -1,7 +1,4 @@
-<*
- The ledger: its tagged allocators, its backing allocator and its leak report.
- Each test keeps its own ledger, so no other test's traffic is counted.
-*>
+<* Tests of the ledger: its tagged allocators, its backing allocator and its leak report. *>
 module magic::tests::memory;
 import magic;
 

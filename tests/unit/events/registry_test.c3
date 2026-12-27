@@ -17,6 +17,7 @@ fn void Recorder.free(&self) => self.heard.free();
 
 <*
  @param [&inout] listener : "a Recorder"
+ @param [in] sender
  @param [&in] evt
 *>
 fn bool record(void* listener, void* sender, Event* evt)
@@ -293,6 +294,7 @@ fn void events_queued_while_processing_are_delivered_too() @test
  A listener like `record`, but outside the gem's library.
 
  @param [&inout] listener : "a Recorder"
+ @param [in] sender
  @param [&in] evt
 *>
 fn bool record_outside(void* listener, void* sender, Event* evt) => record(listener, sender, evt);

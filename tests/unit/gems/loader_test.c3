@@ -199,8 +199,6 @@ fn void closing_the_app_unloads_its_gems() @test
     };
 }
 
-// Hot reloads
-
 fn void a_gem_hot_reloads_unless_it_says_otherwise() @test
 {
     @with_gems({ HOT }; App* app, Machine* machine)
@@ -314,8 +312,6 @@ fn void a_gem_whose_file_is_gone_is_unloaded_by_a_hot_reload() @test
         test::eq(machine.heard.count("did not reload and is now unloaded"), 1);
     };
 }
-
-// Warm reloads
 
 fn void a_gem_that_cannot_hot_reload_asks_for_a_warm_reload() @test
 {

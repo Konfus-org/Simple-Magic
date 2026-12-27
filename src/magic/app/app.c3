@@ -5,13 +5,14 @@ import magic;
 <* The app is in the ERROR state. *>
 excuse FAILED;
 
+<* The step of the lifecycle that the app is in. *>
 enum State : char
 {
     UNINITIALIZED,
     RUNNING,
     SUSPENDED,
     EXITING,
-    RELOADING, // A warm reload is due: the loop closes the app and opens it again.
+    RELOADING, // A warm reload is due.
     ERROR,
 }
 
@@ -29,20 +30,20 @@ struct App
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
     String name;
     State state;
-    uint warm_reloads; // How many times this run has been warm reloaded.
-    String[] args;     // The command line, copied: parsed again on a warm reload.
+    uint warm_reloads;      // The number of warm reloads in this run.
+    String[] args;          // A copy of the command line, which a warm reload reads again.
     Dirs dirs;
-    bool headless;          // No window and no renderer. The loop runs until an exit, or for `frame_limit` frames.
-    uint frame_cap;         // Frames per second to hold the loop to; 0 runs it flat out.
-    ulong frame_limit;      // Exit after this many frames; 0 for no limit.
-    ulong frames;           // How many frames have run.
-    Backend render_backend; // What the renderer is asked to draw with; NONE leaves it to the renderer.
-    Hooks hooks;       // The program it runs, if any. Not owned.
+    bool headless;          // With no window and no renderer.
+    uint frame_cap;         // The largest number of frames in one second. 0 for no cap.
+    ulong frame_limit;      // The app exits after this number of frames. 0 for no limit.
+    ulong frames;           // The number of frames that ran.
+    Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
+    Hooks hooks;            // The program that the app runs, if there is one. Not owned.
     Frame frame;
-    Ledger memory;     // Every engine allocation is booked here.
+    Ledger memory;          // The record of each engine allocation.
     Log log;
     events::Registry events;
-    Cli cli;           // The command line's options, and the frame rate report --fps asks for.
+    Cli cli;
     Apis apis;
     gems::Loader gems;
     Platform platform;

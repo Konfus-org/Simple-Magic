@@ -27,7 +27,12 @@ fn void Apis.init(&self, Allocator allocator, Log* log)
     self.log = log;
 }
 
-<* Registers each entry of the table `api`, with its value as the fallback. *>
+<*
+ Registers each entry of the table `api`, with its value as the fallback.
+
+ @param [&inout] self
+ @param [&inout] api
+*>
 macro void Apis.register(&self, api)
 {
     // The name has the module of the table, such as `magic::platform::Api.setup`, so two tables cannot share a name.

@@ -5,7 +5,7 @@ import magic;
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    // `gems::describe` also takes `requires`, `implements` and `reload` (the new-gem skill).
+    // `gems::describe` also takes `requires`, `implements` and `reload` (src/magic/gems/desc.c3).
     return gems::describe(desc, abi, "template", "1.0", "What this gem is for, in one line.", "Jeremy Hummel",
         hooks: { .on_load = &on_load, .on_unload = &on_unload });
 }

@@ -1,13 +1,12 @@
-<*
- Shared by the unit tests: a log that keeps what it hears, and `Machine`, a
- computer made up for one test. Nothing here is shared between tests: each
- builds its own, so tests can run side by side, and none of it touches a
- disk, a window or a real library.
-*>
+<* The fake log and the fake machine that the unit tests share, so that no test uses a disk, a window or a library. *>
 module magic::tests::support;
 import std::collections::list, std::io, magic;
 
-<* A gem's entry point. *>
+<*
+ The type of the entry point of a gem.
+
+ @param [&out] desc
+*>
 alias Describe = fn uint(void* desc, uint abi);
 
 const String GEM_FOLDER = "Gems";
@@ -66,7 +65,7 @@ struct Backing (Allocator)
     sz released_aligned; // How many blocks were released as aligned ones.
 }
 
-<* A library in a `Machine`'s gem folder. Nothing is on disk: opening it finds `describe`. *>
+<* A library in the gem folder of a `Machine`, which is not on a disk. *>
 struct FakeLibrary
 {
     String file;       // Its name in the gem folder.
@@ -75,14 +74,10 @@ struct FakeLibrary
     Nanos stamp;       // Its file's modification stamp; 0 for a file that is gone.
 }
 
-<*
- A computer made up for one test: it is the program the app runs (counting
- the hooks it hears) and the platform and renderer under it. Its files and
- libraries are the `FakeLibrary`s it was given, its clock and window do what
- the test says, and `calls` keeps what it was asked to do.
-*>
+<* The fake platform, renderer and gem folder of one test, which is also the program that the app runs. *>
 struct Machine (app::Hooks)
 {
+    // Each test makes its own machine, so the tests can run at the same time.
     Heard heard; // Every line the app logged.
     Heard calls; // What the platform and renderer were asked to do.
     FakeLibrary[MAX_LIBRARIES] libraries;
@@ -175,9 +170,16 @@ fn void*? Backing.acquire(&self, sz size, AllocInitType init_type, sz alignment)
     return mem.acquire(size, init_type, alignment);
 }
 
+<*
+ @param [&inout] self
+ @param [inout] ptr
+*>
 fn void*? Backing.resize(&self, void* ptr, sz new_size, sz alignment) @dynamic => mem.resize(ptr, new_size, alignment);
 
-<* @param [&inout] self *>
+<*
+ @param [&inout] self
+ @param [inout] ptr
+*>
 fn void Backing.release(&self, void* ptr, bool aligned) @dynamic
 {
     if (ptr) self.live--;
@@ -221,10 +223,18 @@ fn FakeLibrary* Machine.library(&self, String file)
     return &self.libraries[0];
 }
 
-<* Keeps the call, and answers what the platform should: false if it refuses. *>
+<*
+ Records the call.
+
+ @param [&inout] self
+ @return "the answer of the platform: false if the machine refuses"
+*>
 macro bool Machine.did(&self, String fmt, args...)
 {
-    @pool() { self.calls.add(string::tformat(fmt, ...args)); };
+    @pool()
+    {
+        self.calls.add(string::tformat(fmt, ...args));
+    };
     return !self.refuses;
 }
 
@@ -291,16 +301,30 @@ fn void Machine.on_start(&self, App* app) @dynamic
     if (self.warm_reload_on_start && app.warm_reloads == 0) app.request_warm_reload("the test asked for one");
 }
 
-<* @param [&inout] self *>
+<*
+ @param [&inout] self
+ @param [&inout] app
+ @param [in] sender
+ @param [&in] evt
+*>
 fn void Machine.on_event(&self, App* app, void* sender, Event* evt) @dynamic => self.events++;
 
-<* @param [&inout] self *>
+<*
+ @param [&inout] self
+ @param [&inout] app
+*>
 fn void Machine.on_update(&self, App* app, Millis dt) @dynamic => self.updates++;
 
-<* @param [&inout] self *>
+<*
+ @param [&inout] self
+ @param [&inout] app
+*>
 fn void Machine.on_fixed_update(&self, App* app, Millis dt) @dynamic => self.fixed_updates++;
 
-<* @param [&inout] self *>
+<*
+ @param [&inout] self
+ @param [&inout] app
+*>
 fn void Machine.on_exit(&self, App* app) @dynamic => self.exits++;
 
 module magic::tests::support @private;
@@ -370,7 +394,10 @@ fn void* open_library(Platform* platform, String path)
     return library.stamp ? library : null;
 }
 
-<* @param [&in] platform *>
+<*
+ @param [&in] platform
+ @param [in] address
+*>
 fn void* library_of(Platform* platform, void* address)
 {
     foreach (&library : machine_of(platform).libraries)

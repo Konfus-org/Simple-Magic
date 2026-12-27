@@ -14,8 +14,9 @@ macro char* @take(Allocator allocator, sz size, sz alignment = 0)
 }
 
 <*
- The block grown to `size`, failing the test if the allocator refuses.
+ Grows the block to `size`, and fails the test if the allocator refuses.
 
+ @param [&inout] block
  @require size > 0
 *>
 macro char* @grow(Allocator allocator, char* block, sz size, sz alignment = 0)

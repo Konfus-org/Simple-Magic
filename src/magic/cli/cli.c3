@@ -10,8 +10,8 @@ const double FPS_FLOOR @private = 30;
 struct Cli
 {
     // The report gives the mean rate of a window of time, because one long frame is not a slow app.
-    bool fps_on;         // Set by --fps.
-    Millis fps_interval; // How long a window is.
+    bool fps_on;
+    Millis fps_interval; // The length of one window.
     Millis fps_window;
     usz fps_frames;
 }

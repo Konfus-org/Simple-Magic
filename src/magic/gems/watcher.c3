@@ -41,13 +41,12 @@ fn void Watcher.update(&self, Loader* gems, Millis now)
     if (platform.api.modified_time != self.clock)
     {
         self.clock = platform.api.modified_time;
-        foreach (gem : gems.loaded) if (gem) gem.watch = { .seen = platform.modified_time(gem.path) };
+        foreach (gem : gems.loaded) gem.watch = { .seen = platform.modified_time(gem.path) };
         return;
     }
 
     foreach (gem : gems.loaded)
     {
-        if (!gem) continue;
         Nanos stamp = platform.modified_time(gem.path);
         if (!has_settled(&gem.watch, stamp, now, self.settle_time)) continue;
         gems.owner.log.info("Gem file '%s' changed.", gem.path);

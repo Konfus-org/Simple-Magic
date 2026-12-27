@@ -125,7 +125,7 @@ fn void Loader.unload(&self, Gem* gem)
 *>
 fn void Loader.unload_all(&self)
 {
-    foreach_r (gem : self.loaded) if (gem) unload_gem(gem);
+    foreach_r (gem : self.loaded) unload_gem(gem);
     self.loaded.free();
 }
 
@@ -136,7 +136,7 @@ fn void Loader.unload_all(&self)
 *>
 fn Gem* Loader.find(&self, String name)
 {
-    foreach (gem : self.loaded) if (gem && gem.desc.name == name) return gem;
+    foreach (gem : self.loaded) if (gem.desc.name == name) return gem;
     return null;
 }
 
@@ -183,10 +183,20 @@ fn Gem* required_by(Loader* self, Gem* gem)
 {
     foreach (other : self.loaded)
     {
-        if (!other || other == gem) continue;
-        foreach (needed : other.desc.requires()) if (needed == gem.desc.name) return other;
+        if (other != gem && has_requirement(other, gem.desc.name)) return other;
     }
     return null;
+}
+
+<*
+ Says if `gem` requires the gem with the name `name`.
+
+ @param [&in] gem
+*>
+fn bool has_requirement(Gem* gem, String name)
+{
+    foreach (needed : gem.desc.requires()) if (needed == name) return true;
+    return false;
 }
 
 <*
