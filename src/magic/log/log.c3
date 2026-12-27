@@ -17,8 +17,8 @@ alias Logger = fn void(void* context, Level level, String file, int line, String
 
 struct Sink @private
 {
-	Logger logger;
-	void* context;
+    Logger logger;
+    void* context;
 }
 
 <*
@@ -28,7 +28,7 @@ struct Sink @private
 *>
 struct Log
 {
-	List{Sink} sinks;
+    List{Sink} sinks;
 }
 
 <* @param [&inout] self *>
@@ -52,13 +52,13 @@ fn void Log.register(&self, Logger logger, void* context = null) => self.sinks.p
 *>
 fn void* Log.unregister(&self, Logger logger)
 {
-	foreach (i, sink : self.sinks)
-	{
-		if (sink.logger != logger) continue;
-		self.sinks.remove_at(i);
-		return sink.context;
-	}
-	return null;
+    foreach (i, sink : self.sinks)
+    {
+        if (sink.logger != logger) continue;
+        self.sinks.remove_at(i);
+        return sink.context;
+    }
+    return null;
 }
 
 <*
@@ -70,14 +70,14 @@ fn void* Log.unregister(&self, Logger logger)
 *>
 fn sz Log.forget_library(&self, Platform* platform, void* library)
 {
-	sz dropped = 0;
-	foreach_r (i, sink : self.sinks)
-	{
-		if (!platform.library_holds(library, (void*)sink.logger)) continue;
-		self.sinks.remove_at(i);
-		dropped++;
-	}
-	return dropped;
+    sz dropped = 0;
+    foreach_r (i, sink : self.sinks)
+    {
+        if (!platform.library_holds(library, (void*)sink.logger)) continue;
+        self.sinks.remove_at(i);
+        dropped++;
+    }
+    return dropped;
 }
 
 <*
@@ -89,37 +89,38 @@ fn sz Log.forget_library(&self, Platform* platform, void* library)
 *>
 fn void Log.write(&self, Level level, String file, int line, String fmt, any[] args) => @pool()
 {
-	String message = string::tformat(fmt, ...args);
-	if (self.sinks.is_empty())
-	{
-		io::printfn("[%s] %s:%d: %s", level, file, line, message);
-		(void)io::stdout().flush();
-		return;
-	}
-	foreach (sink : self.sinks) sink.logger(sink.context, level, file, line, message);
+    String message = string::tformat(fmt, ...args);
+    if (self.sinks.is_empty())
+    {
+        io::printfn("[%s] %s:%d: %s", level, file, line, message);
+        (void)io::stdout().flush();
+        return;
+    }
+    foreach (sink : self.sinks) sink.logger(sink.context, level, file, line, message);
 }
 
 <* Log at an explicit level and call site, for messages relayed from elsewhere. *>
-macro void Log.at(&self, Level level, String file, int line, String fmt, args...) => self.write(level, file, line, fmt, args);
+macro void Log.at(&self, Level level, String file, int line, String fmt, args...)
+    => self.write(level, file, line, fmt, args);
 
 macro void Log.trace(&self, String fmt, args...)
 {
-	$if TRACE_ENABLED: self.write(TRACE, $$FILE, $$LINE, fmt, args); $endif
+    $if TRACE_ENABLED: self.write(TRACE, $$FILE, $$LINE, fmt, args); $endif
 }
 
 macro void Log.debug(&self, String fmt, args...)
 {
-	$if DEBUG_ENABLED: self.write(DEBUG, $$FILE, $$LINE, fmt, args); $endif
+    $if DEBUG_ENABLED: self.write(DEBUG, $$FILE, $$LINE, fmt, args); $endif
 }
 
 macro void Log.info(&self, String fmt, args...)
 {
-	$if INFO_ENABLED: self.write(INFO, $$FILE, $$LINE, fmt, args); $endif
+    $if INFO_ENABLED: self.write(INFO, $$FILE, $$LINE, fmt, args); $endif
 }
 
 macro void Log.warn(&self, String fmt, args...)
 {
-	$if WARN_ENABLED: self.write(WARN, $$FILE, $$LINE, fmt, args); $endif
+    $if WARN_ENABLED: self.write(WARN, $$FILE, $$LINE, fmt, args); $endif
 }
 
 macro void Log.error(&self, String fmt, args...) => self.write(ERROR, $$FILE, $$LINE, fmt, args);
@@ -133,14 +134,14 @@ macro void Log.fatal(&self, String fmt, args...) => self.write(FATAL, $$FILE, $$
 *>
 macro void Log.@check(&self, #condition, String fmt = "", args...)
 {
-	$if env::COMPILER_SAFE_MODE:
-		if (!#condition)
-		{
-			@pool()
-			{
-				self.fatal("Assertion failed: %s: %s", $stringify(#condition), string::tformat(fmt, ...args));
-			};
-			abort("Assertion failed: %s", $stringify(#condition));
-		}
-	$endif
+    $if env::COMPILER_SAFE_MODE:
+        if (!#condition)
+        {
+            @pool()
+            {
+                self.fatal("Assertion failed: %s: %s", $stringify(#condition), string::tformat(fmt, ...args));
+            };
+            abort("Assertion failed: %s", $stringify(#condition));
+        }
+    $endif
 }

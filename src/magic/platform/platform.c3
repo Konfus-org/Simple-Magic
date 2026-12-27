@@ -18,19 +18,19 @@ import std::io, magic;
 
 struct State
 {
-	String name;
-	Window window;
-	input::State input;
-	void* native_window; // The platform's own window handle, for a render backend to draw on.
+    String name;
+    Window window;
+    input::State input;
+    void* native_window; // The platform's own window handle, for a render backend to draw on.
 }
 
 <* The platform Api, the state it works on, and what its implementation needs. *>
 struct Platform
 {
-	Api api;
-	State state;
-	Log* log;      // Where the implementation logs. Not owned.
-	void* backend; // The implementation's own: a platform gem's window and such.
+    Api api;
+    State state;
+    Log* log;      // Where the implementation logs. Not owned.
+    void* backend; // The implementation's own: a platform gem's window and such.
 }
 
 <* @param [&inout] self *>
@@ -93,26 +93,27 @@ fn long Platform.modified_time(&self, String path) => self.api.modified_time(sel
 *>
 fn String[] Platform.read_dir(&self, Allocator allocator, String dir, String filter = "", bool recursive = false)
 {
-	String[] names = self.api.read_dir(self, allocator, dir, recursive);
-	if (!filter) return names;
-	usz kept = 0;
-	foreach (name : names)
-	{
-		if (name.contains(filter))
-		{
-			names[kept++] = name;
-			continue;
-		}
-		name.free(allocator);
-	}
-	return names[:kept];
+    String[] names = self.api.read_dir(self, allocator, dir, recursive);
+    if (!filter) return names;
+    usz kept = 0;
+    foreach (name : names)
+    {
+        if (name.contains(filter))
+        {
+            names[kept++] = name;
+            continue;
+        }
+        name.free(allocator);
+    }
+    return names[:kept];
 }
 
 <*
  @param [&inout] self
  @return? io::FILE_NOT_FOUND, file::load! : "the file did not read"
 *>
-fn String? Platform.read_text(&self, Allocator allocator, String path) => (String)self.api.read_file(self, allocator, path);
+fn String? Platform.read_text(&self, Allocator allocator, String path)
+    => (String)self.api.read_file(self, allocator, path);
 
 <*
  @param [&inout] self

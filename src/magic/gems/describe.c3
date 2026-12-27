@@ -46,8 +46,8 @@ alias DescribeFn @private = fn uint(void* desc, uint abi);
 
 struct Hooks
 {
-	Hook on_load;   // Stood up: every gem it requires is already loaded.
-	Hook on_unload; // Going away, while everything it requires is still up.
+    Hook on_load;   // Stood up: every gem it requires is already loaded.
+    Hook on_unload; // Going away, while everything it requires is still up.
 }
 
 <*
@@ -63,15 +63,15 @@ struct Hooks
 *>
 enum ReloadKind : char
 {
-	HOT,
-	WARM,
+    HOT,
+    WARM,
 }
 
 <* One Api function the gem implements: the function's name and the gem's own. *>
 struct Impl
 {
-	String name;
-	void* address;
+    String name;
+    void* address;
 }
 
 const usz MAX_DEPENDENCIES = 8;
@@ -80,21 +80,21 @@ const usz MAX_IMPLS = 32;
 <* The Api functions a gem implements. *>
 struct Impls
 {
-	Impl[MAX_IMPLS] fns;
-	usz count;
+    Impl[MAX_IMPLS] fns;
+    usz count;
 }
 
 struct Desc
 {
-	String name;
-	String version;
-	String description;
-	String author;
-	String[MAX_DEPENDENCIES] dependencies;
-	usz dependency_count;
-	Hooks hooks;
-	Impls impls;
-	ReloadKind reload;
+    String name;
+    String version;
+    String description;
+    String author;
+    String[MAX_DEPENDENCIES] dependencies;
+    usz dependency_count;
+    Hooks hooks;
+    Impls impls;
+    ReloadKind reload;
 }
 
 <* The names of the gems this one requires. @param [&in] self *>
@@ -113,16 +113,16 @@ fn Impl[] Desc.implements(&self) => self.impls.fns[:self.impls.count];
  @require requires.len <= MAX_DEPENDENCIES : "too many dependencies"
 *>
 macro uint describe(void* desc, uint abi, String name, String version, String description, String author,
-	String[] requires = {}, Hooks hooks = {}, Impls implements = {}, ReloadKind reload = HOT)
+    String[] requires = {}, Hooks hooks = {}, Impls implements = {}, ReloadKind reload = HOT)
 {
-	if (abi == ABI_VERSION)
-	{
-		Desc* out = desc;
-		*out = { .name = name, .version = version, .description = description, .author = author,
-			.dependency_count = requires.len, .hooks = hooks, .impls = implements, .reload = reload };
-		out.dependencies[:requires.len] = requires[..];
-	}
-	return ABI_VERSION;
+    if (abi == ABI_VERSION)
+    {
+        Desc* out = desc;
+        *out = { .name = name, .version = version, .description = description, .author = author,
+            .dependency_count = requires.len, .hooks = hooks, .impls = implements, .reload = reload };
+        out.dependencies[:requires.len] = requires[..];
+    }
+    return ABI_VERSION;
 }
 
 <*
@@ -132,10 +132,10 @@ macro uint describe(void* desc, uint abi, String name, String version, String de
 *>
 macro Impls @implements(api)
 {
-	var $Type = $Typeof(api);
-	Impls impls;
-	$foreach $member : $Type::members:
-		if (api.$member) impls.fns[impls.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
-	$endforeach
-	return impls;
+    var $Type = $Typeof(api);
+    Impls impls;
+    $foreach $member : $Type::members:
+        if (api.$member) impls.fns[impls.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
+    $endforeach
+    return impls;
 }

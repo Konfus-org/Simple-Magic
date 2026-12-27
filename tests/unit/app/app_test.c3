@@ -10,592 +10,592 @@ const String[] NO_OPTIONS = support::NO_OPTIONS;
 
 fn void run_answers_zero_when_the_platform_stops() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        App app;
 
-		int code = app.run(NO_OPTIONS, machine);
+        int code = app.run(NO_OPTIONS, machine);
 
-		test::eq(code, 0);
-	};
+        test::eq(code, 0);
+    };
 }
 
 fn void run_answers_one_when_the_app_fails() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		machine.fails_on_start = true;
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        machine.fails_on_start = true;
+        App app;
 
-		int code = app.run(NO_OPTIONS, machine);
+        int code = app.run(NO_OPTIONS, machine);
 
-		test::eq(code, 1);
-	};
+        test::eq(code, 1);
+    };
 }
 
 fn void run_starts_the_program_once() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        App app;
 
-		app.run(NO_OPTIONS, machine);
+        app.run(NO_OPTIONS, machine);
 
-		test::eq(machine.starts, (usz)1);
-	};
+        test::eq(machine.starts, (usz)1);
+    };
 }
 
 fn void run_exits_the_program_once() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        App app;
 
-		app.run(NO_OPTIONS, machine);
+        app.run(NO_OPTIONS, machine);
 
-		test::eq(machine.exits, (usz)1);
-	};
+        test::eq(machine.exits, (usz)1);
+    };
 }
 
 fn void run_leaves_the_app_closed() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        App app;
 
-		app.run(NO_OPTIONS, machine);
+        app.run(NO_OPTIONS, machine);
 
-		test::eq(app.state, app::State.UNINITIALIZED);
-	};
+        test::eq(app.state, app::State.UNINITIALIZED);
+    };
 }
 
 fn void open_allocates_from_the_backing_allocator_on_init_installed() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		test::gt(machine.backing.acquired, 0);
-	};
+    support::@with_app(; App* app, Machine* machine)
+    {
+        test::gt(machine.backing.acquired, 0);
+    };
 }
 
 fn void close_frees_everything_open_allocated() @test
 {
-	support::@with_machine({ gems::HOT }; Machine* machine)
-	{
-		App app;
-		app.open(NO_OPTIONS, machine);
+    support::@with_machine({ gems::HOT }; Machine* machine)
+    {
+        App app;
+        app.open(NO_OPTIONS, machine);
 
-		app.close();
+        app.close();
 
-		test::eq(machine.backing.live, 0);
-	};
+        test::eq(machine.backing.live, 0);
+    };
 }
 
 fn void open_initializes_the_program_before_anything_is_loaded() @test
 {
-	support::@with_app(NO_OPTIONS, { gems::HOT }; App* app, Machine* machine)
-	{
-		test::eq(machine.gems_at_init, 0);
-	};
+    support::@with_app(NO_OPTIONS, { gems::HOT }; App* app, Machine* machine)
+    {
+        test::eq(machine.gems_at_init, 0);
+    };
 }
 
 fn void open_sets_the_platform_up() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		test::eq(machine.calls.count("setup"), 1);
-	};
+    support::@with_app(; App* app, Machine* machine)
+    {
+        test::eq(machine.calls.count("setup"), 1);
+    };
 }
 
 fn void open_starts_the_renderer_once_the_platform_is_up() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		test::eq(machine.calls.at(0), "setup");
-		test::eq(machine.calls.at(1), "init NONE");
-	};
+    support::@with_app(; App* app, Machine* machine)
+    {
+        test::eq(machine.calls.at(0), "setup");
+        test::eq(machine.calls.at(1), "init NONE");
+    };
 }
 
 fn void close_shuts_the_renderer_down_before_the_platform() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		App app;
-		app.open(NO_OPTIONS, machine);
+    support::@with_machine(; Machine* machine)
+    {
+        App app;
+        app.open(NO_OPTIONS, machine);
 
-		app.close();
+        app.close();
 
-		test::eq(machine.calls.at(2), "shutdown");
-		test::eq(machine.calls.at(3), "cleanup");
-	};
+        test::eq(machine.calls.at(2), "shutdown");
+        test::eq(machine.calls.at(3), "cleanup");
+    };
 }
 
 fn void a_frame_is_drawn_between_its_begin_and_end() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
 
-		support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.calls.at(2), "begin_frame");
-		test::eq(machine.calls.at(3), "draw_frame 0.000000");
-		test::eq(machine.calls.at(4), "end_frame");
-	};
+        test::eq(machine.calls.at(2), "begin_frame");
+        test::eq(machine.calls.at(3), "draw_frame 0.000000");
+        test::eq(machine.calls.at(4), "end_frame");
+    };
 }
 
 fn void a_frame_is_drawn_with_the_time_since_the_last() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
-		support::frame_at(app, machine, 1000);
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1000);
 
-		support::frame_at(app, machine, 1016);
+        support::frame_at(app, machine, 1016);
 
-		test::eq(machine.calls.count("draw_frame 16.000000"), 1);
-	};
+        test::eq(machine.calls.count("draw_frame 16.000000"), 1);
+    };
 }
 
 fn void a_frame_the_renderer_skips_is_not_drawn() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
-		machine.skips_frames = true;
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
+        machine.skips_frames = true;
 
-		support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.calls.count("draw_frame") + machine.calls.count("end_frame"), 0);
-	};
+        test::eq(machine.calls.count("draw_frame") + machine.calls.count("end_frame"), 0);
+    };
 }
 
 fn void a_frame_takes_the_platforms_input() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
-		app.platform.state.input.keyboard[KeyCode.SPACE.ordinal] = 1;
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
+        app.platform.state.input.keyboard[KeyCode.SPACE.ordinal] = 1;
 
-		support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000);
 
-		test::eq(app.input.is_key_pressed(SPACE), true);
-	};
+        test::eq(app.input.is_key_pressed(SPACE), true);
+    };
 }
 
 fn void the_render_backend_option_chooses_what_the_renderer_starts_with() @test
 {
-	support::@with_app({ "app", "--render-backend", "metal" }; App* app, Machine* machine)
-	{
-		test::eq(machine.calls.count("init METAL"), 1);
-	};
+    support::@with_app({ "app", "--render-backend", "metal" }; App* app, Machine* machine)
+    {
+        test::eq(machine.calls.count("init METAL"), 1);
+    };
 }
 
 // Headless
 
 fn void a_headless_app_sets_up_no_window_and_no_renderer() @test
 {
-	support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
-	{
-		test::eq(machine.calls.count("setup") + machine.calls.count("init"), 0);
-	};
+    support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
+    {
+        test::eq(machine.calls.count("setup") + machine.calls.count("init"), 0);
+    };
 }
 
 fn void a_headless_app_keeps_running_with_no_window() @test
 {
-	support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
-	{
-		support::frame_at(app, machine, 1000);
+    support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
+    {
+        support::frame_at(app, machine, 1000);
 
-		test::eq(app.state, app::State.RUNNING);
-	};
+        test::eq(app.state, app::State.RUNNING);
+    };
 }
 
 fn void a_headless_app_draws_nothing() @test
 {
-	support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
-	{
-		support::frame_at(app, machine, 1000);
+    support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
+    {
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.calls.count("begin_frame"), 0);
-	};
+        test::eq(machine.calls.count("begin_frame"), 0);
+    };
 }
 
 fn void a_headless_app_still_updates_the_program() @test
 {
-	support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
-	{
-		support::frame_at(app, machine, 1000);
+    support::@with_app({ "app", "--headless" }; App* app, Machine* machine)
+    {
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.updates, (usz)1);
-	};
+        test::eq(machine.updates, (usz)1);
+    };
 }
 
 fn void the_program_can_ask_for_a_headless_app() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		machine.headless_on_init = true;
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        machine.headless_on_init = true;
+        App app;
 
-		app.open(NO_OPTIONS, machine);
-		defer app.close();
+        app.open(NO_OPTIONS, machine);
+        defer app.close();
 
-		test::eq(machine.calls.count("setup"), 0);
-	};
+        test::eq(machine.calls.count("setup"), 0);
+    };
 }
 
 // Frame limit and frame cap
 
 fn void the_app_exits_once_its_frame_limit_is_run() @test
 {
-	support::@with_app({ "app", "--headless", "--frames", "2" }; App* app, Machine* machine)
-	{
-		support::frame_at(app, machine, 1000);
-		support::frame_at(app, machine, 1016);
+    support::@with_app({ "app", "--headless", "--frames", "2" }; App* app, Machine* machine)
+    {
+        support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1016);
 
-		test::eq(app.state, app::State.EXITING);
-	};
+        test::eq(app.state, app::State.EXITING);
+    };
 }
 
 fn void the_app_runs_on_until_its_frame_limit() @test
 {
-	support::@with_app({ "app", "--headless", "--frames", "2" }; App* app, Machine* machine)
-	{
-		support::frame_at(app, machine, 1000);
+    support::@with_app({ "app", "--headless", "--frames", "2" }; App* app, Machine* machine)
+    {
+        support::frame_at(app, machine, 1000);
 
-		test::eq(app.state, app::State.RUNNING);
-	};
+        test::eq(app.state, app::State.RUNNING);
+    };
 }
 
 fn void run_runs_exactly_its_frame_limit() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        App app;
 
-		app.run({ "app", "--headless", "--frames", "5" }, machine);
+        app.run({ "app", "--headless", "--frames", "5" }, machine);
 
-		test::eq(machine.updates, (usz)5);
-	};
+        test::eq(machine.updates, (usz)5);
+    };
 }
 
 fn void a_capped_frame_sleeps_off_what_is_left_of_it() @test
 {
-	support::@with_app({ "app", "--frame-cap", "100" }; App* app, Machine* machine)
-	{
-		machine.running = true;
-		machine.tick = 4; // The frame takes 4 of its 10 milliseconds.
+    support::@with_app({ "app", "--frame-cap", "100" }; App* app, Machine* machine)
+    {
+        machine.running = true;
+        machine.tick = 4; // The frame takes 4 of its 10 milliseconds.
 
-		support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.calls.count("sleep 6.000000"), 1);
-	};
+        test::eq(machine.calls.count("sleep 6.000000"), 1);
+    };
 }
 
 fn void a_capped_frame_that_ran_long_does_not_sleep() @test
 {
-	support::@with_app({ "app", "--frame-cap", "100" }; App* app, Machine* machine)
-	{
-		machine.running = true;
-		machine.tick = 12;
+    support::@with_app({ "app", "--frame-cap", "100" }; App* app, Machine* machine)
+    {
+        machine.running = true;
+        machine.tick = 12;
 
-		support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.calls.count("sleep"), 0);
-	};
+        test::eq(machine.calls.count("sleep"), 0);
+    };
 }
 
 fn void an_uncapped_frame_does_not_sleep() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
-		machine.tick = 4;
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
+        machine.tick = 4;
 
-		support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.calls.count("sleep"), 0);
-	};
+        test::eq(machine.calls.count("sleep"), 0);
+    };
 }
 
 fn void the_fps_option_reports_the_apps_frames() @test
 {
-	support::@with_app({ "app", "--fps", "0" }; App* app, Machine* machine)
-	{
-		machine.running = true;
-		support::frame_at(app, machine, 1000);
+    support::@with_app({ "app", "--fps", "0" }; App* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1000);
 
-		support::frame_at(app, machine, 1016);
+        support::frame_at(app, machine, 1016);
 
-		test::eq(machine.heard.count("FPS: "), 1);
-	};
+        test::eq(machine.heard.count("FPS: "), 1);
+    };
 }
 
 fn void open_leaves_the_app_running() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		test::eq(app.state, app::State.RUNNING);
-	};
+    support::@with_app(; App* app, Machine* machine)
+    {
+        test::eq(app.state, app::State.RUNNING);
+    };
 }
 
 fn void an_exit_request_makes_the_app_exit() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		app.events.fire(null, { .code = APP_REQUEST_EXIT });
+    support::@with_app(; App* app, Machine* machine)
+    {
+        app.events.fire(null, { .code = APP_REQUEST_EXIT });
 
-		test::eq(app.state, app::State.EXITING);
-	};
+        test::eq(app.state, app::State.EXITING);
+    };
 }
 
 fn void the_app_exits_when_the_platform_stops() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		(void)app.update();
+    support::@with_app(; App* app, Machine* machine)
+    {
+        (void)app.update();
 
-		test::eq(app.state, app::State.EXITING);
-	};
+        test::eq(app.state, app::State.EXITING);
+    };
 }
 
 fn void update_answers_false_once_the_app_is_exiting() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		app.events.fire(null, { .code = APP_REQUEST_EXIT });
+    support::@with_app(; App* app, Machine* machine)
+    {
+        app.events.fire(null, { .code = APP_REQUEST_EXIT });
 
-		bool? running = app.update();
+        bool? running = app.update();
 
-		test::eq(running ?? true, false);
-	};
+        test::eq(running ?? true, false);
+    };
 }
 
 fn void update_fails_in_the_error_state() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		app.state = ERROR;
+    support::@with_app(; App* app, Machine* machine)
+    {
+        app.state = ERROR;
 
-		bool? running = app.update();
+        bool? running = app.update();
 
-		test::@error(running, app::FAILED);
-	};
+        test::@error(running, app::FAILED);
+    };
 }
 
 fn void every_frame_updates_the_program_once() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
 
-		support::frame_at(app, machine, 1000);
-		support::frame_at(app, machine, 1016);
+        support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1016);
 
-		test::eq(machine.updates, (usz)2);
-	};
+        test::eq(machine.updates, (usz)2);
+    };
 }
 
 fn void the_first_frame_runs_no_fixed_updates() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
 
-		support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.fixed_updates, (usz)0);
-	};
+        test::eq(machine.fixed_updates, (usz)0);
+    };
 }
 
 fn void a_long_frame_runs_one_fixed_update_per_fixed_step() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
-		support::frame_at(app, machine, 1000);
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1000);
 
-		support::frame_at(app, machine, 1000 + 3.5 * chrono::FIXED_DT);
+        support::frame_at(app, machine, 1000 + 3.5 * chrono::FIXED_DT);
 
-		test::eq(machine.fixed_updates, (usz)3);
-	};
+        test::eq(machine.fixed_updates, (usz)3);
+    };
 }
 
 fn void a_short_frame_carries_its_time_to_the_next_fixed_step() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
-		support::frame_at(app, machine, 1000);
-		support::frame_at(app, machine, 1000 + 0.6 * chrono::FIXED_DT);
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000 + 0.6 * chrono::FIXED_DT);
 
-		support::frame_at(app, machine, 1000 + 1.2 * chrono::FIXED_DT);
+        support::frame_at(app, machine, 1000 + 1.2 * chrono::FIXED_DT);
 
-		test::eq(machine.fixed_updates, (usz)1);
-	};
+        test::eq(machine.fixed_updates, (usz)1);
+    };
 }
 
 fn void platform_events_reach_the_program() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
-		machine.pending_events = 2;
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
+        machine.pending_events = 2;
 
-		support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.events, (usz)2);
-	};
+        test::eq(machine.events, (usz)2);
+    };
 }
 
 fn void events_queued_in_a_frame_are_delivered_by_its_end() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		machine.running = true;
-		app.events.queue(null, { .code = WINDOW_OPENED });
+    support::@with_app(; App* app, Machine* machine)
+    {
+        machine.running = true;
+        app.events.queue(null, { .code = WINDOW_OPENED });
 
-		support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1000);
 
-		test::eq(machine.events, (usz)1);
-	};
+        test::eq(machine.events, (usz)1);
+    };
 }
 
 fn void the_command_line_overrides_on_init() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		machine.name_on_init = "FromInit";
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        machine.name_on_init = "FromInit";
+        App app;
 
-		app.open({ "app", "--name", "FromCommandLine" }, machine);
-		defer app.close();
+        app.open({ "app", "--name", "FromCommandLine" }, machine);
+        defer app.close();
 
-		test::eq(app.name, "FromCommandLine");
-	};
+        test::eq(app.name, "FromCommandLine");
+    };
 }
 
 fn void a_warm_reload_reads_the_command_line_again() @test
 {
-	support::@with_app({ "app", "--name", "Warm" }; App* app, Machine* machine)
-	{
-		app.name = "Changed";
+    support::@with_app({ "app", "--name", "Warm" }; App* app, Machine* machine)
+    {
+        app.name = "Changed";
 
-		app.warm_reload();
+        app.warm_reload();
 
-		test::eq(app.name, "Warm");
-	};
+        test::eq(app.name, "Warm");
+    };
 }
 
 // Warm reloads: closing the app and opening it again, in place.
 
 fn void a_warm_reload_request_marks_the_app_reloading() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		app.request_warm_reload("the test asked for one");
+    support::@with_app(; App* app, Machine* machine)
+    {
+        app.request_warm_reload("the test asked for one");
 
-		test::eq(app.state, app::State.RELOADING);
-	};
+        test::eq(app.state, app::State.RELOADING);
+    };
 }
 
 fn void update_answers_false_once_a_warm_reload_is_due() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		app.request_warm_reload("the test asked for one");
+    support::@with_app(; App* app, Machine* machine)
+    {
+        app.request_warm_reload("the test asked for one");
 
-		bool? running = app.update();
+        bool? running = app.update();
 
-		test::eq(running ?? true, false);
-	};
+        test::eq(running ?? true, false);
+    };
 }
 
 fn void a_warm_reload_request_is_ignored_while_the_app_is_closed() @test
 {
-	App app;
+    App app;
 
-	app.request_warm_reload("nothing is open");
+    app.request_warm_reload("nothing is open");
 
-	test::eq(app.state, app::State.UNINITIALIZED);
+    test::eq(app.state, app::State.UNINITIALIZED);
 }
 
 fn void a_warm_reload_leaves_the_app_running() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		app.request_warm_reload("the test asked for one");
+    support::@with_app(; App* app, Machine* machine)
+    {
+        app.request_warm_reload("the test asked for one");
 
-		app.warm_reload();
+        app.warm_reload();
 
-		test::eq(app.state, app::State.RUNNING);
-	};
+        test::eq(app.state, app::State.RUNNING);
+    };
 }
 
 fn void a_warm_reload_is_counted() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		app.warm_reload();
+    support::@with_app(; App* app, Machine* machine)
+    {
+        app.warm_reload();
 
-		test::eq(app.warm_reloads, 1u);
-	};
+        test::eq(app.warm_reloads, 1u);
+    };
 }
 
 fn void a_warm_reload_exits_the_program() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		app.warm_reload();
+    support::@with_app(; App* app, Machine* machine)
+    {
+        app.warm_reload();
 
-		test::eq(machine.exits, (usz)1);
-	};
+        test::eq(machine.exits, (usz)1);
+    };
 }
 
 fn void a_warm_reload_starts_the_program_again() @test
 {
-	support::@with_app(; App* app, Machine* machine)
-	{
-		app.warm_reload();
+    support::@with_app(; App* app, Machine* machine)
+    {
+        app.warm_reload();
 
-		test::eq(machine.starts, (usz)2);
-	};
+        test::eq(machine.starts, (usz)2);
+    };
 }
 
 fn void a_warm_reload_leaks_nothing() @test
 {
-	support::@with_app(NO_OPTIONS, { gems::HOT }; App* app, Machine* machine)
-	{
-		sz after_open = machine.backing.live;
+    support::@with_app(NO_OPTIONS, { gems::HOT }; App* app, Machine* machine)
+    {
+        sz after_open = machine.backing.live;
 
-		app.warm_reload();
+        app.warm_reload();
 
-		test::eq(machine.backing.live, after_open);
-	};
+        test::eq(machine.backing.live, after_open);
+    };
 }
 
 fn void run_carries_on_after_a_warm_reload() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		machine.warm_reload_on_start = true;
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        machine.warm_reload_on_start = true;
+        App app;
 
-		app.run(NO_OPTIONS, machine);
+        app.run(NO_OPTIONS, machine);
 
-		test::eq(machine.starts, (usz)2);
-	};
+        test::eq(machine.starts, (usz)2);
+    };
 }
 
 fn void run_answers_zero_after_a_warm_reload() @test
 {
-	support::@with_machine(; Machine* machine)
-	{
-		machine.warm_reload_on_start = true;
-		App app;
+    support::@with_machine(; Machine* machine)
+    {
+        machine.warm_reload_on_start = true;
+        App app;
 
-		int code = app.run(NO_OPTIONS, machine);
+        int code = app.run(NO_OPTIONS, machine);
 
-		test::eq(code, 0);
-	};
+        test::eq(code, 0);
+    };
 }

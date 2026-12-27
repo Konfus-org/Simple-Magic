@@ -64,19 +64,19 @@ import magic;
 
 struct Game (app::Hooks)
 {
-	int jumps;
+    int jumps;
 }
 
 fn void Game.on_update(&self, App* app, Millis dt) @dynamic
 {
-	if (app.input.is_key_pressed(SPACE)) self.jumps++;
+    if (app.input.is_key_pressed(SPACE)) self.jumps++;
 }
 
 fn int main(String[] args)
 {
-	Game game;
-	App app;
-	return app.run(args, &game);
+    Game game;
+    App app;
+    return app.run(args, &game);
 }
 ```
 
@@ -90,7 +90,7 @@ fn void on_load(App* owner, void** state) => owner.log.info("Hello from my gem!"
 
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-	return gems::describe(desc, abi, "my_gem", "1.0", "Says hello", "Me", hooks: { .on_load = &on_load });
+    return gems::describe(desc, abi, "my_gem", "1.0", "Says hello", "Me", hooks: { .on_load = &on_load });
 }
 ```
 

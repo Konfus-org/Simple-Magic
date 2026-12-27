@@ -64,6 +64,60 @@ All code runs on Linux, macOS and Windows.
 - A number that is a time has its unit in its type or its name, such as `Millis`.
 - A file has the name of its main type. A test file has the name of the file that it tests, and `_test`.
 
+## Layout
+
+`build.sh` checks the rules of "Text" and stops at the first file that breaks one.
+
+### Folders
+
+| Folder | Holds |
+| --- | --- |
+| `src/magic/<module>/` | One module of the engine. The folder has the name of the module. |
+| `gems/<name>/` | One gem. |
+| `tests/unit/<module>/` | The unit tests of one module, in the same folders as `src/magic`. |
+| `tests/qa/` | The QA app. |
+| `docs/` | The standards. |
+
+- A file holds one type or one concern, and has its name in `snake_case`.
+- A new type goes in the folder of its module. Do not add a folder for one file.
+
+### The order in a file
+
+1. A doc comment that says what the file is for.
+2. The `module` line.
+3. The `import` line.
+4. Constants, aliases and faults.
+5. Types.
+6. Public functions and methods. The methods of a type stay together.
+7. `module <name> @private;`, then the private functions.
+
+A file of bindings, such as `gems/SDL/sdl3.c3`, follows the order of the library that it binds.
+
+### Text
+
+- Indent with 4 spaces. Do not use a tab.
+- A line has 120 characters or fewer.
+- A line ends with a Unix line ending (LF). `.gitattributes` makes git commit and check out LF.
+- A file ends with one line ending. A line has no space at its end.
+- One blank line separates two declarations. Do not write two blank lines together.
+- `.editorconfig` sets these rules for an editor.
+
+### Case
+
+| Thing | Case | Example |
+| --- | --- | --- |
+| Module, function, variable, field, file | `snake_case` | `read_dir` |
+| Type, alias of a type | `PascalCase` | `TaggedAllocator` |
+| Constant, enum value, fault | `UPPER_SNAKE_CASE` | `ABI_VERSION` |
+| Macro that takes a body or an expression | `@snake_case` | `@with_machine` |
+
+### Braces and long lines
+
+- A brace goes on a line of its own. An initializer is the exception: `Api api = {`.
+- A short `if` with one statement stays on one line. If it is too long, give it braces.
+- A function of one expression uses `=>`. If the line is too long, start the next line with `=>`.
+- When a call is too long, break it after an argument. Indent the rest by 4 spaces.
+
 ## Functions
 
 - A function reads from top to bottom: guard clauses, setup, the main path, the result.

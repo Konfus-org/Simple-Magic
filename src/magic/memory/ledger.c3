@@ -9,10 +9,10 @@ import magic::log;
 *>
 struct Ledger
 {
-	Usage usage;
-	Allocator backing;
-	Log* log; // Where the ledger says what it refuses or warns about, if set. Not owned.
-	TaggedAllocator[Tag::len] tags;
+    Usage usage;
+    Allocator backing;
+    Log* log; // Where the ledger says what it refuses or warns about, if set. Not owned.
+    TaggedAllocator[Tag::len] tags;
 }
 
 <*
@@ -22,9 +22,9 @@ struct Ledger
 *>
 fn Allocator Ledger.allocator(&self, Tag tag)
 {
-	TaggedAllocator* tagged = &self.tags[tag.ordinal];
-	if (!tagged.ledger) *tagged = { .ledger = self, .tag = tag };
-	return tagged;
+    TaggedAllocator* tagged = &self.tags[tag.ordinal];
+    if (!tagged.ledger) *tagged = { .ledger = self, .tag = tag };
+    return tagged;
 }
 
 <*
@@ -38,13 +38,13 @@ fn Allocator Ledger.allocator(&self, Tag tag)
 *>
 fn bool Ledger.use_backing(&self, Allocator backing)
 {
-	if (self.usage.total.live() > 0)
-	{
-		if (self.log) self.log.error("A backing allocator can only be installed while nothing is allocated.");
-		return false;
-	}
-	self.backing = backing;
-	return true;
+    if (self.usage.total.live() > 0)
+    {
+        if (self.log) self.log.error("A backing allocator can only be installed while nothing is allocated.");
+        return false;
+    }
+    self.backing = backing;
+    return true;
 }
 
 <* @param [&in] self *>
@@ -60,16 +60,16 @@ fn Stats Ledger.usage_for(&self, Tag tag) => self.usage.tagged[tag.ordinal];
 *>
 fn bool Ledger.report_leaks(&self, Log* log)
 {
-	log.debug("Memory allocated over lifetime: %d bytes", self.usage.total.allocated);
-	log.debug("Memory deallocated over lifetime: %d bytes", self.usage.total.deallocated);
-	foreach (tag : Tag::values)
-	{
-		Stats stats = self.usage.tagged[tag.ordinal];
-		if (stats.allocated == stats.deallocated) continue;
-		log.warn("  %s: %d bytes allocated, %d freed -- %d adrift",
-			tag, stats.allocated, stats.deallocated, stats.live());
-	}
-	return self.usage.total.allocated == self.usage.total.deallocated;
+    log.debug("Memory allocated over lifetime: %d bytes", self.usage.total.allocated);
+    log.debug("Memory deallocated over lifetime: %d bytes", self.usage.total.deallocated);
+    foreach (tag : Tag::values)
+    {
+        Stats stats = self.usage.tagged[tag.ordinal];
+        if (stats.allocated == stats.deallocated) continue;
+        log.warn("  %s: %d bytes allocated, %d freed -- %d adrift",
+            tag, stats.allocated, stats.deallocated, stats.live());
+    }
+    return self.usage.total.allocated == self.usage.total.deallocated;
 }
 
 module magic::memory @private;
@@ -80,9 +80,9 @@ fn Allocator source(Ledger* self) @inline => self.backing ?: mem;
 <* @param [&inout] self *>
 fn void book(Ledger* self, Tag tag, sz allocated, sz deallocated)
 {
-	Stats* tagged = &self.usage.tagged[tag.ordinal];
-	tagged.allocated += allocated;
-	tagged.deallocated += deallocated;
-	self.usage.total.allocated += allocated;
-	self.usage.total.deallocated += deallocated;
+    Stats* tagged = &self.usage.tagged[tag.ordinal];
+    tagged.allocated += allocated;
+    tagged.deallocated += deallocated;
+    self.usage.total.allocated += allocated;
+    self.usage.total.deallocated += deallocated;
 }

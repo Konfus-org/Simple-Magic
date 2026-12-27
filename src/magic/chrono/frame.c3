@@ -7,9 +7,9 @@ module magic::chrono;
 *>
 struct Frame
 {
-	Millis dt;
-	Millis last_poll;
-	Millis accumulator;
+    Millis dt;
+    Millis last_poll;
+    Millis accumulator;
 }
 
 <*
@@ -19,7 +19,7 @@ struct Frame
 *>
 fn void Frame.next(&self, Millis now)
 {
-	self.dt = self.last_poll > 0 ? now - self.last_poll : 0;
-	self.last_poll = now;
-	self.accumulator += self.dt;
+    self.dt = self.last_poll > 0 ? now - self.last_poll : 0;
+    self.last_poll = now;
+    self.accumulator += self.dt;
 }

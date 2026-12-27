@@ -9,11 +9,11 @@ import magic;
 *>
 struct Watcher
 {
-	bool enabled;
-	Millis poll_interval;
-	Millis settle_time;
-	Millis next_poll;
-	ModifiedTimeFn clock; // What the stamps in hand were taken with.
+    bool enabled;
+    Millis poll_interval;
+    Millis settle_time;
+    Millis next_poll;
+    ModifiedTimeFn clock; // What the stamps in hand were taken with.
 }
 
 const Millis WATCH_POLL_INTERVAL @private = 250;
@@ -22,9 +22,9 @@ const Millis WATCH_SETTLE_TIME @private = 250;
 <* What the watcher last saw of one file. *>
 struct FileWatch @private
 {
-	long seen;            // The stamp of the file the gem was loaded from.
-	long changed;         // A newer stamp, waiting to settle; 0 if none.
-	Millis changed_since; // When `changed` was first seen.
+    long seen;            // The stamp of the file the gem was loaded from.
+    long changed;         // A newer stamp, waiting to settle; 0 if none.
+    Millis changed_since; // When `changed` was first seen.
 }
 
 <*
@@ -37,28 +37,28 @@ struct FileWatch @private
 *>
 fn void Watcher.update(&self, Loader* gems, Millis now)
 {
-	if (!self.enabled || now < self.next_poll) return;
-	self.next_poll = now + self.poll_interval;
+    if (!self.enabled || now < self.next_poll) return;
+    self.next_poll = now + self.poll_interval;
 
-	// Stamps from different clocks do not compare: a platform gem's may be
-	// finer than the standard library's seconds. Whenever the clock changes
-	// (the first poll included), what the files are now is the baseline.
-	Platform* platform = &gems.owner.platform;
-	if (platform.api.modified_time != self.clock)
-	{
-		self.clock = platform.api.modified_time;
-		foreach (gem : gems.loaded) if (gem) gem.watch = { .seen = platform.modified_time(gem.path) };
-		return;
-	}
+    // Stamps from different clocks do not compare: a platform gem's may be
+    // finer than the standard library's seconds. Whenever the clock changes
+    // (the first poll included), what the files are now is the baseline.
+    Platform* platform = &gems.owner.platform;
+    if (platform.api.modified_time != self.clock)
+    {
+        self.clock = platform.api.modified_time;
+        foreach (gem : gems.loaded) if (gem) gem.watch = { .seen = platform.modified_time(gem.path) };
+        return;
+    }
 
-	foreach (gem : gems.loaded)
-	{
-		if (!gem) continue;
-		long stamp = platform.modified_time(gem.path);
-		if (!settled_change(&gem.watch, stamp, now, self.settle_time)) continue;
-		gems.owner.log.info("Gem file '%s' changed.", gem.path);
-		if (gem.reload() == WARM) return;
-	}
+    foreach (gem : gems.loaded)
+    {
+        if (!gem) continue;
+        long stamp = platform.modified_time(gem.path);
+        if (!settled_change(&gem.watch, stamp, now, self.settle_time)) continue;
+        gems.owner.log.info("Gem file '%s' changed.", gem.path);
+        if (gem.reload() == WARM) return;
+    }
 }
 
 module magic::gems @private;
@@ -72,19 +72,19 @@ import magic;
 *>
 fn bool settled_change(FileWatch* self, long stamp, Millis now, Millis settle_time)
 {
-	if (!stamp || stamp == self.seen)
-	{
-		self.changed = 0;
-		return false;
-	}
-	if (stamp != self.changed)
-	{
-		self.changed = stamp;
-		self.changed_since = now;
-		return false;
-	}
-	if (now - self.changed_since < settle_time) return false;
-	self.seen = stamp;
-	self.changed = 0;
-	return true;
+    if (!stamp || stamp == self.seen)
+    {
+        self.changed = 0;
+        return false;
+    }
+    if (stamp != self.changed)
+    {
+        self.changed = stamp;
+        self.changed_since = now;
+        return false;
+    }
+    if (now - self.changed_since < settle_time) return false;
+    self.seen = stamp;
+    self.changed = 0;
+    return true;
 }

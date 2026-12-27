@@ -18,10 +18,10 @@ const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELO
 <* The gems of one app. *>
 struct Loader
 {
-	App* owner;
-	List{Gem*} loaded;   // In load order.
-	Watcher watcher;
-	uint copies;      // Numbers the hot reload copies, so no two collide.
+    App* owner;
+    List{Gem*} loaded;   // In load order.
+    Watcher watcher;
+    uint copies;      // Numbers the hot reload copies, so no two collide.
 }
 
 <*
@@ -30,11 +30,11 @@ struct Loader
 *>
 fn void Loader.init(&self, App* owner)
 {
-	*self = {
-		.owner = owner,
-		.watcher = { .enabled = HOT_RELOAD, .poll_interval = WATCH_POLL_INTERVAL, .settle_time = WATCH_SETTLE_TIME },
-	};
-	self.loaded.init(owner.memory.allocator(DYNAMIC_LIBRARY), 0);
+    *self = {
+        .owner = owner,
+        .watcher = { .enabled = HOT_RELOAD, .poll_interval = WATCH_POLL_INTERVAL, .settle_time = WATCH_SETTLE_TIME },
+    };
+    self.loaded.init(owner.memory.allocator(DYNAMIC_LIBRARY), 0);
 }
 
 <*
@@ -45,56 +45,56 @@ fn void Loader.init(&self, App* owner)
 *>
 fn void Loader.load_all(&self, String folder)
 {
-	if (!folder.len) return; // No gem folder is a legitimate configuration.
-	Platform* platform = &self.owner.platform;
-	if (!platform.dir_exists(folder))
-	{
-		self.owner.log.warn("No gems found in '%s': the folder did not open.", folder);
-		return;
-	}
+    if (!folder.len) return; // No gem folder is a legitimate configuration.
+    Platform* platform = &self.owner.platform;
+    if (!platform.dir_exists(folder))
+    {
+        self.owner.log.warn("No gems found in '%s': the folder did not open.", folder);
+        return;
+    }
 
-	// Step 1: open every shared library in the folder. Every candidate is
-	// opened before any is stood up: what a gem requires may come later.
-	List{Gem*} pool;
-	pool.init(self.owner.memory.allocator(DYNAMIC_LIBRARY), 0);
-	defer pool.free();
-	@pool()
-	{
-		foreach (name : platform.read_dir(tmem, folder))
-		{
-			if (name.len <= SHARED_LIB_EXT.len || !name.ends_with(SHARED_LIB_EXT)) continue;
-			if (try gem = open_gem(self, string::tformat("%s/%s", folder, name))) pool.push(gem);
-		}
-	};
+    // Step 1: open every shared library in the folder. Every candidate is
+    // opened before any is stood up: what a gem requires may come later.
+    List{Gem*} pool;
+    pool.init(self.owner.memory.allocator(DYNAMIC_LIBRARY), 0);
+    defer pool.free();
+    @pool()
+    {
+        foreach (name : platform.read_dir(tmem, folder))
+        {
+            if (name.len <= SHARED_LIB_EXT.len || !name.ends_with(SHARED_LIB_EXT)) continue;
+            if (try gem = open_gem(self, string::tformat("%s/%s", folder, name))) pool.push(gem);
+        }
+    };
 
-	// Step 2: stand up whichever gems have everything they require, until a pass stands up none.
-	for (bool took_one = true; took_one;)
-	{
-		took_one = false;
-		foreach (i, gem : pool)
-		{
-			if (!gem || !deps_met(self, gem)) continue;
-			pool[i] = null; // Out of the pool before on_load, which may look for it.
-			took_one = true;
-			activate(gem);
-			self.loaded.push(gem);
-		}
-	}
+    // Step 2: stand up whichever gems have everything they require, until a pass stands up none.
+    for (bool took_one = true; took_one;)
+    {
+        took_one = false;
+        foreach (i, gem : pool)
+        {
+            if (!gem || !deps_met(self, gem)) continue;
+            pool[i] = null; // Out of the pool before on_load, which may look for it.
+            took_one = true;
+            activate(gem);
+            self.loaded.push(gem);
+        }
+    }
 
-	// Step 3: whatever is left never had its requirements met. Say why, and drop it.
-	foreach (gem : pool)
-	{
-		if (!gem) continue;
-		foreach (needed : gem.desc.requires())
-		{
-			if (self.find(needed)) continue;
-			bool waiting = false;
-			foreach (other : pool) if (other && other.desc.name == needed) waiting = true;
-			self.owner.log.error("Gem '%s' is not loaded: it requires '%s', which %s.", gem.desc.name, needed,
-				waiting ? "is itself waiting on a dependency cycle" : "no gem in the folder provides");
-		}
-		free_gem(gem); // Never stood up, so no on_unload is owed.
-	}
+    // Step 3: whatever is left never had its requirements met. Say why, and drop it.
+    foreach (gem : pool)
+    {
+        if (!gem) continue;
+        foreach (needed : gem.desc.requires())
+        {
+            if (self.find(needed)) continue;
+            bool waiting = false;
+            foreach (other : pool) if (other && other.desc.name == needed) waiting = true;
+            self.owner.log.error("Gem '%s' is not loaded: it requires '%s', which %s.", gem.desc.name, needed,
+                waiting ? "is itself waiting on a dependency cycle" : "no gem in the folder provides");
+        }
+        free_gem(gem); // Never stood up, so no on_unload is owed.
+    }
 }
 
 <*
@@ -105,10 +105,10 @@ fn void Loader.load_all(&self, String folder)
 *>
 fn Gem*? Loader.load(&self, String path)
 {
-	Gem* gem = open_gem(self, path)!;
-	activate(gem);
-	self.loaded.push(gem);
-	return gem;
+    Gem* gem = open_gem(self, path)!;
+    activate(gem);
+    self.loaded.push(gem);
+    return gem;
 }
 
 <*
@@ -119,13 +119,13 @@ fn Gem*? Loader.load(&self, String path)
 *>
 fn void Loader.unload(&self, Gem* gem)
 {
-	foreach (i, loaded : self.loaded)
-	{
-		if (loaded != gem) continue;
-		self.loaded.remove_at(i);
-		break;
-	}
-	unload_gem(gem);
+    foreach (i, loaded : self.loaded)
+    {
+        if (loaded != gem) continue;
+        self.loaded.remove_at(i);
+        break;
+    }
+    unload_gem(gem);
 }
 
 <*
@@ -136,8 +136,8 @@ fn void Loader.unload(&self, Gem* gem)
 *>
 fn void Loader.unload_all(&self)
 {
-	foreach_r (gem : self.loaded) if (gem) unload_gem(gem);
-	self.loaded.free();
+    foreach_r (gem : self.loaded) if (gem) unload_gem(gem);
+    self.loaded.free();
 }
 
 <*
@@ -147,8 +147,8 @@ fn void Loader.unload_all(&self)
 *>
 fn Gem* Loader.find(&self, String name)
 {
-	foreach (gem : self.loaded) if (gem && gem.desc.name == name) return gem;
-	return null;
+    foreach (gem : self.loaded) if (gem && gem.desc.name == name) return gem;
+    return null;
 }
 
 <*
@@ -168,21 +168,21 @@ import magic::memory, magic::platform;
 *>
 fn Gem*? open_gem(Loader* self, String path)
 {
-	Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
-	Gem* gem = alloc::new(allocator, Gem, { .owner = self.owner, .path = path.copy(allocator) });
+    Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
+    Gem* gem = alloc::new(allocator, Gem, { .owner = self.owner, .path = path.copy(allocator) });
 
-	if (catch err = open_lib(gem))
-	{
-		self.owner.log.error("Gem '%s' did not open: %s", path, err);
-		free_gem(gem);
-		return err~;
-	}
-	if (catch err = read_desc(gem))
-	{
-		free_gem(gem);
-		return err~;
-	}
-	return gem;
+    if (catch err = open_lib(gem))
+    {
+        self.owner.log.error("Gem '%s' did not open: %s", path, err);
+        free_gem(gem);
+        return err~;
+    }
+    if (catch err = read_desc(gem))
+    {
+        free_gem(gem);
+        return err~;
+    }
+    return gem;
 }
 
 <*
@@ -193,12 +193,12 @@ fn Gem*? open_gem(Loader* self, String path)
 *>
 fn Gem* required_by(Loader* self, Gem* gem)
 {
-	foreach (other : self.loaded)
-	{
-		if (!other || other == gem) continue;
-		foreach (needed : other.desc.requires()) if (needed == gem.desc.name) return other;
-	}
-	return null;
+    foreach (other : self.loaded)
+    {
+        if (!other || other == gem) continue;
+        foreach (needed : other.desc.requires()) if (needed == gem.desc.name) return other;
+    }
+    return null;
 }
 
 <*
@@ -207,6 +207,6 @@ fn Gem* required_by(Loader* self, Gem* gem)
 *>
 fn bool deps_met(Loader* self, Gem* gem)
 {
-	foreach (needed : gem.desc.requires()) if (!self.find(needed)) return false;
-	return true;
+    foreach (needed : gem.desc.requires()) if (!self.find(needed)) return false;
+    return true;
 }

@@ -66,57 +66,57 @@ alias FindSymbolFn = fn void*(Platform* platform, void* library, ZString name);
 
 <*
  @param [&inout] platform
- @return "what tells the library `address` lies in from every other (the program counts as one); null if it lies in none"
+ @return "what tells the library `address` lies in from every other; null if it lies in none (the program is one)"
 *>
 alias LibraryOfFn = fn void*(Platform* platform, void* address);
 
 struct Api
 {
-	SetupFn setup;           // Open the window `state` asks for.
-	CleanupFn cleanup;
-	PollEventFn poll_event;
-	SetupFn pump;            // Take the window and input as they are now into `state`; false once the window is gone.
-	SetupFn set_window;      // Make the window what `state` says.
-	SleepFn sleep;
-	TimestampFn timestamp;
-	DateTimeFn datetime;
-	TwoPathFn copy_file;
-	PathFn delete_file;
-	TwoPathFn move_file;
-	PathFn file_exists;
-	PathFn dir_exists;
-	PathFn create_dir;       // With every folder above it.
-	PathFn delete_dir;
-	ModifiedTimeFn modified_time;
-	ReadDirFn read_dir;
-	ReadFileFn read_file;
-	OpenLibraryFn open_library;
-	CloseLibraryFn close_library;
-	FindSymbolFn find_symbol;
-	LibraryOfFn library_of;
+    SetupFn setup;           // Open the window `state` asks for.
+    CleanupFn cleanup;
+    PollEventFn poll_event;
+    SetupFn pump;            // Take the window and input as they are now into `state`; false once the window is gone.
+    SetupFn set_window;      // Make the window what `state` says.
+    SleepFn sleep;
+    TimestampFn timestamp;
+    DateTimeFn datetime;
+    TwoPathFn copy_file;
+    PathFn delete_file;
+    TwoPathFn move_file;
+    PathFn file_exists;
+    PathFn dir_exists;
+    PathFn create_dir;       // With every folder above it.
+    PathFn delete_dir;
+    ModifiedTimeFn modified_time;
+    ReadDirFn read_dir;
+    ReadFileFn read_file;
+    OpenLibraryFn open_library;
+    CloseLibraryFn close_library;
+    FindSymbolFn find_symbol;
+    LibraryOfFn library_of;
 }
 
 const Api DEFAULTS = {
-	.setup = fn (platform) => false,
-	.cleanup = fn (platform) {},
-	.poll_event = fn (platform, out) => false,
-	.pump = fn (platform) => false,
-	.set_window = fn (platform) => false,
-	.sleep = &std_sleep,
-	.timestamp = &std_timestamp,
-	.datetime = &std_datetime,
-	.copy_file = &std_copy_file,
-	.delete_file = fn (platform, p) => @ok(file::delete(p)),
-	.move_file = &std_move_file,
-	.file_exists = fn (platform, p) => file::is_file(p),
-	.dir_exists = fn (platform, p) => file::is_dir(p),
-	.create_dir = fn (platform, p) => path::mkdir(p, true) ?? false,
-	.delete_dir = fn (platform, p) => path::rmdir(p) ?? false,
-	.modified_time = &std_modified_time,
-	.read_dir = &std_read_dir,
-	.read_file = fn (platform, allocator, p) => file::load(allocator, p),
-	.open_library = &std_open_library,
-	.close_library = &std_close_library,
-	.find_symbol = &std_find_symbol,
-	.library_of = &std_library_of,
+    .setup = fn (platform) => false,
+    .cleanup = fn (platform) {},
+    .poll_event = fn (platform, out) => false,
+    .pump = fn (platform) => false,
+    .set_window = fn (platform) => false,
+    .sleep = &std_sleep,
+    .timestamp = &std_timestamp,
+    .datetime = &std_datetime,
+    .copy_file = &std_copy_file,
+    .delete_file = fn (platform, p) => @ok(file::delete(p)),
+    .move_file = &std_move_file,
+    .file_exists = fn (platform, p) => file::is_file(p),
+    .dir_exists = fn (platform, p) => file::is_dir(p),
+    .create_dir = fn (platform, p) => path::mkdir(p, true) ?? false,
+    .delete_dir = fn (platform, p) => path::rmdir(p) ?? false,
+    .modified_time = &std_modified_time,
+    .read_dir = &std_read_dir,
+    .read_file = fn (platform, allocator, p) => file::load(allocator, p),
+    .open_library = &std_open_library,
+    .close_library = &std_close_library,
+    .find_symbol = &std_find_symbol,
+    .library_of = &std_library_of,
 };
