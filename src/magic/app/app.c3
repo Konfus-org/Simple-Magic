@@ -54,18 +54,19 @@ struct App
 	Dirs dirs;
 	Hooks hooks;       // The program it runs, if any. Not owned.
 	Frame frame;
+	Ledger memory;     // Every engine allocation is booked here.
 	Log log;
 	events::Registry events;
 	Cli cli;           // The command line's options, and the frame rate report --fps asks for.
 	Apis apis;
 	gems::Loader gems;
 	Platform platform;
-	graphics::Api renderer; // The render Api: a graphics gem implements it.
+	Renderer renderer;
 	input::History input;
 }
 
 <*
- Bring the app up: log, events, the command line, gems, platform
+ Bring the app up: memory, log, events, the command line, gems, platform
  and renderer, in that order.
 
  @param [&inout] self
@@ -79,16 +80,16 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 		.warm_reloads = self.warm_reloads,
 		.dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" },
 		.hooks = hooks,
-		.platform.api = platform::DEFAULTS,
-		.renderer = graphics::DEFAULTS,
+		.memory.log = &self.log,
+		.platform = { .api = platform::DEFAULTS, .log = &self.log },
+		.renderer = { .api = graphics::DEFAULTS, .log = &self.log },
 	};
 
 	// The log first, so everything after it can be heard. An empty log writes
 	// to stdout itself; a logging gem's on_load is what replaces that.
-	self.log.init();
-	log::use(&self.log);
-	self.events.init();
-	self.apis.init();
+	self.log.init(self.memory.allocator(LOGGING));
+	self.events.init(self.memory.allocator(EVENT));
+	self.apis.init(self.memory.allocator(DYNAMIC_LIBRARY), &self.log);
 
 	// After the defaults, so an app may override them; before the command
 	// line, so the command line overrides the app.
@@ -96,20 +97,20 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
 
 	// Copied after on_init, which may install a backing allocator only while
 	// nothing is allocated. The app owns its copy: a warm reload parses it again.
-	self.args = copy_args(args, memory::allocator(APPLICATION));
+	self.args = copy_args(args, self.memory.allocator(APPLICATION));
 	self.cli.run(self, self.args);
 
 	if (self.hooks && &self.hooks.on_event) self.events.listen_any(self, &forward_event);
 	self.events.listen(APP_REQUEST_EXIT, self, &on_request_exit);
 
 	self.apis.register(&self.platform.api);
-	self.apis.register(&self.renderer);
+	self.apis.register(&self.renderer.api);
 	self.gems.init(self);
 	self.gems.load_all(self.dirs.gem_folder);
 
 	self.platform.setup();
 	// TODO: make the backend configurable.
-	self.renderer.init(VULKAN, &self.platform.state);
+	self.renderer.api.init(&self.renderer, VULKAN, &self.platform.state);
 
 	self.state = RUNNING;
 	if (self.hooks && &self.hooks.on_start) self.hooks.on_start(self);
@@ -128,22 +129,20 @@ fn void App.close(&self)
 
 	// ORDER MATTERS. The renderer and platform run on gem code, so they go
 	// first; the gems go while the registries they unregister from are alive.
-	self.renderer.shutdown();
+	self.renderer.api.shutdown(&self.renderer);
 	self.platform.cleanup();
 	self.gems.unload_all();
 	self.apis.free();
 	self.events.free();
-	free_args(self.args, memory::allocator(APPLICATION)); // app.name may point into it.
+	free_args(self.args, self.memory.allocator(APPLICATION)); // app.name may point into it.
 
-	// The loggers go, but the log stays in use: an empty log writes to stdout,
-	// so the leak report below is still heard, and its list is freed in time
-	// to balance the books.
+	// The loggers go first: an empty log writes to stdout, so the leak report
+	// below is still heard, and its list is freed in time to balance the books.
 	self.log.free();
 	$if env::COMPILER_SAFE_MODE:
-		log::@check(memory::current().report_leaks(),
+		self.log.@check(self.memory.report_leaks(&self.log),
 			"Memory leak! The total allocated bytes does not equal the total de-allocated bytes.");
 	$endif
-	log::use(null);
 
 	*self = {};
 }
@@ -167,13 +166,13 @@ fn bool? App.update(&self)
 		case RELOADING:
 			return false;
 		case ERROR:
-			log::error("Encountered an error! Shutting down...");
+			self.log.error("Encountered an error! Shutting down...");
 			return FAILED~;
 	}
 
 	Millis now = self.platform.timestamp();
 	self.frame.next(now);
-	self.cli.update(self.frame.dt);
+	self.cli.update(&self.log, self.frame.dt);
 
 	// Platform events join the queue, to be fired at the end of the frame.
 	Event evt;
@@ -183,10 +182,10 @@ fn bool? App.update(&self)
 
 	self.input.update(&self.platform.state.input, self.platform.state.window.size);
 	// A false begin is the backend saying skip this frame (a minimized window, a swapchain not ready).
-	if (self.renderer.begin_frame(&self.platform.state))
+	if (self.renderer.api.begin_frame(&self.renderer, &self.platform.state))
 	{
-		self.renderer.draw_frame(self.frame.dt);
-		self.renderer.end_frame();
+		self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
+		self.renderer.api.end_frame(&self.renderer);
 	}
 
 	if (self.hooks && &self.hooks.on_update) self.hooks.on_update(self, self.frame.dt);
@@ -233,7 +232,7 @@ fn int App.run(&self, String[] args, Hooks hooks = null)
 fn void App.request_warm_reload(&self, String reason)
 {
 	if (self.state != RUNNING && self.state != SUSPENDED) return;
-	log::info("Warm reload requested: %s. The app restarts at the end of this frame.", reason);
+	self.log.info("Warm reload requested: %s. The app restarts at the end of this frame.", reason);
 	self.state = RELOADING;
 }
 
@@ -251,7 +250,7 @@ fn void App.warm_reload(&self)
 {
 	Hooks hooks = self.hooks;
 	uint reloads = self.warm_reloads + 1;
-	log::info("Warm reload %d: closing the app to open it again.", reloads);
+	self.log.info("Warm reload %d: closing the app to open it again.", reloads);
 
 	@pool()
 	{

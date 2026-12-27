@@ -24,3 +24,15 @@ fn void two_generators_are_seeded_apart() @test
 
 	test::ne(first, b.next_ulong());
 }
+
+fn void a_generator_does_not_repeat_itself() @test
+{
+	Random rng;
+
+	uint first = rng.next_uint();
+
+	// Four draws all equal to the first from a working generator: a 1 in 2^128 chance.
+	bool moved_on;
+	for (int i = 0; i < 4; i++) moved_on |= rng.next_uint() != first;
+	test::eq(moved_on, true);
+}

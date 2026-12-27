@@ -1,14 +1,14 @@
 module sdl_platform;
 import magic, sdl3;
 
-fn void sleep(Millis ms)
+fn void sleep(Platform* platform, Millis ms)
 {
 	if (ms > 0) sdl3::delay_ns((ulong)(ms * 1e6));
 }
 
-fn Millis timestamp() => sdl3::get_ticks_ns() / 1e6;
+fn Millis timestamp(Platform* platform) => sdl3::get_ticks_ns() / 1e6;
 
-fn chrono::DateTime datetime()
+fn chrono::DateTime datetime(Platform* platform)
 {
 	sdl3::Time time;
 	sdl3::DateTime date;

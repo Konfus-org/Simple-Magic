@@ -5,20 +5,19 @@ const String DEFAULT_TITLE = "Magic";
 const CInt DEFAULT_WIDTH = 1280;
 const CInt DEFAULT_HEIGHT = 720;
 
-sdl3::Window window @private;
-bool running @private = true;
-
-<* @param [&inout] state *>
-fn bool setup(platform::State* state)
+<* @param [&inout] platform *>
+fn bool setup(Platform* platform)
 {
-	if (window)
+	Sdl* sdl = platform.backend;
+	platform::State* state = &platform.state;
+	if (sdl.window)
 	{
-		log::warn("SDL platform set up twice; ignoring the second setup.");
+		platform.log.warn("SDL platform set up twice; ignoring the second setup.");
 		return true;
 	}
 	if (!sdl3::was_init(sdl3::INIT_VIDEO))
 	{
-		log::error("SDL video is not up, so no window can open: %s", sdl3::get_error());
+		platform.log.error("SDL video is not up, so no window can open: %s", sdl3::get_error());
 		return false;
 	}
 
@@ -33,23 +32,26 @@ fn bool setup(platform::State* state)
 
 	@pool()
 	{
-		window = sdl3::create_window(title.zstr_tcopy(), width, height, sdl3::WINDOW_RESIZABLE);
+		sdl.window = sdl3::create_window(title.zstr_tcopy(), width, height, sdl3::WINDOW_RESIZABLE);
 	};
-	if (!window)
+	if (!sdl.window)
 	{
-		log::error("SDL_CreateWindow failed: %s", sdl3::get_error());
+		platform.log.error("SDL_CreateWindow failed: %s", sdl3::get_error());
 		return false;
 	}
-	state.native_window = (void*)window;
-	running = true;
+	state.native_window = (void*)sdl.window;
+	sdl.running = true;
 	return true;
 }
 
-fn void cleanup()
+<* @param [&inout] platform *>
+fn void cleanup(Platform* platform)
 {
-	if (!window) return;
-	sdl3::destroy_window(window);
-	window = {};
+	Sdl* sdl = platform.backend;
+	if (!sdl.window) return;
+	sdl3::destroy_window(sdl.window);
+	sdl.window = {};
+	platform.state.native_window = null;
 	// No SDL_Quit: the library is SDL_base's to put down.
 }
 
@@ -57,10 +59,13 @@ fn void cleanup()
  The window and input as they are now. With no window open there is nothing
  to run: false, as with no platform at all.
 
- @param [&out] state
+ @param [&inout] platform
 *>
-fn bool pump(platform::State* state)
+fn bool pump(Platform* platform)
 {
+	Sdl* sdl = platform.backend;
+	platform::State* state = &platform.state;
+	sdl3::Window window = sdl.window;
 	if (!window) return false;
 	CInt width, height;
 	sdl3::get_window_size(window, &width, &height);
@@ -68,13 +73,15 @@ fn bool pump(platform::State* state)
 	state.window.size = { (uint)width, (uint)height };
 	state.window.mode = sdl3::get_window_flags(window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
 	state.native_window = (void*)window;
-	gather_input(&state.input, (uint)width);
-	return running;
+	sdl.gather_input(&state.input, (uint)width);
+	return sdl.running;
 }
 
-<* @param [&in] state *>
-fn bool set_window(platform::State* state)
+<* @param [&inout] platform *>
+fn bool set_window(Platform* platform)
 {
+	platform::State* state = &platform.state;
+	sdl3::Window window = ((Sdl*)platform.backend).window;
 	if (!window) return false;
 	if (state.window.title)
 	{
@@ -87,5 +94,3 @@ fn bool set_window(platform::State* state)
 	sdl3::set_window_fullscreen(window, state.window.mode == FULLSCREEN);
 	return true;
 }
-
-fn void stop_running() => running = false;

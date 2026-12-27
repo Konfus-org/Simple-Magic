@@ -1,14 +1,14 @@
 module sdl_platform;
 import std::io, magic, sdl3;
 
-fn bool copy_file(String from, String to) => @pool() { return sdl3::copy_file(from.zstr_tcopy(), to.zstr_tcopy()); }
-fn bool delete_file(String path) => @pool() { return sdl3::remove_path(path.zstr_tcopy()); }
-fn bool move_file(String from, String to) => @pool() { return sdl3::rename_path(from.zstr_tcopy(), to.zstr_tcopy()); }
-fn bool file_exists(String path) => path_is(path, FILE);
-fn bool dir_exists(String path) => path_is(path, DIRECTORY);
+fn bool copy_file(Platform* platform, String from, String to) => @pool() { return sdl3::copy_file(from.zstr_tcopy(), to.zstr_tcopy()); }
+fn bool delete_file(Platform* platform, String path) => @pool() { return sdl3::remove_path(path.zstr_tcopy()); }
+fn bool move_file(Platform* platform, String from, String to) => @pool() { return sdl3::rename_path(from.zstr_tcopy(), to.zstr_tcopy()); }
+fn bool file_exists(Platform* platform, String path) => path_is(path, FILE);
+fn bool dir_exists(Platform* platform, String path) => path_is(path, DIRECTORY);
 
 <* SDL keeps modification times in nanoseconds: finer than the standard library's seconds. *>
-fn long modified_time(String path) => @pool()
+fn long modified_time(Platform* platform, String path) => @pool()
 {
 	sdl3::PathInfo info;
 	if (!sdl3::get_path_info(path.zstr_tcopy(), &info)) return 0;
@@ -21,7 +21,7 @@ fn bool path_is(String path, PathType type) @private => @pool()
 	return sdl3::get_path_info(path.zstr_tcopy(), &info) && info.type == type;
 }
 
-fn String[] read_dir(Allocator allocator, String path, bool recursive)
+fn String[] read_dir(Platform* platform, Allocator allocator, String path, bool recursive)
 {
 	CInt count;
 	ZString* entries;
@@ -38,7 +38,7 @@ fn String[] read_dir(Allocator allocator, String path, bool recursive)
 }
 
 <* @return? io::FILE_NOT_FOUND *>
-fn char[]? read_file(Allocator allocator, String path)
+fn char[]? read_file(Platform* platform, Allocator allocator, String path)
 {
 	usz size;
 	void* data;

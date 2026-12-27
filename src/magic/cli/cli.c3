@@ -46,7 +46,7 @@ fn void Cli.run(&self, App* app, String[] argv)
 		String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
 		usz first = ++i;
 		while (i < argv.len && !is_option(argv[i])) i++;
-		self.run_option(app, name, argv[first:i - first]);
+		run_option(self, app, name, argv[first:i - first]);
 	}
 }
 
@@ -54,16 +54,17 @@ fn void Cli.run(&self, App* app, String[] argv)
  Once a frame: count it, and report the rate if --fps asked and a window has passed.
 
  @param [&inout] self
+ @param [&in] log
 *>
-fn void Cli.update(&self, Millis dt)
+fn void Cli.update(&self, Log* log, Millis dt)
 {
 	if (!self.fps_on) return;
 	self.fps_frames++;
 	self.fps_window += dt;
 	if (self.fps_window <= 0 || self.fps_window < self.fps_interval) return;
 	double rate = self.fps_frames / (self.fps_window / 1000.0);
-	log::info("FPS: %.1f", rate);
-	if (rate < FPS_FLOOR) log::warn("FPS dropped below %d: running at %.1f.", (int)FPS_FLOOR, rate);
+	log.info("FPS: %.1f", rate);
+	if (rate < FPS_FLOOR) log.warn("FPS dropped below %d: running at %.1f.", (int)FPS_FLOOR, rate);
 	self.fps_frames = 0;
 	self.fps_window = 0;
 }
@@ -78,22 +79,22 @@ fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-';
  @param [&inout] app
  @param [in] args : "the arguments that followed the option"
 *>
-fn void Cli.run_option(&self, App* app, String name, String[] args)
+fn void run_option(Cli* self, App* app, String name, String[] args)
 {
 	switch (name)
 	{
 		case "h":
 		case "help":
-			log::info("h, help, Get info on available options");
-			log::info("n, name, Define name of application: --name <name>");
-			log::info("w, window, Define window properties: --window <width> <height> <windowed|fullscreen>");
-			log::info("d, dirs, Define directories: --dirs <root> <gems> <assets>");
-			log::info("f, fps, Log the frame rate: --fps [seconds between reports, default %d]", (int)FPS_DEFAULT_SECONDS);
+			app.log.info("h, help, Get info on available options");
+			app.log.info("n, name, Define name of application: --name <name>");
+			app.log.info("w, window, Define window properties: --window <width> <height> <windowed|fullscreen>");
+			app.log.info("d, dirs, Define directories: --dirs <root> <gems> <assets>");
+			app.log.info("f, fps, Log the frame rate: --fps [seconds between reports, default %d]", (int)FPS_DEFAULT_SECONDS);
 		case "n":
 		case "name":
 			if (args.len < 1)
 			{
-				log::warn("--name needs a value");
+				app.log.warn("--name needs a value");
 				return;
 			}
 			app.name = args[0];
@@ -102,13 +103,13 @@ fn void Cli.run_option(&self, App* app, String name, String[] args)
 		case "window":
 			if (args.len < 3)
 			{
-				log::warn("--window needs 3 values");
+				app.log.warn("--window needs 3 values");
 				return;
 			}
 			WindowMode? mode = window_mode_named(args[2]);
 			if (catch mode)
 			{
-				log::warn("--window: '%s' is not a window mode (windowed or fullscreen)", args[2]);
+				app.log.warn("--window: '%s' is not a window mode (windowed or fullscreen)", args[2]);
 				return;
 			}
 			app.platform.state.window.size = { args[0].to_uint() ?? 0, args[1].to_uint() ?? 0 };
@@ -117,7 +118,7 @@ fn void Cli.run_option(&self, App* app, String name, String[] args)
 		case "dirs":
 			if (args.len < 3)
 			{
-				log::warn("--dirs needs 3 values");
+				app.log.warn("--dirs needs 3 values");
 				return;
 			}
 			app.dirs = { args[0], args[1], args[2] };
@@ -126,13 +127,13 @@ fn void Cli.run_option(&self, App* app, String name, String[] args)
 			double seconds = args.len ? args[0].to_double() ?? -1.0 : FPS_DEFAULT_SECONDS;
 			if (seconds < 0)
 			{
-				log::warn("--fps: '%s' is not a number of seconds", args[0]);
+				app.log.warn("--fps: '%s' is not a number of seconds", args[0]);
 				return;
 			}
 			self.fps_on = true;
 			self.fps_interval = seconds * 1000;
 		default:
-			log::warn("unknown option: %s", name);
+			app.log.warn("unknown option: %s", name);
 	}
 }
 

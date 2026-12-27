@@ -1,73 +1,102 @@
-<* The log: where the level macros send their lines. *>
+<* The log: where its level macros send their lines. *>
 module magic::tests::log;
 import magic;
 
-<* The running test's `Heard`, while it listens. *>
-Heard* listening;
-
-fn void hear(log::Level level, String file, int line, String message)
+<* @param [&inout] context : "a Heard" *>
+fn void hear(void* context, log::Level level, String file, int line, String message)
 {
-	if (!listening) return;
-	@pool() { listening.add(string::tformat("first %s:%s", level, message)); };
+	@pool() { ((Heard*)context).add(string::tformat("first %s:%s", level, message)); };
 }
 
-fn void hear_second(log::Level level, String file, int line, String message)
+<* @param [&inout] context : "a Heard" *>
+fn void hear_second(void* context, log::Level level, String file, int line, String message)
 {
-	if (!listening) return;
-	@pool() { listening.add(string::tformat("second %s", message)); };
+	@pool() { ((Heard*)context).add(string::tformat("second %s", message)); };
 }
 
-fn void hear_third(log::Level level, String file, int line, String message)
+<* @param [&inout] context : "a Heard" *>
+fn void hear_third(void* context, log::Level level, String file, int line, String message)
 {
-	if (!listening) return;
-	@pool() { listening.add(string::tformat("third %s", message)); };
+	@pool() { ((Heard*)context).add(string::tformat("third %s", message)); };
 }
 
-fn void hear_call_site(log::Level level, String file, int line, String message)
+<* @param [&inout] context : "a Heard" *>
+fn void hear_call_site(void* context, log::Level level, String file, int line, String message)
 {
-	if (!listening) return;
-	@pool() { listening.add(string::tformat("%s:%d", file, line)); };
+	@pool() { ((Heard*)context).add(string::tformat("%s:%d", file, line)); };
 }
 
-<* Run the body with a fresh log in use and `heard` listening to it. *>
-macro @with_log(; @body(Log* test_log, Heard* heard))
+<* Run the body with a log nothing is registered with yet, and a `heard` to register loggers with. *>
+macro @with_log(; @body(Log* log, Heard* heard))
 {
 	Heard heard;
 	heard.init();
 	defer heard.free();
-	listening = &heard;
-	defer listening = null;
+	Log log;
+	log.init(mem);
+	defer log.free();
+	@body(&log, &heard);
+}
 
-	support::@reset_ambient_after_test();
-	Log test_log;
-	test_log.init();
-	defer test_log.free();
-	log::use(&test_log);
-	defer log::use(null);
-
-	@body(&test_log, &heard);
+<* Run the body with a platform that tells `hear` as lying in a gem's library, and `hear_second` in none. *>
+macro @with_gem_holding_hear(; @body(Platform* platform, void* library))
+{
+	support::@with_machine({ { .file = "gem.so", .code = &hear }, { .file = "other.so" } }; Machine* machine)
+	{
+		Platform platform = { .api = support::PLATFORM, .backend = machine };
+		@body(&platform, machine.library("gem.so"));
+	};
 }
 
 fn void a_logger_hears_the_level_and_message() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear);
+		log.register(&hear, heard);
 
-		log::error("value %d", 42);
+		log.error("value %d", 42);
 
 		test::eq(heard.at(0), "first ERROR:value 42");
 	};
 }
 
+fn void each_level_macro_logs_at_its_level() @test
+{
+	@with_log(; Log* log, Heard* heard)
+	{
+		log.register(&hear, heard);
+
+		log.info("i");
+		log.warn("w");
+		log.fatal("f");
+
+		test::eq(heard.at(0), "first INFO:i");
+		test::eq(heard.at(1), "first WARN:w");
+		test::eq(heard.at(2), "first FATAL:f");
+	};
+}
+
+fn void levels_a_build_leaves_out_log_nothing() @test
+{
+	@with_log(; Log* log, Heard* heard)
+	{
+		log.register(&hear, heard);
+
+		log.trace("t");
+		log.debug("d");
+
+		test::eq(heard.len(), (sz)log::TRACE_ENABLED + (sz)log::DEBUG_ENABLED);
+	};
+}
+
 fn void loggers_hear_in_registration_order() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear);
-		test_log.register(&hear_second);
+		log.register(&hear, heard);
+		log.register(&hear_second, heard);
 
-		log::error("x");
+		log.error("x");
 
 		test::eq(heard.at(0), "first ERROR:x");
 		test::eq(heard.at(1), "second x");
@@ -76,53 +105,64 @@ fn void loggers_hear_in_registration_order() @test
 
 fn void an_unregistered_logger_stops_hearing() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear);
-		test_log.unregister(&hear);
+		log.register(&hear, heard);
 
-		log::error("x");
+		log.unregister(&hear);
+		log.error("x");
 
 		test::eq(heard.len(), 0);
 	};
 }
 
+fn void unregistering_hands_back_what_the_logger_was_registered_with() @test
+{
+	@with_log(; Log* log, Heard* heard)
+	{
+		log.register(&hear, heard);
+
+		void* context = log.unregister(&hear);
+
+		test::eq(context, (void*)heard);
+	};
+}
+
+fn void unregistering_a_logger_that_is_not_registered_hands_back_nothing() @test
+{
+	@with_log(; Log* log, Heard* heard)
+	{
+		log.register(&hear, heard);
+
+		void* context = log.unregister(&hear_second);
+
+		test::eq(context, null);
+	};
+}
+
 fn void unregistering_keeps_the_other_loggers_in_order() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear);
-		test_log.register(&hear_second);
-		test_log.register(&hear_third);
-		test_log.unregister(&hear);
+		log.register(&hear, heard);
+		log.register(&hear_second, heard);
+		log.register(&hear_third, heard);
 
-		log::error("x");
+		log.unregister(&hear);
+		log.error("x");
 
 		test::eq(heard.at(0), "second x");
 		test::eq(heard.at(1), "third x");
 	};
 }
 
-fn void no_log_in_use_is_silence() @test
-{
-	@with_log(; Log* test_log, Heard* heard)
-	{
-		test_log.register(&hear);
-		log::use(null);
-
-		log::error("nobody hears this");
-
-		test::eq(heard.len(), 0);
-	};
-}
-
 fn void the_level_macros_report_their_call_site() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear_call_site);
+		log.register(&hear_call_site, heard);
 
-		log::error("here"); int line = $$LINE;
+		log.error("here"); int line = $$LINE;
 
 		test::eq(heard.at(0), string::tformat("log_test.c3:%d", line));
 	};
@@ -130,11 +170,11 @@ fn void the_level_macros_report_their_call_site() @test
 
 fn void at_reports_the_call_site_it_is_given() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear_call_site);
+		log.register(&hear_call_site, heard);
 
-		log::at(WARN, "elsewhere.c", 7, "relayed");
+		log.at(WARN, "elsewhere.c", 7, "relayed");
 
 		test::eq(heard.at(0), "elsewhere.c:7");
 	};
@@ -142,51 +182,74 @@ fn void at_reports_the_call_site_it_is_given() @test
 
 fn void at_logs_at_the_level_it_is_given() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear);
+		log.register(&hear, heard);
 
-		log::at(WARN, "elsewhere.c", 7, "[%s] %s", "SDL", "hi");
+		log.at(WARN, "elsewhere.c", 7, "[%s] %s", "SDL", "hi");
 
 		test::eq(heard.at(0), "first WARN:[SDL] hi");
 	};
 }
 
-fn void forgetting_its_library_silences_a_logger() @test
+fn void a_check_that_holds_logs_nothing() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear);
-		test_log.forget_library(support::this_library());
+		log.register(&hear, heard);
 
-		log::error("x");
+		log.@check(heard.len() == 0, "never said");
 
 		test::eq(heard.len(), 0);
 	};
 }
 
-fn void forgetting_another_library_keeps_a_logger() @test
+fn void forgetting_its_library_silences_a_logger() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear);
-		test_log.forget_library(support::another_library());
+		@with_gem_holding_hear(; Platform* platform, void* library)
+		{
+			log.register(&hear, heard);
 
-		log::error("x");
+			log.forget_library(platform, library);
+			log.error("x");
 
-		test::eq(heard.len(), 1);
+			test::eq(heard.len(), 0);
+		};
+	};
+}
+
+fn void forgetting_a_library_keeps_the_loggers_outside_it() @test
+{
+	@with_log(; Log* log, Heard* heard)
+	{
+		@with_gem_holding_hear(; Platform* platform, void* library)
+		{
+			log.register(&hear, heard);
+			log.register(&hear_second, heard);
+
+			log.forget_library(platform, library);
+			log.error("x");
+
+			test::eq(heard.at(0), "second x");
+		};
 	};
 }
 
 fn void forget_library_answers_how_many_loggers_it_dropped() @test
 {
-	@with_log(; Log* test_log, Heard* heard)
+	@with_log(; Log* log, Heard* heard)
 	{
-		test_log.register(&hear);
-		test_log.register(&hear_second);
+		@with_gem_holding_hear(; Platform* platform, void* library)
+		{
+			log.register(&hear, heard);
+			log.register(&hear_second, heard);
+			log.register(&hear, heard);
 
-		sz dropped = test_log.forget_library(support::this_library());
+			sz dropped = log.forget_library(platform, library);
 
-		test::eq(dropped, 2);
+			test::eq(dropped, 2);
+		};
 	};
 }

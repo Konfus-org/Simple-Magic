@@ -4,106 +4,200 @@
  platform gem would.
 *>
 module magic::tests::app;
-import magic;
+import magic, magic::tests::gems;
 
 const String[] NO_OPTIONS = support::NO_OPTIONS;
 
-// A platform that keeps running, on a clock the test sets.
-Millis fake_now;
-usz fake_events;
-
-fn Millis fake_timestamp() => fake_now;
-
-<* @param [&out] state *>
-fn bool keep_running(platform::State* state) => true;
-
-<* @param [&out] out *>
-fn bool poll_fake_event(Event* out)
-{
-	if (fake_events == 0) return false;
-	fake_events--;
-	*out = { .code = WINDOW_OPENED };
-	return true;
-}
-
-<*
- @param [&inout] app
-*>
-fn void use_fake_platform(App* app)
-{
-	fake_now = 0;
-	fake_events = 0;
-	app.platform.api.pump = &keep_running;
-	app.platform.api.timestamp = &fake_timestamp;
-	app.platform.api.poll_event = &poll_fake_event;
-}
-
-<*
- Update one frame at `now`, failing the test if the frame fails.
-
- @param [&inout] app
-*>
-fn void frame_at(App* app, Millis now)
-{
-	fake_now = now;
-	if (catch err = app.update()) test::@check(false, "the frame failed: %s", err);
-}
-
 fn void run_answers_zero_when_the_platform_stops() @test
 {
-	App app;
+	support::@with_machine(; Machine* machine)
+	{
+		App app;
 
-	int code = app.run(NO_OPTIONS, &support::no_gems);
+		int code = app.run(NO_OPTIONS, machine);
 
-	test::eq(code, 0);
+		test::eq(code, 0);
+	};
+}
+
+fn void run_answers_one_when_the_app_fails() @test
+{
+	support::@with_machine(; Machine* machine)
+	{
+		machine.fails_on_start = true;
+		App app;
+
+		int code = app.run(NO_OPTIONS, machine);
+
+		test::eq(code, 1);
+	};
 }
 
 fn void run_starts_the_program_once() @test
 {
-	App app;
-	CountingHooks hooks;
+	support::@with_machine(; Machine* machine)
+	{
+		App app;
 
-	app.run(NO_OPTIONS, &hooks);
+		app.run(NO_OPTIONS, machine);
 
-	test::eq(hooks.starts, (usz)1);
+		test::eq(machine.starts, (usz)1);
+	};
 }
 
 fn void run_exits_the_program_once() @test
 {
-	App app;
-	CountingHooks hooks;
+	support::@with_machine(; Machine* machine)
+	{
+		App app;
 
-	app.run(NO_OPTIONS, &hooks);
+		app.run(NO_OPTIONS, machine);
 
-	test::eq(hooks.exits, (usz)1);
+		test::eq(machine.exits, (usz)1);
+	};
 }
 
 fn void run_leaves_the_app_closed() @test
 {
-	App app;
+	support::@with_machine(; Machine* machine)
+	{
+		App app;
 
-	app.run(NO_OPTIONS, &support::no_gems);
+		app.run(NO_OPTIONS, machine);
 
-	test::eq(app.state, app::State.UNINITIALIZED);
+		test::eq(app.state, app::State.UNINITIALIZED);
+	};
+}
+
+fn void open_allocates_from_the_backing_allocator_on_init_installed() @test
+{
+	support::@with_app(; App* app, Machine* machine)
+	{
+		test::gt(machine.backing.acquired, 0);
+	};
 }
 
 fn void close_frees_everything_open_allocated() @test
 {
-	support::@reset_ambient_after_test();
-	Ledger ledger;
-	memory::use(&ledger);
-	defer memory::use(null);
-	App app;
-	app.open(NO_OPTIONS, &support::no_gems);
+	support::@with_machine({ gems::HOT }; Machine* machine)
+	{
+		App app;
+		app.open(NO_OPTIONS, machine);
 
-	app.close();
+		app.close();
 
-	test::eq(ledger.usage.total.live(), 0);
+		test::eq(machine.backing.live, 0);
+	};
+}
+
+fn void open_initializes_the_program_before_anything_is_loaded() @test
+{
+	support::@with_app(NO_OPTIONS, { gems::HOT }; App* app, Machine* machine)
+	{
+		test::eq(machine.gems_at_init, 0);
+	};
+}
+
+fn void open_sets_the_platform_up() @test
+{
+	support::@with_app(; App* app, Machine* machine)
+	{
+		test::eq(machine.calls.count("setup"), 1);
+	};
+}
+
+fn void open_starts_the_renderer_once_the_platform_is_up() @test
+{
+	support::@with_app(; App* app, Machine* machine)
+	{
+		test::eq(machine.calls.at(0), "setup");
+		test::eq(machine.calls.at(1), "init VULKAN");
+	};
+}
+
+fn void close_shuts_the_renderer_down_before_the_platform() @test
+{
+	support::@with_machine(; Machine* machine)
+	{
+		App app;
+		app.open(NO_OPTIONS, machine);
+
+		app.close();
+
+		test::eq(machine.calls.at(2), "shutdown");
+		test::eq(machine.calls.at(3), "cleanup");
+	};
+}
+
+fn void a_frame_is_drawn_between_its_begin_and_end() @test
+{
+	support::@with_app(; App* app, Machine* machine)
+	{
+		machine.running = true;
+
+		support::frame_at(app, machine, 1000);
+
+		test::eq(machine.calls.at(2), "begin_frame");
+		test::eq(machine.calls.at(3), "draw_frame 0.000000");
+		test::eq(machine.calls.at(4), "end_frame");
+	};
+}
+
+fn void a_frame_is_drawn_with_the_time_since_the_last() @test
+{
+	support::@with_app(; App* app, Machine* machine)
+	{
+		machine.running = true;
+		support::frame_at(app, machine, 1000);
+
+		support::frame_at(app, machine, 1016);
+
+		test::eq(machine.calls.count("draw_frame 16.000000"), 1);
+	};
+}
+
+fn void a_frame_the_renderer_skips_is_not_drawn() @test
+{
+	support::@with_app(; App* app, Machine* machine)
+	{
+		machine.running = true;
+		machine.skips_frames = true;
+
+		support::frame_at(app, machine, 1000);
+
+		test::eq(machine.calls.count("draw_frame") + machine.calls.count("end_frame"), 0);
+	};
+}
+
+fn void a_frame_takes_the_platforms_input() @test
+{
+	support::@with_app(; App* app, Machine* machine)
+	{
+		machine.running = true;
+		app.platform.state.input.keyboard[KeyCode.SPACE.ordinal] = 1;
+
+		support::frame_at(app, machine, 1000);
+
+		test::eq(app.input.is_key_pressed(SPACE), true);
+	};
+}
+
+fn void the_fps_option_reports_the_apps_frames() @test
+{
+	support::@with_app({ "app", "--fps", "0" }; App* app, Machine* machine)
+	{
+		machine.running = true;
+		support::frame_at(app, machine, 1000);
+
+		support::frame_at(app, machine, 1016);
+
+		test::eq(machine.heard.count("FPS: "), 1);
+	};
 }
 
 fn void open_leaves_the_app_running() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		test::eq(app.state, app::State.RUNNING);
 	};
@@ -111,7 +205,7 @@ fn void open_leaves_the_app_running() @test
 
 fn void an_exit_request_makes_the_app_exit() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		app.events.fire(null, { .code = APP_REQUEST_EXIT });
 
@@ -121,7 +215,7 @@ fn void an_exit_request_makes_the_app_exit() @test
 
 fn void the_app_exits_when_the_platform_stops() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		(void)app.update();
 
@@ -131,7 +225,7 @@ fn void the_app_exits_when_the_platform_stops() @test
 
 fn void update_answers_false_once_the_app_is_exiting() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		app.events.fire(null, { .code = APP_REQUEST_EXIT });
 
@@ -143,7 +237,7 @@ fn void update_answers_false_once_the_app_is_exiting() @test
 
 fn void update_fails_in_the_error_state() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		app.state = ERROR;
 
@@ -155,103 +249,99 @@ fn void update_fails_in_the_error_state() @test
 
 fn void every_frame_updates_the_program_once() @test
 {
-	CountingHooks hooks;
-	support::@with_app(NO_OPTIONS, &hooks; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
-		use_fake_platform(app);
+		machine.running = true;
 
-		frame_at(app, 1000);
-		frame_at(app, 1016);
+		support::frame_at(app, machine, 1000);
+		support::frame_at(app, machine, 1016);
 
-		test::eq(hooks.updates, (usz)2);
+		test::eq(machine.updates, (usz)2);
 	};
 }
 
 fn void the_first_frame_runs_no_fixed_updates() @test
 {
-	CountingHooks hooks;
-	support::@with_app(NO_OPTIONS, &hooks; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
-		use_fake_platform(app);
+		machine.running = true;
 
-		frame_at(app, 1000);
+		support::frame_at(app, machine, 1000);
 
-		test::eq(hooks.fixed_updates, (usz)0);
+		test::eq(machine.fixed_updates, (usz)0);
 	};
 }
 
 fn void a_long_frame_runs_one_fixed_update_per_fixed_step() @test
 {
-	CountingHooks hooks;
-	support::@with_app(NO_OPTIONS, &hooks; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
-		use_fake_platform(app);
-		frame_at(app, 1000);
+		machine.running = true;
+		support::frame_at(app, machine, 1000);
 
-		frame_at(app, 1000 + 3.5 * chrono::FIXED_DT);
+		support::frame_at(app, machine, 1000 + 3.5 * chrono::FIXED_DT);
 
-		test::eq(hooks.fixed_updates, (usz)3);
+		test::eq(machine.fixed_updates, (usz)3);
 	};
 }
 
 fn void a_short_frame_carries_its_time_to_the_next_fixed_step() @test
 {
-	CountingHooks hooks;
-	support::@with_app(NO_OPTIONS, &hooks; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
-		use_fake_platform(app);
-		frame_at(app, 1000);
-		frame_at(app, 1000 + 0.6 * chrono::FIXED_DT);
+		machine.running = true;
+		support::frame_at(app, machine, 1000);
+		support::frame_at(app, machine, 1000 + 0.6 * chrono::FIXED_DT);
 
-		frame_at(app, 1000 + 1.2 * chrono::FIXED_DT);
+		support::frame_at(app, machine, 1000 + 1.2 * chrono::FIXED_DT);
 
-		test::eq(hooks.fixed_updates, (usz)1);
+		test::eq(machine.fixed_updates, (usz)1);
 	};
 }
 
 fn void platform_events_reach_the_program() @test
 {
-	CountingHooks hooks;
-	support::@with_app(NO_OPTIONS, &hooks; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
-		use_fake_platform(app);
-		fake_events = 2;
+		machine.running = true;
+		machine.pending_events = 2;
 
-		frame_at(app, 1000);
+		support::frame_at(app, machine, 1000);
 
-		test::eq(hooks.events, (usz)2);
+		test::eq(machine.events, (usz)2);
 	};
 }
 
 fn void events_queued_in_a_frame_are_delivered_by_its_end() @test
 {
-	CountingHooks hooks;
-	support::@with_app(NO_OPTIONS, &hooks; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
-		use_fake_platform(app);
+		machine.running = true;
 		app.events.queue(null, { .code = WINDOW_OPENED });
 
-		frame_at(app, 1000);
+		support::frame_at(app, machine, 1000);
 
-		test::eq(hooks.events, (usz)1);
+		test::eq(machine.events, (usz)1);
 	};
 }
 
 fn void the_command_line_overrides_on_init() @test
 {
-	CountingHooks hooks = { .name_on_init = "FromInit" };
-
-	support::@with_app({ "app", "--name", "FromCommandLine" }, &hooks; App* app)
+	support::@with_machine(; Machine* machine)
 	{
+		machine.name_on_init = "FromInit";
+		App app;
+
+		app.open({ "app", "--name", "FromCommandLine" }, machine);
+		defer app.close();
+
 		test::eq(app.name, "FromCommandLine");
 	};
 }
 
 fn void a_warm_reload_reads_the_command_line_again() @test
 {
-	CountingHooks hooks;
-
-	support::@with_app({ "app", "--name", "Warm" }, &hooks; App* app)
+	support::@with_app({ "app", "--name", "Warm" }; App* app, Machine* machine)
 	{
 		app.name = "Changed";
 
@@ -265,7 +355,7 @@ fn void a_warm_reload_reads_the_command_line_again() @test
 
 fn void a_warm_reload_request_marks_the_app_reloading() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		app.request_warm_reload("the test asked for one");
 
@@ -275,7 +365,7 @@ fn void a_warm_reload_request_marks_the_app_reloading() @test
 
 fn void update_answers_false_once_a_warm_reload_is_due() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		app.request_warm_reload("the test asked for one");
 
@@ -296,7 +386,7 @@ fn void a_warm_reload_request_is_ignored_while_the_app_is_closed() @test
 
 fn void a_warm_reload_leaves_the_app_running() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		app.request_warm_reload("the test asked for one");
 
@@ -308,7 +398,7 @@ fn void a_warm_reload_leaves_the_app_running() @test
 
 fn void a_warm_reload_is_counted() @test
 {
-	support::@with_app(NO_OPTIONS; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		app.warm_reload();
 
@@ -318,58 +408,58 @@ fn void a_warm_reload_is_counted() @test
 
 fn void a_warm_reload_exits_the_program() @test
 {
-	CountingHooks hooks;
-	support::@with_app(NO_OPTIONS, &hooks; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		app.warm_reload();
 
-		test::eq(hooks.exits, (usz)1);
+		test::eq(machine.exits, (usz)1);
 	};
 }
 
 fn void a_warm_reload_starts_the_program_again() @test
 {
-	CountingHooks hooks;
-	support::@with_app(NO_OPTIONS, &hooks; App* app)
+	support::@with_app(; App* app, Machine* machine)
 	{
 		app.warm_reload();
 
-		test::eq(hooks.starts, (usz)2);
+		test::eq(machine.starts, (usz)2);
 	};
 }
 
 fn void a_warm_reload_leaks_nothing() @test
 {
-	support::@reset_ambient_after_test();
-	Ledger ledger;
-	memory::use(&ledger);
-	defer memory::use(null);
-	App app;
-	app.open(NO_OPTIONS, &support::no_gems);
-	defer app.close();
-	sz after_open = ledger.usage.total.live();
+	support::@with_app(NO_OPTIONS, { gems::HOT }; App* app, Machine* machine)
+	{
+		sz after_open = machine.backing.live;
 
-	app.warm_reload();
+		app.warm_reload();
 
-	test::eq(ledger.usage.total.live(), after_open);
+		test::eq(machine.backing.live, after_open);
+	};
 }
 
 fn void run_carries_on_after_a_warm_reload() @test
 {
-	App app;
-	CountingHooks hooks = { .warm_reload_on_start = true };
+	support::@with_machine(; Machine* machine)
+	{
+		machine.warm_reload_on_start = true;
+		App app;
 
-	app.run(NO_OPTIONS, &hooks);
+		app.run(NO_OPTIONS, machine);
 
-	test::eq(hooks.starts, (usz)2);
+		test::eq(machine.starts, (usz)2);
+	};
 }
 
 fn void run_answers_zero_after_a_warm_reload() @test
 {
-	App app;
-	CountingHooks hooks = { .warm_reload_on_start = true };
+	support::@with_machine(; Machine* machine)
+	{
+		machine.warm_reload_on_start = true;
+		App app;
 
-	int code = app.run(NO_OPTIONS, &hooks);
+		int code = app.run(NO_OPTIONS, machine);
 
-	test::eq(code, 0);
+		test::eq(code, 0);
+	};
 }

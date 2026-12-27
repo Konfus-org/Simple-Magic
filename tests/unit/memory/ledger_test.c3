@@ -1,47 +1,46 @@
 <*
- The ledger: the ledger in use, its backing allocator and its leak report.
+ The ledger: its tagged allocators, its backing allocator and its leak report.
  Each test keeps its own ledger, so no other test's traffic is counted.
 *>
 module magic::tests::memory;
 import magic;
 
-<* The running test's `Heard`, while it listens to the log. *>
-Heard* listening;
-
-fn void hear(log::Level level, String file, int line, String message)
+fn void a_tags_allocator_books_against_that_tag() @test
 {
-	if (listening) listening.add(message);
-}
-
-fn void the_module_allocator_books_into_the_ledger_in_use() @test
-{
-	support::@reset_ambient_after_test();
 	Ledger ledger;
-	memory::use(&ledger);
-	defer memory::use(null);
 
-	char* block = @take(memory::allocator(STRING), 8);
-	defer memory::allocator(STRING).release(block, false);
+	char* block = @take(ledger.allocator(STRING), 8);
+	defer ledger.allocator(STRING).release(block, false);
 
 	test::eq(ledger.usage_for(STRING).live(), 8);
+}
+
+fn void a_tags_allocator_books_nothing_against_another_tag() @test
+{
+	Ledger ledger;
+
+	char* block = @take(ledger.allocator(STRING), 8);
+	defer ledger.allocator(STRING).release(block, false);
+
+	test::eq(ledger.usage_for(EVENT).live(), 0);
 }
 
 fn void allocations_come_from_the_backing_allocator() @test
 {
 	Ledger ledger;
-	CountingAllocator counting;
+	Backing counting;
 	ledger.use_backing(&counting);
 
 	char* block = @take(ledger.allocator(STRING), 8);
 	defer ledger.allocator(STRING).release(block, false);
 
-	test::eq(counting.acquired, (usz)1);
+	test::eq(counting.acquired, 1);
 }
 
 fn void a_backing_allocator_is_accepted_while_nothing_is_allocated() @test
 {
 	Ledger ledger;
-	CountingAllocator counting;
+	Backing counting;
 
 	bool accepted = ledger.use_backing(&counting);
 
@@ -53,7 +52,7 @@ fn void a_backing_allocator_is_refused_while_anything_is_allocated() @test
 	Ledger ledger;
 	char* block = @take(ledger.allocator(STRING), 8);
 	defer ledger.allocator(STRING).release(block, false);
-	CountingAllocator counting;
+	Backing counting;
 
 	bool accepted = ledger.use_backing(&counting);
 
@@ -62,42 +61,82 @@ fn void a_backing_allocator_is_refused_while_anything_is_allocated() @test
 
 fn void report_leaks_passes_balanced_books() @test
 {
-	Ledger ledger;
-	ledger.allocator(STRING).release(@take(ledger.allocator(STRING), 8), false);
+	support::@with_heard_log(; Log* log, Heard* heard)
+	{
+		Ledger ledger;
+		ledger.allocator(STRING).release(@take(ledger.allocator(STRING), 8), false);
 
-	bool balanced = ledger.report_leaks();
+		bool balanced = ledger.report_leaks(log);
 
-	test::eq(balanced, true);
+		test::eq(balanced, true);
+	};
 }
 
 fn void report_leaks_fails_unbalanced_books() @test
 {
-	Ledger ledger;
-	char* block = @take(ledger.allocator(STRING), 8);
-	defer ledger.allocator(STRING).release(block, false);
+	support::@with_heard_log(; Log* log, Heard* heard)
+	{
+		Ledger ledger;
+		char* block = @take(ledger.allocator(STRING), 8);
+		defer ledger.allocator(STRING).release(block, false);
 
-	bool balanced = ledger.report_leaks();
+		bool balanced = ledger.report_leaks(log);
 
-	test::eq(balanced, false);
+		test::eq(balanced, false);
+	};
 }
 
-fn void report_leaks_writes_to_the_log_in_use() @test
+fn void report_leaks_logs_the_lifetime_totals() @test
 {
-	support::@reset_ambient_after_test();
-	Heard heard;
-	heard.init();
-	defer heard.free();
-	listening = &heard;
-	defer listening = null;
-	Log test_log;
-	test_log.init();
-	defer test_log.free();
-	test_log.register(&hear);
-	log::use(&test_log);
-	defer log::use(null);
-	Ledger ledger;
+	support::@with_heard_log(; Log* log, Heard* heard)
+	{
+		Ledger ledger;
+		ledger.allocator(STRING).release(@take(ledger.allocator(STRING), 8), false);
 
-	ledger.report_leaks();
+		ledger.report_leaks(log);
 
-	test::eq(heard.at(0), "Memory allocated over lifetime: 0 bytes");
+		test::eq(heard.at(0), "Memory allocated over lifetime: 8 bytes");
+	};
+}
+
+fn void report_leaks_names_the_tag_that_leaked() @test
+{
+	support::@with_heard_log(; Log* log, Heard* heard)
+	{
+		Ledger ledger;
+		char* block = @take(ledger.allocator(STRING), 8);
+		defer ledger.allocator(STRING).release(block, false);
+
+		ledger.report_leaks(log);
+
+		test::eq(heard.count("STRING: 8 bytes allocated, 0 freed -- 8 adrift"), 1);
+	};
+}
+
+fn void a_refused_backing_allocator_is_logged_as_an_error() @test
+{
+	support::@with_heard_log(; Log* log, Heard* heard)
+	{
+		Ledger ledger = { .log = log };
+		char* block = @take(ledger.allocator(STRING), 8);
+		defer ledger.allocator(STRING).release(block, false);
+		Backing counting;
+
+		ledger.use_backing(&counting);
+
+		test::eq(heard.at(0), "A backing allocator can only be installed while nothing is allocated.");
+	};
+}
+
+fn void an_accepted_backing_allocator_logs_nothing() @test
+{
+	support::@with_heard_log(; Log* log, Heard* heard)
+	{
+		Ledger ledger = { .log = log };
+		Backing counting;
+
+		ledger.use_backing(&counting);
+
+		test::eq(heard.len(), 0);
+	};
 }

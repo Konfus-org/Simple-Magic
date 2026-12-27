@@ -94,9 +94,12 @@ fn void an_unknown_option_is_skipped() @test
 
 fn void an_unknown_option_is_warned_about() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 
 		app.cli.run(&app, { "app", "--bogus" });
 
@@ -205,9 +208,12 @@ fn void the_dirs_option_with_too_few_values_leaves_the_folders_alone() @test
 
 fn void the_help_option_lists_every_option() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 
 		app.cli.run(&app, { "app", "--help" });
 
@@ -217,12 +223,15 @@ fn void the_help_option_lists_every_option() @test
 
 fn void the_fps_option_logs_the_frame_rate() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 		app.cli.run(&app, { "app", "--fps", "0" });
 
-		app.cli.update(16);
+		app.cli.update(&app.log, 16);
 
 		test::eq(heard.count("FPS: 62.5"), 1);
 	};
@@ -230,14 +239,17 @@ fn void the_fps_option_logs_the_frame_rate() @test
 
 fn void the_frame_rate_is_averaged_over_the_frames_since_the_last_report() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 		app.cli.run(&app, { "app", "--fps", "0.1" });
-		app.cli.update(40);
-		app.cli.update(40);
+		app.cli.update(&app.log, 40);
+		app.cli.update(&app.log, 40);
 
-		app.cli.update(20);
+		app.cli.update(&app.log, 20);
 
 		test::eq(heard.count("FPS: 30.0"), 1);
 	};
@@ -245,13 +257,16 @@ fn void the_frame_rate_is_averaged_over_the_frames_since_the_last_report() @test
 
 fn void a_report_starts_the_next_average_afresh() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 		app.cli.run(&app, { "app", "--fps", "0" });
-		app.cli.update(1000);
+		app.cli.update(&app.log, 1000);
 
-		app.cli.update(16);
+		app.cli.update(&app.log, 16);
 
 		test::eq(heard.count("FPS: 62.5"), 1);
 	};
@@ -259,12 +274,15 @@ fn void a_report_starts_the_next_average_afresh() @test
 
 fn void the_fps_option_waits_its_seconds_between_reports() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 		app.cli.run(&app, { "app", "--fps", "2" });
 
-		app.cli.update(1999);
+		app.cli.update(&app.log, 1999);
 
 		test::eq(heard.count("FPS:"), 0);
 	};
@@ -272,12 +290,15 @@ fn void the_fps_option_waits_its_seconds_between_reports() @test
 
 fn void without_the_fps_option_no_frame_rate_is_logged() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 		app.cli.run(&app, { "app", "--name", "Tested" });
 
-		app.cli.update(16);
+		app.cli.update(&app.log, 16);
 
 		test::eq(heard.count("FPS:"), 0);
 	};
@@ -285,12 +306,15 @@ fn void without_the_fps_option_no_frame_rate_is_logged() @test
 
 fn void a_frame_rate_under_the_floor_is_warned_about() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 		app.cli.run(&app, { "app", "--fps", "0" });
 
-		app.cli.update(1000);
+		app.cli.update(&app.log, 1000);
 
 		test::eq(heard.count("FPS dropped below"), 1);
 	};
@@ -298,12 +322,15 @@ fn void a_frame_rate_under_the_floor_is_warned_about() @test
 
 fn void a_frame_rate_over_the_floor_is_not_warned_about() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 		app.cli.run(&app, { "app", "--fps", "0" });
 
-		app.cli.update(16);
+		app.cli.update(&app.log, 16);
 
 		test::eq(heard.count("FPS dropped below"), 0);
 	};
@@ -311,12 +338,15 @@ fn void a_frame_rate_over_the_floor_is_not_warned_about() @test
 
 fn void the_fps_option_with_seconds_that_are_no_number_logs_no_frame_rate() @test
 {
-	support::@with_heard_log(; Heard* heard)
+	support::@with_heard_log(; Log* log, Heard* heard)
 	{
 		App app;
+		app.log.init(mem);
+		defer app.log.free();
+		app.log.register(&support::hear, heard);
 		app.cli.run(&app, { "app", "--fps", "soon" });
 
-		app.cli.update(16);
+		app.cli.update(&app.log, 16);
 
 		test::eq(heard.count("FPS:"), 0);
 	};

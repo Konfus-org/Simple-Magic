@@ -1,6 +1,6 @@
 <*
- Random numbers and IDs, on the standard library's generators and UUIDs.
- A `Random` is a generator to own; ids need none (`random::new_id()`).
+ Random numbers and IDs, on the standard library's generators.
+ A `Random` is a generator to own: numbers and ids come from it.
 *>
 module magic::random;
 import std::math::random;
@@ -34,3 +34,16 @@ fn uint Random.next_uint(&self) => self.source().next_int();
 
 <* @param [&inout] self *>
 fn ulong Random.next_ulong(&self) => self.source().next_long();
+
+<*
+ A fresh random id, laid out as a version 4 UUID.
+
+ @param [&inout] self
+*>
+fn Id Random.new_id(&self)
+{
+	Id id = { self.next_ulong(), self.next_ulong() };
+	id.high = (id.high & ~0xF000UL) | 0x4000;
+	id.low = (id.low & ~(0xC000UL << 48)) | (0x8000UL << 48);
+	return id;
+}

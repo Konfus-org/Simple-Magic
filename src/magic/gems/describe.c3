@@ -8,27 +8,25 @@
 
    fn void on_load(App* owner) => owner.events.listen(WINDOW_RESIZED, null, &on_resize);
 
-   fn void* describe(void* log, void* memory) @export("mg_gem_describe")
+   fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
    {
-       static Desc desc;
-       desc = gems::describe(log, memory, "my_gem", "1.0", "What it does", "Me",
+       return gems::describe(desc, abi, "my_gem", "1.0", "What it does", "Me",
            requires: { "SDL_base" },
            hooks: { .on_load = &on_load, .on_unload = &on_unload },
            implements: gems::@implements((platform::Api){ .setup = &my_setup }),
            reload: WARM); // Only if the gem cannot be swapped while the app runs.
-       return &desc;
    }
 
- The engine core is compiled into every gem as well as the host. Everything a
- gem reaches through the app is the host's already; what is ambient (the log
- in use and the memory ledger) the loader passes to the gem's entry point,
- and `gems::describe` puts in use before any other gem code runs.
+ The engine core is compiled into every gem as well as the host, and a gem
+ has nothing of its own to reach the engine with: everything comes through
+ the app its hooks are handed (`owner.log`, `owner.memory`, ...) or the
+ `Platform` or `Renderer` its Api functions are handed.
 *>
 module magic::gems;
-import std::collections::list, magic::app, magic::log, magic::memory, magic::chrono;
+import std::collections::list, magic::app;
 
 <* Bumped whenever Desc or the entry point change shape. *>
-const uint ABI_VERSION = 6;
+const uint ABI_VERSION = 7;
 const ZString ENTRY_POINT @private = "mg_gem_describe";
 
 <* @param [&inout] owner : "the app the gem is loaded into" *>
@@ -39,11 +37,11 @@ alias LoadHook = fn void(App* owner);
 *>
 alias ReloadHook = fn void(App* owner, List{char}* state);
 <*
- The entry point's type. It is handed the host's `Log*` and `Ledger*` and
- answers a `Desc*`, all three as `void*`: c3c's C header generation for the
- gem library cannot walk engine types.
+ The entry point's type. It is handed a `Desc*` to fill (as `void*`: c3c's C
+ header generation for the gem library cannot walk engine types) and the
+ host's ABI version; it answers its own, and fills nothing if they differ.
 *>
-alias DescribeFn @private = fn void*(void* log, void* memory);
+alias DescribeFn @private = fn uint(void* desc, uint abi);
 
 struct Hooks
 {
@@ -75,64 +73,68 @@ struct Impl
 	void* address;
 }
 
+const usz MAX_DEPENDENCIES = 8;
+const usz MAX_IMPLS = 32;
+
+<* The Api functions a gem implements. *>
+struct Impls
+{
+	Impl[MAX_IMPLS] fns;
+	usz count;
+}
+
 struct Desc
 {
-	uint abi_version; // First, so it can be checked before anything else is read.
 	String name;
 	String version;
 	String description;
 	String author;
-	String[] dependencies;
+	String[MAX_DEPENDENCIES] dependencies;
+	usz dependency_count;
 	Hooks hooks;
-	Impl[] impls;
+	Impls impls;
 	ReloadKind reload;
 }
 
-const usz MAX_DEPENDENCIES = 8;
+<* The names of the gems this one requires. @param [&in] self *>
+fn String[] Desc.requires(&self) => self.dependencies[:self.dependency_count];
+
+<* The Api functions this gem implements. @param [&in] self *>
+fn Impl[] Desc.implements(&self) => self.impls.fns[:self.impls.count];
 
 <*
- Builds a gem's description. Called by the gem from its entry point with the
- log and memory ledger it was handed, which its copy of the core uses from
- here on. The dependency list is copied into static storage: a
- `{ "SDL_base" }` literal would otherwise not outlive the call.
+ Fills in a gem's description. Called by the gem from its entry point with
+ what it was handed.
 
- @param log : "the host's `Log*`, as the entry point was handed it"
- @param memory : "the host's `Ledger*`, likewise"
+ @param desc : "the host's `Desc*`, as the entry point was handed it"
+ @param abi : "the host's ABI version, likewise"
+ @return "this gem's ABI version; nothing is filled in if it is not the host's"
  @require requires.len <= MAX_DEPENDENCIES : "too many dependencies"
 *>
-macro Desc describe(void* log, void* memory, String name, String version, String description, String author,
-	String[] requires = {}, Hooks hooks = {}, Impl[] implements = {}, ReloadKind reload = HOT)
+macro uint describe(void* desc, uint abi, String name, String version, String description, String author,
+	String[] requires = {}, Hooks hooks = {}, Impls implements = {}, ReloadKind reload = HOT)
 {
-	static String[MAX_DEPENDENCIES] dependencies;
-	dependencies[:requires.len] = requires[..];
-	log::use((Log*)log);
-	memory::use((Ledger*)memory);
-	return {
-		.abi_version = ABI_VERSION,
-		.name = name,
-		.version = version,
-		.description = description,
-		.author = author,
-		.dependencies = dependencies[:requires.len],
-		.hooks = hooks,
-		.impls = implements,
-		.reload = reload,
-	};
+	if (abi == ABI_VERSION)
+	{
+		Desc* out = desc;
+		*out = { .name = name, .version = version, .description = description, .author = author,
+			.dependency_count = requires.len, .hooks = hooks, .impls = implements, .reload = reload };
+		out.dependencies[:requires.len] = requires[..];
+	}
+	return ABI_VERSION;
 }
 
 <*
- An Impl for every entry of an Api table (`platform::Api`, `graphics::Api`, or
- any struct of function pointers) that `api` sets, named as
- `Apis.register` names them: `magic::platform::Api.setup`. Each use of
- the macro gets its own static table.
+ The entries of an Api table (`platform::Api`, `graphics::Api`, or any struct
+ of function pointers) that `api` sets, named as `Apis.register` names them:
+ `magic::platform::Api.setup`.
 *>
-macro Impl[] @implements(api)
+macro Impls @implements(api)
 {
 	var $Type = $Typeof(api);
-	static Impl[$Type::members.len] table;
-	usz count = 0;
+	Impls impls;
 	$foreach $member : $Type::members:
-		if (api.$member) table[count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
+		if (api.$member) impls.fns[impls.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
 	$endforeach
-	return table[:count];
+	return impls;
 }

@@ -13,8 +13,6 @@ struct LogFile @private
 	bool is_open;
 }
 
-LogFile log_file @private;
-
 <*
  Opens `name` for appending. On failure the log stays closed.
 
@@ -53,7 +51,8 @@ fn void LogFile.close(&self)
 	if (catch self.file.close()) io::eprintn("filelog: closing the log file failed.");
 }
 
-fn void write_line(log::Level level, String file, int line, String message)
+<* @param [&inout] context : "the LogFile" *>
+fn void write_line(void* context, log::Level level, String file, int line, String message)
 {
 	@pool()
 	{
@@ -62,13 +61,14 @@ fn void write_line(log::Level level, String file, int line, String message)
 			now.year, now.month.ordinal + 1, now.day, now.hour, now.min, now.sec, now.usec / 1000);
 		String text = string::tformat("[%s] [%s] %s:%d: %s", stamp, level, file, line, message);
 		io::printn(text);
-		log_file.write_line(text);
+		((LogFile*)context).write_line(text);
 	};
 }
 
 <* @param [&inout] owner *>
 fn void on_load(App* owner)
 {
+	LogFile* log_file = alloc::new(owner.memory.allocator(LOGGING), LogFile);
 	@pool()
 	{
 		String folder = string::tformat("%s/%s", owner.dirs.root, LOG_FOLDER);
@@ -76,24 +76,24 @@ fn void on_load(App* owner)
 		bool has_folder = owner.platform.create_dir(folder) || owner.platform.dir_exists(folder);
 		if (!has_folder || !log_file.open(name))
 		{
-			log::warn("The file log could not open '%s'; logging to the console only.", name);
+			owner.log.warn("The file log could not open '%s'; logging to the console only.", name);
 		}
 	};
-	owner.log.register(&write_line);
+	owner.log.register(&write_line, log_file);
 }
 
 <* @param [&inout] owner *>
 fn void on_unload(App* owner)
 {
 	// Unregistered before the file closes, and both before this library is unmapped.
-	owner.log.unregister(&write_line);
+	LogFile* log_file = owner.log.unregister(&write_line);
+	if (!log_file) return;
 	log_file.close();
+	alloc::free(owner.memory.allocator(LOGGING), log_file);
 }
 
-fn void* describe(void* log, void* memory) @export("mg_gem_describe")
+fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-	static gems::Desc desc;
-	desc = gems::describe(log, memory, "filelog", "1.0", "Console and file logging", "Jeremy Hummel",
+	return gems::describe(desc, abi, "filelog", "1.0", "Console and file logging", "Jeremy Hummel",
 		hooks: { .on_load = &on_load, .on_unload = &on_unload });
-	return &desc;
 }

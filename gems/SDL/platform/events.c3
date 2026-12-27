@@ -6,17 +6,19 @@ import magic, sdl3;
  travels inside the engine event by value, so there is no payload ring to
  keep alive between poll and processing.
 
+ @param [&inout] platform
  @param [&out] out
 *>
-fn bool poll_event(events::Event* out)
+fn bool poll_event(Platform* platform, events::Event* out)
 {
+	Sdl* sdl = platform.backend;
 	sdl3::Event event;
 	while (sdl3::poll_event(&event))
 	{
-		if (event.type == MOUSE_WHEEL) add_wheel_steps(event.wheel.y);
+		if (event.type == MOUSE_WHEEL) sdl.wheel_steps += event.wheel.y;
 		events::Event translated;
-		if (!translate(&event, &translated)) continue;
-		if (translated.code == APP_QUITING) stop_running();
+		if (!translate(sdl, &event, &translated)) continue;
+		if (translated.code == APP_QUITING) sdl.running = false;
 		*out = translated;
 		return true;
 	}
@@ -24,10 +26,11 @@ fn bool poll_event(events::Event* out)
 }
 
 <*
+ @param [&in] sdl
  @param [&in] event
  @param [&out] out
 *>
-fn bool translate(sdl3::Event* event, events::Event* out) @private
+fn bool translate(Sdl* sdl, sdl3::Event* event, events::Event* out) @private
 {
 	switch (event.type)
 	{
@@ -58,7 +61,7 @@ fn bool translate(sdl3::Event* event, events::Event* out) @private
 		case KEY_UP:
 			*out = {
 				.code = event.type == KEY_DOWN ? INPUT_PRESSED : INPUT_RELEASED,
-				.data.press = { .key = key_from_scancode(event.key.scancode), .button = NONE },
+				.data.press = { .key = sdl.key_from_scancode(event.key.scancode), .button = NONE },
 			};
 		case MOUSE_BUTTON_DOWN:
 		case MOUSE_BUTTON_UP:

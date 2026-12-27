@@ -55,11 +55,14 @@ fn void Watcher.update(&self, Loader* gems, Millis now)
 	{
 		if (!gem) continue;
 		long stamp = platform.modified_time(gem.path);
-		if (!gem.watch.settled_change(stamp, now, self.settle_time)) continue;
-		log::info("Gem file '%s' changed.", gem.path);
+		if (!settled_change(&gem.watch, stamp, now, self.settle_time)) continue;
+		gems.owner.log.info("Gem file '%s' changed.", gem.path);
 		if (gem.reload() == WARM) return;
 	}
 }
+
+module magic::gems @private;
+import magic;
 
 <*
  True once the file's stamp has moved on from what was loaded and then held
@@ -67,7 +70,7 @@ fn void Watcher.update(&self, Loader* gems, Millis now)
 
  @param [&inout] self
 *>
-fn bool FileWatch.settled_change(&self, long stamp, Millis now, Millis settle_time)
+fn bool settled_change(FileWatch* self, long stamp, Millis now, Millis settle_time)
 {
 	if (!stamp || stamp == self.seen)
 	{

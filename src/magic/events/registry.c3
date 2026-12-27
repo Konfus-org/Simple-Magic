@@ -2,13 +2,13 @@
 module magic::events;
 import std::collections::list, magic;
 
-struct Registration
+struct Registration @private
 {
 	void* listener;
 	Handler handler;
 }
 
-struct Queued
+struct Queued @private
 {
 	void* sender;
 	Event event;
@@ -22,9 +22,8 @@ struct Registry
 }
 
 <* @param [&inout] self *>
-fn void Registry.init(&self)
+fn void Registry.init(&self, Allocator allocator)
 {
-	Allocator allocator = memory::allocator(EVENT);
 	foreach (&list : self.by_code) list.init(allocator, 0);
 	self.catch_all.init(allocator, 0);
 	self.pending.init(allocator, 0);
@@ -113,23 +112,37 @@ fn void Registry.process_queue(&self)
 }
 
 <*
- Drop every listener whose handler lies in the library based at `base`.
+ Drop every listener whose handler lies in `library`, as `platform` tells it.
 
  @param [&inout] self
+ @param [&inout] platform
  @return "how many were dropped"
 *>
-fn sz Registry.forget_library(&self, void* base)
+fn sz Registry.forget_library(&self, Platform* platform, void* library)
 {
-	sz dropped = self.catch_all.remove_using_test(&handler_in_library, &base);
-	foreach (&list : self.by_code) dropped += list.remove_using_test(&handler_in_library, &base);
+	sz dropped = forget(&self.catch_all, platform, library);
+	foreach (&list : self.by_code) dropped += forget(list, platform, library);
 	return dropped;
 }
 
 module magic::events @private;
 import std::collections::list, magic;
 
-<* @param [&in] r *>
-fn bool handler_in_library(Registration* r, any base) => library::holds_code((void*)r.handler, base);
+<*
+ @param [&inout] list
+ @param [&inout] platform
+*>
+fn sz forget(List{Registration}* list, Platform* platform, void* library)
+{
+	sz dropped = 0;
+	foreach_r (i, r : *list)
+	{
+		if (!platform.library_holds(library, (void*)r.handler)) continue;
+		list.remove_at(i);
+		dropped++;
+	}
+	return dropped;
+}
 
 <* @param [&inout] list *>
 fn void remove_registration(List{Registration}* list, void* listener, Handler handler)

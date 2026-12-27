@@ -1,13 +1,13 @@
 <*
- Shared by the unit tests. The test runner gives every test its own heap
- allocator, so nothing a test allocates may outlive it: a test owns its
- `Heard`, frees it before it ends, and a logger only writes to a `Heard`
- while one is listening.
+ Shared by the unit tests: a log that keeps what it hears, and `Machine`, a
+ computer made up for one test. Nothing here is shared between tests: each
+ builds its own, so tests can run side by side, and none of it touches a
+ disk, a window or a real library.
 *>
 module magic::tests::support;
-import std::collections::list, libc, magic;
+import std::collections::list, std::io, magic;
 
-<* What the loggers heard while one test ran, copied to the heap. *>
+<* Lines kept for a test to look at: what a log heard, or what a `Machine` was asked to do. *>
 struct Heard
 {
 	List{String} messages;
@@ -17,7 +17,7 @@ struct Heard
 fn void Heard.init(&self) => self.messages.init(mem);
 
 <*
- Keep a copy: log::write hands its loggers a message from its own @pool.
+ Keep a copy: the log hands its loggers a message from its own @pool.
 
  @param [&inout] self
 *>
@@ -52,71 +52,192 @@ fn sz Heard.count(&self, String text)
 	return count;
 }
 
-<* The running test's `Heard`, while `@with_heard_log` listens. *>
-Heard* listening @private;
+<*
+ A logger that keeps every message in the `Heard` it was registered with.
 
-fn void hear(log::Level level, String file, int line, String message) @private
-{
-	if (listening) listening.add(message);
-}
+ @param [&inout] context : "the Heard"
+*>
+fn void hear(void* context, log::Level level, String file, int line, String message) => ((Heard*)context).add(message);
 
-<* Run the body with a log of the test's own in use and `heard` keeping every message written to it. *>
-macro @with_heard_log(; @body(Heard* heard))
+<* Run the body with a log of the test's own and `heard` keeping every message written to it. *>
+macro @with_heard_log(; @body(Log* log, Heard* heard))
 {
 	Heard heard;
 	heard.init();
 	defer heard.free();
-	listening = &heard;
-	defer listening = null;
-
-	@reset_ambient_after_test();
-	Log heard_log;
-	heard_log.init();
-	defer heard_log.free();
-	heard_log.register(&hear);
-	log::use(&heard_log);
-	defer log::use(null);
-
-	@body(&heard);
+	Log log;
+	log.init(mem);
+	defer log.free();
+	log.register(&hear, &heard);
+	@body(&log, &heard);
 }
 
-fn void no_setup() {}
-
-<* Puts the ambient log and memory books back to their defaults. *>
-fn void reset_ambient() @private
+<* The heap, counting the blocks it has out. *>
+struct Backing (Allocator)
 {
-	memory::use(null);
-	log::use(null);
+	sz acquired;
+	sz live;
 }
+
+<* @param [&inout] self *>
+fn void*? Backing.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
+{
+	self.acquired++;
+	self.live++;
+	return mem.acquire(size, init_type, alignment);
+}
+
+fn void*? Backing.resize(&self, void* ptr, sz new_size, sz alignment) @dynamic => mem.resize(ptr, new_size, alignment);
+
+<* @param [&inout] self *>
+fn void Backing.release(&self, void* ptr, bool aligned) @dynamic
+{
+	if (ptr) self.live--;
+	mem.release(ptr, aligned);
+}
+
+<* A gem's entry point. *>
+alias Describe = fn uint(void* desc, uint abi);
+
+<* A library in a `Machine`'s gem folder. Nothing is on disk: opening it finds `describe`. *>
+struct FakeLibrary
+{
+	String file;       // Its name in the gem folder.
+	Describe describe; // Its `mg_gem_describe`; null for a library that is no gem.
+	void* code;        // Other code of its own: a callback it registers, say.
+	long stamp;        // Its file's modification stamp; 0 for a file that is gone.
+}
+
+const String GEM_FOLDER = "Gems";
+const usz MAX_LIBRARIES = 4;
 
 <*
- For a test that points the ambient log or memory books at its own: puts
- them back even if the test fails, which skips its defers, so a failure does
- not take every later test down with it.
+ A computer made up for one test: it is the program the app runs (counting
+ the hooks it hears) and the platform and renderer under it. Its files and
+ libraries are the `FakeLibrary`s it was given, its clock and window do what
+ the test says, and `calls` keeps what it was asked to do.
 *>
-macro @reset_ambient_after_test() => test::@setup(&no_setup, &reset_ambient);
-
-<* App hooks that count what they hear, for the app tests. *>
-struct CountingHooks (app::Hooks)
+struct Machine (app::Hooks)
 {
+	Heard heard; // Every line the app logged.
+	Heard calls; // What the platform and renderer were asked to do.
+	FakeLibrary[MAX_LIBRARIES] libraries;
+	Backing backing; // Everything the app allocates comes from here.
+
+	bool refuses;       // If set, the platform answers false to everything it can.
+	bool running;       // What pump answers: unset, the app exits on its first frame.
+	bool skips_frames;  // If set, the renderer begins no frame.
+	Millis now;
+	usz pending_events; // How many WINDOW_OPENED events poll_event still has to give.
+
+	String name_on_init;       // If set, on_init names the app this.
+	bool warm_reload_on_start; // If set, the first on_start asks for a warm reload.
+	bool fails_on_start;       // If set, on_start puts the app in the ERROR state.
+	sz gems_at_init;           // How many gems were loaded when on_init was heard.
 	usz inits;
 	usz starts;
 	usz events;
 	usz updates;
 	usz fixed_updates;
 	usz exits;
-	String name_on_init;        // If set, on_init names the app this.
-	bool warm_reload_on_start;  // If set, the first on_start asks for a warm reload.
 }
+
+<*
+ @param [&inout] self
+ @param [in] libraries : "what is in its gem folder; with none, the app is given no gem folder"
+ @require libraries.len <= MAX_LIBRARIES
+*>
+fn void Machine.init(&self, FakeLibrary[] libraries = {})
+{
+	*self = {};
+	self.heard.init();
+	self.calls.init();
+	foreach (i, library : libraries)
+	{
+		self.libraries[i] = library;
+		self.libraries[i].stamp = 1;
+	}
+}
+
+<* @param [&inout] self *>
+fn void Machine.free(&self)
+{
+	self.heard.free();
+	self.calls.free();
+}
+
+<*
+ The library in the gem folder as `file`; fails the test if there is none.
+
+ @param [&inout] self
+*>
+fn FakeLibrary* Machine.library(&self, String file)
+{
+	foreach (&library : self.libraries) if (library.file == file) return library;
+	test::@check(false, "the machine has no library '%s'", file);
+	return &self.libraries[0];
+}
+
+<* Keeps the call, and answers what the platform should: false if it refuses. *>
+macro bool Machine.did(&self, String fmt, args...)
+{
+	@pool() { self.calls.add(string::tformat(fmt, ...args)); };
+	return !self.refuses;
+}
+
+<* Run the body with a machine holding `libraries`. *>
+macro @with_machine(FakeLibrary[] libraries = {}; @body(Machine* machine))
+{
+	Machine machine;
+	machine.init(libraries);
+	defer machine.free();
+	@body(&machine);
+}
+
+<* A command line with no options. *>
+const String[] NO_OPTIONS = { "app" };
+
+<* Run the body with an app open on a machine holding `libraries`; the app is closed after. *>
+macro @with_app(String[] args = NO_OPTIONS, FakeLibrary[] libraries = {}; @body(App* app, Machine* machine))
+{
+	@with_machine(libraries; Machine* machine)
+	{
+		App app;
+		app.open(args, machine);
+		defer app.close();
+		@body(&app, machine);
+	};
+}
+
+<*
+ Run one frame at `now`, failing the test if the frame fails.
+
+ @param [&inout] app
+ @param [&inout] machine
+*>
+fn void frame_at(App* app, Machine* machine, Millis now)
+{
+	machine.now = now;
+	if (catch err = app.update()) test::@check(false, "the frame failed: %s", err);
+}
+
+// The program: the hooks, counted.
 
 <*
  @param [&inout] self
  @param [&inout] app
 *>
-fn void CountingHooks.on_init(&self, App* app) @dynamic
+fn void Machine.on_init(&self, App* app) @dynamic
 {
 	self.inits++;
-	app.dirs.gem_folder = ""; // No gems: nothing is read from disk.
+	self.gems_at_init = app.gems.loaded.len();
+	app.memory.use_backing(&self.backing);
+	app.log.register(&hear, &self.heard);
+	app.platform.api = PLATFORM;
+	app.platform.backend = self;
+	app.renderer.api = RENDERER;
+	app.renderer.backend = self;
+	app.dirs.gem_folder = self.libraries[0].file ? GEM_FOLDER : "";
 	if (self.name_on_init) app.name = self.name_on_init;
 }
 
@@ -124,76 +245,136 @@ fn void CountingHooks.on_init(&self, App* app) @dynamic
  @param [&inout] self
  @param [&inout] app
 *>
-fn void CountingHooks.on_start(&self, App* app) @dynamic
+fn void Machine.on_start(&self, App* app) @dynamic
 {
 	self.starts++;
+	if (self.fails_on_start) app.state = ERROR;
 	if (self.warm_reload_on_start && app.warm_reloads == 0) app.request_warm_reload("the test asked for one");
 }
 
-<*
- @param [&inout] self
- @param [&in] app
- @param [&in] evt
-*>
-fn void CountingHooks.on_event(&self, App* app, void* sender, Event* evt) @dynamic => self.events++;
+<* @param [&inout] self *>
+fn void Machine.on_event(&self, App* app, void* sender, Event* evt) @dynamic => self.events++;
+
+<* @param [&inout] self *>
+fn void Machine.on_update(&self, App* app, Millis dt) @dynamic => self.updates++;
+
+<* @param [&inout] self *>
+fn void Machine.on_fixed_update(&self, App* app, Millis dt) @dynamic => self.fixed_updates++;
+
+<* @param [&inout] self *>
+fn void Machine.on_exit(&self, App* app) @dynamic => self.exits++;
+
+// The platform and renderer: every entry of both tables.
+
+const platform::Api PLATFORM = {
+	.setup = fn (p) => machine_of(p).did("setup"),
+	.cleanup = fn (p) => (void)machine_of(p).did("cleanup"),
+	.poll_event = &poll_event,
+	.pump = fn (p) => machine_of(p).running,
+	.set_window = fn (p) => machine_of(p).did("set_window"),
+	.sleep = fn (p, ms) => (void)machine_of(p).did("sleep %s", ms),
+	.timestamp = fn (p) => machine_of(p).now,
+	.datetime = fn (p) => { .year = 2024, .month = 2, .day = 29, .hour = 13, .minute = 14, .second = 15, .millisecond = 16 },
+	.copy_file = fn (p, from, to) => machine_of(p).did("copy_file %s %s", from, to),
+	.delete_file = fn (p, path) => machine_of(p).did("delete_file %s", path),
+	.move_file = fn (p, from, to) => machine_of(p).did("move_file %s %s", from, to),
+	.file_exists = fn (p, path) => machine_of(p).did("file_exists %s", path),
+	.dir_exists = fn (p, path) => machine_of(p).did("dir_exists %s", path),
+	.create_dir = fn (p, path) => machine_of(p).did("create_dir %s", path),
+	.delete_dir = fn (p, path) => machine_of(p).did("delete_dir %s", path),
+	.modified_time = &modified_time,
+	.read_dir = &read_dir,
+	.read_file = &read_file,
+	.open_library = &open_library,
+	.close_library = fn (p, library) => (void)machine_of(p).did("close_library %s", ((FakeLibrary*)library).file),
+	.find_symbol = fn (p, library, name) => (void*)((FakeLibrary*)library).describe,
+	.library_of = &library_of,
+};
+
+const graphics::Api RENDERER = {
+	.init = fn (r, backend, platform) => ((Machine*)r.backend).did("init %s", backend),
+	.shutdown = fn (r) => (void)((Machine*)r.backend).did("shutdown"),
+	.begin_frame = fn (r, platform) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
+	.draw_frame = fn (r, dt) => (void)((Machine*)r.backend).did("draw_frame %s", dt),
+	.end_frame = fn (r) => (void)((Machine*)r.backend).did("end_frame"),
+};
+
+<* @param [&in] platform *>
+fn Machine* machine_of(Platform* platform) @private => platform.backend;
 
 <*
- @param [&inout] self
- @param [&in] app
+ @param [&in] platform
+ @param [&out] out
 *>
-fn void CountingHooks.on_update(&self, App* app, Millis dt) @dynamic => self.updates++;
-
-<*
- @param [&inout] self
- @param [&in] app
-*>
-fn void CountingHooks.on_fixed_update(&self, App* app, Millis dt) @dynamic => self.fixed_updates++;
-
-<*
- @param [&inout] self
- @param [&in] app
-*>
-fn void CountingHooks.on_exit(&self, App* app) @dynamic => self.exits++;
-
-<* A program that does nothing but leave the app without a gem folder, so opening it reads nothing from disk. *>
-struct NoGems (app::Hooks) { char unused; }
-
-<* @param [&inout] app *>
-fn void NoGems.on_init(&self, App* app) @dynamic => app.dirs.gem_folder = "";
-
-NoGems no_gems;
-
-<*
- Run the body with `app` open on `args` and a ledger of the test's own in
- use, so the app's books are the test's alone; the app is closed after.
- Without hooks of its own, the app runs `no_gems`.
-*>
-macro @with_app(String[] args, app::Hooks hooks = &no_gems; @body(App* app))
+fn bool poll_event(Platform* platform, Event* out) @private
 {
-	@reset_ambient_after_test();
-	Ledger ledger;
-	memory::use(&ledger);
-	defer memory::use(null);
-	App app;
-	app.open(args, hooks);
-	defer app.close();
-	@body(&app);
+	Machine* machine = platform.backend;
+	if (!machine.pending_events) return false;
+	machine.pending_events--;
+	*out = { .code = WINDOW_OPENED };
+	return true;
 }
 
-<* A command line with no options. *>
-const String[] NO_OPTIONS = { "app" };
-
-<* The test program's own code: every test function lies in it. *>
-fn void* this_library() => library::base_of((void*)&this_library);
+<* @param [&in] platform *>
+fn long modified_time(Platform* platform, String path) @private
+{
+	if (try library = library_at(platform.backend, path)) return library.stamp;
+	return 0;
+}
 
 <*
- Another loaded library: the C library's, found from the address of one of its
- functions, so nothing is opened to find it. Fails the test if that address
- lies in this program (a statically linked C library).
+ The gem folder's files.
+
+ @param [&in] platform
 *>
-fn void* another_library()
+fn String[] read_dir(Platform* platform, Allocator allocator, String path, bool recursive) @private
 {
-	void* base = library::base_of((void*)&libc::malloc);
-	if (!base || base == this_library()) test::@check(false, "the C library is not a second library here");
-	return base;
+	Machine* machine = platform.backend;
+	if (!machine.did("read_dir %s%s", path, recursive ? " and below" : "")) return {};
+	String[] names = alloc::new_array(allocator, String, MAX_LIBRARIES);
+	usz count;
+	foreach (library : machine.libraries) if (library.file) names[count++] = library.file.copy(allocator);
+	return names[:count];
+}
+
+<* @param [&in] platform *>
+fn char[]? read_file(Platform* platform, Allocator allocator, String path) @private
+{
+	if (!machine_of(platform).did("read_file %s", path)) return io::FILE_NOT_FOUND~;
+	return (char[])string::format(allocator, "the text of %s", path);
+}
+
+<* @param [&in] platform *>
+fn void* open_library(Platform* platform, String path) @private
+{
+	Machine* machine = platform.backend;
+	FakeLibrary*? library = library_at(machine, path);
+	if (catch library) return null;
+	machine.did("open_library %s", library.file);
+	return library.stamp ? library : null;
+}
+
+<* @param [&in] platform *>
+fn void* library_of(Platform* platform, void* address) @private
+{
+	foreach (&library : machine_of(platform).libraries)
+	{
+		if (address == (void*)library.describe || address == library.code) return library;
+	}
+	return null;
+}
+
+<*
+ The library whose file `path` names, or a hot reload's numbered copy of it.
+
+ @param [&inout] machine
+ @return? NOT_FOUND
+*>
+fn FakeLibrary*? library_at(Machine* machine, String path) @private => @pool()
+{
+	foreach (&library : machine.libraries)
+	{
+		if (library.file && path.starts_with(string::tformat("%s/%s", GEM_FOLDER, library.file))) return library;
+	}
+	return NOT_FOUND~;
 }

@@ -191,3 +191,39 @@ fn void the_mouse_wheel_reads_its_axis_this_frame() @test
 
 	test::eq(wheel, -2f);
 }
+
+fn void a_button_down_last_frame_was_pressed() @test
+{
+	input::History history = after_frames({ button_down(0, MOUSE_LEFT), {} });
+
+	bool pressed = history.was_button_pressed(MOUSE_LEFT);
+
+	test::eq(pressed, true);
+}
+
+fn void a_button_down_only_this_frame_was_not_pressed() @test
+{
+	input::History history = after_frames({ {}, button_down(0, MOUSE_LEFT) });
+
+	bool pressed = history.was_button_pressed(MOUSE_LEFT);
+
+	test::eq(pressed, false);
+}
+
+fn void a_button_let_go_last_frame_was_released() @test
+{
+	input::History history = after_frames({ button_down(0, MOUSE_LEFT), {}, {} });
+
+	bool released = history.was_button_released(MOUSE_LEFT);
+
+	test::eq(released, true);
+}
+
+fn void a_button_let_go_this_frame_was_not_released() @test
+{
+	input::History history = after_frames({ button_down(0, MOUSE_LEFT), {} });
+
+	bool released = history.was_button_released(MOUSE_LEFT);
+
+	test::eq(released, false);
+}
