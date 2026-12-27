@@ -2,7 +2,8 @@
 
 GitHub runs `.github/workflows/ci.yml` on each push, and on each pull request into `dev` or `main`.
 
-The workflow has one job for each of Linux, macOS and Windows. Each job does these steps:
+The workflow has one job for each of Linux and Windows. The macOS job is off for now: GitHub has too few macOS
+runners, and it cancels a job that gets none. The workflow file says how to turn it on again. Each job does these steps:
 
 1. It installs the pinned `c3c` and SDL 3.
 2. It runs `./build.sh`: the build of the QA app, the unit tests and the build of each gem.
@@ -15,7 +16,7 @@ The workflow has one job for each of Linux, macOS and Windows. Each job does the
 - The name of a branch is `<type>/<feature>`, such as `fix/aligned-block-release`.
 - The type is `feature`, `fix`, `refactor`, `docs`, `test`, `build` or `ci`.
 - The feature is lower case, with `-` between words and no random suffix.
-- The Linux, macOS and Windows jobs must pass before a merge.
+- The Linux and Windows jobs must pass before a merge.
 - A direct commit on `dev` or `main` needs the user's yes and a subject that starts with `FORCE:`.
 
 ## What applies the rules
@@ -27,7 +28,7 @@ The workflow has one job for each of Linux, macOS and Windows. Each job does the
 - The `post-merge` hook runs after a pull of `dev`. It deletes each local branch whose work `dev` holds.
 - To turn the git hooks on, run `git config core.hooksPath .githooks` one time for each clone. A Claude Code session does it at its start.
 - The rulesets in `.github/rulesets/` make GitHub apply the rules. They refuse a push to `dev` or `main`.
-  They let a pull request merge only after the Branch, Linux, macOS and Windows jobs pass.
+  They let a pull request merge only after the Branch, Linux and Windows jobs pass.
 - A repository admin can go past the rulesets.
 
 ## Turn the rulesets on
@@ -50,5 +51,4 @@ The workflow file sets the versions of `c3c` and SDL. Change a version there and
 Each step of a job has its own time limit. A step that gets to its limit has a hang. Find the cause. Do not make
 the limit longer.
 
-The job has no limit of its own. A limit on the job also counts the wait for a runner, and the macOS runners of
-GitHub can make a job wait for many minutes.
+The limit is on the step, so that the result names the step that hangs.

@@ -51,14 +51,15 @@ jobs:
     name: ${{ matrix.name }}
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
-    # Each step has its own time limit. A limit on the job also counts the wait for a runner,
-    # and GitHub cancelled jobs that only waited.
+    # Each step has its own time limit, so that the result names the step that hangs.
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: Linux, os: ubuntu-latest }
-          - { name: macOS, os: macos-latest }
+          # macOS is off for now: GitHub has too few macOS runners, and it cancels a job that gets none.
+          # To turn it on again, remove the "#" below and add "macOS" to the checks in .github/rulesets/.
+          # - { name: macOS, os: macos-latest }
           - { name: Windows, os: windows-latest }
     defaults:
       run:

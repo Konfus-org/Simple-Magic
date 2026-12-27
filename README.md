@@ -132,7 +132,7 @@ They are read before the gems load, so `--dirs` chooses the gem folder. A
 program can set the same things in `on_init` (`app.headless`, `app.frame_cap`,
 `app.render_backend`, `app.frame_limit`).
 
-CI runs the same build on Linux, macOS and Windows for every push, then runs
+CI runs the same build on Linux and Windows for every push, then runs
 `magic-qa --headless --frames 600` on each. Both must pass before a change
 merges to `main`.
 

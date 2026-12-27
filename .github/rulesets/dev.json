@@ -50,9 +50,6 @@
             "context": "Linux"
           },
           {
-            "context": "macOS"
-          },
-          {
             "context": "Windows"
           }
         ]
