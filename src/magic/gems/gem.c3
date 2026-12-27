@@ -171,7 +171,8 @@ fn void? Gem.read_desc(&self)
 		return NOT_A_GEM~;
 	}
 	self.base = library::base_of(describe_export);
-	Desc* desc = (Desc*)((DescribeFn)describe_export)();
+	// Handed the log and ledger in use here, so the gem's copy of the core shares them from its first line.
+	Desc* desc = (Desc*)((DescribeFn)describe_export)(log::current(), memory::current());
 	if (!desc)
 	{
 		log::error("'%s' is not a gem: %s described nothing.", self.path, ENTRY_POINT);
@@ -184,10 +185,6 @@ fn void? Gem.read_desc(&self)
 		return WRONG_ABI~;
 	}
 	self.desc = *desc;
-
-	// Before the gem's code runs at all, its copy of the core joins the host's ambient state.
-	Host bindings = host();
-	self.desc.bind_host(&bindings);
 }
 
 <* @param [&in] self *>

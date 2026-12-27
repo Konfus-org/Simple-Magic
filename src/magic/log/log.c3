@@ -24,7 +24,7 @@ struct Log
 
 Log* active @private;
 
-<* The log the level macros write to. A gem's copy of this module is bound to the host's. *>
+<* The log the level macros write to. A gem's copy of this module is told to use the host's. *>
 fn Log* current() => active;
 
 <* @param [inout] log : "where the level macros write from now on; null silences them" *>

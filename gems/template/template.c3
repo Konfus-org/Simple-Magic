@@ -40,10 +40,10 @@ fn void on_unload(App* owner)
 	// TODO
 }
 
-fn void* describe() @export("mg_gem_describe")
+fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 {
 	static gems::Desc desc;
-	desc = gems::describe("template", "1.0", "What this gem is for, in one line.", "Jeremy Hummel",
+	desc = gems::describe(log, memory, "template", "1.0", "What this gem is for, in one line.", "Jeremy Hummel",
 		// requires: { "SDL_base" },
 		hooks: {
 			.on_load = &on_load,

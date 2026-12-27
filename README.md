@@ -82,10 +82,10 @@ import magic;
 
 fn void on_load(App* owner) => log::info("Hello from my gem!");
 
-fn void* describe() @export("mg_gem_describe")
+fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 {
 	static gems::Desc desc;
-	desc = gems::describe("my_gem", "1.0", "Says hello", "Me", hooks: { .on_load = &on_load });
+	desc = gems::describe(log, memory, "my_gem", "1.0", "Says hello", "Me", hooks: { .on_load = &on_load });
 	return &desc;
 }
 ```

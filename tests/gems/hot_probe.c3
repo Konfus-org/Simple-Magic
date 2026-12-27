@@ -45,10 +45,10 @@ fn void on_reloaded(App* owner, List{char}* state)
 	log::info("hot_probe: reloaded with '%s'", (String)state.array_view());
 }
 
-fn void* describe() @export("mg_gem_describe")
+fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 {
 	static gems::Desc desc;
-	desc = gems::describe("hot_probe", "1.0", "Reload test probe: hot", "Jeremy Hummel",
+	desc = gems::describe(log, memory, "hot_probe", "1.0", "Reload test probe: hot", "Jeremy Hummel",
 		hooks: {
 			.on_load = &on_load,
 			.on_unload = &on_unload,

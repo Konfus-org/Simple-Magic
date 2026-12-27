@@ -19,8 +19,8 @@ Ledger* active @private = &default_ledger;
 
 <*
  The ledger in use: memory is ambient, like the log, so anything can allocate
- with or without an app in hand. A gem's copy of this module is bound to the
- host's ledger.
+ with or without an app in hand. A gem's copy of this module is told to use
+ the host's ledger.
 *>
 fn Ledger* current() => active;
 

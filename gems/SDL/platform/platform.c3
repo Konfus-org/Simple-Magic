@@ -20,10 +20,10 @@ fn void on_unload(App* owner)
 	sdl3::quit_sub_system(SUBSYSTEMS);
 }
 
-fn void* describe() @export("mg_gem_describe")
+fn void* describe(void* log, void* memory) @export("mg_gem_describe")
 {
 	static gems::Desc desc;
-	desc = gems::describe("SDL_platform", "1.0", "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
+	desc = gems::describe(log, memory, "SDL_platform", "1.0", "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
 		requires: { "SDL_base" },
 		hooks: { .on_load = &on_load, .on_unload = &on_unload },
 		implements: gems::@implements((platform::Api){
