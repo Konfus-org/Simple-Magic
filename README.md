@@ -177,3 +177,7 @@ file is named after the file it tests: `tests/unit/gems/watcher_test.c3`.
 5. A release is a pull request from `dev` into `main`.
 
 Agents follow [AGENTS.md](AGENTS.md).
+
+## License
+
+Magic has the [MIT License](LICENSE). The SDL gems link to SDL 3, which has the zlib License.
