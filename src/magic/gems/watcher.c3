@@ -35,7 +35,7 @@ struct FileWatch @private
  @param [&inout] self
  @param [&inout] gems
 *>
-fn void Watcher.pump(&self, Loader* gems, Millis now)
+fn void Watcher.update(&self, Loader* gems, Millis now)
 {
 	if (!self.enabled || now < self.next_poll) return;
 	self.next_poll = now + self.poll_interval;

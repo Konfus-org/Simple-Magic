@@ -21,9 +21,9 @@ interface Hooks
 	*>
 	fn void on_event(App* app, void* sender, Event* evt) @optional;
 	<* Once a frame. @param [&inout] app *>
-	fn void on_pump(App* app, Millis dt) @optional;
+	fn void on_update(App* app, Millis dt) @optional;
 	<* At exactly chrono::FIXED_DT steps. @param [&inout] app *>
-	fn void on_fixed_pump(App* app, Millis dt) @optional;
+	fn void on_fixed_update(App* app, Millis dt) @optional;
 	<* Before any teardown. @param [&inout] app *>
 	fn void on_exit(App* app) @optional;
 }

@@ -4,7 +4,7 @@
  The app owns a `Loader`. With hot reload on (debug builds, or the
  MAGIC_HOT_RELOAD_GEMS feature), gems are opened from numbered copies, so the
  originals can be rebuilt while the app runs, and the loader's `Watcher`
- reloads any gem whose file changes. The app pumps it once a frame.
+ reloads any gem whose file changes. The app updates it once a frame.
 *>
 module magic::gems;
 import std::io, std::collections::list;
@@ -156,7 +156,7 @@ fn Gem* Loader.find(&self, String name)
 
  @param [&inout] self
 *>
-fn void Loader.pump(&self, Millis now) => self.watcher.pump(self, now);
+fn void Loader.update(&self, Millis now) => self.watcher.update(self, now);
 
 module magic::gems @private;
 import std::io, std::collections::list;

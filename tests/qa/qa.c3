@@ -36,8 +36,8 @@ struct Qa (app::Hooks)
 {
 	CountingAllocator counting;
 	usz events_heard;
-	usz pumps;
-	usz fixed_pumps;
+	usz updates;
+	usz fixed_updates;
 	Millis stats_timer;
 }
 
@@ -92,10 +92,10 @@ fn void Qa.on_event(&self, App* app, void* sender, Event* evt) @dynamic
  @param [&inout] self
  @param [&in] app
 *>
-fn void Qa.on_pump(&self, App* app, Millis dt) @dynamic
+fn void Qa.on_update(&self, App* app, Millis dt) @dynamic
 {
-	if (self.pumps == 0) log::info("QA heard the first on_pump, dt %f ms.", dt);
-	self.pumps++;
+	if (self.updates == 0) log::info("QA heard the first on_update, dt %f ms.", dt);
+	self.updates++;
 	self.stats_timer += dt;
 	if (self.stats_timer < 1000) return;
 	log::info("QA memory usage: %d bytes", memory::current().usage.total.live());
@@ -106,7 +106,7 @@ fn void Qa.on_pump(&self, App* app, Millis dt) @dynamic
  @param [&inout] self
  @param [&in] app
 *>
-fn void Qa.on_fixed_pump(&self, App* app, Millis fixed_dt) @dynamic => self.fixed_pumps++;
+fn void Qa.on_fixed_update(&self, App* app, Millis fixed_dt) @dynamic => self.fixed_updates++;
 
 <*
  @param [&in] self
@@ -114,10 +114,10 @@ fn void Qa.on_fixed_pump(&self, App* app, Millis fixed_dt) @dynamic => self.fixe
 *>
 fn void Qa.on_exit(&self, App* app) @dynamic
 {
-	log::info("QA heard on_exit after %d pumps, %d fixed pumps and %d events.",
-		self.pumps, self.fixed_pumps, self.events_heard);
+	log::info("QA heard on_exit after %d updates, %d fixed updates and %d events.",
+		self.updates, self.fixed_updates, self.events_heard);
 	log::info("QA saw %d allocations and %d frees through its own allocator.", self.counting.allocs, self.counting.frees);
-	log::@check(self.pumps > 0, "the loop never reached on_pump");
+	log::@check(self.updates > 0, "the loop never reached on_update");
 	log::@check(self.events_heard > 0, "the platform's events never reached on_event");
 	log::@check(self.counting.allocs > 0, "the engine never allocated through the allocator on_init installed");
 }

@@ -39,14 +39,14 @@ fn void use_fake_platform(App* app)
 }
 
 <*
- Pump one frame at `now`, failing the test if the frame fails.
+ Update one frame at `now`, failing the test if the frame fails.
 
  @param [&inout] app
 *>
 fn void frame_at(App* app, Millis now)
 {
 	fake_now = now;
-	if (catch err = app.pump()) test::@check(false, "the frame failed: %s", err);
+	if (catch err = app.update()) test::@check(false, "the frame failed: %s", err);
 }
 
 fn void run_answers_zero_when_the_platform_stops() @test
@@ -123,37 +123,37 @@ fn void the_app_exits_when_the_platform_stops() @test
 {
 	support::@with_app(NO_GEMS; App* app)
 	{
-		(void)app.pump();
+		(void)app.update();
 
 		test::eq(app.state, app::State.EXITING);
 	};
 }
 
-fn void pump_answers_false_once_the_app_is_exiting() @test
+fn void update_answers_false_once_the_app_is_exiting() @test
 {
 	support::@with_app(NO_GEMS; App* app)
 	{
 		app.events.fire(null, { .code = APP_REQUEST_EXIT });
 
-		bool? running = app.pump();
+		bool? running = app.update();
 
 		test::eq(running ?? true, false);
 	};
 }
 
-fn void pump_fails_in_the_error_state() @test
+fn void update_fails_in_the_error_state() @test
 {
 	support::@with_app(NO_GEMS; App* app)
 	{
 		app.state = ERROR;
 
-		bool? running = app.pump();
+		bool? running = app.update();
 
 		test::@error(running, app::FAILED);
 	};
 }
 
-fn void every_frame_pumps_the_program_once() @test
+fn void every_frame_updates_the_program_once() @test
 {
 	CountingHooks hooks;
 	support::@with_app(NO_GEMS, &hooks; App* app)
@@ -163,11 +163,11 @@ fn void every_frame_pumps_the_program_once() @test
 		frame_at(app, 1000);
 		frame_at(app, 1016);
 
-		test::eq(hooks.pumps, (usz)2);
+		test::eq(hooks.updates, (usz)2);
 	};
 }
 
-fn void the_first_frame_runs_no_fixed_pumps() @test
+fn void the_first_frame_runs_no_fixed_updates() @test
 {
 	CountingHooks hooks;
 	support::@with_app(NO_GEMS, &hooks; App* app)
@@ -176,11 +176,11 @@ fn void the_first_frame_runs_no_fixed_pumps() @test
 
 		frame_at(app, 1000);
 
-		test::eq(hooks.fixed_pumps, (usz)0);
+		test::eq(hooks.fixed_updates, (usz)0);
 	};
 }
 
-fn void a_long_frame_runs_one_fixed_pump_per_fixed_step() @test
+fn void a_long_frame_runs_one_fixed_update_per_fixed_step() @test
 {
 	CountingHooks hooks;
 	support::@with_app(NO_GEMS, &hooks; App* app)
@@ -190,7 +190,7 @@ fn void a_long_frame_runs_one_fixed_pump_per_fixed_step() @test
 
 		frame_at(app, 1000 + 3.5 * chrono::FIXED_DT);
 
-		test::eq(hooks.fixed_pumps, (usz)3);
+		test::eq(hooks.fixed_updates, (usz)3);
 	};
 }
 
@@ -205,7 +205,7 @@ fn void a_short_frame_carries_its_time_to_the_next_fixed_step() @test
 
 		frame_at(app, 1000 + 1.2 * chrono::FIXED_DT);
 
-		test::eq(hooks.fixed_pumps, (usz)1);
+		test::eq(hooks.fixed_updates, (usz)1);
 	};
 }
 
@@ -269,13 +269,13 @@ fn void a_warm_reload_request_marks_the_app_reloading() @test
 	};
 }
 
-fn void pump_answers_false_once_a_warm_reload_is_due() @test
+fn void update_answers_false_once_a_warm_reload_is_due() @test
 {
 	support::@with_app(NO_GEMS; App* app)
 	{
 		app.request_warm_reload("the test asked for one");
 
-		bool? running = app.pump();
+		bool? running = app.update();
 
 		test::eq(running ?? true, false);
 	};

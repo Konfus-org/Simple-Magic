@@ -8,7 +8,7 @@
        int score;
    }
 
-   fn void Game.on_pump(&self, App* app, Millis dt) @dynamic
+   fn void Game.on_update(&self, App* app, Millis dt) @dynamic
    {
        if (app.input.is_key_pressed(SPACE)) self.score++;
    }
@@ -160,7 +160,7 @@ fn void App.close(&self)
  @return "false once the app is done, or due a warm reload"
  @return? FAILED : "the app entered the ERROR state"
 *>
-fn bool? App.pump(&self)
+fn bool? App.update(&self)
 {
 	switch (self.state)
 	{
@@ -185,7 +185,7 @@ fn bool? App.pump(&self)
 
 	if (!self.platform.pump()) self.state = EXITING;
 
-	self.input.pump(&self.platform.state.input, self.platform.state.window.size);
+	self.input.update(&self.platform.state.input, self.platform.state.window.size);
 	// A false begin is the backend saying skip this frame (a minimized window, a swapchain not ready).
 	if (self.renderer.begin_frame(&self.platform.state))
 	{
@@ -193,25 +193,25 @@ fn bool? App.pump(&self)
 		self.renderer.end_frame();
 	}
 
-	if (self.hooks && &self.hooks.on_pump) self.hooks.on_pump(self, self.frame.dt);
+	if (self.hooks && &self.hooks.on_update) self.hooks.on_update(self, self.frame.dt);
 	foreach (gem : self.gems.loaded)
 	{
-		if (gem && gem.desc.hooks.on_pump) gem.desc.hooks.on_pump(self, self.frame.dt);
+		if (gem && gem.desc.hooks.on_update) gem.desc.hooks.on_update(self, self.frame.dt);
 	}
 
 	for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
 	{
-		if (self.hooks && &self.hooks.on_fixed_pump) self.hooks.on_fixed_pump(self, chrono::FIXED_DT);
+		if (self.hooks && &self.hooks.on_fixed_update) self.hooks.on_fixed_update(self, chrono::FIXED_DT);
 	}
 
 	self.events.process_queue();
 	// Last, between frames: a changed gem is reloaded with nothing of this frame in flight.
-	self.gems.pump(now);
+	self.gems.update(now);
 	return true;
 }
 
 <*
- Open, pump until done, close. A warm reload closes and opens again in between.
+ Open, update until done, close. A warm reload closes and opens again in between.
 
  @param [&inout] self
  @param [in] args
@@ -223,7 +223,7 @@ fn int App.run(&self, String[] args, Hooks hooks = null)
 	defer self.close();
 	while (true)
 	{
-		bool? running = self.pump();
+		bool? running = self.update();
 		if (catch running) return 1;
 		if (running) continue;
 		if (self.state != RELOADING) return 0;
@@ -313,7 +313,7 @@ fn bool on_command_sent(void* listener, void* sender, Event* evt)
 {
 	App* app = listener;
 	bool handled = app.cmds.run(evt.data.command);
-	app.platform.apply_window();
+	app.platform.set_window();
 	return handled;
 }
 

@@ -39,7 +39,7 @@ alias LoadHook = fn void(App* owner);
 *>
 alias ReloadHook = fn void(App* owner, List{char}* state);
 <* @param [&inout] owner : "the app the gem is loaded into" *>
-alias PumpHook = fn void(App* owner, Millis dt);
+alias UpdateHook = fn void(App* owner, Millis dt);
 <*
  The entry point's type. It is handed the host's `Log*` and `Ledger*` and
  answers a `Desc*`, all three as `void*`: c3c's C header generation for the
@@ -53,7 +53,7 @@ struct Hooks
 	ReloadHook on_reload;   // About to be replaced: write what the new library needs into the state.
 	ReloadHook on_reloaded; // The new library, loaded: read the state back.
 	LoadHook on_unload;     // Going away, while everything it requires is still up.
-	PumpHook on_pump;   // Once a frame, after the program's own on_pump.
+	UpdateHook on_update;   // Once a frame, after the program's own on_update.
 }
 
 <*

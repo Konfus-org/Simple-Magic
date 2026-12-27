@@ -112,8 +112,8 @@ struct CountingHooks (app::Hooks)
 	usz inits;
 	usz starts;
 	usz events;
-	usz pumps;
-	usz fixed_pumps;
+	usz updates;
+	usz fixed_updates;
 	usz exits;
 	String name_on_init;        // If set, on_init names the app this.
 	bool warm_reload_on_start;  // If set, the first on_start asks for a warm reload.
@@ -150,13 +150,13 @@ fn void CountingHooks.on_event(&self, App* app, void* sender, Event* evt) @dynam
  @param [&inout] self
  @param [&in] app
 *>
-fn void CountingHooks.on_pump(&self, App* app, Millis dt) @dynamic => self.pumps++;
+fn void CountingHooks.on_update(&self, App* app, Millis dt) @dynamic => self.updates++;
 
 <*
  @param [&inout] self
  @param [&in] app
 *>
-fn void CountingHooks.on_fixed_pump(&self, App* app, Millis dt) @dynamic => self.fixed_pumps++;
+fn void CountingHooks.on_fixed_update(&self, App* app, Millis dt) @dynamic => self.fixed_updates++;
 
 <*
  @param [&inout] self

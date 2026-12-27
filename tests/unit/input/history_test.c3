@@ -8,7 +8,7 @@ const Size SCREEN = { 640, 480 };
 fn input::History after_frames(input::State[] frames)
 {
 	input::History history;
-	foreach (&frame : frames) history.pump(frame, SCREEN);
+	foreach (&frame : frames) history.update(frame, SCREEN);
 	return history;
 }
 
@@ -174,7 +174,7 @@ fn void a_window_with_no_width_puts_the_mouse_at_the_origin() @test
 {
 	input::History history;
 	input::State state = mouse_at(30, 12);
-	history.pump(&state, {});
+	history.update(&state, {});
 
 	float[<2>] position = history.mouse_position();
 

@@ -28,7 +28,7 @@ for its platform and GPU gems.
 ```
  ┌───────────── App ──────────────┐
  │ log · events · commands        │    your program (app::Hooks)
- │ platform · renderer · input    │◀── on_start, on_pump, on_event, ...
+ │ platform · renderer · input    │◀── on_start, on_update, on_event, ...
  │ gem loader ── file watcher     │
  └───────┬────────────────────────┘
          │ loads, reloads, unloads
@@ -43,8 +43,8 @@ for its platform and GPU gems.
   pointers, and a gem supplies the ones it implements. The rest keep their
   defaults. Time and files default to the standard library, so the engine runs
   with no gems at all.
-- **The frame:** read the clock, queue the platform's events, pump input,
-  draw, call `on_pump` and the fixed 60 Hz steps, deliver the queued events,
+- **The frame:** read the clock, queue the platform's events, update input,
+  draw, call `on_update` and the fixed 60 Hz steps, deliver the queued events,
   then check whether any gem file changed.
 - **Reloads.** A *hot* reload swaps one gem while the app runs, handing its
   state from the old copy to the new one. A *warm* reload is for gems that hold
@@ -61,7 +61,7 @@ struct Game (app::Hooks)
 	int jumps;
 }
 
-fn void Game.on_pump(&self, App* app, Millis dt) @dynamic
+fn void Game.on_update(&self, App* app, Millis dt) @dynamic
 {
 	if (app.input.is_key_pressed(SPACE)) self.jumps++;
 }

@@ -41,7 +41,7 @@ fn void Listening.on_init(&self, App* app) @dynamic
 <*
  Run the body with an app open on copies of `probes`, in a folder of the
  test's own, and `heard` listening to its log. The app's file watcher is on,
- whatever the build: the tests that change files pump it by hand.
+ whatever the build: the tests that change files update it by hand.
 *>
 macro @with_probes(String[] probes, String[] args = { "app" }, String from_folder = PROBES; @body(App* app, Heard* heard, String folder))
 {
@@ -95,14 +95,14 @@ fn void touch(String folder, String probe, Time_t when = 1_000_000_000)
 }
 
 <*
- Pump the watcher at each of `times`, in milliseconds since the app opened.
+ Update the watcher at each of `times`, in milliseconds since the app opened.
 
  @param [&inout] app
  @param [in] times
 *>
 fn void watch_at(App* app, Millis[] times)
 {
-	foreach (now : times) app.gems.pump(now);
+	foreach (now : times) app.gems.update(now);
 }
 
 alias GreetFn = fn int();
