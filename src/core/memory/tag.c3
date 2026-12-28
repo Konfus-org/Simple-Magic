@@ -21,6 +21,7 @@ enum Tag : char
     MATERIAL,
     MODEL,
     ENTITY,
+    ASSET,
 }
 
 <* The bytes that were allocated and freed. *>

@@ -38,7 +38,7 @@ fn void Ledger.init(&self, Allocator backing, typeid allocator_type = {})
 fn void Ledger.free(&self, debug::Log* log, String owner)
 {
     memory::Stats total = self.usage.total;
-    log.debug("Memory of %s: %d bytes allocated, %d freed", owner, total.allocated, total.deallocated);
+    log.trace("Memory of %s: %d bytes allocated, %d freed", owner, total.allocated, total.deallocated);
     foreach (tag : memory::Tag::values)
     {
         memory::Stats stats = self.usage_for(tag);

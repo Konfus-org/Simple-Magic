@@ -43,9 +43,10 @@ Write the engine as data that flows through functions.
   frees it. If the state holds more memory, give the type a method `free`.
 - The state must not hold what closes with the library of the gem: a function, a constant text, an `any`, a `typeid` or
   an allocator that the gem makes. Use the allocators of `gem.memory`. If that is not possible, use `reload: WARM`.
-- Register a listener, a logger or a command with the `Gem`, such as `gem.register_command`. The engine then removes it
-  when the gem unloads. It does not know of a registration with `gem.owner.events`, `gem.owner.log` or
-  `gem.owner.commands`, and a call to a function of a closed library is a crash.
+- Register a listener, a logger, a command or an asset loader with the `Gem`, such as `gem.register_command`. The
+  engine then removes it when the gem unloads. It does not know of a registration with `gem.owner.events`,
+  `gem.owner.log`, `gem.owner.commands` or `gem.owner.assets`, and a call to a function of a closed library is a crash.
+- Do not give the engine an `Object` or an `any`, and do not read one that it made. A gem has its own type ids.
 - `on_unload` gives back each thing that `on_load` took, but not what the state keeps. Both run in each hot reload.
 - For a library with large structs or no C API, write a small C wrapper that `deps.sh` builds, as `src/gems/flecs` does.
 - An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.

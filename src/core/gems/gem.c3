@@ -31,6 +31,7 @@ struct Gem
     List{gems::Listening} listenings;
     List{debug::Logger} loggers;
     List{cli::Command} commands;
+    List{assets::Loader} asset_loaders;
 }
 
 <* One registration for events. *>
@@ -94,6 +95,7 @@ fn void Gem.free(&self)
     self.listenings.free();
     self.loggers.free();
     self.commands.free();
+    self.asset_loaders.free();
     self.path.free(allocator);
     alloc::free(allocator, self);
 }
@@ -171,6 +173,20 @@ fn bool Gem.register_command(&self, cli::Command command)
         return false;
     }
     self.commands.push(command);
+    return true;
+}
+
+<*
+ Registers `loader` until the gem unloads. The engine then frees the assets that it loaded.
+
+ @param [&inout] self
+ @return "false if a loader calls this"
+ @require loader.load != null
+*>
+fn bool Gem.register_asset_loader(&self, assets::Loader loader)
+{
+    if (!self.owner.assets.register(loader)) return false;
+    self.asset_loaders.push(loader);
     return true;
 }
 
@@ -343,6 +359,7 @@ fn void Gem.unregister(&self)
     }
 
     foreach (logger : self.loggers) app.log.unregister(logger);
+    foreach (loader : self.asset_loaders) app.assets.unregister(loader);
     foreach (command : self.commands)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
@@ -356,4 +373,5 @@ fn void Gem.unregister(&self)
     self.listenings.clear();
     self.loggers.clear();
     self.commands.clear();
+    self.asset_loaders.clear();
 }
