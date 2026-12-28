@@ -254,6 +254,7 @@ fn void Qa.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
     if (self.updates == 0)
     {
         app.log.info("QA heard the first on_update, dt %f ms.", dt);
+        app.log.info("QA has a window of the system %s.", app.window.native.system);
     }
 
     self.updates++;

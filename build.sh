@@ -5,7 +5,7 @@
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
-#   ./build.sh template SDL_gpu                 # rebuild just those gems
+#   ./build.sh template SDL_platform            # rebuild just those gems
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -123,7 +123,7 @@ build_target() {
 }
 
 gems=(template flecs assimp)
-if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures SDL_gpu); fi
+if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
     gems=("${named[@]}") # Just the gems named: the way to rebuild one while the app runs.
