@@ -69,7 +69,7 @@ if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$version" ]]; then
     # Filament is made with clang and its C++ library, and the default compiler of Linux has a different one.
     if [[ "$name" == linux ]]; then export CXX="${CXX:-clang++}"; fi
     cmake --no-warn-unused-cli -S "$source_dir" -B "$tmp/build" -DCMAKE_BUILD_TYPE=Release \
-        -DFILAMENT_DIR="$PWD/$package" -DFILAMENT_LIBS="$paths" -DMATERIAL_DIR="$PWD/$tmp" >&2
+        -DFILAMENT_DIR="$PWD/$package" -DFILAMENT_LIBS="${paths%;}" -DMATERIAL_DIR="$PWD/$tmp" >&2
     cmake --build "$tmp/build" --config Release --parallel >&2
     # Visual Studio puts the files in a folder for the configuration.
     find "$tmp/build" -type f \
