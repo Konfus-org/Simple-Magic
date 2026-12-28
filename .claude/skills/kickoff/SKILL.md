@@ -17,7 +17,15 @@ Do not edit a file, make a branch or change git state before step 6. You can rea
    - Each decision that is hard to reverse, with the other option and what each one costs.
    - What stops working, and which tests change or go.
    - How you will check the result.
-5. **Ask for a yes, and stop.** A question, a complaint or an opinion about the design is not a yes.
+5. **Ask for a yes, and stop.** Only a clear yes to the plan as it is now starts the work. These are not a yes:
+   - A question, a complaint or an opinion about the design.
+   - Feedback that asks for a change, selects an option or gives a better idea.
+   - A note from a Plannotator review.
+
+   For each of them, go back to step 4: put the feedback in the plan, show what changed and ask again.
 6. **Do the work of the plan, and no more.** If the plan must change, stop and go back to step 4.
+   Feedback that comes during the work also changes the plan.
+7. **Open the review** at the end of the branch, and of each slice of a large branch
+   ([Open the review](../finish/SKILL.md#open-the-review)).
 
 A fix of a typo or a comment needs no kickoff. For a bug with an unknown cause, use the investigate skill first.
