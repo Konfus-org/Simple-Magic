@@ -79,6 +79,7 @@ fn bool pump(platform::Window* window)
     sdl3::get_window_size(sdl.window, &width, &height);
     window.title = sdl3::get_window_title(sdl.window).str_view();
     window.size = { (uint)width, (uint)height };
+    sdl.seen_size = window.size;
     window.mode = sdl3::get_window_flags(sdl.window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
     return sdl.running;
 }
@@ -96,16 +97,15 @@ fn bool apply(platform::Window* window)
         };
     }
 
-    CInt old_width, old_height;
-    sdl3::get_window_size(target, &old_width, &old_height);
-    CInt width = (CInt)window.size.width;
-    CInt height = (CInt)window.size.height;
-    // Without a new size, a return from fullscreen gives the window its old size, and not the size of the screen.
-    bool is_resized = width > 0 && height > 0 && (width != old_width || height != old_height);
+    // A size that is still the one of the last pump is not a request. So a return from fullscreen gives the window its
+    // old size and not the size of the screen, and a request for exactly the size of the screen has no effect.
+    maths::Size size = window.size;
+    maths::Size seen = ((Sdl*)window.backend).seen_size;
+    bool is_resized = size.width > 0 && size.height > 0 && (size.width != seen.width || size.height != seen.height);
 
     // SDL takes a size only while the window is not fullscreen.
-    if (window.mode == WINDOWED) sdl3::set_window_fullscreen(target, false);
-    if (is_resized) sdl3::set_window_size(target, width, height);
+    if (window.mode == WINDOWED || is_resized) sdl3::set_window_fullscreen(target, false);
+    if (is_resized) sdl3::set_window_size(target, (CInt)size.width, (CInt)size.height);
     if (window.mode == FULLSCREEN) sdl3::set_window_fullscreen(target, true);
     return true;
 }
