@@ -27,9 +27,10 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
 | Document | Read |
 | --- | --- |
 | [README](README.md) | When you do not know what Magic is, or where a thing is |
+| [Contributing](CONTRIBUTING.md) | Before you build, or change `build.sh` or a `deps.sh` |
 | [Code Standards](docs/CODE_STANDARDS.md) | Before you edit a `.c3` file |
 | [Tests](docs/TESTS.md) | Before you run or change a test |
-| [CI](docs/CI.md) | Before you change the workflow or `build.sh` |
+| [CI](docs/CI.md) | Before you change the workflow |
 
 ## Writing
 

@@ -98,16 +98,11 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 
 ## Running it
 
-You need `bash`, `curl` and `git`, and `cmake` with a C compiler on Linux and macOS. `build.sh` gets the rest and
-puts it in `deps/`: [c3c 0.8.7](https://github.com/c3lang/c3c/releases/tag/v0.8.7), and SDL 3 for the SDL gems.
+`build.sh` gets the compiler and the libraries, builds everything and runs the tests.
+[Contributing](CONTRIBUTING.md#build) has the requirements, the options and the build flags.
 
 ```sh
-./build.sh                                 # get what is missing, build everything and run the tests
-./build.sh --no-sdl                        # skip the SDL gems
-./build.sh template                        # rebuild just that gem
-SDL3_LIB_DIR=/path/to/sdl3/lib ./build.sh  # use an SDL 3 that is installed
-C3C=/path/to/c3c ./build.sh                # use a c3c that is installed
-
+./build.sh
 export PATH="$PWD/deps/SDL3/lib:$PATH"     # LD_LIBRARY_PATH on Linux, DYLD_LIBRARY_PATH on macOS
 cd build && ./magic-qa --name Demo --window 1280 720 windowed
 ```
@@ -133,15 +128,6 @@ Command-line options:
 They are read before the gems load, so `--dirs` chooses the gem folder. A
 program can set the same things in `on_init` (`app.headless`, `app.frame_cap`,
 `app.render_backend`, `app.frame_limit`).
-
-CI runs the same build on Linux, macOS and Windows for every push, then runs
-`magic-qa --headless --frames 600` on each. Both must pass before a change
-merges to `main`.
-
-Build flags (`-D NAME`): `MAGIC_LOG_DEBUG`, `MAGIC_LOG_TRACE` and
-`MAGIC_LOG_QUIET` set the log level. `MAGIC_HOT_RELOAD_GEMS` keeps gem
-reloading on in release builds; it is always on in debug builds. `MAGIC_GPU_DEBUG`, given to the
-`SDL_gpu` gem, turns on the GPU driver's validation layers.
 
 ## Project layout
 
@@ -172,12 +158,7 @@ file is named after the file it tests: `tests/unit/gems/watcher_test.c3`.
 
 ## Contributing
 
-1. Branch from `dev`, and keep each change to one topic. Name the branch `<type>/<feature>`.
-2. Follow the [Code Standards](docs/CODE_STANDARDS.md) and [Tests](docs/TESTS.md).
-3. Run `./build.sh`. It must show no warning and no failed test.
-4. Open a pull request into `dev`. [CI](docs/CI.md) must pass before the merge.
-5. A release is a pull request from `dev` into `main`.
-
+[Contributing](CONTRIBUTING.md) has the build, the steps of a change and the rules of a pull request.
 Agents follow [AGENTS.md](AGENTS.md).
 
 ## License
