@@ -105,6 +105,7 @@ fn void Log.at(&self, debug::Level level, String file, int line, String fmt, arg
     {
         platform::write_console(string::tformat("[%s] %s:%d: %s\n", level, file, line, message));
     }
+
     foreach (sink : self.sinks)
     {
         sink.logger(sink.context, level, file, line, message);

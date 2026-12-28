@@ -114,6 +114,7 @@ fn void Qa.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
     {
         app.log.info("QA heard the first on_update, dt %f ms.", dt);
     }
+
     self.updates++;
     self.stats_timer += dt;
     if (self.stats_timer < 1000) return;

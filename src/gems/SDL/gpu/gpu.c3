@@ -159,19 +159,23 @@ fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
         gpu.log.error("SDL_gpu could not acquire a command buffer: %s", sdl3::get_error());
         return false;
     }
-    uint width, height;
+
+    uint width;
+    uint height;
     if (!sdl3::wait_and_acquire_gpu_swapchain_texture(gpu.commands, gpu.window, &gpu.swapchain, &width, &height))
     {
         gpu.log.error("SDL_gpu could not acquire a swapchain texture: %s", sdl3::get_error());
         sdl3::cancel_gpu_command_buffer(gpu.commands);
         return false;
     }
+
     // No texture and no error: the driver skips this frame, such as when the window is minimized.
     if (!gpu.swapchain)
     {
         sdl3::cancel_gpu_command_buffer(gpu.commands);
         return false;
     }
+
     return true;
 }
 
@@ -195,6 +199,7 @@ fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
         gpu.log.error("SDL_gpu could not begin a render pass: %s", sdl3::get_error());
         return;
     }
+
     sdl3::end_gpu_render_pass(pass);
 }
 

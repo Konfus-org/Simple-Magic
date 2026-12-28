@@ -35,7 +35,8 @@ fn void read_input(platform::Input* input, platform::InputState* out)
     }
 
     // The mouse buttons go in the row of controller 0, because there is one mouse.
-    float x, y;
+    float x;
+    float y;
     uint buttons = sdl3::get_mouse_state(&x, &y);
     char[] sdl_buttons = {
         sdl3::BUTTON_LEFT,

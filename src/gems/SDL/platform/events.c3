@@ -83,5 +83,6 @@ fn bool Sdl.translate(&self, sdl3::Event* event, events::Event* out)
         default:
             return false;
     }
+
     return true;
 }

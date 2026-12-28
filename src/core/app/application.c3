@@ -32,28 +32,36 @@ struct Dirs
 struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
+
+    // What the program and the command line ask for.
     String name;
     String[] args; // The command line, which a warm reload reads again. Not owned.
-    bool headless; // With no window and no renderer.
-    uint frame_cap; // The largest number of frames in one second. 0 for no cap.
-    ulong frame_limit; // The number of frames that are left before the app exits. 0 for no limit.
-    app::State state;
     app::Dirs dirs;
     app::Config config; // What the program gave, which a warm reload reads again.
+    ulong frame_limit; // The number of frames that are left before the app exits. 0 for no limit.
+    uint frame_cap; // The largest number of frames in one second. 0 for no cap.
+    graphics::Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
+    bool headless; // With no window and no renderer.
+
+    // Where the app is in its run.
     chrono::Frame frame;
+    app::State state;
+
+    // The parts of the engine.
     memory::Ledger memory; // The record of each engine allocation.
     debug::Log log;
     events::Registry events;
     cli::Runner commands;
     gems::Apis apis;
     gems::Loader gems;
+
+    // The parts that a gem can replace.
     platform::Window window;
     platform::Input input;
     platform::Clock clock;
     platform::Files files;
     platform::Libraries libraries;
     graphics::Renderer renderer;
-    graphics::Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
 }
 
 // --- Methods and internal helpers ---

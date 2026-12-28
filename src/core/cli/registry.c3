@@ -38,6 +38,7 @@ fn bool Registry.register(&self, cli::Command command, debug::Log* log)
         log.warn("Command '%s' is not registered: the command '%s' has one of its names.", command.name, other.name);
         return false;
     }
+
     self.commands.push(command);
     return true;
 }

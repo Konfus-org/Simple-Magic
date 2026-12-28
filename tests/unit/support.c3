@@ -91,26 +91,26 @@ struct Machine (app::Hooks)
     FakeLibrary[MAX_LIBRARIES] libraries;
     Backing backing; // Everything the app allocates comes from here.
 
+    chrono::Millis now;
+    chrono::Millis tick; // How far the clock moves on each time it is read.
+    platform::InputState input; // What the platform reads as the input of a frame.
     bool refuses; // If set, the platform answers false to everything it can.
     bool running; // What pump answers: unset, the app exits on its first frame.
     bool skips_frames; // If set, the renderer begins no frame.
-    platform::InputState input; // What the platform reads as the input of a frame.
-    chrono::Millis now;
-    chrono::Millis tick; // How far the clock moves on each time it is read.
 
     app::Platform platform; // The fakes, which find the machine through their backend.
-    bool warm_reload_on_init; // If set, the first on_init asks for a warm reload.
-    bool loses_name_on_exit; // If set, the memory of the app name is gone after on_exit.
-    bool fails_on_init; // If set, on_init puts the app in the ERROR state.
+    app::Application* app; // The app that `fires_on_open` fires into.
     sz gems_at_init; // How many gems were loaded when on_init was heard.
     usz inits;
     usz events;
     usz events_at_init; // How many events were heard when on_init was heard.
-    bool fires_on_open; // If set, the window fires an event while it opens.
-    app::Application* app; // The app that `fires_on_open` fires into.
     usz updates;
     usz fixed_updates;
     usz exits;
+    bool warm_reload_on_init; // If set, the first on_init asks for a warm reload.
+    bool loses_name_on_exit; // If set, the memory of the app name is gone after on_exit.
+    bool fails_on_init; // If set, on_init puts the app in the ERROR state.
+    bool fires_on_open; // If set, the window fires an event while it opens.
 }
 
 <*

@@ -33,10 +33,12 @@ fn bool is_log_name(String name, String app_name)
     {
         return false;
     }
+
     foreach (i, c : name[app_name.len..])
     {
         if (PATTERN[i] == '0' ? !c.is_digit() : c != PATTERN[i]) return false;
     }
+
     return true;
 }
 

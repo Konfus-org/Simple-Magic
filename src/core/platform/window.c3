@@ -35,10 +35,10 @@ struct Window
 {
     platform::WindowApi api;
     String title;
-    maths::Size size;
-    platform::WindowMode mode;
     void* native; // The window handle of the platform. A render backend draws on it.
     void* backend; // The data of the implementation.
+    maths::Size size;
+    platform::WindowMode mode;
 }
 
 <* @param [&inout] window *>

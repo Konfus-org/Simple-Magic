@@ -32,9 +32,9 @@ struct InputApi
 struct Input
 {
     platform::InputApi api;
+    void* backend; // The data of the implementation.
     platform::InputState[HISTORY] rows; // Row 0 is this frame, row 1 is the last frame.
     maths::Size screen;
-    void* backend; // The data of the implementation.
 }
 
 <*

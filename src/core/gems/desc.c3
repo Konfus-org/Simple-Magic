@@ -115,6 +115,7 @@ macro uint describe(
         };
         out.dependencies[:requires.len] = requires[..];
     }
+
     return ABI_VERSION;
 }
 

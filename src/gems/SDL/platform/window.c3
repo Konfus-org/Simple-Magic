@@ -67,7 +67,8 @@ fn bool pump(platform::Window* window)
 {
     Sdl* sdl = window.backend;
     if (!sdl.window) return false;
-    CInt width, height;
+    CInt width;
+    CInt height;
     sdl3::get_window_size(sdl.window, &width, &height);
     window.title = sdl3::get_window_title(sdl.window).str_view();
     window.size = { (uint)width, (uint)height };

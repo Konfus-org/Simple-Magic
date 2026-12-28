@@ -40,8 +40,10 @@ struct Press
 
 struct MouseMove
 {
-    float x, y;
-    float delta_x, delta_y;
+    float x;
+    float y;
+    float delta_x;
+    float delta_y;
 }
 
 <* The payload of an event, where the code of the event says which member is set. *>
@@ -58,8 +60,8 @@ union Data
 struct Event
 {
     // The payload is in the event by value, so a queued event owns its data and has nothing to free.
-    events::Code code;
     events::Data data;
+    events::Code code;
 }
 
 <*

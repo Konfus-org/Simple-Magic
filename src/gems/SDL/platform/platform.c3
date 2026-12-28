@@ -14,10 +14,10 @@ struct Sdl @private
     debug::Log* log; // The log of the app.
     sdl3::Window window;
     maths::Size known_size; // The size that the last pump read or the last `apply` set.
-    bool running;
     float wheel_steps; // The vertical steps of the wheel since the last pump.
     uint[platform::KeyCode::len] scancode_for_key;
     platform::KeyCode[sdl3::SCANCODE_COUNT] key_for_scancode;
+    bool running;
 }
 
 // --- Public API ---
@@ -80,12 +80,14 @@ fn void on_unload(gems::Gem* gem)
         sdl.destroy_window();
         gem.owner.window.title = {}; // SDL freed it with the window.
     }
+
     // A gem that took over the window or the input has its own data there.
     if (gem.owner.window.backend == gem.state)
     {
         gem.owner.window.native = null;
         gem.owner.window.backend = null;
     }
+
     if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;
     sdl3::quit_sub_system(SUBSYSTEMS);
 }

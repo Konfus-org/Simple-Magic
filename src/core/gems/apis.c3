@@ -88,5 +88,6 @@ fn void Apis.register_fn(&self, String name, void** address, void* fallback, deb
         }
         return;
     }
+
     self.fns.push({ name, address, fallback });
 }

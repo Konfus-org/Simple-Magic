@@ -12,21 +12,25 @@ excuse NOT_A_GEM, WRONG_ABI @private;
 <* One gem of an app. *>
 struct Gem
 {
+    app::Application* owner;
+
+    // The library.
     void* lib; // From `Libraries.try_open`.
     gems::Desc desc;
     String path; // The file of the gem. Owned.
     String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
+    gems::FileWatch watch;
+
     // The state that the gem describes with `gems::@state`, zero at the first `on_load`. It stays across a hot reload,
     // so it must not hold what closes with the library: a function, a constant text or type data of the gem. An `any`,
     // a `typeid` and an allocator that the gem makes have type data. The allocators of `memory` can stay.
     void* state;
     memory::Ledger memory; // What the gem allocates from. The gem must free all of it before it is gone.
+
     // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
     List{gems::Listening} listenings;
     List{debug::Logger} loggers;
     List{cli::Command} commands;
-    gems::FileWatch watch;
-    app::Application* owner;
 }
 
 <* One registration for events. *>
@@ -83,6 +87,7 @@ fn void Gem.free(&self)
         if (self.desc.state.free) self.desc.state.free(self.state);
         alloc::free(self.memory.allocator(DYNAMIC_LIBRARY), self.state);
     }
+
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
     self.release_lib();
     self.memory.free(&self.owner.log, self.path);
@@ -258,6 +263,7 @@ fn void? Gem.try_read_desc(&self)
         self.owner.log.error("'%s' is not a gem: no %s export.", self.path, ENTRY_POINT);
         return NOT_A_GEM~;
     }
+
     uint abi = ((gems::DescribeFn)describe_export)(&self.desc, ABI_VERSION);
     if (abi != ABI_VERSION)
     {
@@ -269,6 +275,7 @@ fn void? Gem.try_read_desc(&self)
         );
         return WRONG_ABI~;
     }
+
     if (!self.desc.name)
     {
         self.owner.log.error("'%s' is not a gem: %s described nothing.", self.path, ENTRY_POINT);
@@ -334,6 +341,7 @@ fn void Gem.unregister(&self)
         }
         app.events.stop_listening(listening.listener, listening.hook, listening.code);
     }
+
     foreach (logger : self.loggers) app.log.unregister(logger);
     foreach (command : self.commands)
     {
@@ -344,6 +352,7 @@ fn void Gem.unregister(&self)
             app.commands.registry.unregister(command.name);
         }
     }
+
     self.listenings.clear();
     self.loggers.clear();
     self.commands.clear();

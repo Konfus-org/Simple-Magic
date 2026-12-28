@@ -122,6 +122,7 @@ fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter
         }
         name.free(allocator);
     }
+
     return names[:kept];
 }
 

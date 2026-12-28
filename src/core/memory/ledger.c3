@@ -51,6 +51,7 @@ fn void Ledger.free(&self, debug::Log* log, String owner)
             stats.live()
         );
     }
+
     debug::@assert_true(log, total.live() == 0, "Memory leak! %s did not free %d bytes.", owner, total.live());
     *self = {};
 }
