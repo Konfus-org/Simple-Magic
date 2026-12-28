@@ -6,7 +6,7 @@ import magic, magic::tests::gems;
 
 const String[] NO_OPTIONS = support::NO_OPTIONS;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void run_answers_zero_when_the_platform_stops() @test
 {

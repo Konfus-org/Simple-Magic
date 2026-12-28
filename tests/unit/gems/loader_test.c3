@@ -2,7 +2,7 @@
 module magic::tests::gems;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void every_gem_in_the_gem_folder_is_loaded() @test
 {

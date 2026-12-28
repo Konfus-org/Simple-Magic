@@ -6,7 +6,7 @@ import magic;
 
 const FakeLibrary[] ONE_LIBRARY = { { .file = "one.so" } };
 
-// --- Tests ---
+// --- Public API ---
 
 fn void open_opens_the_file_named() @test
 {

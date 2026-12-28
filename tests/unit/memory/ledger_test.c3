@@ -2,7 +2,7 @@
 module magic::tests::memory;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void a_tags_allocator_books_against_that_tag() @test
 {

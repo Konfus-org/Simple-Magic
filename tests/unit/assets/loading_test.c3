@@ -2,7 +2,7 @@
 module magic::tests::assets;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void try_reload_reads_the_file_again() @test
 {

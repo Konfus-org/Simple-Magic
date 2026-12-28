@@ -2,7 +2,7 @@
 module magic::tests::cli;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void the_name_option_names_the_app() @test
 {

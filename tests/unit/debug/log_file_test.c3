@@ -19,7 +19,7 @@ const FakeLibrary[] ELEVEN_LOGS = {
     { .file = "app_2024-02-08.log" },
 };
 
-// --- Tests ---
+// --- Public API ---
 
 fn void a_line_goes_to_the_file_of_its_date() @test
 {

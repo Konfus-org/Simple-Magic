@@ -2,7 +2,7 @@
 module magic::tests::debug;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void a_logger_hears_the_level_and_message() @test
 {

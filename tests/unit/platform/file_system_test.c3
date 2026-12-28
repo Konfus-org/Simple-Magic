@@ -6,7 +6,7 @@ import magic;
 
 const FakeLibrary[] THREE_FILES = { { .file = "a.txt" }, { .file = "b.dat" }, { .file = "c.txt" } };
 
-// --- Tests ---
+// --- Public API ---
 
 fn void copy_file_hands_on_both_paths_in_order() @test
 {

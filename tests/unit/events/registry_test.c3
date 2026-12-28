@@ -14,7 +14,7 @@ struct Recorder
     bool handles; // Answer: handled.
 }
 
-// --- Tests ---
+// --- Public API ---
 
 fn void a_listener_hears_its_code() @test
 {

@@ -2,7 +2,7 @@
 module magic::tests::gems;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void the_watcher_leaves_an_unchanged_gem_alone() @test
 {

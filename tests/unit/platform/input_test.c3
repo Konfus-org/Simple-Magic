@@ -6,7 +6,7 @@ import magic;
 
 const maths::Size SCREEN = { 640, 480 };
 
-// --- Tests ---
+// --- Public API ---
 
 fn void the_read_of_a_frame_gets_the_screen_of_that_frame() @test
 {

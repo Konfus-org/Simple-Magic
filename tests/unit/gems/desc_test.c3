@@ -2,7 +2,7 @@
 module magic::tests::gems;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void implements_names_entries_as_apis_register_them() @test
 {

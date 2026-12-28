@@ -16,7 +16,7 @@ constdef Price : int
     HIGH = 9,
 }
 
-// --- Tests ---
+// --- Public API ---
 
 fn void a_value_is_found_in_any_letter_case() @test
 {

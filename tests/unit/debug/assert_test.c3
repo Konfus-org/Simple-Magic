@@ -2,7 +2,7 @@
 module magic::tests::debug;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void an_assert_true_that_holds_logs_nothing() @test
 {

@@ -2,7 +2,7 @@
 module magic::tests::utils;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void a_file_name_has_no_character_that_an_os_refuses() @test
 {

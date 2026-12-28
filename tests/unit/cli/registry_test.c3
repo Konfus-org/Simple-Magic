@@ -13,7 +13,7 @@ struct Recorder
     char[32] text; // The queue of the commands frees the arguments after the run, so the Recorder keeps a copy.
 }
 
-// --- Tests ---
+// --- Public API ---
 
 fn void a_registered_command_is_found_by_its_short_name() @test
 {

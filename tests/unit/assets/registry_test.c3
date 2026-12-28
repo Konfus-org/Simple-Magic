@@ -9,7 +9,7 @@ const FakeFile[*] ONE_NOTE = { FIRST_FILE, FIRST_META };
 // The page comes first, so that the app frees it before the note that it needs.
 const FakeFile[*] PAGE_AND_NOTE = { PAGE_FILE, PAGE_META, FIRST_FILE, FIRST_META };
 
-// --- Tests ---
+// --- Public API ---
 
 fn void try_load_gives_the_asset_of_the_file() @test
 {

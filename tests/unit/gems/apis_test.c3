@@ -2,7 +2,7 @@
 module magic::tests::gems;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void every_entry_of_a_table_is_registered() @test
 {

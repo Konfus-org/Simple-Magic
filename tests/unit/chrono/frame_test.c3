@@ -2,7 +2,7 @@
 module magic::tests::chrono;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void the_first_frame_has_no_delta() @test
 {
