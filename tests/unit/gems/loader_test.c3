@@ -440,6 +440,7 @@ fn void a_hot_reload_that_fails_leaves_the_old_library_loaded() @test
         machine.library(HOT_FILE).stamp = 0;
 
         loaded(app, "hot").reload();
+        app.gems.update(app, 0);
 
         test::eq(machine.heard.count("hot: unloaded"), 0);
         test::eq(machine.calls.count("close_library hot"), 0);

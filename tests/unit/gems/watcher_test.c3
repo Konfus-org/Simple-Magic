@@ -165,6 +165,43 @@ fn void a_disabled_watcher_reloads_nothing() @test
     };
 }
 
+fn void a_change_before_the_first_poll_is_a_change() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        machine.library(HOT_FILE).stamp = 2;
+
+        watch_at(app, { 0, 250 });
+
+        test::eq(machine.heard.count("hot: loaded, load 2"), 1);
+    };
+}
+
+<*
+ A copy during which a build writes the file again.
+
+ @param [&in] files
+*>
+fn bool copy_during_a_build(platform::Files* files, String from, String to)
+{
+    ((Machine*)files.backend).library(HOT_FILE).stamp++;
+    return true;
+}
+
+fn void a_change_while_the_gem_opens_is_a_change() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        app.files.api.copy_file = &copy_during_a_build;
+        loaded(app, "hot").reload();
+
+        watch_at(app, { 250, 500 });
+
+        test::eq(machine.heard.count("hot: loaded, load 3"), 1);
+    };
+}
+
 <*
  Gives a stamp that the first function does not give.
 
