@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds the engine's QA app, runs the unit tests and builds every gem into
-# build/Gems. Gets what the build needs and puts it in deps/: c3c, and what each gem names
-# in the deps.sh of its folder.
+# Builds the engine's QA app and every gem into build/bin/<system>-clang-<processor>, such as build/bin/win-clang-x64,
+# and runs the unit tests. That folder holds only what the app needs to run.
+# Gets what the build needs and puts it in deps/: c3c, and what each gem names in the deps.sh of its folder.
 #
 #   ./build.sh --no-sdl                         # skip the SDL gems
 #   ./build.sh template filelog                 # rebuild just those gems
@@ -66,6 +66,24 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
+# The name of this system and processor, such as win-clang-x64. c3c makes its code with LLVM, as clang does.
+case "$(uname -s)" in Linux) os=linux ;; Darwin) os=macos ;; *) os=win ;; esac
+case "$(uname -m)" in arm64 | aarch64) arch=arm64 ;; *) arch=x64 ;; esac
+# out holds only what a person needs to run the app, so the folder can go into a zip as it is.
+# obj holds each other file of the build: the unit tests, the object files, and the .pdb and .lib files of Windows.
+out="build/bin/$os-clang-$arch"
+obj="build/obj/$os-clang-$arch"
+
+# Builds one target into a folder. <target> <folder> [more c3c arguments]
+build_target() {
+    local target="$1" dir="$2" side=()
+    shift 2
+    # On Windows the linker puts the .pdb next to the output and the .lib in the current folder. Send them to obj.
+    if [[ "$os" == win ]]; then side=(-z "-pdb:$obj/$target.pdb" -z "-implib:$obj/$target.lib"); fi
+    # The ${x[@]+...} form is for macOS's bash 3, where an empty array counts as unset.
+    "$C3C" build "$target" --output-dir "$dir" --build-dir "$obj" --no-headers ${side[@]+"${side[@]}"} "$@"
+}
+
 gems=(template filelog)
 if [[ "${1:-}" != "--no-sdl" ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
 
@@ -73,22 +91,26 @@ if [[ $# -gt 0 && "$1" != "--no-sdl" ]]; then
     gems=("$@") # Just the gems named: the way to rebuild one while the app runs.
 else
     check_layout
-    "$C3C" build magic-qa
+    # A full build starts from an empty folder, so that no file of an older build stays in it.
+    rm -rf "$out"
+    mkdir -p "$out" "$obj"
+    build_target magic-qa "$out"
     # The unit tests need nothing built and nothing on disk.
-    "$C3C" test magic-tests
+    "$C3C" test magic-tests --output-dir "$obj" --build-dir "$obj"
 fi
+mkdir -p "$out/Gems" "$obj"
 for gem in "${gems[@]}"; do
-    # A gem gets its own third-party libraries: the deps.sh of its folder prints the c3c arguments that link to them.
+    # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
+    # and prints the c3c arguments that link to the libraries.
     # The target `<folder>_<part>` is in the folder `src/gems/<folder>`.
     deps_args=()
     deps_script="src/gems/${gem%%_*}/deps.sh"
     if [[ -f "$deps_script" ]]; then
-        deps_output="$(bash "$deps_script")"
+        deps_output="$(bash "$deps_script" "$out")"
         while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
     fi
-    # The ${x[@]+...} form is for macOS's bash 3, where an empty array counts as unset.
-    "$C3C" build "$gem" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
+    build_target "$gem" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
 done
 
 echo
-echo "Run it:  cd build && ./magic-qa   (first add deps/SDL3/lib to PATH, or to LD_LIBRARY_PATH on Linux and macOS)"
+echo "Run it:  cd $out && ./magic-qa"

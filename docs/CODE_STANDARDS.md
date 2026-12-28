@@ -29,6 +29,7 @@ Write the engine as data that flows through functions.
 - A new gem starts as a copy of `src/gems/template`. Add its target to `project.json` and its name to `build.sh`.
 - A gem gets its own third-party libraries. Its folder has a `deps.sh` that puts them in `deps/` and prints the
   `c3c` arguments that link to them, as `src/gems/SDL/deps.sh` does. Do not get a library of a gem in `build.sh`.
+  It also copies the library that the app loads into the folder that `build.sh` gives it.
 - A gem has no module-level variable. It keeps its state in the state slot that its hooks get.
   The one exception is the allocator of `src/gems/SDL/base`, because the memory functions of SDL get no context.
 - Allocate the state from `owner.memory`. The slot stays across a hot reload.

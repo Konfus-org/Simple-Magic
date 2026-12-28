@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Gets SDL 3 for the SDL gems and puts it in deps/SDL3. Prints the c3c arguments that link to it, one on each line.
-# build.sh runs this script before it builds an SDL gem.
+# build.sh runs this script before it builds an SDL gem, and gives it the folder of the app.
+# The SDL library goes into that folder, so that the folder runs on a machine that has no SDL.
 #
+#   deps.sh [folder of the app]
 #   SDL3_LIB_DIR=/path/to/sdl3/lib     # use an SDL 3 that is installed, and get nothing
 #   SDL3_CMAKE_ARGS="-DSDL_X11=OFF"    # more arguments for the build of SDL on Linux and macOS
 set -euo pipefail
@@ -38,11 +40,28 @@ if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$SDL_VERSION" ]]; then
             curl -fsSL -o "$tmp/sdl.zip" "$base/SDL3-devel-$SDL_VERSION-VC.zip"
             # Git Bash has no unzip on some machines. Windows has a tar that reads a zip.
             "$SYSTEMROOT/System32/tar.exe" -xf "$tmp/sdl.zip" -C "$tmp"
-            cp "$tmp/SDL3-$SDL_VERSION/lib/x64/"* "$dir/lib/"
+            cp "$tmp/SDL3-$SDL_VERSION/lib/x64/SDL3.lib" "$tmp/SDL3-$SDL_VERSION/lib/x64/SDL3.dll" "$dir/lib/"
             ;;
     esac
     rm -rf "$tmp"
     echo "$SDL_VERSION" > "$dir/version"
 fi
 
+out="${1:-}"
+if [[ -n "$out" ]]; then mkdir -p "$out"; fi
 printf '%s\n' -L "$dir/lib"
+# A gem is in the Gems folder of the app, so it looks for the library one folder up.
+case "$(uname -s)" in
+    Linux)
+        if [[ -n "$out" ]]; then cp -L "$dir/lib/libSDL3.so.0" "$out/"; fi
+        printf '%s\n' -z '-rpath=$ORIGIN/..'
+        ;;
+    Darwin)
+        if [[ -n "$out" ]]; then cp -L "$dir/lib/libSDL3.0.dylib" "$out/"; fi
+        printf '%s\n' -z -rpath -z @loader_path/..
+        ;;
+    *)
+        # Windows looks for a library in the folder of the app.
+        if [[ -n "$out" ]]; then cp "$dir/lib/SDL3.dll" "$out/"; fi
+        ;;
+esac

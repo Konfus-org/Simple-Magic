@@ -11,8 +11,23 @@ has no prebuilt library for them. On Windows, use Git Bash.
 ./build.sh template                        # rebuild just that gem
 ```
 
-`build.sh` checks the layout of the text, builds the QA app, runs the unit tests and builds each gem into
-`build/Gems`. It must show no warning and no failed test.
+`build.sh` checks the layout of the text, builds the QA app, runs the unit tests and builds each gem.
+It must show no warning and no failed test.
+
+### The build output
+
+The build writes two folders. `<platform>` is the system, `clang` and the processor, such as `win-clang-x64`,
+`linux-clang-x64` or `macos-clang-arm64`. The name has `clang` because `c3c` makes its code with LLVM.
+
+| Folder | Holds |
+| --- | --- |
+| `build/bin/<platform>/` | The app, the `Gems` folder and the libraries that the gems load, such as `SDL3.dll`. |
+| `build/obj/<platform>/` | Each other file: the unit tests, the object files, and the `.pdb` and `.lib` files of Windows. |
+
+- `build/bin/<platform>/` holds only what a person needs to run the app. To release it, put the folder in a zip.
+- A full build deletes `build/bin/<platform>/` first, so that no file of an older build stays in it.
+- Do not make the build write a different file into `build/bin/<platform>/`. Put it in `build/obj/<platform>/`.
+- The `filelog` gem writes a `logs` folder where the app runs. Delete it before you make the zip.
 
 ### What the build downloads
 
@@ -24,18 +39,17 @@ You do not install a compiler or a library. The build gets each one and puts it 
 | The libraries of a gem, such as SDL 3 | The `deps.sh` in the folder of the gem | That `deps.sh` |
 
 - A gem gets its own libraries, so that a project that removes the gem also removes its downloads.
+- The `deps.sh` of a gem also copies the library that the app loads into `build/bin/<platform>/`.
 - A script gets a thing again only when its version changes. To get all again, delete `deps/`.
 - To use a `c3c` that is installed, set `C3C=/path/to/c3c`. Older 0.8 compilers do not build Magic.
-- To use an SDL 3 that is installed, set `SDL3_LIB_DIR=/path/to/sdl3/lib`.
+- To use an SDL 3 that is installed, set `SDL3_LIB_DIR=/path/to/sdl3/lib`. The build then copies no SDL library
+  into `build/bin/<platform>/`, so do not release that folder.
 - To give the build of SDL more `cmake` arguments on Linux and macOS, set `SDL3_CMAKE_ARGS`.
 
 ### Run the QA app
 
-The SDL gems load the SDL library when the app starts, so the system must find it.
-
 ```sh
-export PATH="$PWD/deps/SDL3/lib:$PATH"     # LD_LIBRARY_PATH on Linux, DYLD_LIBRARY_PATH on macOS
-cd build && ./magic-qa --headless --frames 600
+cd build/bin/win-clang-x64 && ./magic-qa --headless --frames 600
 ```
 
 The [README](README.md#running-it) has the options of the command line.

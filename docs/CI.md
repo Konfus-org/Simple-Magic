@@ -7,7 +7,7 @@ The workflow has one job for each of Linux, macOS and Windows. Each job does the
 
 1. It gets SDL 3 with `src/gems/SDL/deps.sh`, in a step of its own.
 2. It runs `./build.sh`: it gets the pinned `c3c`, builds the QA app, runs the unit tests and builds each gem.
-3. It runs `magic-qa --headless --frames 600`.
+3. It runs `magic-qa --headless --frames 600` in `build/bin/<platform>/`, with no library path set.
 
 ## Branches
 

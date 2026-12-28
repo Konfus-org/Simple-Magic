@@ -11,7 +11,7 @@ Do these steps one time for the branch, in this order.
 2. **Clean up.** Do the cleanup skill on the diff of the branch, and commit.
 3. **Get QA.** Do the qa skill in a fresh context, such as a subagent. Fix each finding at its cause, and commit.
    Get QA again until it gives `VERDICT: PASS`.
-4. **Validate.** Run `./build.sh`, then `cd build && ./magic-qa --headless --frames 600`.
+4. **Validate.** Run `./build.sh`, then `cd build/bin/<platform> && ./magic-qa --headless --frames 600`.
 5. **Write the summary:**
    - What changed and why.
    - What you did not check.

@@ -5,7 +5,7 @@ The unit tests check one unit at a time. They are in `tests/unit`, in the same f
 ## Run the tests
 
 - To build all and run all the tests, run `./build.sh`.
-- To run only the tests, run `c3c test magic-tests`.
+- To run only the tests, run `deps/c3c/c3c test magic-tests`.
 
 ## What a test covers
 
@@ -28,7 +28,7 @@ The unit tests check one unit at a time. They are in `tests/unit`, in the same f
 
 ## The QA app
 
-`magic-qa` runs the engine with each gem in `build/Gems`. It checks on exit that the loop ran and the memory balanced.
+`magic-qa` runs the engine with each gem in the `Gems` folder of the build output ([Contributing](../CONTRIBUTING.md#the-build-output)). It checks on exit that the loop ran and the memory balanced.
 
-- To run it with a window, run `cd build && ./magic-qa`.
-- To run it with no window, run `cd build && ./magic-qa --headless --frames 600`.
+- To run it with a window, run `cd build/bin/<platform> && ./magic-qa`.
+- To run it with no window, run `cd build/bin/<platform> && ./magic-qa --headless --frames 600`.
