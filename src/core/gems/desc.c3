@@ -26,6 +26,8 @@ struct Hooks
 {
     gems::Hook on_load; // Runs when each gem that this gem requires is loaded.
     gems::Hook on_unload; // Runs while each gem that this gem requires is loaded.
+    // Runs at the start of each frame. The gem puts its events in `owner.events`, which fire at the end of the frame.
+    gems::Hook on_poll_events; // It must not load or unload a gem.
 }
 
 <* How the engine gives a gem a new library. *>

@@ -19,7 +19,6 @@ const String[] NO_OPTIONS = { "app" };
 const platform::WindowApi WINDOW = {
     .open = &open_window,
     .close = fn(w) => (void)machine_of(w).did("close_window"),
-    .poll_event = &poll_event,
     .pump = fn(w) => machine_of(w).running,
     .apply = fn(w) => machine_of(w).did("apply_window"),
 };
@@ -101,7 +100,6 @@ struct Machine (app::Hooks)
     platform::InputState input; // What the platform reads as the input of a frame.
     chrono::Millis now;
     chrono::Millis tick; // How far the clock moves on each time it is read.
-    usz pending_events; // How many WINDOW_OPENED events poll_event still has to give.
 
     app::Platform platform; // The fakes, which find the machine through their backend.
     bool warm_reload_on_init; // If set, the first on_init asks for a warm reload.
@@ -370,19 +368,6 @@ fn bool open_window(platform::Window* window)
     Machine* machine = window.backend;
     if (machine.fires_on_open) machine.app.events.fire(null, { .code = WINDOW_OPENED });
     return machine.did("open_window");
-}
-
-<*
- @param [&in] window
- @param [&out] out
-*>
-fn bool poll_event(platform::Window* window, events::Event* out)
-{
-    Machine* machine = window.backend;
-    if (!machine.pending_events) return false;
-    machine.pending_events--;
-    *out = { .code = WINDOW_OPENED };
-    return true;
 }
 
 <* @param [&in] clock *>

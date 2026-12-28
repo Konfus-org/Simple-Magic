@@ -149,6 +149,16 @@ fn gems::Gem* Loader.find(&self, String name)
 }
 
 <*
+ Lets each loaded gem queue its events, in the order of the loads.
+
+ @param [&inout] self
+*>
+fn void Loader.poll_events(&self)
+{
+    foreach (gem : self.loaded) if (gem.desc.hooks.on_poll_events) gem.desc.hooks.on_poll_events(gem);
+}
+
+<*
  Lets the watcher look for a gem file that changed, one time each frame.
 
  @param [&inout] self

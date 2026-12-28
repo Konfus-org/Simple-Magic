@@ -36,6 +36,8 @@ const FakeLibrary COMMANDER = {
 
 const FakeLibrary HEARER = { .file = "hearer" +++ platform::LIBRARY_EXT, .describe = &describe_hearer };
 
+const FakeLibrary POLLER = { .file = "poller" +++ platform::LIBRARY_EXT, .describe = &describe_poller };
+
 const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
 const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
@@ -222,6 +224,27 @@ fn uint describe_hearer(void* desc, uint abi)
         "Hears each log line and each event",
         "The tests",
         hooks: { .on_load = &hearer_on_load }
+    );
+}
+
+<* @param [&inout] gem *>
+fn void poller_on_poll_events(gems::Gem* gem)
+{
+    ((Machine*)gem.owner.window.backend).did("poller: polled");
+    gem.owner.events.queue(null, { .code = WINDOW_OPENED });
+}
+
+<* @param [&out] desc *>
+fn uint describe_poller(void* desc, uint abi)
+{
+    return gems::describe(
+        desc,
+        abi,
+        "poller",
+        "1.0",
+        "Queues one event each frame",
+        "The tests",
+        hooks: { .on_poll_events = &poller_on_poll_events }
     );
 }
 

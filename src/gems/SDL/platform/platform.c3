@@ -26,12 +26,11 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         "SDL platform backend: window, events, input, time and files",
         "Jeremy Hummel",
         requires: { "SDL_base" },
-        hooks: { .on_load = &on_load, .on_unload = &on_unload },
+        hooks: { .on_load = &on_load, .on_unload = &on_unload, .on_poll_events = &on_poll_events },
         implements: gems::@implements(
             (platform::WindowApi){
                 .open = &open,
                 .close = &close,
-                .poll_event = &poll_event,
                 .pump = &pump,
                 .apply = &apply,
             },

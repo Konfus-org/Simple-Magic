@@ -155,9 +155,8 @@ fn bool? Application.update(&self)
     chrono::Millis now = self.clock.timestamp();
     self.frame.next(now);
 
-    // The events of the window go into the queue, which fires at the end of the frame.
-    events::Event evt;
-    while (self.window.poll_event(&evt)) self.events.queue(null, evt);
+    // Before the pump, which says if one of the events closed the window.
+    self.gems.poll_events();
 
     // A headless app has no window that can close.
     if (!self.window.pump() && !self.headless) self.state = EXITING;

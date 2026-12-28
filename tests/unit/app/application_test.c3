@@ -451,16 +451,15 @@ fn void a_short_frame_carries_its_time_to_the_next_fixed_step() @test
     };
 }
 
-fn void platform_events_reach_the_program() @test
+fn void the_events_of_a_gem_reach_the_program_in_the_same_frame() @test
 {
-    support::@with_app(; app::Application* app, Machine* machine)
+    support::@with_app(NO_OPTIONS, { gems::POLLER }; app::Application* app, Machine* machine)
     {
         machine.running = true;
-        machine.pending_events = 2;
 
         support::frame_at(app, machine, 1000);
 
-        test::eq(machine.events, (usz)2);
+        test::eq(machine.events, (usz)1);
     };
 }
 

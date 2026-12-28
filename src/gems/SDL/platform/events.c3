@@ -3,21 +3,20 @@ module sdl_platform @private;
 import magic, sdl3;
 
 <*
- Gives the next SDL event that the engine has a code for, as an engine event.
+ Queues each SDL event that the engine has a code for.
 
- @param [&inout] window
- @param [&out] out
+ @param [&inout] gem
 *>
-fn bool poll_event(platform::Window* window, events::Event* out)
+fn void on_poll_events(gems::Gem* gem)
 {
-    Sdl* sdl = window.backend;
+    Sdl* sdl = gem.owner.window.backend;
     sdl3::Event event;
     while (sdl3::poll_event(&event))
     {
         if (event.type == MOUSE_WHEEL) sdl.wheel_steps += event.wheel.y;
-        if (sdl.translate(&event, out)) return true;
+        events::Event translated;
+        if (sdl.translate(&event, &translated)) gem.owner.events.queue(null, translated);
     }
-    return false;
 }
 
 <*

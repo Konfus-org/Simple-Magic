@@ -443,6 +443,30 @@ fn void a_gem_hears_each_event_that_it_listens_to() @test
     };
 }
 
+fn void each_gem_with_the_hook_polls_its_events() @test
+{
+    FakeLibrary second = POLLER;
+    second.file = "second" +++ platform::LIBRARY_EXT;
+    @with_gems({ POLLER, HOT, second }; app::Application* app, Machine* machine)
+    {
+        app.gems.poll_events();
+
+        test::eq(machine.calls.count("poller: polled"), 2);
+    };
+}
+
+fn void an_unloaded_gem_does_not_poll_its_events() @test
+{
+    @with_gems({ POLLER }; app::Application* app, Machine* machine)
+    {
+        app.gems.unload(loaded(app, "poller"));
+
+        app.gems.poll_events();
+
+        test::eq(machine.calls.count("poller: polled"), 0);
+    };
+}
+
 fn void the_logger_of_a_gem_gets_each_line() @test
 {
     @with_gems({ HEARER }; app::Application* app, Machine* machine)

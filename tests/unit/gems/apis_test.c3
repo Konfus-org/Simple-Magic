@@ -87,7 +87,7 @@ fn void init_registers_the_tables_of_the_app() @test
 {
     @with_apis(; gems::Apis* registry, debug::Log* log, Heard* heard)
     {
-        test::eq(@ok(registry.find("magic::platform::WindowApi.poll_event")), true);
+        test::eq(@ok(registry.find("magic::platform::WindowApi.pump")), true);
     };
 }
 
