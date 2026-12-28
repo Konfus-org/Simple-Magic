@@ -31,7 +31,7 @@ fn void run(void* context, app::Application* app, String[] args)
         app.log.warn("--window: '%s' x '%s' is not a window size", args[0], args[1]);
         return;
     }
-    platform::WindowMode? mode = cli::@named(platform::WindowMode, args[2]);
+    platform::WindowMode? mode = utils::@named(platform::WindowMode, args[2]);
     if (catch mode)
     {
         app.log.warn("--window: '%s' is not a window mode (windowed or fullscreen)", args[2]);

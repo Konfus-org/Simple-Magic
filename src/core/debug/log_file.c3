@@ -4,9 +4,6 @@ import std::sort, magic;
 
 const String LOG_FOLDER = "logs";
 
-<* The characters that a file name cannot have on each OS. *>
-const String FORBIDDEN_IN_NAME = `<>:"/\|?*`;
-
 <* The number of log files that an app keeps, with the file of today. *>
 const usz KEPT_LOG_FILES = 10;
 
@@ -38,15 +35,13 @@ fn void LogFile.init(
     String root,
     String app_name)
 {
-    String name = app_name.copy(allocator);
-    // Windows gives no error for a colon: it writes the lines where a person does not find them.
-    foreach (&c : name) if (@ok(FORBIDDEN_IN_NAME.index_of_char(*c))) *c = '_';
     *self = {
         .files = files,
         .clock = clock,
         .allocator = allocator,
         .folder = string::format(allocator, "%s/%s", root, LOG_FOLDER),
-        .name = name,
+        // Windows gives no error for a colon: it writes the lines where a person does not find them.
+        .name = utils::to_file_name(allocator, app_name),
     };
 }
 

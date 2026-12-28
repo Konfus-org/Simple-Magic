@@ -80,7 +80,8 @@ All code runs on Linux, macOS and Windows.
   its methods has no module. A type that a gem, a test or the QA app keeps for itself needs no module.
 - Put the action first and the subject second: `read_dir`, `find_symbol`.
 - Use the words that the code already uses. One word means one thing in all the code.
-- Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name.
+- Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name. The one exception is
+  the module `utils`, for code that belongs to no other module.
 - A function that answers a question returns a bool, and its name starts with `is`, `has`, `can` or `was`.
   A function that does work can return a bool that says if the work was done, such as `copy_file`.
 - A number that is a time has its unit in its type or its name, such as `Millis`.

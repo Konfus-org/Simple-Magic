@@ -23,7 +23,20 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
     self.registry.init(app.memory.allocator(APPLICATION));
     self.queue.init(app.memory.allocator(APPLICATION));
     self.kept.init(app.memory.allocator(APPLICATION), 0);
-    foreach (command : cli::COMMANDS) self.registry.register(command, &app.log);
+
+    // The first ones, so that a gem cannot register a command with one of their names.
+    cli::Command[] commands = {
+        help_cmd::COMMAND,
+        name_cmd::COMMAND,
+        window_cmd::COMMAND,
+        dirs_cmd::COMMAND,
+        frame_rate_cmd::COMMAND,
+        frame_cap_cmd::COMMAND,
+        render_backend_cmd::COMMAND,
+        headless_cmd::COMMAND,
+        frame_limit_cmd::COMMAND,
+    };
+    foreach (command : commands) self.registry.register(command, &app.log);
 
     // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
     for (usz i = 1; i < argv.len && is_option(argv[i]);)

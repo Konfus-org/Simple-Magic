@@ -1,0 +1,17 @@
+<* What makes a text into the name of a file. *>
+module magic::utils;
+
+<* The characters that a file name cannot have on each OS. *>
+const String FORBIDDEN_IN_FILE_NAME @private = `<>:"/\|?*`;
+
+<*
+ Gives a copy of `text` that each OS takes as a file name, with `_` in place of each character that it cannot have.
+
+ @return "a text from `allocator`, which the caller frees"
+*>
+fn String to_file_name(Allocator allocator, String text)
+{
+    String name = text.copy(allocator);
+    foreach (&c : name) if (@ok(FORBIDDEN_IN_FILE_NAME.index_of_char(*c))) *c = '_';
+    return name;
+}
