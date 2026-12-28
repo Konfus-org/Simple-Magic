@@ -2,6 +2,9 @@
 module magic::platform;
 import std::io, libc, magic;
 
+<* The file is not there, or it did not read. *>
+excuse FILE_NOT_FOUND;
+
 const platform::FilesApi FILES_DEFAULTS = {
     .copy_file = &std_copy_file,
     .delete_file = fn(files, p) => @ok(file::delete(p)),
@@ -12,7 +15,7 @@ const platform::FilesApi FILES_DEFAULTS = {
     .delete_dir = fn(files, p) => path::rmdir(p) ?? false,
     .modified_time = &std_modified_time,
     .read_dir = &std_read_dir,
-    .read_file = fn(files, allocator, p) => file::load(allocator, p),
+    .read_file = &std_read_file,
     .write_file = &std_write_file,
 };
 
@@ -39,7 +42,7 @@ alias ReadDirFn = fn String[](platform::Files* files, Allocator allocator, Strin
 
 <*
  @param [&inout] files
- @return? io::FILE_NOT_FOUND, file::load! : "the file did not read"
+ @return? platform::FILE_NOT_FOUND
 *>
 alias ReadFileFn = fn char[]?(platform::Files* files, Allocator allocator, String path);
 
@@ -118,7 +121,7 @@ fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter
 
 <*
  @param [&inout] self
- @return? io::FILE_NOT_FOUND, file::load! : "the file did not read"
+ @return? platform::FILE_NOT_FOUND
 *>
 fn String? Files.read_text(
     &self,
@@ -169,6 +172,15 @@ fn String[] std_read_dir(platform::Files* files, Allocator allocator, String dir
     String[] names = alloc::new_array(allocator, String, found.len());
     foreach (i, p : found) names[i] = ((String)p).copy(allocator);
     return names;
+}
+
+<*
+ @param [&in] files
+ @return? platform::FILE_NOT_FOUND
+*>
+fn char[]? std_read_file(platform::Files* files, Allocator allocator, String path)
+{
+    return file::load(allocator, path) ?? platform::FILE_NOT_FOUND~;
 }
 
 <*

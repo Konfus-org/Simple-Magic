@@ -625,3 +625,32 @@ fn void close_frees_a_queued_command_that_did_not_run() @test
         test::eq(machine.heard.count("Memory leak"), 0);
     };
 }
+
+fn void close_does_not_read_the_name_after_on_exit() @test
+{
+    support::@with_machine({}; Machine* machine)
+    {
+        machine.loses_name_on_exit = true;
+        app::Application app;
+        app.open({ "app" }, machine);
+
+        app.close();
+
+        test::eq(machine.exits, (usz)1);
+    };
+}
+
+fn void close_does_not_read_a_name_whose_gem_is_gone() @test
+{
+    support::@with_machine({}; Machine* machine)
+    {
+        app::Application app;
+        app.open({ "app" }, machine);
+        // No memory is at this address, as when a gem gave the name and then unloaded.
+        app.name = (String)((char*)(uptr)8)[:4];
+
+        app.close();
+
+        test::eq(machine.exits, (usz)1);
+    };
+}

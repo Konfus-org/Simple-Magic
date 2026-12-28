@@ -16,7 +16,7 @@ the build of SDL also needs the development packages of X11 or Wayland, which th
 ./build.sh template                        # rebuild just that gem
 ```
 
-`build.sh` checks the layout of the text, builds the QA app, runs the unit tests and builds each gem.
+`build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app, runs the unit tests and builds each gem.
 It must show no warning and no failed test.
 
 ### The build output
@@ -34,7 +34,7 @@ makes its code with LLVM.
 - A full build deletes the two folders of its `<platform>` first, so that no file of an older build stays in them.
 - A full build also deletes each other file in `build/`. It keeps the folders of the other configurations.
 - Do not make the build write a different file into `build/bin/<platform>/`. Put it in `build/obj/<platform>/`.
-- The `filelog` gem writes a `logs` folder where the app runs. Delete it before you make the zip.
+- The app writes a `logs` folder where it runs. Delete it before you make the zip.
 
 ### Configurations
 
@@ -47,6 +47,8 @@ makes its code with LLVM.
 - Release only `--release`. The debug C runtime is only on a machine that has Visual Studio.
 - A release app on Windows needs `VCRUNTIME140.dll`, which the Visual C++ Redistributable of Microsoft installs.
 - A release app has no console, so it shows no log. Use the `filelog` gem to read its log.
+- The log has one file for each day, and the app keeps the last 10 files. A memory leak goes to the file of the
+  day also when the app has no `filelog` gem.
 - The compiler checks are the contracts, the bounds checks and the null checks. Hot reload is on with them, or
   with the `MAGIC_HOT_RELOAD_GEMS` flag.
 - `build.sh` sets the subsystem of Windows at the link step. Do not use `@winmain`: it removes the name of the

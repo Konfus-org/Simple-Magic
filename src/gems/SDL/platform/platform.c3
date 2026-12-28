@@ -62,7 +62,7 @@ import magic, sdl3;
 fn void on_load(app::Application* owner, void** state)
 {
     Sdl* sdl = alloc::new(owner.memory.allocator(PLATFORM), Sdl);
-    map_keys(sdl);
+    sdl.map_keys();
     owner.window.backend = sdl;
     owner.input.backend = sdl;
     if (!sdl3::init_sub_system(SUBSYSTEMS))

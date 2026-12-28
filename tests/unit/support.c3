@@ -1,6 +1,6 @@
 <* The fake log and the fake machine that the unit tests share, so that no test uses a disk, a window or a library. *>
 module magic::tests::support;
-import std::collections::list, std::io, magic;
+import std::collections::list, magic;
 
 <*
  The type of the entry point of a gem.
@@ -11,7 +11,7 @@ alias Describe = fn uint(void* desc, uint abi);
 
 const String GEM_FOLDER = "Gems";
 
-const usz MAX_LIBRARIES = 4;
+const usz MAX_LIBRARIES = 12;
 
 <* A command line with no options. *>
 const String[] NO_OPTIONS = { "app" };
@@ -124,6 +124,7 @@ struct Machine (app::Hooks)
     String name_on_init; // If set, on_init names the app this.
     bool warm_reload_on_start; // If set, the first on_start asks for a warm reload.
     bool headless_on_init; // If set, on_init asks for a headless app.
+    bool loses_name_on_exit; // If set, the memory of the app name is gone after on_exit.
     bool fails_on_start; // If set, on_start puts the app in the ERROR state.
     sz gems_at_init; // How many gems were loaded when on_init was heard.
     usz inits;
@@ -369,10 +370,15 @@ fn void Machine.on_fixed_update(&self, app::Application* app, chrono::Millis dt)
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Machine.on_exit(&self, app::Application* app) @dynamic => self.exits++;
+fn void Machine.on_exit(&self, app::Application* app) @dynamic
+{
+    self.exits++;
+    // No memory is at this address, so a read of the name stops the test.
+    if (self.loses_name_on_exit) app.name = (String)((char*)(uptr)8)[:4];
+}
 
 module magic::tests::support @private;
-import std::collections::list, std::io, magic;
+import std::collections::list, magic;
 
 <* Gives the machine that a part of the platform has as its backend. *>
 macro Machine* machine_of(part) => (Machine*)part.backend;
@@ -424,7 +430,7 @@ fn String[] read_dir(platform::Files* files, Allocator allocator, String path, b
 <* @param [&in] files *>
 fn char[]? read_file(platform::Files* files, Allocator allocator, String path)
 {
-    if (!machine_of(files).did("read_file %s", path)) return io::FILE_NOT_FOUND~;
+    if (!machine_of(files).did("read_file %s", path)) return platform::FILE_NOT_FOUND~;
     return (char[])string::format(allocator, "the text of %s", path);
 }
 

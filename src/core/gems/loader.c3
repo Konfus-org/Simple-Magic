@@ -1,6 +1,6 @@
 <* The loader: it loads, reloads and unloads the gems of one app. *>
 module magic::gems;
-import std::io, std::collections::list, magic;
+import std::collections::list, magic;
 
 $featdef MAGIC_HOT_RELOAD_GEMS;
 
@@ -95,7 +95,7 @@ fn void Loader.load_all(&self, String folder)
  Loads one gem from `path`, and does not look at its requirements.
 
  @param [&inout] self
- @return? NOT_A_GEM, WRONG_ABI, io::FILE_NOT_FOUND
+ @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND
 *>
 fn gems::Gem*? Loader.load(&self, String path)
 {
@@ -152,11 +152,11 @@ fn gems::Gem* Loader.find(&self, String name)
 fn void Loader.update(&self, chrono::Millis now) => self.watcher.update(self, now);
 
 module magic::gems @private;
-import std::io, std::collections::list, magic;
+import std::collections::list, magic;
 
 <*
  @param [&inout] self
- @return? NOT_A_GEM, WRONG_ABI, io::FILE_NOT_FOUND
+ @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND
 *>
 fn gems::Gem*? open_gem(gems::Loader* self, String path)
 {

@@ -1,6 +1,6 @@
 <* Tests of the files: each method calls its entry of the `FilesApi`, and `read_dir` filters the names. *>
 module magic::tests::platform;
-import std::io, magic;
+import magic;
 
 const FakeLibrary[] THREE_FILES = { { .file = "a.txt" }, { .file = "b.dat" }, { .file = "c.txt" } };
 
@@ -148,7 +148,7 @@ fn void read_text_of_a_file_that_does_not_read_fails() @test => @pool()
 
         String? text = files.read_text(tmem, "notes.txt");
 
-        test::@error(text, io::FILE_NOT_FOUND);
+        test::@error(text, platform::FILE_NOT_FOUND);
     };
 }
 
