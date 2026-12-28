@@ -1,15 +1,10 @@
 <* The SDL window. *>
-module sdl_platform;
-import magic, sdl3;
-
-const String DEFAULT_TITLE @private = "Magic";
-
-const CInt DEFAULT_WIDTH @private = 1280;
-
-const CInt DEFAULT_HEIGHT @private = 720;
-
 module sdl_platform @private;
 import magic, sdl3;
+
+const CInt DEFAULT_WIDTH = 1280;
+
+const CInt DEFAULT_HEIGHT = 720;
 
 <* @param [&inout] window *>
 fn bool open(platform::Window* window)
@@ -26,7 +21,6 @@ fn bool open(platform::Window* window)
         return false;
     }
 
-    String title = window.title ?: DEFAULT_TITLE;
     CInt width = DEFAULT_WIDTH;
     CInt height = DEFAULT_HEIGHT;
     if (window.size.width > 0 && window.size.height > 0)
@@ -37,7 +31,7 @@ fn bool open(platform::Window* window)
 
     @pool()
     {
-        sdl.window = sdl3::create_window(title.zstr_tcopy(), width, height, sdl3::WINDOW_RESIZABLE);
+        sdl.window = sdl3::create_window(window.title.zstr_tcopy(), width, height, sdl3::WINDOW_RESIZABLE);
     };
     if (!sdl.window)
     {
@@ -75,7 +69,6 @@ fn bool pump(platform::Window* window)
     window.title = sdl3::get_window_title(sdl.window).str_view();
     window.size = { (uint)width, (uint)height };
     window.mode = sdl3::get_window_flags(sdl.window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
-    window.native = (void*)sdl.window;
     return sdl.running;
 }
 

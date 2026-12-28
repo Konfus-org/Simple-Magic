@@ -10,6 +10,25 @@ const maths::Size SCREEN = { 640, 480 };
 *>
 fn void read_frame(platform::Input* input, platform::InputState* out) => *out = *(platform::InputState*)input.backend;
 
+<*
+ @param [&in] input
+ @param [&out] out
+*>
+fn void read_screen(platform::Input* input, platform::InputState* out)
+{
+    *out = {};
+    out.analog[platform::axis_index(0, MOUSE_WHEEL)] = input.screen.width;
+}
+
+fn void the_read_of_a_frame_gets_the_screen_of_that_frame() @test
+{
+    platform::Input input = { .api.read = &read_screen };
+
+    input.update(SCREEN);
+
+    test::eq(input.mouse_wheel(), 640.0f);
+}
+
 <* Gives the input after one frame for each state, the oldest first. *>
 fn platform::Input after_frames(platform::InputState[] frames, maths::Size screen = SCREEN)
 {

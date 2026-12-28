@@ -64,8 +64,8 @@ macro usz axis_index(usz controller, platform::AxisCode axis) => controller * pl
 fn void Input.update(&self, maths::Size screen)
 {
     for (usz row = HISTORY - 1; row > 0; row--) self.rows[row] = self.rows[row - 1];
+    self.screen = screen; // Before the read, which packs the position of the mouse with it.
     self.api.read(self, &self.rows[0]);
-    self.screen = screen;
 }
 
 <* @param [&in] self *>

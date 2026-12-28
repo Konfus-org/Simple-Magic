@@ -14,7 +14,7 @@ struct Gpu @private
 {
     GpuDevice device;
     sdl3::Window window;
-    // The frame: the two fields are set from a begin that returns true to its end.
+    // The frame: the app draws and ends it only after a begin that returned true, which sets the two fields.
     GpuCommandBuffer commands;
     GpuTexture swapchain;
 }
@@ -119,7 +119,7 @@ fn void shutdown(graphics::Renderer* renderer)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.device) return;
-    if (gpu.window) sdl3::release_window_from_gpu_device(gpu.device, gpu.window);
+    sdl3::release_window_from_gpu_device(gpu.device, gpu.window);
     gpu.window = {};
     sdl3::destroy_gpu_device(gpu.device);
     gpu.device = {};
@@ -132,7 +132,7 @@ fn void shutdown(graphics::Renderer* renderer)
 fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
 {
     Gpu* gpu = renderer.backend;
-    if (!gpu.device || !gpu.window) return false;
+    if (!gpu.device) return false; // The init failed.
     gpu.commands = sdl3::acquire_gpu_command_buffer(gpu.device);
     if (!gpu.commands)
     {
@@ -143,27 +143,26 @@ fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
     if (!sdl3::wait_and_acquire_gpu_swapchain_texture(gpu.commands, gpu.window, &gpu.swapchain, &width, &height))
     {
         renderer.log.error("SDL_gpu could not acquire a swapchain texture: %s", sdl3::get_error());
-        gpu.abandon_frame();
+        sdl3::cancel_gpu_command_buffer(gpu.commands);
         return false;
     }
     // No texture and no error: the driver skips this frame, such as when the window is minimized.
     if (!gpu.swapchain)
     {
-        gpu.abandon_frame();
+        sdl3::cancel_gpu_command_buffer(gpu.commands);
         return false;
     }
     return true;
 }
 
 <*
- Clears the swapchain texture, if `begin_frame` returned true.
+ Clears the swapchain texture.
 
  @param [&inout] renderer
 *>
 fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
 {
     Gpu* gpu = renderer.backend;
-    if (!gpu.commands || !gpu.swapchain) return;
     GpuColorTargetInfo target = {
         .texture = gpu.swapchain,
         .clear_color = CLEAR_COLOR,
@@ -180,20 +179,17 @@ fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
 }
 
 <*
- Submits the frame that `begin_frame` started, if there is one.
+ Submits the frame that `begin_frame` started.
 
  @param [&inout] renderer
 *>
 fn void end_frame(graphics::Renderer* renderer)
 {
     Gpu* gpu = renderer.backend;
-    if (!gpu.commands) return;
     if (!sdl3::submit_gpu_command_buffer(gpu.commands))
     {
         renderer.log.error("SDL_gpu could not submit the frame: %s", sdl3::get_error());
     }
-    gpu.commands = {};
-    gpu.swapchain = {};
 }
 
 <* Gives the SDL name of the driver of `backend`, or null to let SDL select the driver. *>
@@ -207,12 +203,4 @@ fn ZString? driver_name(graphics::Backend backend)
         case METAL:  return "metal";
         default:     return NOT_FOUND~;
     }
-}
-
-<* @param [&inout] self *>
-fn void Gpu.abandon_frame(&self)
-{
-    if (self.commands) sdl3::cancel_gpu_command_buffer(self.commands);
-    self.commands = {};
-    self.swapchain = {};
 }

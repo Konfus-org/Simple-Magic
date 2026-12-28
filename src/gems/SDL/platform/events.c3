@@ -1,7 +1,4 @@
 <* SDL events as engine events. *>
-module sdl_platform;
-import magic, sdl3;
-
 module sdl_platform @private;
 import magic, sdl3;
 
@@ -18,19 +15,15 @@ fn bool poll_event(platform::Window* window, events::Event* out)
     while (sdl3::poll_event(&event))
     {
         if (event.type == MOUSE_WHEEL) sdl.wheel_steps += event.wheel.y;
-        events::Event translated;
-        if (!sdl.translate(&event, &translated)) continue;
-        if (translated.code == APP_QUITING) sdl.running = false;
-        *out = translated;
-        return true;
+        if (sdl.translate(&event, out)) return true;
     }
     return false;
 }
 
 <*
- Makes the engine event of an SDL event.
+ Makes the engine event of an SDL event, and stops the window on a quit.
 
- @param [&in] self
+ @param [&inout] self
  @param [&in] event
  @param [&out] out
  @return "false if the engine has no code for the event"
@@ -41,6 +34,7 @@ fn bool Sdl.translate(&self, sdl3::Event* event, events::Event* out)
     {
         case QUIT:
         case WINDOW_CLOSE_REQUESTED:
+            self.running = false;
             *out = { .code = APP_QUITING };
         case WINDOW_SHOWN:
             *out = { .code = WINDOW_OPENED };

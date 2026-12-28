@@ -1,7 +1,4 @@
 <* The keyboard, mouse and controller state from SDL. *>
-module sdl_platform;
-import magic, sdl3;
-
 module sdl_platform @private;
 import magic, sdl3;
 
@@ -34,10 +31,6 @@ fn platform::ButtonCode button_from_mouse(char button)
 fn void read_input(platform::Input* input, platform::InputState* out)
 {
     Sdl* self = input.backend;
-    // The position of the mouse packs with the width of the window.
-    CInt width, height;
-    if (self.window) sdl3::get_window_size(self.window, &width, &height);
-    uint screen_width = (uint)width;
     CInt key_count;
     bool* held = sdl3::get_keyboard_state(&key_count);
     foreach (i, scancode : self.scancode_for_key)
@@ -62,6 +55,7 @@ fn void read_input(platform::Input* input, platform::InputState* out)
     }
 
     // A window with a width of 0 has no position to pack.
+    uint screen_width = input.screen.width;
     out.analog[platform::axis_index(0, MOUSE)] = screen_width ? platform::pack_mouse_pos(x, y, screen_width) : 0;
     // An axis has one value, so the wheel gives its vertical steps.
     out.analog[platform::axis_index(0, MOUSE_WHEEL)] = self.wheel_steps;
