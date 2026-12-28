@@ -108,6 +108,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
     self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
+    self.assets.register(assets::model_loader());
+    self.assets.register(assets::material_loader());
     self.gems.init(self);
 
     if (!self.headless)
