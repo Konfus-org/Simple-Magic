@@ -87,26 +87,6 @@ fn void* Log.unregister(&self, debug::Logger logger)
 }
 
 <*
- Removes each logger whose code is in `library`.
-
- @param [&inout] self
- @param [&inout] libraries
- @param [in] library : "a result of `Libraries.library_of`"
- @return "the number of loggers that it removed"
-*>
-fn sz Log.forget_library(&self, platform::Libraries* libraries, void* library)
-{
-    sz dropped = 0;
-    foreach_r (i, sink : self.sinks)
-    {
-        if (!libraries.has_address(library, (void*)sink.logger)) continue;
-        self.sinks.remove_at(i);
-        dropped++;
-    }
-    return dropped;
-}
-
-<*
  Formats one line and gives it to the file and to each logger.
 
  @param [&in] self

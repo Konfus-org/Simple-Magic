@@ -166,6 +166,9 @@ fn gems::Gem*? open_gem(gems::Loader* self, String path)
 {
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
     gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = self.owner, .path = path.copy(allocator) });
+    gem.listenings.init(allocator, 0);
+    gem.loggers.init(allocator, 0);
+    gem.commands.init(allocator, 0);
 
     if (catch err = open_lib(gem))
     {

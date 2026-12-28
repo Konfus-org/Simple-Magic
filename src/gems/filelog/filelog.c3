@@ -19,12 +19,9 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 module filelog @private;
 import magic;
 
-<*
- @param [&inout] owner
- @param [&inout] state
-*>
-fn void on_load(app::Application* owner, void** state)
+<* @param [&inout] gem *>
+fn void on_load(gems::Gem* gem)
 {
     // The log owns the file and closes it, so that the leak report, which comes after the gems unload, is in it.
-    owner.log.open_file(&owner.files, &owner.clock, owner.dirs.root, owner.name);
+    gem.owner.log.open_file(&gem.owner.files, &gem.owner.clock, gem.owner.dirs.root, gem.owner.name);
 }

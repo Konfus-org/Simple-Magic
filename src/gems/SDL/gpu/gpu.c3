@@ -48,29 +48,23 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 module sdl_gpu @private;
 import magic, sdl3;
 
-<*
- @param [&inout] owner
- @param [&inout] state
-*>
-fn void on_load(app::Application* owner, void** state)
+<* @param [&inout] gem *>
+fn void on_load(gems::Gem* gem)
 {
-    owner.renderer.backend = alloc::new(owner.memory.allocator(RENDERING), Gpu);
+    gem.owner.renderer.backend = alloc::new(gem.owner.memory.allocator(RENDERING), Gpu);
     if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
     {
-        owner.log.error("SDL video did not come up, so SDL_gpu has nothing to draw on: %s", sdl3::get_error());
+        gem.owner.log.error("SDL video did not come up, so SDL_gpu has nothing to draw on: %s", sdl3::get_error());
     }
 }
 
-<*
- @param [&inout] owner
- @param [&inout] state
-*>
-fn void on_unload(app::Application* owner, void** state)
+<* @param [&inout] gem *>
+fn void on_unload(gems::Gem* gem)
 {
-    shutdown(&owner.renderer);
+    shutdown(&gem.owner.renderer);
     sdl3::quit_sub_system(sdl3::INIT_VIDEO);
-    alloc::free(owner.memory.allocator(RENDERING), owner.renderer.backend);
-    owner.renderer.backend = null;
+    alloc::free(gem.owner.memory.allocator(RENDERING), gem.owner.renderer.backend);
+    gem.owner.renderer.backend = null;
 }
 
 <*

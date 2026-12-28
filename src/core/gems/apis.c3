@@ -63,26 +63,6 @@ fn gems::ApiFn*? Apis.find(&self, String name)
     return NOT_FOUND~;
 }
 
-<*
- Gives its fallback back to each entry that points into `library`.
-
- @param [&in] self
- @param [&inout] libraries
- @param [in] library : "a result of `Libraries.library_of`"
- @return "the number of entries that it changed"
-*>
-fn sz Apis.reset_in_library(&self, platform::Libraries* libraries, void* library)
-{
-    sz reset = 0;
-    foreach (entry : self.fns)
-    {
-        if (!libraries.has_address(library, *entry.address)) continue;
-        *entry.address = entry.fallback;
-        reset++;
-    }
-    return reset;
-}
-
 <* @param [&inout] self *>
 fn void Apis.free(&self) => self.fns.free();
 

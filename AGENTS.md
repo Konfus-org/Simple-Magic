@@ -4,6 +4,8 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
 
 ## Always
 
+- **Get a yes before the first edit.** Use the kickoff skill: go over the design with the user, propose the plan and
+  wait. A question or an opinion about the design is not a yes.
 - **One change, one topic.** If a request needs more than one logical change, propose the split first.
 - **Ask before a decision that is hard to reverse:** a public API, the gem ABI, a new dependency or a new module.
 - **Fix the cause.** Do not make a test weaker, skip it or delete it. Do not hide a warning or a fault.

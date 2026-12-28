@@ -1,6 +1,6 @@
 <*
- A gem to copy: change the name of the module, fill in `describe`, and delete a hook or a command that the gem
- does not use.
+ A gem to copy: change the name of the module, fill in `describe`, and delete the hook or the command if the gem
+ does not use it.
 *>
 module template;
 import magic;
@@ -26,7 +26,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         "1.0",
         "What this gem is for, in one line.",
         "Jeremy Hummel",
-        hooks: { .on_load = &on_load, .on_unload = &on_unload }
+        hooks: { .on_load = &on_load }
     );
 }
 
@@ -34,21 +34,14 @@ module template @private;
 import magic;
 
 <*
- @param [&inout] owner
- @param [&inout] state : "keep the state of the gem here, allocated from `owner.memory`"
-*>
-fn void on_load(app::Application* owner, void** state)
-{
-    owner.commands.registry.register(HELLO);
-}
+ Keep the state of the gem in `gem.state`, allocated from `gem.owner.memory`, and free it in an `on_unload` hook.
 
-<*
- @param [&inout] owner : "remove each thing that `on_load` registered, because a hot reload runs the two hooks"
- @param [&inout] state
+ @param [&inout] gem
 *>
-fn void on_unload(app::Application* owner, void** state)
+fn void on_load(gems::Gem* gem)
 {
-    owner.commands.registry.unregister(HELLO.name);
+    // Register with `gem`, not with `gem.owner`: the engine then removes the command when the gem unloads.
+    gem.register_command(HELLO);
 }
 
 <*

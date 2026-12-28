@@ -2,8 +2,6 @@
 module magic::tests::gems;
 import magic;
 
-const FakeLibrary[] A_GEM = { { .file = "gem.so", .code = &gem_greet } };
-
 fn void every_entry_of_a_table_is_registered() @test
 {
     @with_apis(; gems::Apis* registry, Heard* heard)
@@ -82,60 +80,6 @@ fn void the_same_table_registered_again_is_not_warned_about() @test
         registry.register(&api);
 
         test::eq(heard.len(), 0);
-    };
-}
-
-fn void resetting_its_library_puts_a_fn_back_to_its_default() @test
-{
-    @with_apis(; gems::Apis* registry, Heard* heard)
-    {
-        support::@with_machine(A_GEM; Machine* machine)
-        {
-            platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
-            TestApi api = defaults();
-            registry.register(&api);
-            api.greet = &gem_greet; // As a gem would implement it.
-
-            registry.reset_in_library(&libraries, machine.library("gem.so"));
-
-            test::eq(api.greet(), 1);
-        };
-    };
-}
-
-fn void resetting_a_library_answers_how_many_fns_it_reset() @test
-{
-    @with_apis(; gems::Apis* registry, Heard* heard)
-    {
-        support::@with_machine(A_GEM; Machine* machine)
-        {
-            platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
-            TestApi api = defaults();
-            registry.register(&api);
-            api.greet = &gem_greet;
-
-            sz reset = registry.reset_in_library(&libraries, machine.library("gem.so"));
-
-            test::eq(reset, 1);
-        };
-    };
-}
-
-fn void resetting_another_library_leaves_a_fn_implemented() @test
-{
-    @with_apis(; gems::Apis* registry, Heard* heard)
-    {
-        support::@with_machine({ { .file = "gem.so", .code = &gem_greet }, { .file = "other.so" } }; Machine* machine)
-        {
-            platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
-            TestApi api = defaults();
-            registry.register(&api);
-            api.greet = &gem_greet;
-
-            registry.reset_in_library(&libraries, machine.library("other.so"));
-
-            test::eq(api.greet(), 2);
-        };
     };
 }
 

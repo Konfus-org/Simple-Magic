@@ -70,7 +70,6 @@ const platform::LibrariesApi LIBRARIES = {
     .close = fn(l, library) => (void)machine_of(l)
     .did("close_library %s", ((FakeLibrary*)library).file),
         .find_symbol = fn(l, library, name) => (void*)((FakeLibrary*)library).describe,
-        .library_of = &library_of,
     };
 
 const graphics::Api RENDERER = {
@@ -100,7 +99,6 @@ struct FakeLibrary
 {
     String file; // Its name in the gem folder.
     Describe describe; // Its `mg_gem_describe`; null for a library that is no gem.
-    void* code; // Other code of its own: a callback it registers, say.
     chrono::Nanos stamp; // Its file's modification stamp; 0 for a file that is gone.
 }
 
@@ -437,19 +435,6 @@ fn void* open_library(platform::Libraries* libraries, String path)
     if (catch library) return null;
     machine.did("open_library %s", library.file);
     return library.stamp ? library : null;
-}
-
-<*
- @param [&in] libraries
- @param [in] address
-*>
-fn void* library_of(platform::Libraries* libraries, void* address)
-{
-    foreach (&library : machine_of(libraries).libraries)
-    {
-        if (address == (void*)library.describe || address == library.code) return library;
-    }
-    return null;
 }
 
 <*

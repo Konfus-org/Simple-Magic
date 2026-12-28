@@ -2,6 +2,7 @@
 # After a pull of dev, deletes each local branch whose work dev holds, and lists the rest.
 # A branch goes when a merge of it into dev changes nothing, which holds after a squash merge too.
 # A branch that a worktree holds stays.
+# Also warns when main has a commit that dev does not have, because a commit made on main never gets to dev.
 target=$(git symbolic-ref --short -q HEAD) || exit 0
 [ "$target" = dev ] || exit 0
 tree=$(git rev-parse "$target^{tree}")
@@ -13,5 +14,11 @@ git for-each-ref --format='%(refname:short) %(worktreepath)' refs/heads | while 
     else
         echo "post-merge: $branch has work that is not in $target." >&2
     fi
+done
+for ref in main origin/main; do
+    git rev-parse -q --verify "$ref^{commit}" >/dev/null || continue
+    missing=$(git rev-list --count "$target..$ref")
+    [ "$missing" = 0 ] ||
+        echo "post-merge: $ref has $missing commit(s) that are not in $target. Merge it into $target (docs/CI.md)." >&2
 done
 exit 0
