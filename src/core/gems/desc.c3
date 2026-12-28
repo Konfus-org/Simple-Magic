@@ -1,18 +1,15 @@
 <* The description that a gem gives of itself. *>
 module magic::gems;
-import std::collections::list, magic::app;
+import std::collections::list;
 
 <* The version of what a gem and the engine share: `Desc`, `Hooks`, the `Api` tables and the layout of `Application`. *>
-const uint ABI_VERSION = 13;
+const uint ABI_VERSION = 14;
 
 <* The name of the function that each gem exports. *>
 const ZString ENTRY_POINT @private = "mg_gem_describe";
 
-<*
- @param [&inout] owner : "the app the gem is loaded into"
- @param [&inout] state : "the state slot of the gem, which is null until the gem sets it"
-*>
-alias Hook = fn void(app::Application* owner, void** state);
+<* @param [&inout] gem : "the gem of the hook, with its app in `owner` and its state slot in `state`" *>
+alias Hook = fn void(gems::Gem* gem);
 
 <*
  @param [&out] desc : "a `Desc`, as `void*` because c3c cannot write a C header for an engine type"

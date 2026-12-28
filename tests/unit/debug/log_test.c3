@@ -50,16 +50,6 @@ macro @with_log(; @body(debug::Log* log, Heard* heard))
     @body(&log, &heard);
 }
 
-<* Run the body with libraries that tell `hear` as lying in a gem's library, and `hear_second` in none. *>
-macro @with_gem_holding_hear(; @body(platform::Libraries* libraries, void* library))
-{
-    support::@with_machine({ { .file = "gem.so", .code = &hear }, { .file = "other.so" } }; Machine* machine)
-    {
-        platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
-        @body(&libraries, machine.library("gem.so"));
-    };
-}
-
 fn void a_logger_hears_the_level_and_message() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
@@ -202,55 +192,5 @@ fn void at_logs_at_the_level_it_is_given() @test
         log.at(WARN, "elsewhere.c", 7, "[%s] %s", "SDL", "hi");
 
         test::eq(heard.at(0), "first WARN:[SDL] hi");
-    };
-}
-
-fn void forgetting_its_library_silences_a_logger() @test
-{
-    @with_log(; debug::Log* log, Heard* heard)
-    {
-        @with_gem_holding_hear(; platform::Libraries* libraries, void* library)
-        {
-            log.register(&hear, heard);
-
-            log.forget_library(libraries, library);
-            log.error("x");
-
-            test::eq(heard.len(), 0);
-        };
-    };
-}
-
-fn void forgetting_a_library_keeps_the_loggers_outside_it() @test
-{
-    @with_log(; debug::Log* log, Heard* heard)
-    {
-        @with_gem_holding_hear(; platform::Libraries* libraries, void* library)
-        {
-            log.register(&hear, heard);
-            log.register(&hear_second, heard);
-
-            log.forget_library(libraries, library);
-            log.error("x");
-
-            test::eq(heard.at(0), "second x");
-        };
-    };
-}
-
-fn void forget_library_answers_how_many_loggers_it_dropped() @test
-{
-    @with_log(; debug::Log* log, Heard* heard)
-    {
-        @with_gem_holding_hear(; platform::Libraries* libraries, void* library)
-        {
-            log.register(&hear, heard);
-            log.register(&hear_second, heard);
-            log.register(&hear, heard);
-
-            sz dropped = log.forget_library(libraries, library);
-
-            test::eq(dropped, 2);
-        };
     };
 }

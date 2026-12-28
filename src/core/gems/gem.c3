@@ -1,9 +1,18 @@
 <* One gem: its library, its description and its reload. *>
 module magic::gems;
-import std::collections::list, magic::app, magic::memory, magic::platform;
+import std::collections::list, magic;
 
 <* The library has no entry point or describes nothing, or it has a different ABI version. *>
 excuse NOT_A_GEM, WRONG_ABI @private;
+
+<* One registration for events. *>
+struct Listening @private
+{
+    void* listener;
+    events::Hook hook;
+    events::Code code;
+    bool hears_each_event; // `code` has no meaning.
+}
 
 <* One gem of an app. *>
 struct Gem
@@ -12,8 +21,11 @@ struct Gem
     gems::Desc desc;
     String path; // The file of the gem. Owned.
     String loaded_from; // With hot reload, the copy of the file that is open. Owned.
-    void* state; // The state slot that the hooks of the gem get.
-    void* base; // From `Libraries.library_of`, for the sweep before the library closes.
+    void* state; // The state slot, for the gem to use. It stays across a hot reload.
+    // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
+    List{gems::Listening} listenings;
+    List{debug::Logger} loggers;
+    List{commands::Command} commands;
     gems::FileWatch watch;
     app::Application* owner;
 }
@@ -46,8 +58,54 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
     return HOT;
 }
 
+<*
+ Registers `hook` for the events of `code`, or for each event if there is no `code`, until the gem unloads.
+
+ @param [&inout] self
+ @param [in] listener : "given to the hook with each event"
+ @require hook != null
+*>
+macro void Gem.listen(&self, void* listener, events::Hook hook, events::Code code = ...)
+{
+    $if $defined(code):
+        self.owner.events.listen(listener, hook, code);
+        self.listenings.push({ .listener = listener, .hook = hook, .code = code });
+    $else
+        self.owner.events.listen(listener, hook);
+        self.listenings.push({ .listener = listener, .hook = hook, .hears_each_event = true });
+    $endif
+}
+
+<*
+ Registers `logger` with the log of the app until the gem unloads.
+
+ @param [&inout] self
+ @param [in] context : "given to the logger with each line"
+ @require logger != null
+*>
+fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
+{
+    self.owner.log.register(logger, context);
+    self.loggers.push(logger);
+}
+
+<*
+ Registers `command` with the app until the gem unloads.
+
+ @param [&inout] self
+ @return "true if the command is registered"
+ @require command.name.len > 0 : "a command has a name"
+ @require command.run != null
+*>
+fn bool Gem.register_command(&self, commands::Command command)
+{
+    if (!self.owner.commands.register(command)) return false;
+    self.commands.push(command);
+    return true;
+}
+
 module magic::gems @private;
-import std::collections::list, magic::app, magic::memory, magic::platform;
+import std::collections::list, magic;
 
 <* @param [&in] self *>
 fn bool is_loaded(gems::Gem* self) => self.lib != null;
@@ -61,9 +119,9 @@ fn void hot_reload(gems::Gem* self)
 {
     if (is_loaded(self))
     {
-        if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self.owner, &self.state);
+        if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
         unbind(self);
-        sweep(self);
+        unregister(self);
         close_lib(self);
     }
 
@@ -83,7 +141,7 @@ fn void hot_reload(gems::Gem* self)
     }
 
     bind(self);
-    if (self.desc.hooks.on_load) self.desc.hooks.on_load(self.owner, &self.state);
+    if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
     self.owner.log.info("Hot reloaded gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
 }
 
@@ -97,9 +155,9 @@ fn void unload_gem(gems::Gem* self)
     if (is_loaded(self))
     {
         self.owner.log.info("Unloading gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
-        if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self.owner, &self.state);
+        if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
         unbind(self);
-        sweep(self);
+        unregister(self);
     }
     free_gem(self);
 }
@@ -109,6 +167,9 @@ fn void free_gem(gems::Gem* self)
 {
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
     close_lib(self);
+    self.listenings.free();
+    self.loggers.free();
+    self.commands.free();
     self.path.free(allocator);
     alloc::free(allocator, self);
 }
@@ -141,7 +202,6 @@ fn void close_lib(gems::Gem* self)
     if (is_loaded(self)) self.owner.libraries.close(self.lib);
     self.lib = null;
     self.desc = {};
-    self.base = null;
     $if HOT_RELOAD:
         if (self.loaded_from)
         {
@@ -158,14 +218,12 @@ fn void close_lib(gems::Gem* self)
 *>
 fn void? read_desc(gems::Gem* self)
 {
-    platform::Libraries* libraries = &self.owner.libraries;
-    void* describe_export = libraries.find_symbol(self.lib, ENTRY_POINT);
+    void* describe_export = self.owner.libraries.find_symbol(self.lib, ENTRY_POINT);
     if (!describe_export)
     {
         self.owner.log.error("'%s' is not a gem: no %s export.", self.path, ENTRY_POINT);
         return NOT_A_GEM~;
     }
-    self.base = libraries.library_of(describe_export);
     uint abi = ((gems::DescribeFn)describe_export)(&self.desc, ABI_VERSION);
     if (abi != ABI_VERSION)
     {
@@ -188,7 +246,7 @@ fn void? read_desc(gems::Gem* self)
 fn void activate(gems::Gem* self)
 {
     bind(self);
-    if (self.desc.hooks.on_load) self.desc.hooks.on_load(self.owner, &self.state);
+    if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
     self.owner.log.info("Loaded gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
 }
 
@@ -232,31 +290,31 @@ fn void unbind(gems::Gem* self)
 }
 
 <*
- Removes each thing that the gem left registered, and warns about it.
+ Removes each thing that the gem registered with its `Gem`.
 
- @param [&in] self
+ @param [&inout] self
 *>
-fn void sweep(gems::Gem* self)
+fn void unregister(gems::Gem* self)
 {
-    // A call to a function of a closed library is a crash.
-    if (!self.base) return;
     app::Application* app = self.owner;
-    sz dropped = app.log.forget_library(
-        &app.libraries,
-        self.base
-    ) + app.events.forget_library(
-        &app.libraries,
-        self.base
-    ) + app.commands.registry.forget_library(
-        &app.libraries,
-        self.base
-    ) + app.apis.reset_in_library(&app.libraries, self.base);
-    if (dropped)
+    foreach (listening : self.listenings)
     {
-        self.owner.log.warn(
-            "Gem '%s' left %d callback(s) registered after on_unload; they were dropped before it was unmapped.",
-            self.desc.name,
-            dropped
-        );
+        if (listening.hears_each_event)
+        {
+            app.events.stop_listening(listening.listener, listening.hook);
+            continue;
+        }
+        app.events.stop_listening(listening.listener, listening.hook, listening.code);
     }
+    foreach (logger : self.loggers) app.log.unregister(logger);
+    foreach (command : self.commands)
+    {
+        // The gem can remove its command early, and then the name can belong to a different command.
+        commands::Command*? registered = app.commands.registry.find(command.name);
+        if (catch registered) continue;
+        if (registered.run == command.run) app.commands.unregister(command.name);
+    }
+    self.listenings.clear();
+    self.loggers.clear();
+    self.commands.clear();
 }

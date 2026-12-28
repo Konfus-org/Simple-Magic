@@ -17,7 +17,9 @@ struct Loader
 }
 
 <*
- @param [&out] self
+ Loads each gem of the gem folder of `owner`.
+
+ @param [&inout] self
  @param [&inout] owner : "the app that the gems load into"
 *>
 fn void Loader.init(&self, app::Application* owner)
@@ -27,6 +29,8 @@ fn void Loader.init(&self, app::Application* owner)
         .watcher = { .enabled = HOT_RELOAD, .poll_interval = WATCH_POLL_INTERVAL, .settle_time = WATCH_SETTLE_TIME },
     };
     self.loaded.init(owner.memory.allocator(DYNAMIC_LIBRARY), 0);
+
+    self.load_all(owner.dirs.gem_folder);
 }
 
 <*
@@ -162,6 +166,9 @@ fn gems::Gem*? open_gem(gems::Loader* self, String path)
 {
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
     gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = self.owner, .path = path.copy(allocator) });
+    gem.listenings.init(allocator, 0);
+    gem.loggers.init(allocator, 0);
+    gem.commands.init(allocator, 0);
 
     if (catch err = open_lib(gem))
     {

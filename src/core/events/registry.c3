@@ -111,40 +111,8 @@ fn void Registry.process_queue(&self)
     }
 }
 
-<*
- Removes each registration whose hook is in `library`.
-
- @param [&inout] self
- @param [&inout] libraries
- @param [in] library : "a result of `Libraries.library_of`"
- @return "the number of registrations that it removed"
-*>
-fn sz Registry.forget_library(&self, platform::Libraries* libraries, void* library)
-{
-    sz dropped = forget(&self.catch_all, libraries, library);
-    foreach (&list : self.by_code) dropped += forget(list, libraries, library);
-    return dropped;
-}
-
 module magic::events @private;
 import std::collections::list, magic;
-
-<*
- @param [&inout] list
- @param [&inout] libraries
- @param [in] library
-*>
-fn sz forget(List{events::Registration}* list, platform::Libraries* libraries, void* library)
-{
-    sz dropped = 0;
-    foreach_r (i, r : *list)
-    {
-        if (!libraries.has_address(library, (void*)r.hook)) continue;
-        list.remove_at(i);
-        dropped++;
-    }
-    return dropped;
-}
 
 <*
  @param [&inout] list

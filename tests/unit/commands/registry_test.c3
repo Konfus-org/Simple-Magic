@@ -1,4 +1,4 @@
-<* Tests of the command registry: registration, a run by name and the sweep of a library. *>
+<* Tests of the command registry: registration and a run by name. *>
 module magic::tests::commands;
 import magic;
 
@@ -28,15 +28,6 @@ fn void record(void* context, app::Application* app, String[] args)
     r.first = (String)r.text[:len];
 }
 
-<*
- A hook like `record`, but outside the library of the gem.
-
- @param [&inout] context : "a Recorder"
- @param [&inout] app
- @param [in] args
-*>
-fn void record_outside(void* context, app::Application* app, String[] args) => record(context, app, args);
-
 macro @with_registry(; @body(commands::Registry* registry, Heard* heard))
 {
     support::@with_heard_log(; debug::Log* log, Heard* heard)
@@ -45,16 +36,6 @@ macro @with_registry(; @body(commands::Registry* registry, Heard* heard))
         registry.init(mem, log);
         defer registry.free();
         @body(&registry, heard);
-    };
-}
-
-<* Run the body with libraries that tell `record` as lying in a gem's library, and `record_outside` in none. *>
-macro @with_gem_holding_record(; @body(platform::Libraries* libraries, void* library))
-{
-    support::@with_machine({ { .file = "gem.so", .code = &record } }; Machine* machine)
-    {
-        platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
-        @body(&libraries, machine.library("gem.so"));
     };
 }
 
@@ -169,7 +150,7 @@ fn void a_command_with_a_name_that_is_taken_is_refused() @test
     {
         registry.register({ .name = "greet", .run = &record });
 
-        bool registered = registry.register({ .name = "greet", .run = &record_outside });
+        bool registered = registry.register({ .name = "greet", .run = &record });
 
         test::eq(registered, false);
     };
@@ -181,7 +162,7 @@ fn void a_command_with_a_short_name_that_is_taken_is_refused() @test
     {
         registry.register({ .name = "greet", .short_name = "g", .run = &record });
 
-        bool registered = registry.register({ .name = "grow", .short_name = "g", .run = &record_outside });
+        bool registered = registry.register({ .name = "grow", .short_name = "g", .run = &record });
 
         test::eq(registered, false);
     };
@@ -193,7 +174,7 @@ fn void a_refused_command_is_warned_about() @test
     {
         registry.register({ .name = "greet", .run = &record });
 
-        registry.register({ .name = "greet", .run = &record_outside });
+        registry.register({ .name = "greet", .run = &record });
 
         test::eq(heard.count("Command 'greet' is not registered"), 1);
     };
@@ -243,58 +224,5 @@ fn void unregister_leaves_the_other_commands() @test
         registry.run(&app, "greet", {});
 
         test::eq(r.runs, 1);
-    };
-}
-
-fn void forgetting_its_library_removes_a_command() @test
-{
-    @with_registry(; commands::Registry* registry, Heard* heard)
-    {
-        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
-        {
-            app::Application app;
-            Recorder r;
-            registry.register({ .name = "greet", .run = &record, .context = &r });
-
-            registry.forget_library(libraries, library);
-            registry.run(&app, "greet", {});
-
-            test::eq(r.runs, 0);
-        };
-    };
-}
-
-fn void forgetting_a_library_keeps_the_commands_outside_it() @test
-{
-    @with_registry(; commands::Registry* registry, Heard* heard)
-    {
-        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
-        {
-            app::Application app;
-            Recorder r;
-            registry.register({ .name = "greet", .run = &record_outside, .context = &r });
-
-            registry.forget_library(libraries, library);
-            registry.run(&app, "greet", {});
-
-            test::eq(r.runs, 1);
-        };
-    };
-}
-
-fn void forget_library_answers_how_many_commands_it_dropped() @test
-{
-    @with_registry(; commands::Registry* registry, Heard* heard)
-    {
-        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
-        {
-            registry.register({ .name = "greet", .run = &record });
-            registry.register({ .name = "grow", .run = &record_outside });
-            registry.register({ .name = "glow", .run = &record });
-
-            sz dropped = registry.forget_library(libraries, library);
-
-            test::eq(dropped, 2);
-        };
     };
 }

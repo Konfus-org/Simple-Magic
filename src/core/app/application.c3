@@ -102,7 +102,7 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
     self.apis.register(&self.libraries.api);
     self.apis.register(&self.renderer.api);
     self.gems.init(self);
-    self.gems.load_all(self.dirs.gem_folder);
+
     // After the gems, because a gem registers the commands of its options in on_load.
     self.commands.update(self);
 

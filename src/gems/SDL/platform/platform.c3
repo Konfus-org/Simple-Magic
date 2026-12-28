@@ -55,32 +55,26 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 module sdl_platform @private;
 import magic, sdl3;
 
-<*
- @param [&inout] owner
- @param [&inout] state
-*>
-fn void on_load(app::Application* owner, void** state)
+<* @param [&inout] gem *>
+fn void on_load(gems::Gem* gem)
 {
-    Sdl* sdl = alloc::new(owner.memory.allocator(PLATFORM), Sdl);
+    Sdl* sdl = alloc::new(gem.owner.memory.allocator(PLATFORM), Sdl);
     sdl.map_keys();
-    owner.window.backend = sdl;
-    owner.input.backend = sdl;
+    gem.owner.window.backend = sdl;
+    gem.owner.input.backend = sdl;
     if (!sdl3::init_sub_system(SUBSYSTEMS))
     {
-        owner.log.error("SDL video and events did not come up: %s", sdl3::get_error());
+        gem.owner.log.error("SDL video and events did not come up: %s", sdl3::get_error());
     }
 }
 
-<*
- @param [&inout] owner
- @param [&inout] state
-*>
-fn void on_unload(app::Application* owner, void** state)
+<* @param [&inout] gem *>
+fn void on_unload(gems::Gem* gem)
 {
     // A direct call, because the entry of the `WindowApi` can already have a different function.
-    close(&owner.window);
+    close(&gem.owner.window);
     sdl3::quit_sub_system(SUBSYSTEMS);
-    alloc::free(owner.memory.allocator(PLATFORM), owner.window.backend);
-    owner.window.backend = null;
-    owner.input.backend = null;
+    alloc::free(gem.owner.memory.allocator(PLATFORM), gem.owner.window.backend);
+    gem.owner.window.backend = null;
+    gem.owner.input.backend = null;
 }

@@ -2,7 +2,7 @@
 module magic::tests::platform;
 import magic;
 
-const FakeLibrary[] ONE_LIBRARY = { { .file = "one.so", .code = &in_the_library } };
+const FakeLibrary[] ONE_LIBRARY = { { .file = "one.so" } };
 
 <* Run the body with the libraries on a machine that holds `held`. *>
 macro @with_libraries(FakeLibrary[] held = {}; @body(platform::Libraries* libraries, Machine* machine))
@@ -13,10 +13,6 @@ macro @with_libraries(FakeLibrary[] held = {}; @body(platform::Libraries* librar
         @body(&libraries, machine);
     };
 }
-
-fn int in_the_library() => 1;
-
-fn int outside_the_library() => 2;
 
 fn void open_opens_the_file_named() @test
 {
@@ -61,39 +57,3 @@ fn void find_symbol_looks_in_the_library_handed_in() @test
 
 <* @param [&out] desc *>
 fn uint describes_nothing(void* desc, uint abi) => 0;
-
-fn void a_library_has_the_address_of_its_own_code() @test
-{
-    @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
-    {
-        void* library = libraries.library_of(&in_the_library);
-
-        bool holds = libraries.has_address(library, &in_the_library);
-
-        test::eq(holds, true);
-    };
-}
-
-fn void a_library_does_not_hold_code_from_outside_it() @test
-{
-    @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
-    {
-        void* library = libraries.library_of(&in_the_library);
-
-        bool holds = libraries.has_address(library, &outside_the_library);
-
-        test::eq(holds, false);
-    };
-}
-
-fn void no_library_has_an_address_that_is_in_none() @test
-{
-    @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
-    {
-        void* library = libraries.library_of(&outside_the_library);
-
-        bool holds = libraries.has_address(library, &outside_the_library);
-
-        test::eq(holds, false);
-    };
-}
