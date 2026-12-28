@@ -2,8 +2,10 @@
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/CAMetalLayer.h>
 
-void* make_layer(void* window) {
+// Gives what Filament draws on: the view for OpenGL, and a layer of Metal for Metal and Vulkan.
+void* make_layer(void* window, bool is_opengl) {
     NSView* view = [(__bridge NSWindow*)window contentView];
+    if (is_opengl) return (__bridge void*)view;
     CAMetalLayer* layer = [CAMetalLayer layer];
     layer.opaque = YES;
     [view setWantsLayer:YES];
@@ -11,12 +13,14 @@ void* make_layer(void* window) {
     return (__bridge void*)layer;
 }
 
-// Gives the layer the size of the window, and gives that size in the pixels of the screen and not in points.
+// Gives a layer of Metal the size of the window, and gives that size in the pixels of the screen and not in points.
 void fit_layer(void* window, unsigned int* width, unsigned int* height) {
     NSView* view = [(__bridge NSWindow*)window contentView];
-    CAMetalLayer* layer = (CAMetalLayer*)[view layer];
     CGSize size = [view convertSizeToBacking:view.bounds.size];
-    if (!CGSizeEqualToSize(layer.drawableSize, size)) layer.drawableSize = size;
+    if ([view.layer isKindOfClass:[CAMetalLayer class]]) {
+        CAMetalLayer* layer = (CAMetalLayer*)view.layer;
+        if (!CGSizeEqualToSize(layer.drawableSize, size)) layer.drawableSize = size;
+    }
     *width = (unsigned int)size.width;
     *height = (unsigned int)size.height;
 }

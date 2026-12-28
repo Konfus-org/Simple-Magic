@@ -27,7 +27,7 @@ struct GpuModel
 
 struct GpuMesh
 {
-    filament_c::Mesh buffers; // Null for a mesh with no triangle. Owned.
+    filament_c::Mesh buffers; // Null for a mesh that is not drawn. Owned.
     uint material_slot;
 }
 
@@ -41,7 +41,7 @@ struct GpuMaterial
 
 struct GpuTexture
 {
-    filament_c::Texture pixels; // Owned.
+    filament_c::Texture pixels; // Null if the GPU cannot have the picture. Owned.
     ulong version; // Of the asset.
 }
 

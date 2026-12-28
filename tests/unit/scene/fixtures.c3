@@ -23,7 +23,8 @@ const ecs::EntitiesApi ENTITIES = {
 const FakeFile[*] FILES = {
     {
         "a.realm",
-        `{ "domain_size": 10, "domains": [{ "domain": 7 }, { "domain": 8, "cell": [1, 0, -2] }, { "domain": 99 }, { "domain": 10 }] }`
+        `{ "domain_size": 10,
+           "domains": [{ "domain": 7 }, { "domain": 8, "cell": [1, 0, -2] }, { "domain": 99 }, { "domain": 10 }] }`
     },
     { "a.realm.meta", `{ "id": 6, "type": "Realm" }` },
     { "a.domain", `{ "entities": [{ "camera": { "far": 5 } }] }` },
