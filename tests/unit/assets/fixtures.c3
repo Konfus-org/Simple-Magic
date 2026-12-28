@@ -2,17 +2,7 @@
 module magic::tests::assets;
 import magic, magic::tests::assets::other;
 
-<* An asset that keeps what its file holds, after a mark of the loader that made it. *>
-struct Note
-{
-    String text; // Owned.
-}
-
-<* An asset that needs a `Note`. *>
-struct Page
-{
-    assets::Handle{Note} note;
-}
+// --- Constants and faults ---
 
 const assets::Handle{Note} FIRST = { 1 };
 
@@ -28,86 +18,27 @@ const FakeFile PAGE_FILE = { "deep/a.page", "" };
 
 const FakeFile PAGE_META = { "deep/a.page.meta", `{ "id": 3, "type": "Page" }` };
 
-<*
- @param [&in] source
- @param [&inout] note
-*>
-fn void? load_note(assets::Source* source, Note* note)
+// --- Types ---
+
+<* An asset that keeps what its file holds, after a mark of the loader that made it. *>
+struct Note
 {
-    if (!source.data.len) return NOT_FOUND~;
-    note.text = ((String)source.data).copy(source.registry.allocator);
+    String text; // Owned.
 }
 
-<*
- @param [&inout] registry
- @param [&inout] note
-*>
-fn void free_note(assets::Registry* registry, Note* note) => note.text.free(registry.allocator);
-
-<*
- Keeps the settings of the sidecar in place of the data.
-
- @param [&in] source
- @param [&inout] note
-*>
-fn void? load_settings(assets::Source* source, Note* note)
+<* An asset that needs a `Note`. *>
+struct Page
 {
-    note.text = source.settings.copy(source.registry.allocator);
+    assets::Handle{Note} note;
 }
 
-<*
- @param [&in] source
- @param [&inout] page
-*>
-fn void? load_page(assets::Source* source, Page* page)
-{
-    page.note = FIRST;
-    source.registry.load(page.note)!;
-}
+// --- Public API ---
 
-<*
- @param [&inout] registry
- @param [&in] page
-*>
-fn void free_page(assets::Registry* registry, Page* page) => registry.release(page.note);
+fn assets::Loader note_loader() => assets::loader{Note}({ "txt", "md" }, &try_load_note, &free_note);
 
-<*
- @param [&in] source
- @param [&inout] page
-*>
-fn void? load_itself(assets::Source* source, Page* page) => (void)source.registry.load(PAGE)!;
+fn assets::Loader meta_loader() => assets::loader{Note}({ "txt" }, &try_load_meta, &free_note);
 
-<*
- @param [&in] source
- @param [&inout] page
-*>
-fn void? load_empty_page(assets::Source* source, Page* page)
-{
-    page.note = FIRST;
-}
-
-<*
- Breaks the rule that a `FreeFn` loads nothing.
-
- @param [&inout] registry
- @param [&in] page
-*>
-fn void free_page_with_a_load(assets::Registry* registry, Page* page) => (void)registry.load(page.note);
-
-<*
- @param [&in] source
- @param [&inout] page
-*>
-fn void? load_page_and_register(assets::Source* source, Page* page)
-{
-    source.registry.register(page_loader());
-}
-
-fn assets::Loader note_loader() => assets::loader{Note}({ "txt", "md" }, &load_note, &free_note);
-
-fn assets::Loader settings_loader() => assets::loader{Note}({ "txt" }, &load_settings, &free_note);
-
-fn assets::Loader page_loader() => assets::loader{Page}({ "page" }, &load_page, &free_page);
+fn assets::Loader page_loader() => assets::loader{Page}({ "page" }, &try_load_page, &free_page);
 
 <* Runs the body with the registry of an app that has `files` and a loader for notes and pages. *>
 macro @with_assets(FakeFile[] files; @body(assets::Registry* registry, Machine* machine))
@@ -127,16 +58,93 @@ macro @with_assets(FakeFile[] files; @body(assets::Registry* registry, Machine* 
 *>
 fn String text_of(assets::Registry* registry, assets::Handle{Note} handle)
 {
-    Note*? note = registry.get(handle);
+    Note*? note = assets::try_get(registry, handle);
     if (catch note) return "";
     return note.text;
+}
+
+// --- Methods and internal helpers ---
+
+<*
+ @param [&in] source
+ @param [&inout] note
+*>
+fn void? try_load_note(assets::Source* source, Note* note)
+{
+    if (!source.data.len) return NOT_FOUND~;
+    note.text = ((String)source.data).copy(source.registry.allocator);
+}
+
+<*
+ @param [&inout] registry
+ @param [&inout] note
+*>
+fn void free_note(assets::Registry* registry, Note* note) => note.text.free(registry.allocator);
+
+<*
+ Keeps the text of the sidecar in place of the data.
+
+ @param [&in] source
+ @param [&inout] note
+*>
+fn void? try_load_meta(assets::Source* source, Note* note)
+{
+    note.text = source.meta.copy(source.registry.allocator);
+}
+
+<*
+ @param [&in] source
+ @param [&inout] page
+*>
+fn void? try_load_page(assets::Source* source, Page* page)
+{
+    page.note = FIRST;
+    assets::try_load(source.registry, page.note)!;
+}
+
+<*
+ @param [&inout] registry
+ @param [&in] page
+*>
+fn void free_page(assets::Registry* registry, Page* page) => assets::unload(registry, page.note);
+
+<*
+ @param [&in] source
+ @param [&inout] page
+*>
+fn void? try_load_itself(assets::Source* source, Page* page) => (void)assets::try_load(source.registry, PAGE)!;
+
+<*
+ @param [&in] source
+ @param [&inout] page
+*>
+fn void? try_load_empty_page(assets::Source* source, Page* page)
+{
+    page.note = FIRST;
+}
+
+<*
+ Breaks the rule that a `FreeFn` loads nothing.
+
+ @param [&inout] registry
+ @param [&in] page
+*>
+fn void free_page_with_a_load(assets::Registry* registry, Page* page) => (void)assets::try_load(registry, page.note);
+
+<*
+ @param [&in] source
+ @param [&inout] page
+*>
+fn void? try_load_page_and_register(assets::Source* source, Page* page)
+{
+    source.registry.register(page_loader());
 }
 
 <*
  @param [&in] source
  @param [&inout] note
 *>
-fn void? load_other(assets::Source* source, other::Note* note)
+fn void? try_load_other(assets::Source* source, other::Note* note)
 {
     note.lines = 1;
 }

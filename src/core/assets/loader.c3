@@ -1,11 +1,40 @@
 <* The loader of one asset type: how a file becomes an asset. *>
 module magic::assets;
-import magic;
+import std::collections::object, std::encoding::json, magic;
+
+// --- Constants and faults ---
 
 const usz MAX_EXTENSIONS = 4;
 
 <* The largest alignment of an asset, which each block of the heap has. *>
 const usz MAX_ALIGNMENT = 16;
+
+// --- Types ---
+
+<* What a loader makes an asset from. It is gone when the loader returns, so copy what the asset keeps. *>
+struct Source
+{
+    assets::Registry* registry; // Its `allocator` gives the memory of the asset. Not owned.
+    String path; // Not owned.
+    // The JSON of the sidecar. It is a text, because a gem cannot read an `Object` that the engine parsed: the two
+    // have different type ids. Not owned.
+    String meta;
+    char[] data; // What the file holds. Not owned.
+}
+
+<*
+ The functions that load and free the assets of one type from some extensions. Make one with `assets::loader` or
+ `assets::json_loader`. A type can have a loader for each of its file formats.
+*>
+struct Loader
+{
+    String name; // The name of the asset type, as `Handle.type_name` gives it. Not owned.
+    String[MAX_EXTENSIONS] extensions; // Without the dot. Not owned.
+    sz size; // Of the asset type.
+    // The functions of the typed loader, as `void*` because the registry keeps the loaders of all types in one list.
+    assets::LoadAnyFn load;
+    assets::FreeAnyFn free; // Null if the assets own nothing.
+}
 
 <*
  Fills in `asset`, which is all zero, from the file. It frees what it allocated if it gives a fault.
@@ -16,7 +45,7 @@ const usz MAX_ALIGNMENT = 16;
 alias LoadFn <Asset> = fn void?(assets::Source* source, Asset* asset);
 
 <*
- Frees what the asset owns, and releases the assets that its `LoadFn` loaded. It must not load an asset. The registry
+ Frees what the asset owns, and unloads the assets that its `LoadFn` loaded. It must not load an asset. The registry
  frees the asset itself.
 
  @param [&inout] registry
@@ -36,33 +65,12 @@ alias LoadAnyFn @private = fn void?(assets::Source* source, void* asset);
 *>
 alias FreeAnyFn @private = fn void(assets::Registry* registry, void* asset);
 
-<* What a loader makes an asset from. It is gone when the loader returns, so copy what the asset keeps. *>
-struct Source
-{
-    assets::Registry* registry; // Its `allocator` gives the memory of the asset. Not owned.
-    String path; // Not owned.
-    // The JSON of the sidecar. It is a text, because a gem cannot read an `Object` that the engine parsed: the two
-    // have different type ids. Not owned.
-    String settings;
-    char[] data; // What the file holds. Not owned.
-}
-
-<* The functions that load and free the assets of one type. Make one with `assets::loader`. *>
-struct Loader
-{
-    String type; // The name of the type, as a sidecar has it. Not owned.
-    String cname; // The name of the type with its module. Not owned.
-    String[MAX_EXTENSIONS] extensions; // Without the dot. Not owned.
-    sz size;
-    // The functions of the typed loader, as `void*` because the registry keeps the loaders of all types in one list.
-    assets::LoadAnyFn load;
-    assets::FreeAnyFn free; // Null if the assets own nothing.
-}
+// --- Public API ---
 
 <*
- Makes the loader of the type `Asset`.
+ Makes a loader of the type `Asset` for a file format.
 
-     assets::loader{Material}({ "mat" }, &load_material, &free_material)
+     assets::loader{Model}({ "glb", "gltf" }, &try_load_model, &free_model)
 
  @param [in] extensions : "of the files that the loader reads, without the dot"
  @param free : "null if the assets own nothing"
@@ -73,8 +81,7 @@ fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets
 {
     $assert Asset::alignment <= MAX_ALIGNMENT : "The alignment of an asset must be 16 or less.";
     assets::Loader made = {
-        .type = Asset::name,
-        .cname = Asset::cname,
+        .name = Asset::cname,
         .size = Asset::size,
         .load = (assets::LoadAnyFn)load,
         .free = (assets::FreeAnyFn)free,
@@ -84,7 +91,22 @@ fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets
 }
 
 <*
- Says if the extension of `path` is one that the loader reads.
+ Makes the loader of the struct `Asset` for JSON, from the files that have the name of the type as the extension. Each
+ field gets the value with its name. A field with no value is zero, and a value with no field is ignored.
+
+     struct Spell { String name; float damage; }
+
+     app.assets.register(assets::json_loader{Spell}()); // Reads `fireball.spell`: { "name": "Fireball", "damage": 8 }
+*>
+fn assets::Loader json_loader() <Asset>
+{
+    return loader{Asset}({ Asset::name }, &try_load_json{Asset}, &free_json{Asset});
+}
+
+// --- Methods and internal helpers ---
+
+<*
+ Says if the extension of `path` is one that the loader reads, in upper case or lower case.
 
  @param [&in] self
 *>
@@ -92,8 +114,33 @@ fn bool Loader.can_read(&self, String path)
 {
     foreach (extension : self.extensions)
     {
-        if (!extension.len || path.len <= extension.len || !path.ends_with(extension)) continue;
-        if (path[path.len - extension.len - 1] == '.') return true;
+        if (!extension.len || path.len <= extension.len) continue;
+        usz start = path.len - extension.len;
+        if (path[start - 1] == '.' && !path[start..].compare_to_ignore_case(extension))
+        {
+            return true;
+        }
     }
     return false;
+}
+
+module magic::assets @private;
+import std::collections::object, std::encoding::json, magic;
+
+<*
+ @param [&in] source
+ @param [&inout] asset
+*>
+fn void? try_load_json(assets::Source* source, Asset* asset) <Asset>
+{
+    *asset = json::unmarshal(source.registry.allocator, (String)source.data, Asset)!;
+}
+
+<*
+ @param [&in] registry
+ @param [&inout] asset
+*>
+fn void free_json(assets::Registry* registry, Asset* asset) <Asset>
+{
+    object::recursively_free{Asset}(registry.allocator, asset);
 }

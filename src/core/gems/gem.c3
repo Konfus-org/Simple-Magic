@@ -180,7 +180,7 @@ fn bool Gem.register_command(&self, cli::Command command)
  Registers `loader` until the gem unloads. The engine then frees the assets that it loaded.
 
  @param [&inout] self
- @return "false if a different type with the same name has a loader, or if a loader calls this"
+ @return "false if a loader calls this"
  @require loader.load != null
 *>
 fn bool Gem.register_asset_loader(&self, assets::Loader loader)
