@@ -1,6 +1,8 @@
 <* A calendar date and time of day. *>
 module magic::chrono;
 
+// --- Types ---
+
 <* A local date and time of day, with each field as a calendar shows it. *>
 struct DateTime
 {

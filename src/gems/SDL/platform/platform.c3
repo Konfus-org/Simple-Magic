@@ -1,8 +1,12 @@
 <* A gem that implements the platform types with SDL: window, events, input and sleep. *>
 module sdl_platform;
-import magic, sdl3;
+import sdl3, magic;
+
+// --- Constants and faults ---
 
 const uint SUBSYSTEMS @private = sdl3::INIT_VIDEO | sdl3::INIT_EVENTS;
+
+// --- Types ---
 
 <* The data of this gem, which `gem.state`, `window.backend` and `input.backend` point at. *>
 struct Sdl @private
@@ -15,6 +19,8 @@ struct Sdl @private
     uint[platform::KeyCode::len] scancode_for_key;
     platform::KeyCode[sdl3::SCANCODE_COUNT] key_for_scancode;
 }
+
+// --- Public API ---
 
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
@@ -44,8 +50,10 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
     );
 }
 
+// --- Methods and internal helpers ---
+
 module sdl_platform @private;
-import magic, sdl3;
+import sdl3, magic;
 
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)

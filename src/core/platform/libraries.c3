@@ -2,8 +2,7 @@
 module magic::platform;
 import std::os, magic;
 
-<* The file is not there, or it is not a library that this OS can open. *>
-excuse LIBRARY_NOT_OPENED;
+// --- Constants and faults ---
 
 <* The file extension of a dynamic library on this OS. *>
 const String LIBRARY_EXT = env::WIN32 ? ".dll" : env::DARWIN ? ".dylib" : ".so";
@@ -14,6 +13,26 @@ const platform::LibrariesApi LIBRARIES_DEFAULTS = {
     .close = &std_close_library,
     .find_symbol = &std_find_symbol,
 };
+
+<* The file is not there, or it is not a library that this OS can open. *>
+excuse LIBRARY_NOT_OPENED;
+
+// --- Types ---
+
+<* The functions of the dynamic libraries. *>
+struct LibrariesApi
+{
+    platform::OpenLibraryFn try_open;
+    platform::CloseLibraryFn close;
+    platform::FindSymbolFn find_symbol;
+}
+
+<* The dynamic libraries that the app opens, such as its gems. *>
+struct Libraries
+{
+    platform::LibrariesApi api;
+    void* backend; // The data of the implementation.
+}
 
 <*
  @param [&inout] libraries
@@ -34,20 +53,7 @@ alias CloseLibraryFn = fn void(platform::Libraries* libraries, void* library);
 *>
 alias FindSymbolFn = fn void*(platform::Libraries* libraries, void* library, ZString name);
 
-<* The functions of the dynamic libraries. *>
-struct LibrariesApi
-{
-    platform::OpenLibraryFn try_open;
-    platform::CloseLibraryFn close;
-    platform::FindSymbolFn find_symbol;
-}
-
-<* The dynamic libraries that the app opens, such as its gems. *>
-struct Libraries
-{
-    platform::LibrariesApi api;
-    void* backend; // The data of the implementation.
-}
+// --- Methods and internal helpers ---
 
 <*
  @param [&inout] self

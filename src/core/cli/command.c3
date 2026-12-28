@@ -2,12 +2,7 @@
 module magic::cli;
 import magic;
 
-<*
- @param [in] context : "the context of the command"
- @param [&inout] app
- @param [in] args : "the arguments of this run, which the hook must copy to keep"
-*>
-alias Hook = fn void(void* context, app::Application* app, String[] args);
+// --- Types ---
 
 <* A command that runs by its name: from an option of the command line, and from each later request. *>
 struct Command
@@ -18,6 +13,15 @@ struct Command
     cli::Hook action; // It can get more than one call, and a call while the app runs.
     void* context; // Not owned.
 }
+
+<*
+ @param [in] context : "the context of the command"
+ @param [&inout] app
+ @param [in] args : "the arguments of this run, which the hook must copy to keep"
+*>
+alias Hook = fn void(void* context, app::Application* app, String[] args);
+
+// --- Methods and internal helpers ---
 
 <*
  Says if `name` is the name or the short name of the command.

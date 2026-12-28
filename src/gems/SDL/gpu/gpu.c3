@@ -1,6 +1,8 @@
 <* A gem that implements the renderer `Api` with SDL_GPU: one cleared render pass each frame. *>
 module sdl_gpu;
-import magic, sdl3;
+import sdl3, magic;
+
+// --- Constants and faults ---
 
 $featdef MAGIC_GPU_DEBUG;
 
@@ -8,6 +10,8 @@ const uint SHADER_FORMATS @private = sdl3::GPU_SHADERFORMAT_SPIRV | sdl3::GPU_SH
     | sdl3::GPU_SHADERFORMAT_MSL;
 
 const FColor CLEAR_COLOR @private = { 0.05, 0.05, 0.08, 1.0 };
+
+// --- Types ---
 
 <* The data of this gem, which `gem.state` and `renderer.backend` point at. *>
 struct Gpu @private
@@ -19,6 +23,8 @@ struct Gpu @private
     GpuCommandBuffer commands;
     GpuTexture swapchain;
 }
+
+// --- Public API ---
 
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
@@ -47,8 +53,24 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
     );
 }
 
+// --- Methods and internal helpers ---
+
 module sdl_gpu @private;
-import magic, sdl3;
+import sdl3, magic;
+
+<*
+ Gives back the window and the device, if there is a device.
+
+ @param [&inout] self
+*>
+fn void Gpu.release(&self)
+{
+    if (!self.device) return;
+    sdl3::release_window_from_gpu_device(self.device, self.window);
+    self.window = {};
+    sdl3::destroy_gpu_device(self.device);
+    self.device = {};
+}
 
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
@@ -66,7 +88,10 @@ fn void on_unload(gems::Gem* gem)
 {
     ((Gpu*)gem.state).release();
     // A gem that took over the renderer has its own data there.
-    if (gem.owner.renderer.backend == gem.state) gem.owner.renderer.backend = null;
+    if (gem.owner.renderer.backend == gem.state)
+    {
+        gem.owner.renderer.backend = null;
+    }
     sdl3::quit_sub_system(sdl3::INIT_VIDEO);
 }
 
@@ -119,20 +144,6 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
 
 <* @param [&inout] renderer *>
 fn void shutdown(graphics::Renderer* renderer) => ((Gpu*)renderer.backend).release();
-
-<*
- Gives back the window and the device, if there is a device.
-
- @param [&inout] self
-*>
-fn void Gpu.release(&self)
-{
-    if (!self.device) return;
-    sdl3::release_window_from_gpu_device(self.device, self.window);
-    self.window = {};
-    sdl3::destroy_gpu_device(self.device);
-    self.device = {};
-}
 
 <*
  @param [&inout] renderer

@@ -2,6 +2,15 @@
 module magic::debug;
 import std::collections::list, magic;
 
+// --- Types ---
+
+<* The log file and the loggers that get each log line, or the console if there are none. *>
+struct Log
+{
+    List{debug::Sink} sinks;
+    debug::LogFile* file; // Owned. Null while no file is open.
+}
+
 <* @param [in] context : "the value that the logger was registered with" *>
 alias Logger = fn void(void* context, debug::Level level, String file, int line, String message);
 
@@ -11,12 +20,7 @@ struct Sink @private
     void* context;
 }
 
-<* The log file and the loggers that get each log line, or the console if there are none. *>
-struct Log
-{
-    List{debug::Sink} sinks;
-    debug::LogFile* file; // Owned. Null while no file is open.
-}
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn void Log.init(&self, Allocator allocator)
@@ -101,7 +105,10 @@ fn void Log.at(&self, debug::Level level, String file, int line, String fmt, arg
     {
         platform::write_console(string::tformat("[%s] %s:%d: %s\n", level, file, line, message));
     }
-    foreach (sink : self.sinks) sink.logger(sink.context, level, file, line, message);
+    foreach (sink : self.sinks)
+    {
+        sink.logger(sink.context, level, file, line, message);
+    }
 }
 
 <* @param [&in] self *>

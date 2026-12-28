@@ -1,7 +1,11 @@
 <* An allocator that books what it hands out against a tag. *>
 module magic::memory;
 
+// --- Constants and faults ---
+
 const sz HEADER @private = memory::Header::size;
+
+// --- Types ---
 
 <* An allocator that records each block against one tag of a ledger, and gets the memory from the ledger. *>
 struct TaggedAllocator (Allocator)
@@ -17,6 +21,8 @@ struct Header @private
     bool aligned; // A block goes back to the backing allocator in the same way that it came.
     sz size; // The `Allocator` interface does not give the size to `release`, and the ledger needs it.
 }
+
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic

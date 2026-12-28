@@ -2,12 +2,16 @@
 module magic::cli::name_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "name",
     .short_name = "n",
     .desc = "Define name of application: --name <name>",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::name_cmd @private;
 import magic;

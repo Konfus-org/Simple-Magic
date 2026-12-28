@@ -2,11 +2,15 @@
 module magic::cli::headless_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "headless",
     .desc = "Run with no window and no renderer",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::headless_cmd @private;
 import magic;

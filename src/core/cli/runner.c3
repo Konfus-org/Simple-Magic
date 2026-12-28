@@ -2,6 +2,8 @@
 module magic::cli;
 import std::collections::list, magic;
 
+// --- Types ---
+
 <* The commands of an app, and the runs that wait. *>
 struct Runner
 {
@@ -9,6 +11,8 @@ struct Runner
     cli::Queue queue;
     List{String} kept; // Owned. What `keep` copied.
 }
+
+// --- Methods and internal helpers ---
 
 <*
  Registers the commands of the engine and runs the options of the command line `argv`. An option that no command has

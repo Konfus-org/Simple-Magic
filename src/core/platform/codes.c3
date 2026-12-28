@@ -1,7 +1,11 @@
 <* The codes of the keys, the buttons and the axes. *>
 module magic::platform;
 
+// --- Constants and faults ---
+
 const usz MAX_CONTROLLERS = 8;
+
+// --- Types ---
 
 enum DeviceKind : char
 {

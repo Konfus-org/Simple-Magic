@@ -2,12 +2,16 @@
 module magic::cli::help_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "help",
     .short_name = "h",
     .desc = "Get info on available options",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::help_cmd @private;
 import magic;

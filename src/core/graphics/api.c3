@@ -2,24 +2,7 @@
 module magic::graphics;
 import magic;
 
-<*
- @param [&inout] renderer
- @param [&in] window
-*>
-alias InitFn = fn bool(graphics::Renderer* renderer, graphics::Backend backend, platform::Window* window);
-
-<* @param [&inout] renderer *>
-alias ShutdownFn = fn void(graphics::Renderer* renderer);
-
-<*
- @param [&inout] renderer
- @param [&in] window
- @return "false to skip this frame, such as when the window is minimized"
-*>
-alias BeginFrameFn = fn bool(graphics::Renderer* renderer, platform::Window* window);
-
-<* @param [&inout] renderer *>
-alias DrawFrameFn = fn void(graphics::Renderer* renderer, chrono::Millis dt);
+// --- Constants and faults ---
 
 const graphics::Api DEFAULTS = {
     .init = fn(renderer, backend, window) => false,
@@ -28,6 +11,8 @@ const graphics::Api DEFAULTS = {
     .draw_frame = fn(renderer, dt) {},
     .end_frame = fn(renderer) {},
 };
+
+// --- Types ---
 
 <* The graphics library that a renderer draws with. *>
 enum Backend : char
@@ -59,3 +44,22 @@ struct Renderer
     graphics::Api api;
     void* backend; // The data of the backend, such as the device of a graphics gem.
 }
+
+<*
+ @param [&inout] renderer
+ @param [&in] window
+*>
+alias InitFn = fn bool(graphics::Renderer* renderer, graphics::Backend backend, platform::Window* window);
+
+<* @param [&inout] renderer *>
+alias ShutdownFn = fn void(graphics::Renderer* renderer);
+
+<*
+ @param [&inout] renderer
+ @param [&in] window
+ @return "false to skip this frame, such as when the window is minimized"
+*>
+alias BeginFrameFn = fn bool(graphics::Renderer* renderer, platform::Window* window);
+
+<* @param [&inout] renderer *>
+alias DrawFrameFn = fn void(graphics::Renderer* renderer, chrono::Millis dt);

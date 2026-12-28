@@ -2,6 +2,8 @@
 module magic::app;
 import magic;
 
+// --- Constants and faults ---
+
 const app::Dirs DEFAULT_DIRS @private = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" };
 
 const app::Platform DEFAULT_PLATFORM @private = {
@@ -12,6 +14,8 @@ const app::Platform DEFAULT_PLATFORM @private = {
     .libraries = platform::LIBRARIES_DEFAULTS,
     .renderer = graphics::DEFAULTS,
 };
+
+// --- Types ---
 
 <* What the app needs before `on_init`. An empty field gets its default, and the command line wins over each field. *>
 struct Config

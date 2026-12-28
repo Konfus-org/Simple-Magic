@@ -2,17 +2,14 @@
 module magic::gems;
 import std::collections::list, magic;
 
+// --- Constants and faults ---
+
 $featdef MAGIC_HOT_RELOAD_GEMS;
 
 <* True if a gem loads from a copy and the watcher is on: in a debug build, or with MAGIC_HOT_RELOAD_GEMS. *>
 const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
 
-<* An open library that no gem uses. *>
-struct UnusedLibrary @private
-{
-    void* lib; // Null if the library did not open.
-    String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
-}
+// --- Types ---
 
 <* The gems of one app. *>
 struct Loader
@@ -22,6 +19,15 @@ struct Loader
     gems::Watcher watcher;
     uint copies; // The number of the next hot reload copy, so that each copy has a different name.
 }
+
+<* An open library that no gem uses. *>
+struct UnusedLibrary @private
+{
+    void* lib; // Null if the library did not open.
+    String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
+}
+
+// --- Methods and internal helpers ---
 
 <*
  Loads each gem of the gem folder of `app`.
@@ -70,8 +76,14 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
     {
         foreach (name : files.read_dir(tmem, folder))
         {
-            if (name.len <= platform::LIBRARY_EXT.len || !name.ends_with(platform::LIBRARY_EXT)) continue;
-            if (try gem = try_open_gem(app, string::tformat("%s/%s", folder, name))) pool.push(gem);
+            if (name.len <= platform::LIBRARY_EXT.len || !name.ends_with(platform::LIBRARY_EXT))
+            {
+                continue;
+            }
+            if (try gem = try_open_gem(app, string::tformat("%s/%s", folder, name)))
+            {
+                pool.push(gem);
+            }
         }
     };
 
@@ -176,7 +188,10 @@ fn gems::Gem* Loader.find(&self, String name)
 *>
 fn void Loader.poll_events(&self)
 {
-    foreach (gem : self.loaded) if (gem.desc.hooks.on_poll_events) gem.desc.hooks.on_poll_events(gem);
+    foreach (gem : self.loaded)
+    {
+        if (gem.desc.hooks.on_poll_events) gem.desc.hooks.on_poll_events(gem);
+    }
 }
 
 <*
@@ -193,30 +208,6 @@ fn void Loader.update(&self, app::Application* app, chrono::Millis now)
 
 module magic::gems @private;
 import std::collections::list, magic;
-
-<*
- Opens the library of a gem and reads its description. `load` then starts the gem.
-
- @param [&inout] app
- @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
-*>
-fn gems::Gem*? try_open_gem(app::Application* app, String path)
-{
-    Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
-    gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
-    gem.memory.init(allocator, allocator.type);
-    gem.listenings.init(allocator, 0);
-    gem.loggers.init(allocator, 0);
-    gem.commands.init(allocator, 0);
-
-    if (catch err = gem.try_open_lib())
-    {
-        app.log.error("Gem '%s' did not open: %s", path, err);
-        gem.free();
-        return err~;
-    }
-    return gem;
-}
 
 <*
  Closes each library that no gem uses, and deletes its copy. No code of a gem can be running.
@@ -247,20 +238,12 @@ fn gems::Gem* Loader.dependent_of(&self, gems::Gem* gem)
     foreach (other : self.loaded)
     {
         if (other == gem) continue;
-        foreach (needed : other.desc.requires()) if (needed == gem.desc.name) return other;
+        foreach (needed : other.desc.requires())
+        {
+            if (needed == gem.desc.name) return other;
+        }
     }
     return null;
-}
-
-<*
- Says if a gem with the name `name` is in `pool`.
-
- @param [in] pool : "a gem that is activated is null"
-*>
-fn bool is_waiting(gems::Gem*[] pool, String name)
-{
-    foreach (gem : pool) if (gem && gem.desc.name == name) return true;
-    return false;
 }
 
 <*
@@ -273,4 +256,39 @@ fn bool Loader.has_requirements_of(&self, gems::Gem* gem)
 {
     foreach (needed : gem.desc.requires()) if (!self.find(needed)) return false;
     return true;
+}
+
+<*
+ Opens the library of a gem and reads its description. `load` then starts the gem.
+
+ @param [&inout] app
+ @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
+*>
+fn gems::Gem*? try_open_gem(app::Application* app, String path)
+{
+    Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
+    gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
+    gem.memory.init(allocator, allocator.type);
+    gem.listenings.init(allocator, 0);
+    gem.loggers.init(allocator, 0);
+    gem.commands.init(allocator, 0);
+
+    if (catch err = gem.try_open_lib())
+    {
+        app.log.error("Gem '%s' did not open: %s", path, err);
+        gem.free();
+        return err~;
+    }
+    return gem;
+}
+
+<*
+ Says if a gem with the name `name` is in `pool`.
+
+ @param [in] pool : "a gem that is activated is null"
+*>
+fn bool is_waiting(gems::Gem*[] pool, String name)
+{
+    foreach (gem : pool) if (gem && gem.desc.name == name) return true;
+    return false;
 }

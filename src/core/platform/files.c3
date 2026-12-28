@@ -2,8 +2,7 @@
 module magic::platform;
 import std::io, libc, magic;
 
-<* The file is not there, or it did not read. *>
-excuse FILE_NOT_FOUND;
+// --- Constants and faults ---
 
 const platform::FilesApi FILES_DEFAULTS = {
     .copy_file = &std_copy_file,
@@ -18,6 +17,34 @@ const platform::FilesApi FILES_DEFAULTS = {
     .try_read_file = &std_try_read_file,
     .write_file = &std_write_file,
 };
+
+<* The file is not there, or it did not read. *>
+excuse FILE_NOT_FOUND;
+
+// --- Types ---
+
+<* The functions of the files. *>
+struct FilesApi
+{
+    platform::TwoPathFn copy_file;
+    platform::PathFn delete_file;
+    platform::TwoPathFn move_file;
+    platform::PathFn has_file;
+    platform::PathFn has_dir;
+    platform::PathFn create_dir; // With each folder above it.
+    platform::PathFn delete_dir;
+    platform::ModifiedTimeFn modified_time;
+    platform::ReadDirFn read_dir;
+    platform::ReadFileFn try_read_file;
+    platform::WriteFileFn write_file; // At the end of the file. Makes the file if there is none.
+}
+
+<* The files and the folders of the disk. *>
+struct Files
+{
+    platform::FilesApi api;
+    void* backend; // The data of the implementation.
+}
 
 <* @param [&inout] files *>
 alias TwoPathFn = fn bool(platform::Files* files, String from, String to);
@@ -46,28 +73,7 @@ alias ReadDirFn = fn String[](platform::Files* files, Allocator allocator, Strin
 *>
 alias ReadFileFn = fn char[]?(platform::Files* files, Allocator allocator, String path);
 
-<* The functions of the files. *>
-struct FilesApi
-{
-    platform::TwoPathFn copy_file;
-    platform::PathFn delete_file;
-    platform::TwoPathFn move_file;
-    platform::PathFn has_file;
-    platform::PathFn has_dir;
-    platform::PathFn create_dir; // With each folder above it.
-    platform::PathFn delete_dir;
-    platform::ModifiedTimeFn modified_time;
-    platform::ReadDirFn read_dir;
-    platform::ReadFileFn try_read_file;
-    platform::WriteFileFn write_file; // At the end of the file. Makes the file if there is none.
-}
-
-<* The files and the folders of the disk. *>
-struct Files
-{
-    platform::FilesApi api;
-    void* backend; // The data of the implementation.
-}
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn bool Files.copy_file(&self, String from, String to) => self.api.copy_file(self, from, to);
@@ -106,7 +112,7 @@ fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter
 {
     String[] names = self.api.read_dir(self, allocator, dir, recursive);
     if (!filter) return names;
-    usz kept = 0;
+    usz kept;
     foreach (name : names)
     {
         if (name.contains(filter))

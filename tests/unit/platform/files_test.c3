@@ -2,17 +2,11 @@
 module magic::tests::platform;
 import magic;
 
+// --- Constants and faults ---
+
 const FakeLibrary[] THREE_FILES = { { .file = "a.txt" }, { .file = "b.dat" }, { .file = "c.txt" } };
 
-<* Run the body with the files on a machine that holds `held`. *>
-macro @with_files(FakeLibrary[] held = {}; @body(platform::Files* files, Machine* machine))
-{
-    support::@with_machine(held; Machine* machine)
-    {
-        platform::Files files = { .api = support::FILES, .backend = machine };
-        @body(&files, machine);
-    };
-}
+// --- Tests ---
 
 fn void copy_file_hands_on_both_paths_in_order() @test
 {
@@ -209,5 +203,17 @@ fn void read_dir_passes_on_a_request_for_subfolders() @test => @pool()
         files.read_dir(tmem, "folder", recursive: true);
 
         test::eq(machine.calls.at(0), "read_dir folder and below");
+    };
+}
+
+// --- Methods and internal helpers ---
+
+<* Run the body with the files on a machine that holds `held`. *>
+macro @with_files(FakeLibrary[] held = {}; @body(platform::Files* files, Machine* machine))
+{
+    support::@with_machine(held; Machine* machine)
+    {
+        platform::Files files = { .api = support::FILES, .backend = machine };
+        @body(&files, machine);
     };
 }

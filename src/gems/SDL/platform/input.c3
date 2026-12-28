@@ -1,12 +1,8 @@
 <* The keyboard, mouse and controller state from SDL. *>
 module sdl_platform @private;
-import magic, sdl3;
+import sdl3, magic;
 
-<* @param [&in] self *>
-fn platform::KeyCode Sdl.key_from_scancode(&self, uint scancode)
-{
-    return scancode > 0 && scancode < sdl3::SCANCODE_COUNT ? self.key_for_scancode[scancode] : NONE;
-}
+// --- Public API ---
 
 <* Gives the engine code of an SDL mouse button. *>
 fn platform::ButtonCode button_from_mouse(char button)
@@ -60,6 +56,14 @@ fn void read_input(platform::Input* input, platform::InputState* out)
     // An axis has one value, so the wheel gives its vertical steps.
     out.analog[platform::axis_index(0, MOUSE_WHEEL)] = self.wheel_steps;
     self.wheel_steps = 0;
+}
+
+// --- Methods and internal helpers ---
+
+<* @param [&in] self *>
+fn platform::KeyCode Sdl.key_from_scancode(&self, uint scancode)
+{
+    return scancode > 0 && scancode < sdl3::SCANCODE_COUNT ? self.key_for_scancode[scancode] : NONE;
 }
 
 <*

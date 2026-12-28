@@ -2,11 +2,15 @@
 module magic::cli::render_backend_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "render-backend",
     .desc = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::render_backend_cmd @private;
 import magic;

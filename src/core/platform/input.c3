@@ -2,6 +2,8 @@
 module magic::platform;
 import magic;
 
+// --- Constants and faults ---
+
 const usz HISTORY = 3;
 
 // The default reads no key, so an app with no platform gem has no input.
@@ -9,11 +11,7 @@ const platform::InputApi INPUT_DEFAULTS = {
     .read = fn(input, out) { *out = {}; },
 };
 
-<*
- @param [&inout] input
- @param [&out] out
-*>
-alias ReadInputFn = fn void(platform::Input* input, platform::InputState* out);
+// --- Types ---
 
 <* The input of one frame: 0 for a key that is up, and more than 0 for a key that is down or an axis that is tilted. *>
 struct InputState
@@ -40,6 +38,14 @@ struct Input
 }
 
 <*
+ @param [&inout] input
+ @param [&out] out
+*>
+alias ReadInputFn = fn void(platform::Input* input, platform::InputState* out);
+
+// --- Public API ---
+
+<*
  Gives the index of a button of a controller in `InputState.buttons`.
 
  @pure
@@ -57,13 +63,25 @@ macro usz button_index(
 macro usz axis_index(usz controller, platform::AxisCode axis) => controller * platform::AxisCode::len + axis.ordinal;
 
 <*
+ Packs a position into one axis value, as the index of its pixel.
+
+ @pure
+*>
+fn float pack_mouse_pos(float x, float y, uint screen_width) => y * screen_width + x;
+
+// --- Methods and internal helpers ---
+
+<*
  Moves each frame back by one row and reads the input of this frame.
 
  @param [&inout] self
 *>
 fn void Input.update(&self, maths::Size screen)
 {
-    for (usz row = HISTORY - 1; row > 0; row--) self.rows[row] = self.rows[row - 1];
+    for (usz row = HISTORY - 1; row > 0; row--)
+    {
+        self.rows[row] = self.rows[row - 1];
+    }
     self.screen = screen; // Before the read, which packs the position of the mouse with it.
     self.api.read(self, &self.rows[0]);
 }
@@ -140,27 +158,8 @@ fn float[<2>] Input.mouse_delta(&self) => self.mouse_at(0) - self.mouse_at(1);
 *>
 fn float Input.mouse_wheel(&self) => self.rows[0].analog[axis_index(0, MOUSE_WHEEL)];
 
-<*
- Packs a position into one axis value, as the index of its pixel.
-
- @pure
-*>
-fn float pack_mouse_pos(float x, float y, uint screen_width) => y * screen_width + x;
-
 module magic::platform @private;
 import magic;
-
-<*
- Gives the position that `pack_mouse_pos` packed, or the origin for a width of 0.
-
- @pure
-*>
-fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
-{
-    if (screen_width == 0) return {};
-    uint index = (uint)packed;
-    return { (float)(index % screen_width), (float)(index / screen_width) };
-}
 
 <* @param [&in] self *>
 fn float Input.key_at(&self, usz row, platform::KeyCode key) => self.rows[row].keyboard[key.ordinal];
@@ -182,3 +181,15 @@ fn float[<2>] Input.mouse_at(
     &self,
     usz row
 ) => unpack_mouse_pos(self.rows[row].analog[axis_index(0, MOUSE)], self.screen.width);
+
+<*
+ Gives the position that `pack_mouse_pos` packed, or the origin for a width of 0.
+
+ @pure
+*>
+fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
+{
+    if (screen_width == 0) return {};
+    uint index = (uint)packed;
+    return { (float)(index % screen_width), (float)(index / screen_width) };
+}

@@ -2,9 +2,13 @@
 module magic::gems;
 import magic;
 
+// --- Constants and faults ---
+
 const chrono::Millis WATCH_POLL_INTERVAL @private = 250;
 
 const chrono::Millis WATCH_SETTLE_TIME @private = 250;
+
+// --- Types ---
 
 <* The state of the poll of the gem files. *>
 struct Watcher
@@ -24,6 +28,8 @@ struct FileWatch @private
     chrono::Millis changed_since; // The time of the first poll that gave `changed`.
 }
 
+// --- Methods and internal helpers ---
+
 <*
  Reloads each gem whose file changed and settled, one time in each `poll_interval`.
 
@@ -41,7 +47,10 @@ fn void Watcher.update(&self, app::Application* app, chrono::Millis now)
     if (files.api.modified_time != self.clock)
     {
         self.clock = files.api.modified_time;
-        foreach (gem : app.gems.loaded) gem.watch = { .seen = files.modified_time(gem.path) };
+        foreach (gem : app.gems.loaded)
+        {
+            gem.watch = { .seen = files.modified_time(gem.path) };
+        }
         return;
     }
 

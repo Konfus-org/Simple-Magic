@@ -2,6 +2,8 @@
 module magic::gems;
 import std::collections::list, magic;
 
+// --- Types ---
+
 <* One function of an `Api` table. *>
 struct ApiFn
 {
@@ -15,6 +17,8 @@ struct Apis
 {
     List{gems::ApiFn} fns;
 }
+
+// --- Methods and internal helpers ---
 
 <*
  Registers each `Api` table of `app`, with its values as the fallbacks.
@@ -55,10 +59,7 @@ macro void Apis.register(&self, api, debug::Log* log)
 *>
 fn gems::ApiFn*? Apis.try_find(&self, String name)
 {
-    foreach (&entry : self.fns)
-    {
-        if (entry.name == name) return entry;
-    }
+    foreach (&entry : self.fns) if (entry.name == name) return entry;
     return NOT_FOUND~;
 }
 

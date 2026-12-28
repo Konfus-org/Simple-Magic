@@ -2,6 +2,8 @@
 module magic::tests::gems;
 import magic;
 
+// --- Tests ---
+
 fn void every_entry_of_a_table_is_registered() @test
 {
     @with_apis(; gems::Apis* registry, debug::Log* log, Heard* heard)

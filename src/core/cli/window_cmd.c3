@@ -2,12 +2,16 @@
 module magic::cli::window_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "window",
     .short_name = "w",
     .desc = "Define window properties: --window <width> <height> <windowed|fullscreen>",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::window_cmd @private;
 import magic;

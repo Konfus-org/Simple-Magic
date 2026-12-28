@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Types ---
+
 <* A context that keeps what its command got. *>
 struct Recorder
 {
@@ -11,33 +13,7 @@ struct Recorder
     char[32] text; // The queue of the commands frees the arguments after the run, so the Recorder keeps a copy.
 }
 
-<*
- @param [&inout] context : "a Recorder"
- @param [&inout] app
- @param [in] args
-*>
-fn void record(void* context, app::Application* app, String[] args)
-{
-    Recorder* r = context;
-    r.runs++;
-    r.arg_count = (int)args.len;
-    r.first = "";
-    if (!args.len) return;
-    sz len = min(args[0].len, r.text.len);
-    r.text[:len] = args[0][:len];
-    r.first = (String)r.text[:len];
-}
-
-macro @with_registry(; @body(cli::Registry* registry, debug::Log* log, Heard* heard))
-{
-    support::@with_heard_log(; debug::Log* log, Heard* heard)
-    {
-        cli::Registry registry;
-        registry.init(mem);
-        defer registry.free();
-        @body(&registry, log, heard);
-    };
-}
+// --- Tests ---
 
 fn void a_registered_command_is_found_by_its_short_name() @test
 {
@@ -148,5 +124,35 @@ fn void unregister_leaves_the_other_commands() @test
         bool found = @ok(registry.try_find("greet"));
 
         test::eq(found, true);
+    };
+}
+
+// --- Methods and internal helpers ---
+
+<*
+ @param [&inout] context : "a Recorder"
+ @param [&inout] app
+ @param [in] args
+*>
+fn void record(void* context, app::Application* app, String[] args)
+{
+    Recorder* r = context;
+    r.runs++;
+    r.arg_count = (int)args.len;
+    r.first = "";
+    if (!args.len) return;
+    sz len = min(args[0].len, r.text.len);
+    r.text[:len] = args[0][:len];
+    r.first = (String)r.text[:len];
+}
+
+macro @with_registry(; @body(cli::Registry* registry, debug::Log* log, Heard* heard))
+{
+    support::@with_heard_log(; debug::Log* log, Heard* heard)
+    {
+        cli::Registry registry;
+        registry.init(mem);
+        defer registry.free();
+        @body(&registry, log, heard);
     };
 }

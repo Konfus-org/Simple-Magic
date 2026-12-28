@@ -2,17 +2,12 @@
 module magic::gems;
 import std::collections::list, magic;
 
+// --- Constants and faults ---
+
 <* The library has no entry point or describes nothing, or it has a different ABI version. *>
 excuse NOT_A_GEM, WRONG_ABI @private;
 
-<* One registration for events. *>
-struct Listening @private
-{
-    void* listener;
-    events::Hook hook;
-    events::Code code;
-    bool hears_each_event; // `code` has no meaning.
-}
+// --- Types ---
 
 <* One gem of an app. *>
 struct Gem
@@ -33,6 +28,17 @@ struct Gem
     gems::FileWatch watch;
     app::Application* owner;
 }
+
+<* One registration for events. *>
+struct Listening @private
+{
+    void* listener;
+    events::Hook hook;
+    events::Code code;
+    bool hears_each_event; // `code` has no meaning.
+}
+
+// --- Methods and internal helpers ---
 
 <*
  Puts the functions of the gem in place, makes its state if there is none, and runs `on_load`.
@@ -155,7 +161,10 @@ fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
 *>
 fn bool Gem.register_command(&self, cli::Command command)
 {
-    if (!self.owner.commands.registry.register(command, &self.owner.log)) return false;
+    if (!self.owner.commands.registry.register(command, &self.owner.log))
+    {
+        return false;
+    }
     self.commands.push(command);
     return true;
 }
@@ -213,7 +222,10 @@ fn void? Gem.try_open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
     if (from_copy)
     {
         opened = string::tformat("%s.%d.tmp", self.path, self.owner.gems.copies++);
-        if (!self.owner.files.copy_file(self.path, opened)) return platform::FILE_NOT_FOUND~;
+        if (!self.owner.files.copy_file(self.path, opened))
+        {
+            return platform::FILE_NOT_FOUND~;
+        }
         self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
     }
 
@@ -298,7 +310,10 @@ fn void Gem.unbind(&self)
     foreach (entry : self.desc.implements())
     {
         gems::ApiFn*? api_fn = self.owner.apis.try_find(entry.name);
-        if (try api_fn && *api_fn.address == entry.address) *api_fn.address = api_fn.fallback;
+        if (try api_fn && *api_fn.address == entry.address)
+        {
+            *api_fn.address = api_fn.fallback;
+        }
     }
 }
 
@@ -324,7 +339,10 @@ fn void Gem.unregister(&self)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
         cli::Command*? registered = app.commands.registry.try_find(command.name);
-        if (try registered && registered.action == command.action) app.commands.registry.unregister(command.name);
+        if (try registered && registered.action == command.action)
+        {
+            app.commands.registry.unregister(command.name);
+        }
     }
     self.listenings.clear();
     self.loggers.clear();

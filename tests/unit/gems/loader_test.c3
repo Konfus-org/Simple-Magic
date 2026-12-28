@@ -2,6 +2,8 @@
 module magic::tests::gems;
 import magic;
 
+// --- Tests ---
+
 fn void every_gem_in_the_gem_folder_is_loaded() @test
 {
     @with_gems({ HOT, WARM }; app::Application* app, Machine* machine)
@@ -220,7 +222,10 @@ fn void closing_the_app_unloads_a_gem_before_the_gem_that_it_requires() @test
         app.close();
 
         String last;
-        foreach (line : machine.heard.messages) if (line.contains("Unloading gem")) last = line;
+        foreach (line : machine.heard.messages)
+        {
+            if (line.contains("Unloading gem")) last = line;
+        }
         test::eq(last.contains("'hot'"), true);
     };
 }

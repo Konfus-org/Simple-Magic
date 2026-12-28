@@ -2,8 +2,12 @@
 module magic::app;
 import magic;
 
+// --- Constants and faults ---
+
 <* The app is in the ERROR state. *>
 excuse FAILED;
+
+// --- Types ---
 
 <* The step of the lifecycle that the app is in. *>
 enum State : char
@@ -51,6 +55,8 @@ struct Application
     graphics::Renderer renderer;
     graphics::Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
 }
+
+// --- Methods and internal helpers ---
 
 <*
  Opens the app: log, events, the command line, gems, window, renderer and then the program, in that order.
@@ -100,7 +106,10 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.state = RUNNING;
 
     // Last, so that the program gets no event before it is ready for one.
-    if (config.hooks && &config.hooks.on_event) self.events.listen(self, &forward_event);
+    if (config.hooks && &config.hooks.on_event)
+    {
+        self.events.listen(self, &forward_event);
+    }
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
 }
 
@@ -113,7 +122,10 @@ fn void Application.open(&self, String[] args, app::Config config = {})
 fn void Application.close(&self)
 {
     // Before the app closes anything, so that the hook can use each part.
-    if (self.config.hooks && &self.config.hooks.on_exit) self.config.hooks.on_exit(self);
+    if (self.config.hooks && &self.config.hooks.on_exit)
+    {
+        self.config.hooks.on_exit(self);
+    }
 
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
@@ -186,7 +198,10 @@ fn bool? Application.try_update(&self)
 
     for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
     {
-        if (hooks && &hooks.on_fixed_update) hooks.on_fixed_update(self, chrono::FIXED_DT);
+        if (hooks && &hooks.on_fixed_update)
+        {
+            hooks.on_fixed_update(self, chrono::FIXED_DT);
+        }
     }
 
     self.events.process_queue();

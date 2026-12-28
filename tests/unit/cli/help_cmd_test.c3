@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void the_help_option_lists_a_registered_command() @test
 {
     cli::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)

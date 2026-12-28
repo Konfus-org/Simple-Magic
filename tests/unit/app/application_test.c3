@@ -2,7 +2,11 @@
 module magic::tests::app;
 import magic, magic::tests::gems;
 
+// --- Constants and faults ---
+
 const String[] NO_OPTIONS = support::NO_OPTIONS;
+
+// --- Tests ---
 
 fn void run_answers_zero_when_the_platform_stops() @test
 {

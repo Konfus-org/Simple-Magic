@@ -2,13 +2,7 @@
 module magic::events;
 import magic;
 
-<*
- @param [in] listener : "the value that the hook was registered with"
- @param [in] sender
- @param [&in] evt
- @return "true if the hook handled the event, which stops the event"
-*>
-alias Hook = fn bool(void* listener, void* sender, events::Event* evt);
+// --- Types ---
 
 <* The kind of an event. *>
 enum Code : uint
@@ -67,3 +61,11 @@ struct Event
     events::Code code;
     events::Data data;
 }
+
+<*
+ @param [in] listener : "the value that the hook was registered with"
+ @param [in] sender
+ @param [&in] evt
+ @return "true if the hook handled the event, which stops the event"
+*>
+alias Hook = fn bool(void* listener, void* sender, events::Event* evt);

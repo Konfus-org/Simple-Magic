@@ -2,6 +2,8 @@
 module qa;
 import magic;
 
+// --- Types ---
+
 <* An allocator that is the heap with a tally on the side. *>
 struct CountingAllocator (Allocator)
 {
@@ -18,6 +20,17 @@ struct Qa (app::Hooks)
     usz fixed_updates;
     chrono::Millis stats_timer;
 }
+
+// --- Public API ---
+
+fn int main(String[] args)
+{
+    Qa qa;
+    app::Application app;
+    return app.run(args, { .hooks = &qa, .backing = &qa.counting });
+}
+
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn void*? CountingAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
@@ -97,7 +110,10 @@ fn void Qa.on_event(&self, app::Application* app, void* sender, events::Event* e
 *>
 fn void Qa.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
 {
-    if (self.updates == 0) app.log.info("QA heard the first on_update, dt %f ms.", dt);
+    if (self.updates == 0)
+    {
+        app.log.info("QA heard the first on_update, dt %f ms.", dt);
+    }
     self.updates++;
     self.stats_timer += dt;
     if (self.stats_timer < 1000) return;
@@ -140,11 +156,4 @@ fn void Qa.on_exit(&self, app::Application* app) @dynamic
         self.counting.allocs > 0,
         "the engine never allocated through the allocator of the config"
     );
-}
-
-fn int main(String[] args)
-{
-    Qa qa;
-    app::Application app;
-    return app.run(args, { .hooks = &qa, .backing = &qa.counting });
 }

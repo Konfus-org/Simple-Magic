@@ -1,6 +1,8 @@
 <* A frame and its delta. *>
 module magic::chrono;
 
+// --- Constants and faults ---
+
 <* The fixed step, which gives 60 fixed updates each second. *>
 const chrono::Millis FIXED_DT = 1000.0 / 60.0;
 
@@ -10,6 +12,8 @@ const chrono::Millis MAX_CATCH_UP = 250;
 <* The weight of the newest frame in the mean, so that one long frame does not look like a slow app. *>
 const double MEAN_WEIGHT @private = 0.05;
 
+// --- Types ---
+
 <* The time of one frame. *>
 struct Frame
 {
@@ -18,6 +22,8 @@ struct Frame
     chrono::Millis last_poll; // 0 before the first frame, so that the first frame has a delta of 0.
     chrono::Millis accumulator;
 }
+
+// --- Methods and internal helpers ---
 
 <*
  Starts the frame at `now`, with the time since the last frame as its delta.

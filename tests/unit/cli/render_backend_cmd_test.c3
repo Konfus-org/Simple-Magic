@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void the_render_backend_option_sets_the_backend() @test
 {
     app::Application app;
