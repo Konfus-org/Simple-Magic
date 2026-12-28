@@ -30,6 +30,15 @@
         "src/gems/template/**"
       ]
     },
+    "flecs": {
+      "type": "dynamic-lib",
+      "sources": [
+        "src/gems/flecs/**"
+      ],
+      "linked-libraries": [
+        "flecs"
+      ]
+    },
     "SDL_base": {
       "type": "dynamic-lib",
       "sources": [

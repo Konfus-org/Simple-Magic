@@ -56,7 +56,8 @@ The rulesets name their checks by the names of the jobs. If you rename a job, ch
 `build.sh` sets the version of `c3c`. `src/gems/SDL/deps.sh` sets the version of SDL. `ci.yml` uses the two
 scripts, so it has no version of its own.
 
-`ci.yml` keeps `deps/` in a cache. The key of the cache changes when a `deps.sh` changes.
+`ci.yml` keeps `deps/` in a cache. The key of the cache changes when a `deps.sh` or a C wrapper
+of a gem changes.
 
 ## Time limit
 

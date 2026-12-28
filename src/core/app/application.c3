@@ -24,7 +24,7 @@ struct Dirs
     String asset_folder;
 }
 
-<* The engine instance, which owns each registry, the gem loader, the window, the input and the renderer. *>
+<* The engine instance, which owns each registry, the gem loader, the window, the input, the renderer and the world. *>
 struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
@@ -49,6 +49,7 @@ struct Application
     platform::Files files;
     platform::Libraries libraries;
     graphics::Renderer renderer;
+    ecs::World world;
     graphics::Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
 }
 
@@ -75,6 +76,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .files = { .api = platform.files, .backend = platform.backend },
         .libraries = { .api = platform.libraries, .backend = platform.backend },
         .renderer = { .api = platform.renderer, .backend = platform.backend },
+        .world = { .api = platform.world, .backend = platform.backend },
     };
 
     // On the heap and not in the ledger, so that the log can report the leaks after all else is free.

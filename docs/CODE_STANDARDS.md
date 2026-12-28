@@ -34,12 +34,14 @@ Write the engine as data that flows through functions.
   `build.sh` finds the script by the name of the target: `src/gems/<target>/deps.sh`, or `src/gems/<folder>/deps.sh`
   for a target with the name `<folder>_<part>`.
 - A gem has no module-level variable. It keeps its state in the state slot, `gem.state`.
-  The one exception is the allocator of `src/gems/SDL/base`, because the memory functions of SDL get no context.
+  The two exceptions are the allocator of `src/gems/SDL/base` and the host of `src/gems/flecs`, because the memory
+  functions of SDL and flecs get no context.
 - Allocate the state from `gem.owner.memory`. The slot stays across a hot reload.
 - Register a listener, a logger or a command with the `Gem`, such as `gem.register_command`. The engine then removes it
   when the gem unloads. It does not know of a registration with `gem.owner.events`, `gem.owner.log` or
   `gem.owner.commands`, and a call to a function of a closed library is a crash.
 - `on_unload` gives back each other thing that `on_load` took.
+- For a library with large structs or no C API, write a small C wrapper that `deps.sh` builds, as `src/gems/flecs` does.
 - An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.
 - If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`. Do the same if you change the fields of
   `Application` or of a struct in it, because a gem reads them at their place in memory.

@@ -2,13 +2,14 @@
 
 Magic is a small game engine. You make a game from **gems**: plugins that the engine loads while the game runs.
 
-Magic is written in [C3](https://c3-lang.org). Its platform gem and its GPU gem use [SDL 3](https://libsdl.org).
+Magic is written in [C3](https://c3-lang.org). Its platform gem and its GPU gem use [SDL 3](https://libsdl.org),
+and its ECS gem uses [flecs](https://www.flecs.dev).
 
 ## What
 
 - **The core is small.** It has the app, the main loop, the log, the events, the commands, the memory books and the
   gem loader.
-- **Each other part is a gem.** The window, the input and the renderer are gems.
+- **Each other part is a gem.** The window, the input, the renderer and the entities are gems.
 - **A gem is a dynamic library.** It tells the engine its name, the gems that it needs and the functions that it
   supplies.
 - **Your program gives the engine a set of hooks.** The engine calls them when the app starts, on each frame and on
@@ -60,4 +61,5 @@ is the command that starts `magic-qa`, the QA app.
 
 ## License
 
-Magic has the [MIT License](LICENSE). The SDL gems link to SDL 3, which has the zlib License.
+Magic has the [MIT License](LICENSE). The SDL gems link to SDL 3, which has the zlib License. The flecs gem
+links to flecs, which has the MIT License.

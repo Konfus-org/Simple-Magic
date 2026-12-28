@@ -9,6 +9,14 @@ struct CountingAllocator (Allocator)
     usz frees;
 }
 
+<* A component that QA puts on entities, to use the world of the ECS gem. *>
+struct Counter
+{
+    usz frames;
+}
+
+const usz QA_ENTITIES = 100;
+
 <* What QA keeps across frames, and across warm reloads. *>
 struct Qa (app::Hooks)
 {
@@ -17,6 +25,7 @@ struct Qa (app::Hooks)
     usz updates;
     usz fixed_updates;
     chrono::Millis stats_timer;
+    usz entities_seen; // By the query of the last frame.
 }
 
 <* @param [&inout] self *>
@@ -54,6 +63,9 @@ fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
 fn void Qa.on_init(&self, app::Application* app) @dynamic
 {
     app.log.info("QA heard on_init.");
+    for (usz i; i < QA_ENTITIES; i++) app.world.set(app.world.create(), (Counter){ .frames = 1 });
+    // One more, which the query of the first frame deletes.
+    app.world.add(app.world.create(), Counter);
 }
 
 <*
@@ -93,17 +105,41 @@ fn void Qa.on_event(&self, app::Application* app, void* sender, events::Event* e
 
 <*
  @param [&inout] self
- @param [&in] app
+ @param [&inout] app
 *>
 fn void Qa.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
 {
     if (self.updates == 0) app.log.info("QA heard the first on_update, dt %f ms.", dt);
     self.updates++;
+    self.count_entities(app);
     self.stats_timer += dt;
     if (self.stats_timer < 1000) return;
     app.log.info("QA memory usage: %d bytes", app.memory.usage.total.live());
     app.log.info("QA frame rate: %.1f FPS", app.frame.rate());
     self.stats_timer = 0;
+}
+
+<*
+ Adds a frame to each `Counter`, and deletes the entity whose counter starts at 0.
+
+ @param [&inout] self
+ @param [&inout] app
+*>
+fn void Qa.count_entities(&self, app::Application* app)
+{
+    self.entities_seen = 0;
+    ecs::Query query = app.world.query({ app.world.component(Counter) });
+    defer query.close();
+    while (query.next())
+    {
+        Counter[] counters = query.column(0, Counter);
+        foreach (i, entity : query.entities)
+        {
+            if (!counters[i].frames) app.world.delete(entity);
+            counters[i].frames++;
+            self.entities_seen++;
+        }
+    }
 }
 
 <*
@@ -134,6 +170,14 @@ fn void Qa.on_exit(&self, app::Application* app) @dynamic
         &app.log,
         app.headless || self.events_heard > 0,
         "the platform's events never reached on_event"
+    );
+    // The first frame after a load or a warm reload also sees the entity that it deletes.
+    debug::@assert_true(
+        &app.log,
+        !app.gems.find("flecs") || self.entities_seen == QA_ENTITIES,
+        "the world has %d entities and not %d",
+        self.entities_seen,
+        QA_ENTITIES
     );
     debug::@assert_true(
         &app.log,
