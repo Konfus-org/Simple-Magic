@@ -1,4 +1,4 @@
-<* Tests of the reload of an asset. The tests of the registry have the loads and the unloads. *>
+<* Tests of the reload and the version of an asset. The tests of the registry have the loads and the unloads. *>
 module magic::tests::assets;
 import magic;
 
@@ -63,5 +63,38 @@ fn void try_reload_of_an_asset_with_no_user_gives_a_fault() @test
         fault reason = @catch(assets::try_reload(registry, FIRST));
 
         test::eq(reason, assets::NOT_LOADED);
+    };
+}
+
+fn void try_version_gives_a_new_number_after_a_reload() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        ulong before = assets::try_version(registry, FIRST) ?? 0;
+
+        (void)assets::try_reload(registry, FIRST);
+
+        test::ne(assets::try_version(registry, FIRST) ?? 0, before);
+    };
+}
+
+fn void try_version_stays_the_same_with_no_load() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        ulong before = assets::try_version(registry, FIRST) ?? 0;
+
+        test::eq(assets::try_version(registry, FIRST) ?? 0, before);
+        test::ne(before, 0UL);
+    };
+}
+
+fn void try_version_of_an_asset_with_no_user_gives_a_fault() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        test::eq(@catch(assets::try_version(registry, FIRST)), assets::NOT_LOADED);
     };
 }

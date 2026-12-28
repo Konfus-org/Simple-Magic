@@ -40,7 +40,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: deps
-          key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh', 'src/gems/**/*.c', 'src/gems/**/CMakeLists.txt', '.github/workflows/ci.yml') }}
+          key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh', 'src/gems/**/*.c', 'src/gems/**/*.cpp', 'src/gems/**/*.mm', 'src/gems/**/*.mat', 'src/gems/**/CMakeLists.txt', '.github/workflows/ci.yml') }}
+
+      # The library of Filament is made with clang and the C++ library of LLVM.
+      - name: Get clang
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: sudo apt-get update && sudo apt-get install -y clang libc++-dev libc++abi-dev
 
       # A step of its own, so that the result shows if the build of a library hangs.
       - name: Get the libraries of the gems

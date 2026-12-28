@@ -6,14 +6,23 @@ You need `bash`, `curl`, `git`, `cmake` and a C++ compiler. On Windows, use Git 
 C++ tools of Visual Studio.
 
 The flecs gem and the assimp gem build their libraries from source. On Linux and macOS, SDL also has no
-prebuilt library. On Linux, the build of SDL also needs the development packages of X11 or Wayland, which the
+prebuilt library. On Linux, the build of SDL also needs the development packages of X11, which the
 [SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
 `SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
+
+The filament gem uses the prebuilt libraries of Filament:
+
+- They are only for Windows x64, Linux x64 and macOS arm64. On a different machine, use `--no-filament`.
+- The package for Windows is a download of 830 MB. The build keeps 160 MB of it.
+- On Linux, the gem needs `clang`, `libc++-dev` and `libc++abi-dev`. It draws on X11 and not on Wayland, so set
+  `SDL_VIDEO_DRIVER=x11` when you run the app on Wayland.
+- They have no Direct3D. `--render-backend` takes `opengl`, `vulkan` and `metal`.
 
 ```sh
 ./build.sh                                 # get what is missing, build everything and run the tests
 ./build.sh --optimized                     # or --release; --debug is the default
 ./build.sh --no-sdl                        # skip the SDL gems
+./build.sh --no-filament                   # skip the renderer
 ./build.sh template                        # rebuild just that gem
 ```
 
@@ -63,7 +72,7 @@ You do not install `c3c` or a library that a gem links to. The build gets each o
 | Thing | Who gets it | Where the version is |
 | --- | --- | --- |
 | `c3c` | `build.sh` | `C3C_VERSION` in `build.sh` |
-| The libraries of a gem, such as SDL 3 and flecs | The `deps.sh` in the folder of the gem | That `deps.sh` |
+| The libraries of a gem, such as SDL 3 and Filament | The `deps.sh` in the folder of the gem | That `deps.sh` |
 
 - A gem gets its own libraries, so that a project that removes the gem also removes its downloads.
 - The `deps.sh` of a gem also copies the library that the app loads into `build/bin/<platform>/`.

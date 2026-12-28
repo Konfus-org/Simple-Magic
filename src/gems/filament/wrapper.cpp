@@ -1,0 +1,500 @@
+// The part of Filament that the gem uses, as C functions, because Filament has only a C++ API.
+//
+// The functions take the axes of Magic: +X right, +Y up and +Z forward, with the front of a triangle clockwise.
+// Filament has -Z forward and the front counterclockwise, so this file turns the Z of each value around.
+#include <filament/Box.h>
+#include <filament/Camera.h>
+#include <filament/Engine.h>
+#include <filament/IndexBuffer.h>
+#include <filament/IndirectLight.h>
+#include <filament/LightManager.h>
+#include <filament/Material.h>
+#include <filament/MaterialInstance.h>
+#include <filament/RenderableManager.h>
+#include <filament/Renderer.h>
+#include <filament/Scene.h>
+#include <filament/Skybox.h>
+#include <filament/SwapChain.h>
+#include <filament/Texture.h>
+#include <filament/TextureSampler.h>
+#include <filament/TransformManager.h>
+#include <filament/VertexBuffer.h>
+#include <filament/View.h>
+#include <filament/Viewport.h>
+#include <geometry/SurfaceOrientation.h>
+#include <math/mat4.h>
+#include <math/quat.h>
+#include <utils/EntityManager.h>
+#include <utils/Log.h>
+#include <utils/Panic.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#if defined(_WIN32)
+#define EXPORT extern "C" __declspec(dllexport)
+#else
+#define EXPORT extern "C" __attribute__((visibility("default")))
+#endif
+
+#if defined(__APPLE__)
+void* make_layer(void* window);
+void fit_layer(void* window, unsigned int* width, unsigned int* height);
+#endif
+
+using namespace filament;
+using namespace filament::math;
+
+namespace {
+
+// `matc` made these files from surface.mat.
+const uint8_t OPAQUE_PACKAGE[] = {
+#include "opaque.inc"
+};
+const uint8_t TRANSPARENT_PACKAGE[] = {
+#include "transparent.inc"
+};
+
+// The sky gives this part of the light of the sun, so that a side in the shadow is not black.
+constexpr float SKY_PART = 0.25f;
+constexpr uint32_t SKY_SIZE = 32;
+
+using LogFn = void (*)(void* context, int is_error, const char* message);
+
+struct Vertex {
+    float3 position;
+    float3 normal;
+    float2 uv;
+};
+
+struct GpuVertex {
+    float3 position;
+    short4 tangents;
+    float2 uv;
+};
+
+struct Mesh {
+    VertexBuffer* vertices;
+    IndexBuffer* indices;
+    Box box;
+};
+
+// An entity of Filament, which a different entity of the game can use in the next frame.
+struct Drawable {
+    utils::Entity entity;
+    const Mesh* mesh;
+    const MaterialInstance* material;
+};
+
+struct Line {
+    bool is_error;
+    std::string text;
+};
+
+// The lines that Filament logs from any thread, until the thread of the game takes them.
+struct Lines {
+    std::mutex mutex;
+    std::vector<Line> lines;
+
+    void add(bool is_error, const char* text) {
+        std::string line(text);
+        while (!line.empty() && line.back() == '\n') line.pop_back();
+        if (line.empty()) return;
+        std::lock_guard<std::mutex> guard(mutex);
+        lines.push_back({is_error, std::move(line)});
+    }
+};
+
+struct State {
+    Lines lines;
+    LogFn log;
+    void* log_context;
+    void* window;
+
+    Engine* engine;
+    SwapChain* swap_chain;
+    Renderer* renderer;
+    Scene* scene;
+    View* view;
+    Camera* camera;
+    utils::Entity camera_entity;
+    utils::Entity sun;
+    Texture* sky_map;
+    IndirectLight* sky_light;
+    Skybox* sky;
+    Material* opaque;
+    Material* transparent;
+    Texture* white;
+
+    std::vector<Drawable> drawables;
+    size_t drawn; // The drawables that this frame uses.
+};
+
+float3 to_filament(float3 v) { return {v.x, v.y, -v.z}; }
+
+quatf to_filament(quatf q) { return {q.w, -q.x, -q.y, q.z}; }
+
+template <typename T>
+void free_array(void* data, size_t, void*) {
+    delete[] static_cast<T*>(data);
+}
+
+void write_lines(State* state) {
+    std::vector<Line> lines;
+    {
+        std::lock_guard<std::mutex> guard(state->lines.mutex);
+        lines.swap(state->lines.lines);
+    }
+    for (const Line& line : lines) state->log(state->log_context, line.is_error, line.text.c_str());
+}
+
+// Sends the log of Filament to `lines`, or back to the console if it is null.
+void route_log(Lines* lines) {
+    utils::io::ostream::ConsumerCallback info = [](void* to, char const* text) { ((Lines*)to)->add(false, text); };
+    utils::io::ostream::ConsumerCallback error = [](void* to, char const* text) { ((Lines*)to)->add(true, text); };
+    utils::slog.d.setConsumer(lines ? info : nullptr, lines);
+    utils::slog.v.setConsumer(lines ? info : nullptr, lines);
+    utils::slog.i.setConsumer(lines ? info : nullptr, lines);
+    // Its warnings are for the people who make Filament.
+    utils::slog.w.setConsumer(lines ? info : nullptr, lines);
+    utils::slog.e.setConsumer(lines ? error : nullptr, lines);
+}
+
+Texture* make_texture(Engine& engine, const uint8_t* pixels, uint32_t width, uint32_t height) {
+    size_t size = (size_t)width * height * 4;
+    uint8_t* copy = new uint8_t[size];
+    memcpy(copy, pixels, size);
+    uint8_t levels = (uint8_t)(std::floor(std::log2((double)std::max(width, height))) + 1);
+    Texture* texture = Texture::Builder()
+                           .width(width)
+                           .height(height)
+                           .levels(levels)
+                           .sampler(Texture::Sampler::SAMPLER_2D)
+                           .format(Texture::InternalFormat::SRGB8_A8)
+                           .usage(Texture::Usage::DEFAULT | Texture::Usage::GEN_MIPMAPPABLE)
+                           .build(engine);
+    texture->setImage(engine, 0,
+                      Texture::PixelBufferDescriptor(copy, size, Texture::Format::RGBA, Texture::Type::UBYTE,
+                                                     free_array<uint8_t>));
+    if (levels > 1) texture->generateMipmaps(engine);
+    return texture;
+}
+
+// The colour of the sky in a direction, from 0 to 1 as a screen has it: the ground, the horizon and the top.
+float3 sky_color(float up) {
+    const float3 ground = {0.30f, 0.28f, 0.26f};
+    const float3 horizon = {0.80f, 0.86f, 0.92f};
+    const float3 top = {0.30f, 0.50f, 0.80f};
+    if (up >= 0) return mix(horizon, top, std::pow(up, 0.6f));
+    return mix(horizon, ground, std::min(1.0f, -up * 6));
+}
+
+// A sky with no clouds. It is small because it has no detail, and has one level because each rougher one is as smooth.
+Texture* make_sky_map(Engine& engine) {
+    const size_t face_size = SKY_SIZE * SKY_SIZE * 4;
+    uint8_t* pixels = new uint8_t[face_size * 6];
+    uint8_t* at = pixels;
+    for (int face = 0; face < 6; face++) {
+        for (uint32_t y = 0; y < SKY_SIZE; y++) {
+            for (uint32_t x = 0; x < SKY_SIZE; x++) {
+                float u = 2 * (x + 0.5f) / SKY_SIZE - 1;
+                float v = 1 - 2 * (y + 0.5f) / SKY_SIZE;
+                // The faces are +X, -X, +Y, -Y, +Z and -Z. Only the height of the direction has an effect.
+                float up = face == 2 ? 1 : face == 3 ? -1 : v;
+                float3 color = sky_color(up / std::sqrt(1 + u * u + v * v)) * 255;
+                *at++ = (uint8_t)color.x;
+                *at++ = (uint8_t)color.y;
+                *at++ = (uint8_t)color.z;
+                *at++ = 255;
+            }
+        }
+    }
+    Texture* map = Texture::Builder()
+                       .width(SKY_SIZE)
+                       .height(SKY_SIZE)
+                       .levels(1)
+                       .sampler(Texture::Sampler::SAMPLER_CUBEMAP)
+                       .format(Texture::InternalFormat::SRGB8_A8)
+                       .build(engine);
+    map->setImage(engine, 0, 0, 0, 0, SKY_SIZE, SKY_SIZE, 6,
+                  Texture::PixelBufferDescriptor(pixels, face_size * 6, Texture::Format::RGBA, Texture::Type::UBYTE,
+                                                 free_array<uint8_t>));
+    return map;
+}
+
+void make_scene(State* state) {
+    Engine& engine = *state->engine;
+    state->scene = engine.createScene();
+    state->camera_entity = utils::EntityManager::get().create();
+    state->camera = engine.createCamera(state->camera_entity);
+    state->view = engine.createView();
+    state->view->setScene(state->scene);
+    state->view->setCamera(state->camera);
+
+    state->sky_map = make_sky_map(engine);
+    // The light that comes from above and from below, as spherical harmonics. The order is 1, y, z, x.
+    const float3 light[4] = {{0.55f, 0.62f, 0.72f}, {0.18f, 0.24f, 0.34f}, {0, 0, 0}, {0, 0, 0}};
+    state->sky_light = IndirectLight::Builder().reflections(state->sky_map).irradiance(2, light).build(engine);
+    state->sky = Skybox::Builder().environment(state->sky_map).showSun(true).build(engine);
+    state->scene->setIndirectLight(state->sky_light);
+    state->scene->setSkybox(state->sky);
+
+    LightManager::ShadowOptions shadows;
+    shadows.mapSize = 2048;
+    shadows.shadowCascades = 3;
+    shadows.shadowFar = 200; // Farther away, a shadow is smaller than a pixel of its map.
+    state->sun = utils::EntityManager::get().create();
+    LightManager::Builder(LightManager::Type::SUN).castShadows(true).shadowOptions(shadows).build(engine, state->sun);
+    state->scene->addEntity(state->sun);
+
+    state->opaque = Material::Builder().package(OPAQUE_PACKAGE, sizeof(OPAQUE_PACKAGE)).build(engine);
+    state->transparent = Material::Builder().package(TRANSPARENT_PACKAGE, sizeof(TRANSPARENT_PACKAGE)).build(engine);
+    const uint8_t white[4] = {255, 255, 255, 255};
+    state->white = make_texture(engine, white, 1, 1);
+}
+
+void remove_drawable(State* state, const Drawable& drawable) {
+    state->scene->remove(drawable.entity);
+    state->engine->destroy(drawable.entity);
+    utils::EntityManager::get().destroy(drawable.entity);
+}
+
+void close(State* state) {
+    if (Engine* engine = state->engine) {
+        for (const Drawable& drawable : state->drawables) remove_drawable(state, drawable);
+        engine->destroy(state->sun);
+        utils::EntityManager::get().destroy(state->sun);
+        engine->destroy(state->white);
+        engine->destroy(state->opaque);
+        engine->destroy(state->transparent);
+        engine->destroy(state->sky);
+        engine->destroy(state->sky_light);
+        engine->destroy(state->sky_map);
+        engine->destroy(state->view);
+        engine->destroyCameraComponent(state->camera_entity);
+        utils::EntityManager::get().destroy(state->camera_entity);
+        engine->destroy(state->scene);
+        engine->destroy(state->renderer);
+        engine->destroy(state->swap_chain);
+        Engine::destroy(engine);
+    }
+    write_lines(state);
+    route_log(nullptr);
+    delete state;
+}
+
+} // namespace
+
+// `window` is the handle of the operating system, and `backend` is a value of `Engine::Backend`.
+// Gives null if Filament did not start. The log then says why.
+EXPORT State* mg_filament_open(void* window, int backend, LogFn log, void* log_context) {
+    State* state = new State();
+    state->log = log;
+    state->log_context = log_context;
+    state->window = window;
+    route_log(&state->lines);
+#if defined(_WIN32)
+    // Windows can have a Vulkan driver that draws with Direct3D, beside the driver of the GPU. Filament takes it for a
+    // GPU as good as the real one, and its picture is black.
+    if (!getenv("VK_LOADER_DRIVERS_DISABLE")) _putenv_s("VK_LOADER_DRIVERS_DISABLE", "*dzn*");
+#endif
+    try {
+        state->engine = Engine::Builder().backend((Engine::Backend)backend).build();
+        if (state->engine) {
+            void* target = window;
+#if defined(__APPLE__)
+            target = make_layer(window);
+#endif
+            state->swap_chain = state->engine->createSwapChain(target);
+            state->renderer = state->engine->createRenderer();
+            make_scene(state);
+            return state;
+        }
+    } catch (const std::exception& failure) {
+        state->lines.add(true, failure.what());
+    }
+    close(state);
+    return nullptr;
+}
+
+EXPORT void mg_filament_close(State* state) { close(state); }
+
+EXPORT const char* mg_filament_backend_name(State* state) {
+    switch (state->engine->getBackend()) {
+        case Engine::Backend::OPENGL: return "OpenGL";
+        case Engine::Backend::VULKAN: return "Vulkan";
+        case Engine::Backend::METAL: return "Metal";
+        default: return "no backend";
+    }
+}
+
+EXPORT Mesh* mg_filament_create_mesh(State* state, const Vertex* vertices, uint32_t vertex_count,
+                                     const uint32_t* indices, uint32_t index_count) {
+    Engine& engine = *state->engine;
+    std::vector<float3> normals(vertex_count);
+    for (uint32_t i = 0; i < vertex_count; i++) normals[i] = to_filament(vertices[i].normal);
+    std::unique_ptr<geometry::SurfaceOrientation> orientation(
+        geometry::SurfaceOrientation::Builder().vertexCount(vertex_count).normals(normals.data()).build());
+    std::vector<short4> tangents(vertex_count);
+    orientation->getQuats(tangents.data(), vertex_count);
+
+    GpuVertex* gpu_vertices = new GpuVertex[vertex_count];
+    float3 low = to_filament(vertices[0].position);
+    float3 high = low;
+    for (uint32_t i = 0; i < vertex_count; i++) {
+        float3 position = to_filament(vertices[i].position);
+        gpu_vertices[i] = {position, tangents[i], vertices[i].uv};
+        low = min(low, position);
+        high = max(high, position);
+    }
+    uint32_t* gpu_indices = new uint32_t[index_count];
+    for (uint32_t i = 0; i < index_count; i += 3) {
+        gpu_indices[i] = indices[i];
+        gpu_indices[i + 1] = indices[i + 2];
+        gpu_indices[i + 2] = indices[i + 1];
+    }
+
+    Mesh* mesh = new Mesh();
+    // A flat mesh has a box with no depth, which Filament refuses.
+    mesh->box.center = (low + high) * 0.5f;
+    mesh->box.halfExtent = max((high - low) * 0.5f, float3(0.001f));
+    mesh->vertices = VertexBuffer::Builder()
+                         .vertexCount(vertex_count)
+                         .bufferCount(1)
+                         .attribute(VertexAttribute::POSITION, 0, VertexBuffer::AttributeType::FLOAT3,
+                                    offsetof(GpuVertex, position), sizeof(GpuVertex))
+                         .attribute(VertexAttribute::TANGENTS, 0, VertexBuffer::AttributeType::SHORT4,
+                                    offsetof(GpuVertex, tangents), sizeof(GpuVertex))
+                         .normalized(VertexAttribute::TANGENTS)
+                         .attribute(VertexAttribute::UV0, 0, VertexBuffer::AttributeType::FLOAT2,
+                                    offsetof(GpuVertex, uv), sizeof(GpuVertex))
+                         .build(engine);
+    mesh->vertices->setBufferAt(
+        engine, 0,
+        VertexBuffer::BufferDescriptor(gpu_vertices, vertex_count * sizeof(GpuVertex), free_array<GpuVertex>));
+    mesh->indices =
+        IndexBuffer::Builder().indexCount(index_count).bufferType(IndexBuffer::IndexType::UINT).build(engine);
+    mesh->indices->setBuffer(engine, IndexBuffer::BufferDescriptor(gpu_indices, index_count * sizeof(uint32_t),
+                                                                   free_array<uint32_t>));
+    return mesh;
+}
+
+// No drawable can use the mesh. The same is true for each destroy function below.
+EXPORT void mg_filament_destroy_mesh(State* state, Mesh* mesh) {
+    state->engine->destroy(mesh->vertices);
+    state->engine->destroy(mesh->indices);
+    delete mesh;
+}
+
+EXPORT Texture* mg_filament_create_texture(State* state, const uint8_t* pixels, uint32_t width, uint32_t height) {
+    return make_texture(*state->engine, pixels, width, height);
+}
+
+EXPORT void mg_filament_destroy_texture(State* state, Texture* texture) { state->engine->destroy(texture); }
+
+// `color_map` can be null.
+EXPORT MaterialInstance* mg_filament_create_material(State* state, const float* color, float metallic, float roughness,
+                                                     Texture* color_map) {
+    Material* material = color[3] < 1 ? state->transparent : state->opaque;
+    MaterialInstance* instance = material->createInstance();
+    TextureSampler sampler(TextureSampler::MinFilter::LINEAR_MIPMAP_LINEAR, TextureSampler::MagFilter::LINEAR,
+                           TextureSampler::WrapMode::REPEAT);
+    sampler.setAnisotropy(8);
+    instance->setParameter("colorMap", color_map ? color_map : state->white, sampler);
+    instance->setParameter("color", float4(color[0], color[1], color[2], color[3]));
+    instance->setParameter("metallic", metallic);
+    instance->setParameter("roughness", roughness);
+    return instance;
+}
+
+EXPORT void mg_filament_destroy_material(State* state, MaterialInstance* material) {
+    state->engine->destroy(material);
+}
+
+// Gives false if the window has no area, such as when it is minimized. The frame of Filament starts at its end, because
+// Filament makes a material ready only for the frames that start after it.
+EXPORT bool mg_filament_begin_frame(State* state, uint32_t width, uint32_t height) {
+    write_lines(state);
+#if defined(__APPLE__)
+    fit_layer(state->window, &width, &height);
+#endif
+    if (!width || !height) return false;
+    state->view->setViewport({0, 0, width, height});
+    return true;
+}
+
+// The rotation has the order x, y, z, w.
+EXPORT void mg_filament_set_camera(State* state, const float* position, const float* rotation, float field_of_view,
+                                   float near_distance, float far_distance) {
+    const Viewport& viewport = state->view->getViewport();
+    double aspect = (double)viewport.width / viewport.height;
+    state->camera->setProjection(field_of_view, aspect, near_distance, far_distance, Camera::Fov::VERTICAL);
+    quatf turn = to_filament(quatf(rotation[3], rotation[0], rotation[1], rotation[2]));
+    float3 place = to_filament(float3(position[0], position[1], position[2]));
+    state->camera->setModelMatrix(mat4f::translation(place) * mat4f(turn));
+}
+
+EXPORT void mg_filament_set_sun(State* state, const float* direction, const float* color, float intensity) {
+    LightManager& lights = state->engine->getLightManager();
+    LightManager::Instance sun = lights.getInstance(state->sun);
+    lights.setDirection(sun, normalize(to_filament(float3(direction[0], direction[1], direction[2]))));
+    lights.setColor(sun, LinearColor(color[0], color[1], color[2]));
+    lights.setIntensity(sun, intensity);
+    state->sky_light->setIntensity(intensity * SKY_PART);
+}
+
+EXPORT void mg_filament_start_draws(State* state) { state->drawn = 0; }
+
+EXPORT void mg_filament_draw(State* state, const Mesh* mesh, const MaterialInstance* material, const float* position,
+                             const float* rotation, const float* scale) {
+    Engine& engine = *state->engine;
+    if (state->drawn == state->drawables.size()) {
+        state->drawables.push_back({utils::EntityManager::get().create(), nullptr, nullptr});
+        state->scene->addEntity(state->drawables.back().entity);
+    }
+    Drawable& drawable = state->drawables[state->drawn++];
+    if (drawable.mesh != mesh || drawable.material != material) {
+        drawable.mesh = mesh;
+        drawable.material = material;
+        engine.getRenderableManager().destroy(drawable.entity);
+        RenderableManager::Builder(1)
+            .geometry(0, RenderableManager::PrimitiveType::TRIANGLES, mesh->vertices, mesh->indices)
+            .material(0, material)
+            .boundingBox(mesh->box)
+            .castShadows(true)
+            .receiveShadows(true)
+            .build(engine, drawable.entity);
+    }
+
+    TransformManager& transforms = engine.getTransformManager();
+    if (!transforms.hasComponent(drawable.entity)) transforms.create(drawable.entity);
+    quatf turn = to_filament(quatf(rotation[3], rotation[0], rotation[1], rotation[2]));
+    mat4f place = mat4f::translation(to_filament(float3(position[0], position[1], position[2]))) * mat4f(turn) *
+                  mat4f::scaling(float3(scale[0], scale[1], scale[2]));
+    transforms.setTransform(transforms.getInstance(drawable.entity), place);
+}
+
+// Removes each drawable that got no draw since `mg_filament_start_draws`. The caller can then destroy what it used.
+EXPORT void mg_filament_end_draws(State* state) {
+    while (state->drawables.size() > state->drawn) {
+        remove_drawable(state, state->drawables.back());
+        state->drawables.pop_back();
+    }
+}
+
+// With no camera, the frame is black.
+EXPORT void mg_filament_end_frame(State* state, bool has_camera) {
+    // False if the GPU is behind, and then the next frame shows what changed.
+    if (state->renderer->beginFrame(state->swap_chain)) {
+        if (has_camera) state->renderer->render(state->view);
+        state->renderer->endFrame();
+    }
+    write_lines(state);
+}

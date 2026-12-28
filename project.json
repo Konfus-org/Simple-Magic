@@ -48,6 +48,15 @@
         "assimp_c"
       ]
     },
+    "filament": {
+      "type": "dynamic-lib",
+      "sources": [
+        "src/gems/filament/**"
+      ],
+      "linked-libraries": [
+        "filament_c"
+      ]
+    },
     "SDL_base": {
       "type": "dynamic-lib",
       "sources": [

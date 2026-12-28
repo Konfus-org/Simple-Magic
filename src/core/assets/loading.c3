@@ -40,6 +40,19 @@ macro try_get(assets::Registry* registry, handle)
 }
 
 <*
+ Gives a number that is new after each load of an asset that has a user. A renderer keeps it beside what it made from
+ the asset, and so finds that the asset is no longer the same one.
+
+ @param [&inout] registry
+ @return? NOT_LOADED
+*>
+macro ulong? try_version(assets::Registry* registry, handle)
+{
+    registry.try_use(handle.id, handle.type_name())!;
+    return registry.version_of(handle.id);
+}
+
+<*
  Loads an asset that has a user again from its file. If the file does not load, the asset stays as it is.
 
  @param [&inout] registry
@@ -109,6 +122,14 @@ fn void*? Registry.try_use(&self, ulong id, String name)
         self.try_load_file(file)!;
     }
     return file.asset;
+}
+
+<* @param [&in] self *>
+fn ulong Registry.version_of(&self, ulong id)
+{
+    assets::File*? file = self.by_id.get_ref(id);
+    if (catch file) return 0;
+    return file.version;
 }
 
 <*
@@ -207,6 +228,7 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     file.asset = asset;
+    file.version = ++self.versions;
     file.has_failed = false;
 }
 

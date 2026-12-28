@@ -1,0 +1,29 @@
+// How each surface looks. deps.sh compiles this file two times, with a different ${BLENDING}.
+material {
+    name : surface,
+    parameters : [
+        { type : sampler2d, name : colorMap },
+        { type : float4, name : color },
+        { type : float, name : metallic },
+        { type : float, name : roughness }
+    ],
+    requires : [ uv0 ],
+    shadingModel : lit,
+    blending : ${BLENDING},
+    // The UV 0, 0 of Magic is the top left corner, and so is the first pixel of a texture.
+    flipUV : false,
+    variantFilter : [ skinning, vsm, ssr, stereo ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        vec4 color = texture(materialParams_colorMap, getUV0()) * materialParams.color;
+#if defined(BLEND_MODE_FADE)
+        color.rgb *= color.a;
+#endif
+        material.baseColor = color;
+        material.metallic = materialParams.metallic;
+        material.roughness = materialParams.roughness;
+    }
+}

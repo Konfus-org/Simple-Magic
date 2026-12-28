@@ -24,6 +24,7 @@ struct Registry
     debug::Log* log; // Not owned.
     HashMap{ulong, assets::File} by_id;
     List{assets::Loader} loaders; // The last one that can read a file loads it.
+    ulong versions; // The number of loads that worked, which gives each loaded asset its own version.
     uint loads; // The number of loads that run now. An asset can load the assets that it needs.
     uint frees; // The number of frees that run now.
 }
@@ -36,6 +37,7 @@ struct File @private
     String loaded_as; // The type name of the handles of its users. Empty while it has no user. Owned.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
     usz users;
+    ulong version; // Of the asset.
     bool is_loading;
     bool has_failed; // The last load failed, and no loader changed since then.
 }
