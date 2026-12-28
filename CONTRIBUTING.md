@@ -1,0 +1,80 @@
+# Contributing
+
+## Build
+
+You need `bash`, `curl` and `git`. On Linux and macOS you also need `cmake` and a C compiler, because SDL
+has no prebuilt library for them. On Windows, use Git Bash.
+
+```sh
+./build.sh                                 # get what is missing, build everything and run the tests
+./build.sh --no-sdl                        # skip the SDL gems
+./build.sh template                        # rebuild just that gem
+```
+
+`build.sh` checks the layout of the text, builds the QA app, runs the unit tests and builds each gem into
+`build/Gems`. It must show no warning and no failed test.
+
+### What the build downloads
+
+You do not install a compiler or a library. The build gets each one and puts it in `deps/`, which Git ignores.
+
+| Thing | Who gets it | Where the version is |
+| --- | --- | --- |
+| `c3c` | `build.sh` | `C3C_VERSION` in `build.sh` |
+| The libraries of a gem, such as SDL 3 | The `deps.sh` in the folder of the gem | That `deps.sh` |
+
+- A gem gets its own libraries, so that a project that removes the gem also removes its downloads.
+- A script gets a thing again only when its version changes. To get all again, delete `deps/`.
+- To use a `c3c` that is installed, set `C3C=/path/to/c3c`. Older 0.8 compilers do not build Magic.
+- To use an SDL 3 that is installed, set `SDL3_LIB_DIR=/path/to/sdl3/lib`.
+- To give the build of SDL more `cmake` arguments on Linux and macOS, set `SDL3_CMAKE_ARGS`.
+
+### Run the QA app
+
+The SDL gems load the SDL library when the app starts, so the system must find it.
+
+```sh
+export PATH="$PWD/deps/SDL3/lib:$PATH"     # LD_LIBRARY_PATH on Linux, DYLD_LIBRARY_PATH on macOS
+cd build && ./magic-qa --headless --frames 600
+```
+
+The [README](README.md#running-it) has the options of the command line.
+
+### Build flags
+
+Give a flag to `c3c` as `-D NAME`.
+
+| Flag | Effect |
+| --- | --- |
+| `MAGIC_LOG_DEBUG`, `MAGIC_LOG_TRACE`, `MAGIC_LOG_QUIET` | Sets the level of the log. |
+| `MAGIC_HOT_RELOAD_GEMS` | Keeps the reload of gems on in a release build. A debug build always has it on. |
+| `MAGIC_GPU_DEBUG` | Given to the `SDL_gpu` gem, turns on the validation layers of the GPU driver. |
+
+## Make a change
+
+1. Read the [README](README.md) to learn what Magic is and where each thing is.
+2. Once for each clone, turn the git hooks on: `git config core.hooksPath .githooks`.
+3. Make a branch from `dev`. Name it `<type>/<feature>`, such as `fix/aligned-block-release` ([CI](docs/CI.md#branches)).
+4. Before you change an area, read its doc in `docs/`.
+5. Make the change. Keep it to one topic.
+6. Give new behaviour a unit test. For a fix, write the test first and see it fail.
+7. If the change alters how an area works, update its doc in the same change.
+8. Run `./build.sh`, then the QA app.
+9. Open a pull request from your fork into `dev`.
+
+Code follows the [Code Standards](docs/CODE_STANDARDS.md). Tests follow [Tests](docs/TESTS.md). Docs follow the
+rules of the [ste-docs skill](.claude/skills/ste-docs/SKILL.md).
+
+## Pull requests
+
+- Keep a branch short.
+- A maintainer reviews the pull request. The maintainer approves it when each comment has an answer.
+- The reviewer checks that the change follows the Code Standards and
+  [Simplest First](.claude/skills/cleanup/SKILL.md#simplest-first).
+- The Linux, macOS and Windows jobs of [CI](docs/CI.md) must pass before the merge.
+- A release is a pull request from `dev` into `main`. The rules of that merge are in [CI](docs/CI.md).
+
+## AI-assisted work
+
+AI-assisted contributions follow the same standards. You must understand what you submit, explain it and be ready to
+change it. A person reviews and approves each change before it merges. Agents follow [AGENTS.md](AGENTS.md).
