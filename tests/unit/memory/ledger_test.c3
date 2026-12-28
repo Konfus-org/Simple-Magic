@@ -2,6 +2,8 @@
 module magic::tests::memory;
 import magic;
 
+// --- Tests ---
+
 fn void a_tags_allocator_books_against_that_tag() @test
 {
     memory::Ledger ledger;
@@ -32,6 +34,16 @@ fn void allocations_come_from_the_backing_allocator() @test
     defer ledger.allocator(STRING).release(block, false);
 
     test::eq(counting.acquired, 1);
+}
+
+fn void an_allocator_gets_the_type_that_the_ledger_was_given() @test
+{
+    memory::Ledger ledger;
+    ledger.init({}, Backing::typeid);
+
+    Allocator allocator = ledger.allocator(STRING);
+
+    test::eq(allocator.type == Backing::typeid, true);
 }
 
 fn void free_warns_about_nothing_when_the_books_balance() @test

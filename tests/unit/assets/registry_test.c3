@@ -24,7 +24,7 @@ fn void load_reads_a_file_one_time_for_two_users() @test
         (void)registry.load(FIRST);
         (void)registry.load(FIRST);
 
-        test::eq(machine.calls.count("read_file Assets/first.txt.meta"), 2);
+        test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
     };
 }
 
@@ -39,7 +39,7 @@ fn void release_keeps_an_asset_that_has_a_user() @test
 
         // `get` loads an asset that is gone, so the test counts the reads. The search for assets makes the first one.
         (void)registry.get(FIRST);
-        test::eq(machine.calls.count("read_file Assets/first.txt.meta"), 2);
+        test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
     };
 }
 
@@ -471,7 +471,7 @@ fn void release_refuses_a_handle_of_a_different_type() @test
         registry.release((assets::Handle{Page}){ 1 });
 
         Note* after = registry.get(FIRST) ?? null;
-        test::eq(machine.calls.count("read_file Assets/first.txt.meta"), 2);
+        test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
         test::eq((uptr)after, (uptr)note);
     };
 }

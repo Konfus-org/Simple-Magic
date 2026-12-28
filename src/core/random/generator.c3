@@ -2,6 +2,8 @@
 module magic::random;
 import std::math::random;
 
+// --- Types ---
+
 <* A random number generator that gets its seed from the system on its first use. *>
 struct Generator
 {
@@ -9,17 +11,19 @@ struct Generator
     bool seeded;
 }
 
+// --- Methods and internal helpers ---
+
 <*
  @param [&inout] self
  @param [out] bytes
 *>
-fn void Generator.fill_bytes(&self, char[] bytes) => source(self).next_bytes(bytes);
+fn void Generator.fill_bytes(&self, char[] bytes) => self.seeded_source().next_bytes(bytes);
 
 <* @param [&inout] self *>
-fn uint Generator.next_uint(&self) => source(self).next_int();
+fn uint Generator.next_uint(&self) => self.seeded_source().next_int();
 
 <* @param [&inout] self *>
-fn ulong Generator.next_ulong(&self) => source(self).next_long();
+fn ulong Generator.next_ulong(&self) => self.seeded_source().next_long();
 
 <*
  Makes a random id with the layout of a version 4 UUID.
@@ -42,7 +46,7 @@ import std::math::random;
 
  @param [&inout] self
 *>
-fn DefaultRandom* source(random::Generator* self)
+fn DefaultRandom* Generator.seeded_source(&self)
 {
     if (!self.seeded)
     {

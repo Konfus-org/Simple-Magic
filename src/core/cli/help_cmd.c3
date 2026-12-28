@@ -2,12 +2,16 @@
 module magic::cli::help_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "help",
     .short_name = "h",
     .desc = "Get info on available options",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::help_cmd @private;
 import magic;
@@ -24,6 +28,7 @@ fn void run(void* context, app::Application* app, String[] args)
         app.commands.queue.push(COMMAND.name, {}); // The gems register their commands later, and the list needs them.
         return;
     }
+
     foreach (command : app.commands.registry.commands)
     {
         if (command.short_name.len)

@@ -1,6 +1,8 @@
 <* The sleep through SDL. *>
 module sdl_platform @private;
-import magic, sdl3;
+import sdl3, magic;
+
+// --- Public API ---
 
 <*
  The sleep of the standard library can wake up many milliseconds late on Windows, which breaks the frame cap.

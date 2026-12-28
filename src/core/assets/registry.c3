@@ -187,7 +187,7 @@ import std::collections::list, std::collections::map, std::collections::object, 
 *>
 fn void add_file(assets::Registry* self, String sidecar) => @pool()
 {
-    String? text = self.files.read_text(tmem, sidecar);
+    String? text = self.files.try_read_text(tmem, sidecar);
     if (catch text)
     {
         self.log.error("'%s' did not read, so its file is not an asset.", sidecar);
@@ -381,8 +381,8 @@ fn void? load_file(assets::Registry* self, assets::File* file) => @pool()
         self.log.error("'%s' did not load: the loader of '%s' does not read its extension.", file.path, file.type);
         return NOT_LOADED~;
     }
-    String? settings = self.files.read_text(tmem, string::tformat("%s%s", file.path, SIDECAR_EXT));
-    String? data = self.files.read_text(tmem, file.path);
+    String? settings = self.files.try_read_text(tmem, string::tformat("%s%s", file.path, SIDECAR_EXT));
+    String? data = self.files.try_read_text(tmem, file.path);
     if (catch settings, data)
     {
         self.log.error("'%s' did not load: the file or its sidecar did not read.", file.path);

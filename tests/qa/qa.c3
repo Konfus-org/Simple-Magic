@@ -2,6 +2,12 @@
 module qa;
 import magic;
 
+// --- Constants and faults ---
+
+const usz QA_ENTITIES = 100;
+
+// --- Types ---
+
 <* An allocator that is the heap with a tally on the side. *>
 struct CountingAllocator (Allocator)
 {
@@ -21,8 +27,6 @@ struct Counted
     Counter* counter; // Not owned.
 }
 
-const usz QA_ENTITIES = 100;
-
 <* What QA keeps across frames, and across warm reloads. *>
 struct Qa (app::Hooks)
 {
@@ -33,6 +37,17 @@ struct Qa (app::Hooks)
     chrono::Millis stats_timer;
     usz entities_seen; // By the query of the last frame.
 }
+
+// --- Public API ---
+
+fn int main(String[] args)
+{
+    Qa qa;
+    app::Application app;
+    return app.run(args, { .hooks = &qa, .backing = &qa.counting });
+}
+
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn void*? CountingAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
@@ -69,7 +84,10 @@ fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
 fn void Qa.on_init(&self, app::Application* app) @dynamic
 {
     app.log.info("QA heard on_init.");
-    for (usz i; i < QA_ENTITIES; i++) app.world.set(app.world.create(), (Counter){ .frames = 1 });
+    for (usz i; i < QA_ENTITIES; i++)
+    {
+        app.world.set(app.world.create(), (Counter){ .frames = 1 });
+    }
     // One more, which the query of the first frame deletes.
     app.world.add(app.world.create(), Counter);
 }
@@ -115,7 +133,11 @@ fn void Qa.on_event(&self, app::Application* app, void* sender, events::Event* e
 *>
 fn void Qa.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
 {
-    if (self.updates == 0) app.log.info("QA heard the first on_update, dt %f ms.", dt);
+    if (self.updates == 0)
+    {
+        app.log.info("QA heard the first on_update, dt %f ms.", dt);
+    }
+
     self.updates++;
     self.count_entities(app);
     self.stats_timer += dt;
@@ -189,11 +211,4 @@ fn void Qa.on_exit(&self, app::Application* app) @dynamic
         self.counting.allocs > 0,
         "the engine never allocated through the allocator of the config"
     );
-}
-
-fn int main(String[] args)
-{
-    Qa qa;
-    app::Application app;
-    return app.run(args, { .hooks = &qa, .backing = &qa.counting });
 }

@@ -2,6 +2,8 @@
 module magic::memory;
 import magic::debug;
 
+// --- Types ---
+
 <* The record of the bytes that each tag holds, and the allocator that gives all the memory. *>
 struct Ledger
 {
@@ -9,13 +11,22 @@ struct Ledger
     memory::Usage usage;
     Allocator backing; // The heap if it is empty. Set it before the first allocation: a block goes back to its source.
     memory::TaggedAllocator[memory::Tag::len] tags;
+    // The type data that each allocator gets. A gem has its own copy, which closes with its library, so an allocator
+    // with that copy could not stay across a hot reload.
+    typeid allocator_type;
 }
+
+// --- Methods and internal helpers ---
 
 <*
  @param [&out] self
  @param backing : "gives all the memory; the heap if it is empty"
+ @param allocator_type : "of a `TaggedAllocator`; the one of the first caller of `allocator` if it is empty"
 *>
-fn void Ledger.init(&self, Allocator backing) => *self = { .backing = backing };
+fn void Ledger.init(&self, Allocator backing, typeid allocator_type = {})
+{
+    *self = { .backing = backing, .allocator_type = allocator_type };
+}
 
 <*
  Warns about each tag that does not balance, and stops the app if there is a leak.
@@ -40,6 +51,7 @@ fn void Ledger.free(&self, debug::Log* log, String owner)
             stats.live()
         );
     }
+
     debug::@assert_true(log, total.live() == 0, "Memory leak! %s did not free %d bytes.", owner, total.live());
     *self = {};
 }
@@ -54,7 +66,11 @@ fn Allocator Ledger.allocator(&self, memory::Tag tag)
 {
     memory::TaggedAllocator* tagged = &self.tags[tag.ordinal];
     if (!tagged.ledger) *tagged = { .ledger = self, .tag = tag };
-    return tagged;
+    if (!self.allocator_type)
+    {
+        self.allocator_type = memory::TaggedAllocator::typeid;
+    }
+    return (Allocator)any_make(tagged, self.allocator_type);
 }
 
 <* @param [&in] self *>
@@ -64,10 +80,10 @@ module magic::memory @private;
 import magic::debug;
 
 <* @param [&in] self *>
-fn Allocator source(memory::Ledger* self) @inline => self.backing ?: mem;
+fn Allocator Ledger.source(&self) @inline => self.backing ?: mem;
 
 <* @param [&inout] self *>
-fn void book(memory::Ledger* self, memory::Tag tag, sz allocated, sz deallocated)
+fn void Ledger.book(&self, memory::Tag tag, sz allocated, sz deallocated)
 {
     memory::Stats* tagged = &self.usage.tagged[tag.ordinal];
     tagged.allocated += allocated;

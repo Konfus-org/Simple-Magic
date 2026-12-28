@@ -2,53 +2,7 @@
 module magic::tests::debug;
 import magic;
 
-<* @param [&inout] context : "a Heard" *>
-fn void hear(void* context, debug::Level level, String file, int line, String message)
-{
-    @pool()
-    {
-        ((Heard*)context).add(string::tformat("first %s:%s", level, message));
-    };
-}
-
-<* @param [&inout] context : "a Heard" *>
-fn void hear_second(void* context, debug::Level level, String file, int line, String message)
-{
-    @pool()
-    {
-        ((Heard*)context).add(string::tformat("second %s", message));
-    };
-}
-
-<* @param [&inout] context : "a Heard" *>
-fn void hear_third(void* context, debug::Level level, String file, int line, String message)
-{
-    @pool()
-    {
-        ((Heard*)context).add(string::tformat("third %s", message));
-    };
-}
-
-<* @param [&inout] context : "a Heard" *>
-fn void hear_call_site(void* context, debug::Level level, String file, int line, String message)
-{
-    @pool()
-    {
-        ((Heard*)context).add(string::tformat("%s:%d", file, line));
-    };
-}
-
-<* Run the body with a log nothing is registered with yet, and a `heard` to register loggers with. *>
-macro @with_log(; @body(debug::Log* log, Heard* heard))
-{
-    Heard heard;
-    heard.init();
-    defer heard.free();
-    debug::Log log;
-    log.init(mem);
-    defer log.free();
-    @body(&log, &heard);
-}
+// --- Tests ---
 
 fn void a_logger_hears_the_level_and_message() @test
 {
@@ -193,4 +147,54 @@ fn void at_logs_at_the_level_it_is_given() @test
 
         test::eq(heard.at(0), "first WARN:[SDL] hi");
     };
+}
+
+// --- Methods and internal helpers ---
+
+<* @param [&inout] context : "a Heard" *>
+fn void hear(void* context, debug::Level level, String file, int line, String message)
+{
+    @pool()
+    {
+        ((Heard*)context).add(string::tformat("first %s:%s", level, message));
+    };
+}
+
+<* @param [&inout] context : "a Heard" *>
+fn void hear_second(void* context, debug::Level level, String file, int line, String message)
+{
+    @pool()
+    {
+        ((Heard*)context).add(string::tformat("second %s", message));
+    };
+}
+
+<* @param [&inout] context : "a Heard" *>
+fn void hear_third(void* context, debug::Level level, String file, int line, String message)
+{
+    @pool()
+    {
+        ((Heard*)context).add(string::tformat("third %s", message));
+    };
+}
+
+<* @param [&inout] context : "a Heard" *>
+fn void hear_call_site(void* context, debug::Level level, String file, int line, String message)
+{
+    @pool()
+    {
+        ((Heard*)context).add(string::tformat("%s:%d", file, line));
+    };
+}
+
+<* Run the body with a log nothing is registered with yet, and a `heard` to register loggers with. *>
+macro @with_log(; @body(debug::Log* log, Heard* heard))
+{
+    Heard heard;
+    heard.init();
+    defer heard.free();
+    debug::Log log;
+    log.init(mem);
+    defer log.free();
+    @body(&log, &heard);
 }

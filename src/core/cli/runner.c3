@@ -2,6 +2,8 @@
 module magic::cli;
 import std::collections::list, magic;
 
+// --- Types ---
+
 <* The commands of an app, and the runs that wait. *>
 struct Runner
 {
@@ -9,6 +11,8 @@ struct Runner
     cli::Queue queue;
     List{String} kept; // Owned. What `keep` copied.
 }
+
+// --- Methods and internal helpers ---
 
 <*
  Registers the commands of the engine and runs the options of the command line `argv`. An option that no command has
@@ -46,7 +50,7 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
         while (i < argv.len && !is_option(argv[i])) i++;
         String[] args = argv[first:i - first];
 
-        cli::Command*? command = self.registry.find(name);
+        cli::Command*? command = self.registry.try_find(name);
         if (try command)
         {
             command.action(command.context, app, args);
@@ -91,7 +95,7 @@ fn void Runner.process_queue(&self, app::Application* app)
         cli::Request request = self.queue.pop();
         defer request.free(self.queue.requests.allocator);
 
-        cli::Command*? command = self.registry.find(request.name);
+        cli::Command*? command = self.registry.try_find(request.name);
         if (catch command)
         {
             app.log.warn("unknown option: %s", request.name);

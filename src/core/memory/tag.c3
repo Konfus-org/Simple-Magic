@@ -1,6 +1,8 @@
 <* The tags of the ledger. *>
 module magic::memory;
 
+// --- Types ---
+
 <* The use of a block of memory. *>
 enum Tag : char
 {
@@ -35,6 +37,8 @@ struct Usage
     memory::Stats[memory::Tag::len] tagged;
     memory::Stats total;
 }
+
+// --- Methods and internal helpers ---
 
 <*
  Gives the bytes that are not freed.

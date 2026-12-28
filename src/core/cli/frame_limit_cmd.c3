@@ -2,11 +2,15 @@
 module magic::cli::frame_limit_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "frames",
     .desc = "Exit after a number of frames: --frames <count>",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::frame_limit_cmd @private;
 import magic;

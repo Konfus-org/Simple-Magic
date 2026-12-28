@@ -2,15 +2,7 @@
 module magic::tests::platform;
 import magic;
 
-<* Run the body with a clock on a machine that holds `held`. *>
-macro @with_clock(FakeLibrary[] held = {}; @body(platform::Clock* clock, Machine* machine))
-{
-    support::@with_machine(held; Machine* machine)
-    {
-        platform::Clock clock = { .api = support::CLOCK, .backend = machine };
-        @body(&clock, machine);
-    };
-}
+// --- Tests ---
 
 fn void sleep_hands_on_how_long() @test
 {
@@ -41,5 +33,17 @@ fn void datetime_is_the_tables_calendar() @test
         chrono::DateTime now = clock.datetime();
 
         test::eq(now.year, 2024);
+    };
+}
+
+// --- Methods and internal helpers ---
+
+<* Run the body with a clock on a machine that holds `held`. *>
+macro @with_clock(FakeLibrary[] held = {}; @body(platform::Clock* clock, Machine* machine))
+{
+    support::@with_machine(held; Machine* machine)
+    {
+        platform::Clock clock = { .api = support::CLOCK, .backend = machine };
+        @body(&clock, machine);
     };
 }

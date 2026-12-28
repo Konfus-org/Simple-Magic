@@ -2,8 +2,12 @@
 module magic::ecs;
 import magic;
 
+// --- Constants and faults ---
+
 <* The largest number of components of one query. *>
 const usz MAX_COLUMNS = 8;
+
+// --- Types ---
 
 <* A query and its current chunk. A game uses `World.@each` and not this type. *>
 struct Query

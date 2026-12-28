@@ -2,11 +2,15 @@
 module magic::cli::frame_cap_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "frame-cap",
     .desc = "Hold the loop to a frame rate: --frame-cap <frames per second>",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::frame_cap_cmd @private;
 import magic;

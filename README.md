@@ -36,7 +36,8 @@ and its ECS gem uses [flecs](https://www.flecs.dev).
   calls your hooks, sends the events and looks for gem files that changed.
 - **A hot reload** swaps one gem while the app runs. The state of the gem stays.
 - **A warm reload** is for a gem that holds a thing outside the engine, such as a window. The engine closes the app
-  and opens it again in the same process.
+  and opens it again in the same process. A gem whose state has a new size also gets a warm reload, and its state
+  starts again.
 
 To write a program, start from the QA app in `tests/qa`. To write a gem, copy `src/gems/template`.
 

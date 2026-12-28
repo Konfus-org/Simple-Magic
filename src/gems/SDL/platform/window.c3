@@ -1,10 +1,14 @@
 <* The SDL window. *>
 module sdl_platform @private;
-import magic, sdl3;
+import sdl3, magic;
+
+// --- Constants and faults ---
 
 const CInt DEFAULT_WIDTH = 1280;
 
 const CInt DEFAULT_HEIGHT = 720;
+
+// --- Public API ---
 
 <* @param [&inout] window *>
 fn bool open(platform::Window* window)
@@ -54,18 +58,6 @@ fn void close(platform::Window* window)
 }
 
 <*
- Destroys the window, if it is open. There is no SDL_Quit, because the SDL_base gem owns the library.
-
- @param [&inout] self
-*>
-fn void Sdl.destroy_window(&self)
-{
-    if (!self.window) return;
-    sdl3::destroy_window(self.window);
-    self.window = {};
-}
-
-<*
  Copies the window of SDL into the fields of `window`.
 
  @param [&inout] window
@@ -75,7 +67,8 @@ fn bool pump(platform::Window* window)
 {
     Sdl* sdl = window.backend;
     if (!sdl.window) return false;
-    CInt width, height;
+    CInt width;
+    CInt height;
     sdl3::get_window_size(sdl.window, &width, &height);
     window.title = sdl3::get_window_title(sdl.window).str_view();
     window.size = { (uint)width, (uint)height };
@@ -105,9 +98,29 @@ fn bool apply(platform::Window* window)
     bool is_resized = size.width > 0 && size.height > 0 && (size.width != known.width || size.height != known.height);
 
     // SDL takes a size only while the window is not fullscreen.
-    if (window.mode == WINDOWED || is_resized) sdl3::set_window_fullscreen(target, false);
-    if (is_resized) sdl3::set_window_size(target, (CInt)size.width, (CInt)size.height);
+    if (window.mode == WINDOWED || is_resized)
+    {
+        sdl3::set_window_fullscreen(target, false);
+    }
+    if (is_resized)
+    {
+        sdl3::set_window_size(target, (CInt)size.width, (CInt)size.height);
+    }
     if (window.mode == FULLSCREEN) sdl3::set_window_fullscreen(target, true);
     if (is_resized) sdl.known_size = size;
     return true;
+}
+
+// --- Methods and internal helpers ---
+
+<*
+ Destroys the window, if it is open. There is no SDL_Quit, because the SDL_base gem owns the library.
+
+ @param [&inout] self
+*>
+fn void Sdl.destroy_window(&self)
+{
+    if (!self.window) return;
+    sdl3::destroy_window(self.window);
+    self.window = {};
 }

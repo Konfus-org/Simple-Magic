@@ -2,20 +2,15 @@
 module magic::platform;
 import magic;
 
+// --- Constants and faults ---
+
 const platform::ClockApi CLOCK_DEFAULTS = {
     .sleep = &std_sleep,
     .timestamp = &std_timestamp,
     .datetime = &std_datetime,
 };
 
-<* @param [&inout] clock *>
-alias SleepFn = fn void(platform::Clock* clock, chrono::Millis ms);
-
-<* @param [&inout] clock *>
-alias TimestampFn = fn chrono::Millis(platform::Clock* clock);
-
-<* @param [&inout] clock *>
-alias DateTimeFn = fn chrono::DateTime(platform::Clock* clock);
+// --- Types ---
 
 <* The functions of a clock. *>
 struct ClockApi
@@ -32,6 +27,17 @@ struct Clock
     void* backend; // The data of the implementation.
 }
 
+<* @param [&inout] clock *>
+alias SleepFn = fn void(platform::Clock* clock, chrono::Millis ms);
+
+<* @param [&inout] clock *>
+alias TimestampFn = fn chrono::Millis(platform::Clock* clock);
+
+<* @param [&inout] clock *>
+alias DateTimeFn = fn chrono::DateTime(platform::Clock* clock);
+
+// --- Methods and internal helpers ---
+
 <* @param [&inout] self *>
 fn void Clock.sleep(&self, chrono::Millis ms) => self.api.sleep(self, ms);
 
@@ -42,7 +48,7 @@ fn chrono::Millis Clock.timestamp(&self) => self.api.timestamp(self);
 fn chrono::DateTime Clock.datetime(&self) => self.api.datetime(self);
 
 module magic::platform @private;
-import std::time, std::thread, magic;
+import std::thread, std::time, magic;
 
 <* @param [&in] clock *>
 fn void std_sleep(platform::Clock* clock, chrono::Millis ms)
