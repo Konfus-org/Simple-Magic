@@ -175,8 +175,11 @@ import std::collections::list, magic;
 *>
 fn gems::Gem*? open_gem(app::Application* app, String path)
 {
-    Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
+    // A gem can call this. An allocator that its code makes has the type data of its library, which can close before
+    // the new gem unloads. The engine made this one.
+    Allocator allocator = app.gems.loaded.allocator;
     gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
+    gem.memory.init(allocator);
     gem.listenings.init(allocator, 0);
     gem.loggers.init(allocator, 0);
     gem.commands.init(allocator, 0);

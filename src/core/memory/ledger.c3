@@ -22,12 +22,12 @@ fn void Ledger.init(&self, Allocator backing) => *self = { .backing = backing };
 
  @param [&inout] self
  @param [&in] log
+ @param owner : "who used the memory, for the log"
 *>
-fn void Ledger.free(&self, debug::Log* log)
+fn void Ledger.free(&self, debug::Log* log, String owner)
 {
     memory::Stats total = self.usage.total;
-    log.debug("Memory allocated over lifetime: %d bytes", total.allocated);
-    log.debug("Memory deallocated over lifetime: %d bytes", total.deallocated);
+    log.debug("Memory of %s: %d bytes allocated, %d freed", owner, total.allocated, total.deallocated);
     foreach (tag : memory::Tag::values)
     {
         memory::Stats stats = self.usage_for(tag);
@@ -40,7 +40,7 @@ fn void Ledger.free(&self, debug::Log* log)
             stats.live()
         );
     }
-    debug::@assert_true(log, total.live() == 0, "Memory leak! %d bytes were not freed.", total.live());
+    debug::@assert_true(log, total.live() == 0, "Memory leak! %s did not free %d bytes.", owner, total.live());
     *self = {};
 }
 

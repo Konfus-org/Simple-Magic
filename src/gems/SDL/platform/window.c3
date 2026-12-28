@@ -29,9 +29,11 @@ fn bool open(platform::Window* window)
         height = (CInt)window.size.height;
     }
 
+    ulong flags = sdl3::WINDOW_RESIZABLE;
+    if (window.mode == FULLSCREEN) flags |= sdl3::WINDOW_FULLSCREEN;
     @pool()
     {
-        sdl.window = sdl3::create_window(window.title.zstr_tcopy(), width, height, sdl3::WINDOW_RESIZABLE);
+        sdl.window = sdl3::create_window(window.title.zstr_tcopy(), width, height, flags);
     };
     if (!sdl.window)
     {
@@ -77,6 +79,7 @@ fn bool pump(platform::Window* window)
     sdl3::get_window_size(sdl.window, &width, &height);
     window.title = sdl3::get_window_title(sdl.window).str_view();
     window.size = { (uint)width, (uint)height };
+    sdl.known_size = window.size;
     window.mode = sdl3::get_window_flags(sdl.window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
     return sdl.running;
 }
@@ -84,7 +87,8 @@ fn bool pump(platform::Window* window)
 <* @param [&inout] window *>
 fn bool apply(platform::Window* window)
 {
-    sdl3::Window target = ((Sdl*)window.backend).window;
+    Sdl* sdl = window.backend;
+    sdl3::Window target = sdl.window;
     if (!target) return false;
     if (window.title)
     {
@@ -93,10 +97,17 @@ fn bool apply(platform::Window* window)
             sdl3::set_window_title(target, window.title.zstr_tcopy());
         };
     }
-    if (window.size.width > 0 && window.size.height > 0)
-    {
-        sdl3::set_window_size(target, (CInt)window.size.width, (CInt)window.size.height);
-    }
-    sdl3::set_window_fullscreen(target, window.mode == FULLSCREEN);
+
+    // A size that did not change is not a request. So a return from fullscreen gives the window its old size and
+    // not the size of the screen, and a request for exactly the size of the screen has no effect.
+    maths::Size size = window.size;
+    maths::Size known = sdl.known_size;
+    bool is_resized = size.width > 0 && size.height > 0 && (size.width != known.width || size.height != known.height);
+
+    // SDL takes a size only while the window is not fullscreen.
+    if (window.mode == WINDOWED || is_resized) sdl3::set_window_fullscreen(target, false);
+    if (is_resized) sdl3::set_window_size(target, (CInt)size.width, (CInt)size.height);
+    if (window.mode == FULLSCREEN) sdl3::set_window_fullscreen(target, true);
+    if (is_resized) sdl.known_size = size;
     return true;
 }

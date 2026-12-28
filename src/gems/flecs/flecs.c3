@@ -48,7 +48,7 @@ import magic, flecs_c;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    host = { .memory = gem.owner.memory.allocator(ENTITY), .log = &gem.owner.log };
+    host = { .memory = gem.memory.allocator(ENTITY), .log = &gem.owner.log };
     flecs_c::set_host(&flecs_malloc, &flecs_calloc, &flecs_realloc, &flecs_free, &write_to_magic_log);
     gem.state = (void*)flecs_c::open_world();
     gem.owner.world.backend = gem.state;

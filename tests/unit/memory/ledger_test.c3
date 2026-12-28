@@ -42,7 +42,7 @@ fn void free_warns_about_nothing_when_the_books_balance() @test
         ledger.init({});
         ledger.allocator(STRING).release(@take(ledger.allocator(STRING), 8), false);
 
-        ledger.free(log);
+        ledger.free(log, "a test");
 
         test::eq(heard.count("adrift"), 0);
     };
@@ -57,7 +57,7 @@ fn void free_names_the_tag_that_leaked() @test
         // One tag is adrift but the total balances, because a total that does not balance stops the test.
         ledger.usage.tagged[memory::Tag.STRING.ordinal].allocated += 8;
 
-        ledger.free(log);
+        ledger.free(log, "a test");
 
         test::eq(heard.count("STRING: 8 bytes allocated, 0 freed -- 8 adrift"), 1);
     };

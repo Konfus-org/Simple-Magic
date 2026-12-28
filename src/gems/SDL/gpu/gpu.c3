@@ -52,7 +52,7 @@ import magic, sdl3;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    gem.state = alloc::new(gem.owner.memory.allocator(RENDERING), Gpu, { .log = &gem.owner.log });
+    gem.state = alloc::new(gem.memory.allocator(RENDERING), Gpu, { .log = &gem.owner.log });
     gem.owner.renderer.backend = gem.state;
     if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
     {
@@ -67,7 +67,7 @@ fn void on_unload(gems::Gem* gem)
     // A gem that took over the renderer has its own data there.
     if (gem.owner.renderer.backend == gem.state) gem.owner.renderer.backend = null;
     sdl3::quit_sub_system(sdl3::INIT_VIDEO);
-    alloc::free(gem.owner.memory.allocator(RENDERING), gem.state);
+    alloc::free(gem.memory.allocator(RENDERING), gem.state);
     gem.state = null;
 }
 

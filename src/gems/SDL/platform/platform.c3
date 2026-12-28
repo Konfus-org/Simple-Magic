@@ -9,6 +9,7 @@ struct Sdl @private
 {
     debug::Log* log; // The log of the app.
     sdl3::Window window;
+    maths::Size known_size; // The size that the last pump read or the last `apply` set.
     bool running;
     float wheel_steps; // The vertical steps of the wheel since the last pump.
     uint[platform::KeyCode::len] scancode_for_key;
@@ -48,7 +49,7 @@ import magic, sdl3;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    Sdl* sdl = alloc::new(gem.owner.memory.allocator(PLATFORM), Sdl);
+    Sdl* sdl = alloc::new(gem.memory.allocator(PLATFORM), Sdl);
     sdl.log = &gem.owner.log;
     sdl.map_keys();
     gem.state = sdl;
@@ -63,16 +64,22 @@ fn void on_load(gems::Gem* gem)
 <* @param [&inout] gem *>
 fn void on_unload(gems::Gem* gem)
 {
-    ((Sdl*)gem.state).destroy_window();
+    Sdl* sdl = gem.state;
+    // Not `close_window`: a different gem can have the `Api` of the window while the renderer still draws on this one.
+    if (sdl.window)
+    {
+        gem.owner.renderer.api.shutdown(&gem.owner.renderer);
+        sdl.destroy_window();
+        gem.owner.window.title = {}; // SDL freed it with the window.
+    }
     // A gem that took over the window or the input has its own data there.
     if (gem.owner.window.backend == gem.state)
     {
         gem.owner.window.native = null;
-        gem.owner.window.title = {}; // SDL freed it with the window.
         gem.owner.window.backend = null;
     }
     if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;
     sdl3::quit_sub_system(SUBSYSTEMS);
-    alloc::free(gem.owner.memory.allocator(PLATFORM), gem.state);
+    alloc::free(gem.memory.allocator(PLATFORM), gem.state);
     gem.state = null;
 }

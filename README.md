@@ -19,7 +19,7 @@ and its ECS gem uses [flecs](https://www.flecs.dev).
 
 - **Speed.** Magic has no virtual machine and no garbage collector. A frame does only the work that you give it.
 - **Memory that you can see.** Each allocation goes through an allocator with a tag. You can see what each part
-  uses, and the app checks on exit that all memory is free.
+  uses. The app checks that all memory is free when a gem unloads and when the app exits.
 - **Parts that you can replace.** You can change a gem and not change the engine. If you do not want SDL, write a
   different platform gem.
 - **A short loop.** Change a gem and build it. The app that runs loads the new gem in less than a second, and the

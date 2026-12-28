@@ -198,6 +198,48 @@ fn void unloading_a_gem_puts_what_it_implemented_back() @test
     };
 }
 
+fn void a_gem_that_unloads_reports_what_it_did_not_free() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "hot");
+        // One tag is adrift but the total balances, because a total that does not balance stops the test.
+        gem.memory.usage.tagged[memory::Tag.TEXTURE.ordinal].allocated += 7;
+
+        app.gems.unload(gem);
+
+        test::eq(machine.heard.count("TEXTURE: 7 bytes allocated"), 1);
+    };
+}
+
+fn void the_memory_of_a_gem_stays_across_a_hot_reload() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "hot");
+        void* block = alloc::malloc(gem.memory.allocator(TEXTURE), 8);
+        defer alloc::free(gem.memory.allocator(TEXTURE), block);
+
+        gem.reload();
+
+        test::eq(gem.memory.usage_for(TEXTURE).live(), 8);
+    };
+}
+
+fn void the_memory_of_a_gem_comes_from_the_app() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "hot");
+        sz before = app.memory.usage.total.live();
+
+        void* block = alloc::malloc(gem.memory.allocator(TEXTURE), 8);
+        defer alloc::free(gem.memory.allocator(TEXTURE), block);
+
+        test::eq(app.memory.usage.total.live() > before, true);
+    };
+}
+
 fn void closing_the_app_unloads_its_gems() @test
 {
     support::@with_machine({ HOT }; Machine* machine)
