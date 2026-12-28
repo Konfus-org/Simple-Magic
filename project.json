@@ -68,6 +68,16 @@
         "SDL3"
       ]
     },
+    "SDL_textures": {
+      "type": "dynamic-lib",
+      "sources": [
+        "src/gems/SDL/sdl3.c3",
+        "src/gems/SDL/textures/**"
+      ],
+      "linked-libraries": [
+        "SDL3"
+      ]
+    },
     "SDL_gpu": {
       "type": "dynamic-lib",
       "sources": [
