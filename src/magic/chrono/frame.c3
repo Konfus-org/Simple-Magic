@@ -1,6 +1,9 @@
 <* A frame and its delta. *>
 module magic::chrono;
 
+<* The fixed step, which gives 60 fixed updates each second. *>
+const Millis FIXED_DT = 1000.0 / 60.0;
+
 <* The time of one frame. *>
 struct Frame
 {
