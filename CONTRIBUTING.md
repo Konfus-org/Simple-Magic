@@ -2,9 +2,10 @@
 
 ## Build
 
-You need `bash`, `curl` and `git`. On Windows, use Git Bash.
+You need `bash`, `curl`, `git`, `cmake` and a C compiler. On Windows, use Git Bash, and get the C compiler with the
+C++ tools of Visual Studio.
 
-On Linux and macOS you also need `cmake` and a C compiler, because SDL has no prebuilt library for them. On Linux,
+The flecs gem builds flecs from its source. On Linux and macOS, SDL also has no prebuilt library. On Linux,
 the build of SDL also needs the development packages of X11 or Wayland, which the
 [SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
 `SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
@@ -62,7 +63,7 @@ You do not install `c3c` or a library that a gem links to. The build gets each o
 | Thing | Who gets it | Where the version is |
 | --- | --- | --- |
 | `c3c` | `build.sh` | `C3C_VERSION` in `build.sh` |
-| The libraries of a gem, such as SDL 3 | The `deps.sh` in the folder of the gem | That `deps.sh` |
+| The libraries of a gem, such as SDL 3 and flecs | The `deps.sh` in the folder of the gem | That `deps.sh` |
 
 - A gem gets its own libraries, so that a project that removes the gem also removes its downloads.
 - The `deps.sh` of a gem also copies the library that the app loads into `build/bin/<platform>/`.

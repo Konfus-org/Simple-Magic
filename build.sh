@@ -122,7 +122,7 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-gems=(template)
+gems=(template flecs)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then

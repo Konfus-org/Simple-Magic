@@ -7,7 +7,7 @@ const usz USZ_MAX @private = ~(usz)0;
 const usz SZ_MAX @private = USZ_MAX >> 1;
 
 // The memory functions of SDL get no context, so the allocator cannot be in the state slot.
-// This is the one module-level variable that the standards permit.
+// The standards permit this module-level variable.
 Allocator sdl_memory @private;
 
 <* @param [&out] desc *>

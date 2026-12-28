@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: deps
-          key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh', '.github/workflows/ci.yml') }}
+          key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh', 'src/gems/**/*.c', 'src/gems/**/CMakeLists.txt', '.github/workflows/ci.yml') }}
 
       # A step of its own, so that the result shows if the build of SDL hangs.
       - name: Get SDL

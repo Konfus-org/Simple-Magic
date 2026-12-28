@@ -18,6 +18,7 @@ enum Tag : char
     TEXTURE,
     MATERIAL,
     MODEL,
+    ENTITY,
 }
 
 <* The bytes that were allocated and freed. *>

@@ -220,6 +220,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {})
         .files = FILES,
         .libraries = LIBRARIES,
         .renderer = RENDERER,
+        .entities = ecs::DEFAULTS,
         .backend = self,
     };
     foreach (i, library : libraries)

@@ -34,13 +34,15 @@ Write the engine as data that flows through functions.
   `build.sh` finds the script by the name of the target: `src/gems/<target>/deps.sh`, or `src/gems/<folder>/deps.sh`
   for a target with the name `<folder>_<part>`.
 - A gem has no module-level variable. It keeps its state in the state slot, `gem.state`.
-  The one exception is the allocator of `src/gems/SDL/base`, because the memory functions of SDL get no context.
+  The two exceptions are the allocator of `src/gems/SDL/base` and the host of `src/gems/flecs`, because the memory
+  functions of SDL and flecs get no context.
 - Allocate from `gem.memory`, not from `gem.owner.memory`. A gem that unloads and did not free all of it stops the app.
 - The state slot stays across a hot reload.
 - Register a listener, a logger or a command with the `Gem`, such as `gem.register_command`. The engine then removes it
   when the gem unloads. It does not know of a registration with `gem.owner.events`, `gem.owner.log` or
   `gem.owner.commands`, and a call to a function of a closed library is a crash.
 - `on_unload` gives back each other thing that `on_load` took.
+- For a library with large structs or no C API, write a small C wrapper that `deps.sh` builds, as `src/gems/flecs` does.
 - An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.
 - If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`. Do the same if you change the fields of
   `Application` or of a struct in it, because a gem reads them at their place in memory.
@@ -49,6 +51,9 @@ Write the engine as data that flows through functions.
 
 - Handle an optional or a fault where it comes back. Do not use `!!`.
 - Each pointer parameter has a contract: `@param [&in]`, `[&out]` or `[&inout]`. The `&` means that it is not null.
+- The comment of each pointer or slice in a struct says `Owned` or `Not owned`. The owner frees it.
+- Use a generic or a typed macro, not a `void*`. Use `void*` only where a gem or a C library gives the data, because a
+  function pointer cannot be generic. Give the caller a typed function around it, such as `World.@each`.
 - A pointer that can be null gets no `&`. The code handles the null.
 - Do not guard against a case that cannot occur.
 - A log line says what occurred and to what, one time. A line that repeats each frame is `debug` or `trace`.

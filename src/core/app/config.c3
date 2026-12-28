@@ -11,6 +11,7 @@ const app::Platform DEFAULT_PLATFORM @private = {
     .files = platform::FILES_DEFAULTS,
     .libraries = platform::LIBRARIES_DEFAULTS,
     .renderer = graphics::DEFAULTS,
+    .entities = ecs::DEFAULTS,
 };
 
 <* What the app needs before `on_init`. An empty field gets its default, and the command line wins over each field. *>
@@ -36,5 +37,6 @@ struct Platform
     platform::FilesApi files;
     platform::LibrariesApi libraries;
     graphics::Api renderer;
+    ecs::EntitiesApi entities;
     void* backend; // Each part gets it as its `backend`.
 }
