@@ -45,8 +45,10 @@ fn void Watcher.update(&self, app::Application* app, chrono::Millis now)
         return;
     }
 
-    foreach (gem : app.gems.loaded)
+    // Not a foreach, because a hook of the gem that reloads can load or unload a different gem.
+    for (sz i = 0; i < app.gems.loaded.len(); i++)
     {
+        gems::Gem* gem = app.gems.loaded[i];
         chrono::Nanos stamp = files.modified_time(gem.path);
         if (!gem.watch.has_settled(stamp, now, self.settle_time)) continue;
         app.log.info("Gem file '%s' changed.", gem.path);
