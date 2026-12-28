@@ -48,7 +48,7 @@ fn chrono::Millis Clock.timestamp(&self) => self.api.timestamp(self);
 fn chrono::DateTime Clock.datetime(&self) => self.api.datetime(self);
 
 module magic::platform @private;
-import std::time, std::thread, magic;
+import std::thread, std::time, magic;
 
 <* @param [&in] clock *>
 fn void std_sleep(platform::Clock* clock, chrono::Millis ms)
