@@ -4,7 +4,7 @@ import std::collections::list, magic;
 
 $featdef MAGIC_HOT_RELOAD_GEMS;
 
-<* True if gems open from copies and the watcher is on: in a debug build, or with MAGIC_HOT_RELOAD_GEMS. *>
+<* True if a gem loads from a copy and the watcher is on: in a debug build, or with MAGIC_HOT_RELOAD_GEMS. *>
 const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
 
 <* The gems of one app. *>

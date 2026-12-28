@@ -57,11 +57,17 @@ fn void state_has_the_size_of_its_type() @test
     test::eq(state.size, HotState::size);
 }
 
-fn void state_has_the_free_of_its_type() @test
+fn void the_free_of_a_state_calls_the_one_of_its_type() @test
 {
-    gems::State state = gems::@state(HotState);
+    support::@with_heard_log(; debug::Log* log, Heard* heard)
+    {
+        HotState hot = { .log = log, .loads = 3 };
+        gems::State state = gems::@state(HotState);
 
-    test::eq((void*)state.free, (void*)&HotState.free);
+        state.free(&hot);
+
+        test::eq(heard.count("hot: freed after load 3"), 1);
+    };
 }
 
 fn void state_of_a_type_with_no_free_has_none() @test

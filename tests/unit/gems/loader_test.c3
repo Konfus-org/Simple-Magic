@@ -354,7 +354,7 @@ fn void a_hot_reload_opens_the_library_again() @test
     };
 }
 
-fn void a_hot_reload_opens_a_copy_in_each_build() @test
+fn void a_hot_reload_opens_a_copy() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {

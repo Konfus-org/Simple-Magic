@@ -131,9 +131,8 @@ macro gems::State @state($Type)
 {
     $assert $Type::alignment <= mem::DEFAULT_MEM_ALIGNMENT : "the engine does not align the state for this type";
     $if $defined($Type.free):
-        $Type* state @noinit;
-        $assert $defined(state.free()) : "the `free` of a state takes no other parameter";
-        return { $Type::size, (gems::FreeStateFn)&$Type.free };
+        // Not a cast of the method, which would hide a parameter that the engine does not give.
+        return { $Type::size, fn void(void* state) { (($Type*)state).free(); } };
     $else
         return { .size = $Type::size };
     $endif
