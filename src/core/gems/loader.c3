@@ -177,6 +177,7 @@ fn gems::Gem*? open_gem(app::Application* app, String path)
 {
     Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
     gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
+    gem.memory.init(allocator);
     gem.listenings.init(allocator, 0);
     gem.loggers.init(allocator, 0);
     gem.commands.init(allocator, 0);

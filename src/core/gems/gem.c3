@@ -22,6 +22,7 @@ struct Gem
     String path; // The file of the gem. Owned.
     String loaded_from; // With hot reload, the copy of the file that is open. Owned.
     void* state; // The state slot, for the gem to use. It stays across a hot reload.
+    memory::Ledger memory; // What the gem allocates from. The gem must free all of it before it is gone.
     // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
     List{gems::Listening} listenings;
     List{debug::Logger} loggers;
@@ -160,6 +161,7 @@ fn void free_gem(gems::Gem* self)
 {
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
     close_lib(self);
+    self.memory.free(&self.owner.log, self.path);
     self.listenings.free();
     self.loggers.free();
     self.commands.free();

@@ -35,7 +35,8 @@ Write the engine as data that flows through functions.
   for a target with the name `<folder>_<part>`.
 - A gem has no module-level variable. It keeps its state in the state slot, `gem.state`.
   The one exception is the allocator of `src/gems/SDL/base`, because the memory functions of SDL get no context.
-- Allocate the state from `gem.owner.memory`. The slot stays across a hot reload.
+- Allocate from `gem.memory`, not from `gem.owner.memory`. A gem that unloads and did not free all of it stops the app.
+- The state slot stays across a hot reload.
 - Register a listener, a logger or a command with the `Gem`, such as `gem.register_command`. The engine then removes it
   when the gem unloads. It does not know of a registration with `gem.owner.events`, `gem.owner.log` or
   `gem.owner.commands`, and a call to a function of a closed library is a crash.
@@ -55,7 +56,8 @@ Write the engine as data that flows through functions.
 
 ## Memory
 
-- Allocate through `app.memory.allocator(<tag>)`. Do not use the `UNKNOWN` tag.
+- Allocate through `app.memory.allocator(<tag>)`, or `gem.memory.allocator(<tag>)` in a gem.
+  Do not use the `UNKNOWN` tag.
 - Temporary memory in an `@pool` block is permitted, such as `tmem` and `string::tformat`. The block releases it.
 - Free each block with the allocator that gave it. The ledger must balance when the app closes.
 

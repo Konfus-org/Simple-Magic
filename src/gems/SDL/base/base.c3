@@ -32,7 +32,7 @@ import magic, sdl3;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    route_memory_to_magic(gem.owner);
+    route_memory_to_magic(gem);
     sdl3::set_log_priorities(TRACE);
     sdl3::set_log_output_function(&write_to_magic_log, &gem.owner.log);
     // No subsystem flags, because each other SDL gem starts the subsystems that it uses.
@@ -79,19 +79,19 @@ fn void* sdl_realloc(void* ptr, usz size)
 fn void sdl_free(void* ptr) => sdl_memory.release(ptr, false);
 
 <*
- Makes SDL allocate with the PLATFORM tag of the ledger.
+ Makes SDL allocate with the PLATFORM tag of the ledger of the gem.
 
- @param [&inout] owner
+ @param [&inout] gem
 *>
-fn void route_memory_to_magic(app::Application* owner)
+fn void route_memory_to_magic(gems::Gem* gem)
 {
     // A block that SDL already has must go back to the allocator that gave it.
     if (sdl3::get_num_allocations() > 0)
     {
-        owner.log.warn("SDL already holds allocations; leaving its allocator as it is.");
+        gem.owner.log.warn("SDL already holds allocations; leaving its allocator as it is.");
         return;
     }
-    sdl_memory = owner.memory.allocator(PLATFORM);
+    sdl_memory = gem.memory.allocator(PLATFORM);
     sdl3::set_memory_functions(&sdl_malloc, &sdl_calloc, &sdl_realloc, &sdl_free);
 }
 

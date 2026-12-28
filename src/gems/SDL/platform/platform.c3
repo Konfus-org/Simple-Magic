@@ -48,7 +48,7 @@ import magic, sdl3;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    Sdl* sdl = alloc::new(gem.owner.memory.allocator(PLATFORM), Sdl);
+    Sdl* sdl = alloc::new(gem.memory.allocator(PLATFORM), Sdl);
     sdl.log = &gem.owner.log;
     sdl.map_keys();
     gem.state = sdl;
@@ -72,6 +72,6 @@ fn void on_unload(gems::Gem* gem)
     ((Sdl*)gem.state).destroy_window(); // The window is still open if a gem took over the `Api`.
     if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;
     sdl3::quit_sub_system(SUBSYSTEMS);
-    alloc::free(gem.owner.memory.allocator(PLATFORM), gem.state);
+    alloc::free(gem.memory.allocator(PLATFORM), gem.state);
     gem.state = null;
 }

@@ -123,7 +123,7 @@ fn void Application.close(&self)
     self.apis.free();
     self.events.free();
 
-    self.memory.free(&self.log);
+    self.memory.free(&self.log, "the app");
     self.log.free();
 
     *self = {};
