@@ -41,7 +41,7 @@ struct Application
     memory::Ledger memory; // The record of each engine allocation.
     debug::Log log;
     events::Registry events;
-    commands::Runner commands;
+    cli::Runner commands;
     frame_rate_cmd::FrameRate frame_rate; // `--fps` starts it.
     gems::Apis apis;
     gems::Loader gems;

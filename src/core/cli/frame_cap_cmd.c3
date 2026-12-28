@@ -2,7 +2,7 @@
 module magic::cli::frame_cap_cmd;
 import magic;
 
-const commands::Command COMMAND = {
+const cli::Command COMMAND = {
     .name = "frame-cap",
     .help = "Hold the loop to a frame rate: --frame-cap <frames per second>",
     .is_startup = true,

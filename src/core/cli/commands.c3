@@ -3,7 +3,7 @@ module magic::cli;
 import magic;
 
 <* A gem cannot register a command with one of their names. *>
-const commands::Command[] COMMANDS = {
+const cli::Command[] COMMANDS = {
     help_cmd::COMMAND,
     name_cmd::COMMAND,
     window_cmd::COMMAND,

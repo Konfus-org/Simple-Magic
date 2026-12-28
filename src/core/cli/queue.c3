@@ -1,5 +1,5 @@
 <* The queue: the runs of commands that wait. *>
-module magic::commands;
+module magic::cli;
 import std::collections::list, magic;
 
 <* One run of a command that waits. *>
@@ -12,7 +12,7 @@ struct Request
 <* The runs that wait, in the order of the calls of `push`. *>
 struct Queue
 {
-    List{commands::Request} requests;
+    List{cli::Request} requests;
     Allocator allocator; // Gives the copies that the requests hold.
 }
 
@@ -52,9 +52,9 @@ fn void Queue.push(&self, String name, String[] args)
  @return "the caller frees it with the allocator of the queue"
  @require self.requests.len() > 0
 *>
-fn commands::Request Queue.pop(&self)
+fn cli::Request Queue.pop(&self)
 {
-    commands::Request request = self.requests[0];
+    cli::Request request = self.requests[0];
     self.requests.remove_at(0);
     return request;
 }

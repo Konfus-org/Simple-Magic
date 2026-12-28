@@ -1,10 +1,10 @@
 <* Tests of the queue: the copies that it keeps, and its order. *>
-module magic::tests::commands;
+module magic::tests::cli;
 import magic;
 
 fn void push_copies_the_name_and_the_arguments() @test
 {
-    commands::Queue queue;
+    cli::Queue queue;
     queue.init(mem);
     defer queue.free();
     char[3] name = "abc";
@@ -20,13 +20,13 @@ fn void push_copies_the_name_and_the_arguments() @test
 
 fn void pop_takes_the_oldest_request() @test
 {
-    commands::Queue queue;
+    cli::Queue queue;
     queue.init(mem);
     defer queue.free();
     queue.push("first", {});
     queue.push("second", {});
 
-    commands::Request request = queue.pop();
+    cli::Request request = queue.pop();
     defer request.free(mem);
 
     test::eq(request.name, "first");

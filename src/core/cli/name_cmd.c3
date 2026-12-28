@@ -2,7 +2,7 @@
 module magic::cli::name_cmd;
 import magic;
 
-const commands::Command COMMAND = {
+const cli::Command COMMAND = {
     .name = "name",
     .short_name = "n",
     .help = "Define name of application: --name <name>",

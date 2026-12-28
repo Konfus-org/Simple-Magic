@@ -2,7 +2,7 @@
 module magic::cli::headless_cmd;
 import magic;
 
-const commands::Command COMMAND = {
+const cli::Command COMMAND = {
     .name = "headless",
     .help = "Run with no window and no renderer",
     .is_startup = true,

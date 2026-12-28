@@ -2,7 +2,7 @@
 module magic::cli::help_cmd;
 import magic;
 
-const commands::Command COMMAND = {
+const cli::Command COMMAND = {
     .name = "help",
     .short_name = "h",
     .help = "Get info on available options",

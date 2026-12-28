@@ -2,7 +2,7 @@
 module magic::cli::dirs_cmd;
 import magic;
 
-const commands::Command COMMAND = {
+const cli::Command COMMAND = {
     .name = "dirs",
     .short_name = "d",
     .help = "Define directories: --dirs <root> <gems> <assets>",

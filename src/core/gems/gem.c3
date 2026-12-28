@@ -25,7 +25,7 @@ struct Gem
     // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
     List{gems::Listening} listenings;
     List{debug::Logger} loggers;
-    List{commands::Command} commands;
+    List{cli::Command} commands;
     gems::FileWatch watch;
     app::Application* owner;
 }
@@ -97,7 +97,7 @@ fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
  @require command.name.len > 0 : "a command has a name"
  @require command.run != null
 *>
-fn bool Gem.register_command(&self, commands::Command command)
+fn bool Gem.register_command(&self, cli::Command command)
 {
     if (!self.owner.commands.registry.register(command)) return false;
     self.commands.push(command);
@@ -310,7 +310,7 @@ fn void unregister(gems::Gem* self)
     foreach (command : self.commands)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
-        commands::Command*? registered = app.commands.registry.find(command.name);
+        cli::Command*? registered = app.commands.registry.find(command.name);
         if (catch registered) continue;
         if (registered.run == command.run) app.commands.registry.unregister(command.name);
     }

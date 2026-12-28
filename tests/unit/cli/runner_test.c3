@@ -1,5 +1,5 @@
 <* Tests of the runner: the command line, and the runs that wait. *>
-module magic::tests::commands;
+module magic::tests::cli;
 import magic;
 
 <* Runs the body with an app that has a log, its commands and the command line `args`. *>
