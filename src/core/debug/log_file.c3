@@ -86,7 +86,7 @@ fn void LogFile.write(&self, debug::Level level, String file, int line, String m
         self.write(WARN, $$FILE, $$LINE, warning);
         return;
     }
-    if (is_new_day) delete_old_files(self);
+    if (is_new_day) self.delete_old_files();
 }
 
 <*
@@ -94,7 +94,7 @@ fn void LogFile.write(&self, debug::Level level, String file, int line, String m
 
  @param [&in] self
 *>
-fn void delete_old_files(debug::LogFile* self) => @pool()
+fn void LogFile.delete_old_files(&self) => @pool()
 {
     String[] names = self.files.read_dir(tmem, self.folder, self.name);
     usz count = 0;

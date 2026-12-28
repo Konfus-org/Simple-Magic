@@ -48,7 +48,7 @@ fn void Watcher.update(&self, gems::Loader* gems, chrono::Millis now)
     foreach (gem : gems.loaded)
     {
         chrono::Nanos stamp = files.modified_time(gem.path);
-        if (!has_settled(&gem.watch, stamp, now, self.settle_time)) continue;
+        if (!gem.watch.has_settled(stamp, now, self.settle_time)) continue;
         gems.owner.log.info("Gem file '%s' changed.", gem.path);
         // A warm reload reloads all the gems at the end of the frame.
         if (gem.reload() == WARM) return;
@@ -63,7 +63,7 @@ import magic;
 
  @param [&inout] self
 *>
-fn bool has_settled(gems::FileWatch* self, chrono::Nanos stamp, chrono::Millis now, chrono::Millis settle_time)
+fn bool FileWatch.has_settled(&self, chrono::Nanos stamp, chrono::Millis now, chrono::Millis settle_time)
 {
     // A stamp of 0 is a file that a build is writing.
     if (!stamp || stamp == self.seen)
