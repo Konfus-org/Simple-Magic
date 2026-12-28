@@ -1,13 +1,13 @@
 <* The log files of an app: one file for each day, in the folder `logs` of the app. *>
-module magic::debug;
-import magic;
+module magic::debug @private;
+import std::sort, magic;
 
 const String LOG_FOLDER = "logs";
 
 <* The number of log files that an app keeps, with the file of today. *>
 const usz KEPT_LOG_FILES = 10;
 
-<* A logger that writes to the console and to `<root>/logs/<app name>_<date>.log`. *>
+<* The part of a `Log` that writes to the console and to `<root>/logs/<app name>_<date>.log`. *>
 struct LogFile
 {
     platform::Files* files; // Not owned.
@@ -52,13 +52,12 @@ fn void LogFile.free(&self)
 }
 
 <*
- The `Logger` of a `LogFile`.
+ Writes one line to the console and to the file of the day.
 
- @param [&inout] context : "the LogFile"
+ @param [&inout] self
 *>
-fn void write_to_file(void* context, debug::Level level, String file, int line, String message) => @pool()
+fn void LogFile.write(&self, debug::Level level, String file, int line, String message) => @pool()
 {
-    debug::LogFile* self = context;
     chrono::DateTime now = self.clock.datetime();
     String date = string::tformat("%04d-%02d-%02d", now.year, now.month, now.day);
     String text = string::tformat(
@@ -84,14 +83,11 @@ fn void write_to_file(void* context, debug::Level level, String file, int line, 
         // One warning, then no more writes, so that a bad disk does not fail one write for each line.
         self.has_failed = true;
         String warning = string::tformat("Writing in '%s' failed; logging to the console only.", self.folder);
-        write_to_file(self, WARN, $$FILE, $$LINE, warning);
+        self.write(WARN, $$FILE, $$LINE, warning);
         return;
     }
     if (is_new_day) delete_old_files(self);
 }
-
-module magic::debug @private;
-import std::sort, magic;
 
 <*
  Deletes the oldest log files of the app, and keeps `KEPT_LOG_FILES`.

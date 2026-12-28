@@ -11,17 +11,56 @@ struct Sink @private
     void* context;
 }
 
-<* The loggers that get each log line, or stdout if there is no logger. *>
+<* The log file and the loggers that get each log line, or stdout if there are none. *>
 struct Log
 {
     List{debug::Sink} sinks;
+    debug::LogFile* file; // Owned. Null while no file is open.
 }
 
 <* @param [&inout] self *>
-fn void Log.init(&self, Allocator allocator) => self.sinks.init(allocator, 0);
+fn void Log.init(&self, Allocator allocator)
+{
+    *self = {};
+    self.sinks.init(allocator, 0);
+}
 
 <* @param [&inout] self *>
-fn void Log.free(&self) => self.sinks.free();
+fn void Log.free(&self)
+{
+    self.close_file();
+    self.sinks.free();
+}
+
+<*
+ Writes each later line to the console and to `<root>/logs/<app_name>_<date>.log`. Closes the file that was open.
+
+ @param [&inout] self
+ @param [&in] files
+ @param [&in] clock
+ @param root : "the folder that holds `logs`; the log copies it"
+ @param app_name : "the log copies it"
+*>
+fn void Log.open_file(&self, platform::Files* files, platform::Clock* clock, String root, String app_name)
+{
+    self.close_file();
+    Allocator allocator = self.sinks.allocator;
+    self.file = alloc::new(allocator, debug::LogFile);
+    self.file.init(allocator, files, clock, root, app_name);
+}
+
+<*
+ Does nothing if no file is open.
+
+ @param [&inout] self
+*>
+fn void Log.close_file(&self)
+{
+    if (!self.file) return;
+    self.file.free();
+    alloc::free(self.sinks.allocator, self.file);
+    self.file = null;
+}
 
 <*
  @param [&inout] self
@@ -66,7 +105,7 @@ fn sz Log.forget_library(&self, platform::Libraries* libraries, void* library)
 }
 
 <*
- Formats one line and gives it to each logger.
+ Formats one line and gives it to the file and to each logger.
 
  @param [&in] self
  @param [in] args
@@ -74,7 +113,8 @@ fn sz Log.forget_library(&self, platform::Libraries* libraries, void* library)
 fn void Log.write(&self, debug::Level level, String file, int line, String fmt, any[] args) => @pool()
 {
     String message = string::tformat(fmt, ...args);
-    if (self.sinks.is_empty())
+    if (self.file) self.file.write(level, file, line, message);
+    if (!self.file && self.sinks.is_empty())
     {
         platform::write_console(string::tformat("[%s] %s:%d: %s\n", level, file, line, message));
         return;

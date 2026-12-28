@@ -25,24 +25,11 @@ import magic;
 *>
 fn void on_load(app::Application* owner, void** state)
 {
-    Allocator allocator = owner.memory.allocator(LOGGING);
-    debug::LogFile* log_file = alloc::new(allocator, debug::LogFile);
-    log_file.init(allocator, &owner.files, &owner.clock, owner.dirs.root, owner.name);
-    owner.log.register(&debug::write_to_file, log_file);
-    *state = log_file;
+    owner.log.open_file(&owner.files, &owner.clock, owner.dirs.root, owner.name);
 }
 
 <*
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(app::Application* owner, void** state)
-{
-    // The logger goes before its data is freed and before the engine closes this library.
-    owner.log.unregister(&debug::write_to_file);
-    Allocator allocator = owner.memory.allocator(LOGGING);
-    debug::LogFile* log_file = *state;
-    log_file.free();
-    alloc::free(allocator, log_file);
-    *state = null;
-}
+fn void on_unload(app::Application* owner, void** state) => owner.log.close_file();

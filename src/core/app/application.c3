@@ -123,11 +123,12 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
 *>
 fn void Application.close(&self)
 {
-    // The program, a gem or the command line can own the names, so the file copies them before one of those is gone.
+    // The program, a gem or the command line can own the names, so the log copies them before one of those is gone.
     // The heap gives the memory, so that the ledger does not count it as a leak.
-    debug::LogFile leak_file;
-    leak_file.init(mem, &self.files, &self.clock, self.dirs.root, self.name);
-    defer leak_file.free();
+    debug::Log leak_log;
+    leak_log.init(mem);
+    leak_log.open_file(&self.files, &self.clock, self.dirs.root, self.name);
+    defer leak_log.free();
 
     // Before the app closes anything, so that the hook can use each part.
     if (self.hooks && &self.hooks.on_exit) self.hooks.on_exit(self);
@@ -144,21 +145,15 @@ fn void Application.close(&self)
 
     // The log frees its list before the leak report, so that the ledger can balance.
     self.log.free();
-    // The gem that writes the log file is unloaded, so the app writes a leak to the file.
-    bool has_leak = self.memory.usage.total.live() != 0;
-    if (has_leak)
-    {
-        self.log.init(mem);
-        self.log.register(&debug::write_to_file, &leak_file);
-    }
+    // The gem that opens the log file is unloaded, so the app writes a leak to the file.
+    debug::Log* report_log = self.memory.usage.total.live() ? &leak_log : &self.log;
     // The report is not in the assertion, because a release build leaves the assertion out.
-    bool balanced = self.memory.report_leaks(&self.log);
+    bool balanced = self.memory.report_leaks(report_log);
     debug::@assert_true(
-        &self.log,
+        report_log,
         balanced,
         "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
     );
-    if (has_leak) self.log.free();
 
     *self = {};
 }
