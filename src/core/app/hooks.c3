@@ -6,18 +6,11 @@ import magic;
 interface Hooks
 {
     <*
-     Runs after the defaults are set and before the command line is read.
-     Register a command in `on_start`, because the commands are not open here.
+     Runs when the app is open: the gems, the window and the renderer are ready. The first frame comes after it.
 
      @param [&inout] app
     *>
     fn void on_init(app::Application* app) @optional;
-    <*
-     Runs when the app is open, before the first frame.
-
-     @param [&inout] app
-    *>
-    fn void on_start(app::Application* app) @optional;
     <*
      Runs for each event, before the other listeners.
 

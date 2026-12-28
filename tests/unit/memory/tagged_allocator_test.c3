@@ -166,7 +166,7 @@ fn void growing_to_a_larger_alignment_releases_the_old_block_the_way_it_was_acqu
 {
     Backing backing;
     memory::Ledger ledger;
-    ledger.use_backing(&backing);
+    ledger.backing = &backing;
     Allocator texture = ledger.allocator(TEXTURE);
     char* block = @take(texture, 4); // Not aligned.
 
@@ -180,7 +180,7 @@ fn void a_block_is_released_the_way_it_was_acquired_whatever_the_caller_says() @
 {
     Backing backing;
     memory::Ledger ledger;
-    ledger.use_backing(&backing);
+    ledger.backing = &backing;
     Allocator texture = ledger.allocator(TEXTURE);
     char* block = @take(texture, 4); // Not aligned.
 

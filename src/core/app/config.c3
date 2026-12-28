@@ -1,0 +1,40 @@
+<* What a program gives an app before it opens. *>
+module magic::app;
+import magic;
+
+const app::Dirs DEFAULT_DIRS @private = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" };
+
+const app::Platform DEFAULT_PLATFORM @private = {
+    .window = platform::WINDOW_DEFAULTS,
+    .input = platform::INPUT_DEFAULTS,
+    .clock = platform::CLOCK_DEFAULTS,
+    .files = platform::FILES_DEFAULTS,
+    .libraries = platform::LIBRARIES_DEFAULTS,
+    .renderer = graphics::DEFAULTS,
+};
+
+<* The settings that the app needs before `on_init`. An empty field gets its default. The command line wins over them. *>
+struct Config
+{
+    // The app does not own what a field points at. It must stay in memory until the app closes.
+    app::Hooks hooks; // The program that the app runs.
+    String name;
+    app::Dirs dirs; // The defaults apply only when `root` is empty.
+    bool headless; // With no window and no renderer.
+    Allocator backing; // Gives all the memory of the ledger. The heap if it is empty.
+    debug::Logger logger; // Gets each line from the first one.
+    void* logger_context;
+    app::Platform* platform; // Replaces each default of the engine, such as with a fake for a test.
+}
+
+<* The functions that an app has before a gem replaces them, and the data that they use. *>
+struct Platform
+{
+    platform::WindowApi window;
+    platform::InputApi input;
+    platform::ClockApi clock;
+    platform::FilesApi files;
+    platform::LibrariesApi libraries;
+    graphics::Api renderer;
+    void* backend; // Each part gets it as its `backend`.
+}

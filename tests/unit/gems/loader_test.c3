@@ -76,7 +76,7 @@ fn void a_gem_folder_that_does_not_open_is_warned_about() @test
         machine.refuses = true;
         app::Application app;
 
-        app.open(support::NO_OPTIONS, machine);
+        app.open(support::NO_OPTIONS, machine.config());
         defer app.close();
 
         test::eq(machine.heard.count("No gems found in 'Gems'"), 1);
@@ -191,7 +191,7 @@ fn void closing_the_app_unloads_its_gems() @test
     support::@with_machine({ HOT }; Machine* machine)
     {
         app::Application app;
-        app.open(support::NO_OPTIONS, machine);
+        app.open(support::NO_OPTIONS, machine.config());
 
         app.close();
 

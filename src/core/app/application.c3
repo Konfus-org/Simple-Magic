@@ -37,7 +37,7 @@ struct Application
     ulong frames; // The number of frames that ran.
     app::State state;
     app::Dirs dirs;
-    app::Hooks hooks; // The program that the app runs, if there is one. Not owned.
+    app::Config config; // What the program gave, which a warm reload reads again.
     chrono::Frame frame;
     memory::Ledger memory; // The record of each engine allocation.
     debug::Log log;
@@ -55,38 +55,37 @@ struct Application
 }
 
 <*
- Opens the app: log, events, the command line, gems, window and renderer, in that order.
+ Opens the app: log, events, the command line, gems, window, renderer and then the program, in that order.
  The first `update` runs the commands of the gems that the command line names.
 
  @param [&inout] self
  @param [in] args : "must stay in memory until the app closes"
  @require self.state == UNINITIALIZED : "the app is already open"
 *>
-fn void Application.open(&self, String[] args, app::Hooks hooks = null)
+fn void Application.open(&self, String[] args, app::Config config = {})
 {
+    app::Platform platform = config.platform ? *config.platform : DEFAULT_PLATFORM;
     *self = {
-        .name = "Magic",
+        .name = config.name ?: "Magic",
         .warm_reloads = self.warm_reloads,
         .args = args,
-        .dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" },
-        .hooks = hooks,
-        .memory.log = &self.log,
-        .window = { .api = platform::WINDOW_DEFAULTS, .log = &self.log },
-        .input = { .api = platform::INPUT_DEFAULTS },
-        .clock = { .api = platform::CLOCK_DEFAULTS },
-        .files = { .api = platform::FILES_DEFAULTS },
-        .libraries = { .api = platform::LIBRARIES_DEFAULTS, .log = &self.log },
-        .renderer = { .api = graphics::DEFAULTS, .log = &self.log },
+        .headless = config.headless,
+        .dirs = config.dirs.root ? config.dirs : DEFAULT_DIRS,
+        .config = config,
+        .memory = { .backing = config.backing, .log = &self.log },
+        .window = { .api = platform.window, .title = config.name, .backend = platform.backend, .log = &self.log },
+        .input = { .api = platform.input, .backend = platform.backend },
+        .clock = { .api = platform.clock, .backend = platform.backend },
+        .files = { .api = platform.files, .backend = platform.backend },
+        .libraries = { .api = platform.libraries, .backend = platform.backend, .log = &self.log },
+        .renderer = { .api = platform.renderer, .backend = platform.backend, .log = &self.log },
     };
 
     // On the heap and not in the ledger, so that the log can report the leaks after all else is free.
     self.log.init(mem);
+    if (config.logger) self.log.register(config.logger, config.logger_context);
     self.events.init(self.memory.allocator(EVENT));
-
-    // Before the first allocation, so that the program can install a backing allocator. Before the command line
-    // and the Api registry, so that they see what the program set.
-    if (self.hooks && &self.hooks.on_init) self.hooks.on_init(self);
-    if (self.hooks && &self.hooks.on_event) self.events.listen(self, &forward_event);
+    if (config.hooks && &config.hooks.on_event) self.events.listen(self, &forward_event);
     self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
 
     // Each line uses what the lines before it set.
@@ -100,7 +99,7 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
     }
 
     self.state = RUNNING;
-    if (self.hooks && &self.hooks.on_start) self.hooks.on_start(self);
+    if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
 }
 
 <*
@@ -112,7 +111,7 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
 fn void Application.close(&self)
 {
     // Before the app closes anything, so that the hook can use each part.
-    if (self.hooks && &self.hooks.on_exit) self.hooks.on_exit(self);
+    if (self.config.hooks && &self.config.hooks.on_exit) self.config.hooks.on_exit(self);
 
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
@@ -177,11 +176,12 @@ fn bool? Application.update(&self)
         self.renderer.api.end_frame(&self.renderer);
     }
 
-    if (self.hooks && &self.hooks.on_update) self.hooks.on_update(self, self.frame.dt);
+    app::Hooks hooks = self.config.hooks;
+    if (hooks && &hooks.on_update) hooks.on_update(self, self.frame.dt);
 
     for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
     {
-        if (self.hooks && &self.hooks.on_fixed_update) self.hooks.on_fixed_update(self, chrono::FIXED_DT);
+        if (hooks && &hooks.on_fixed_update) hooks.on_fixed_update(self, chrono::FIXED_DT);
     }
 
     self.events.process_queue();
@@ -207,9 +207,9 @@ fn bool? Application.update(&self)
  @param [in] args
  @return "the exit code of the process: 1 if the app failed"
 *>
-fn int Application.run(&self, String[] args, app::Hooks hooks = null)
+fn int Application.run(&self, String[] args, app::Config config = {})
 {
-    self.open(args, hooks);
+    self.open(args, config);
     defer self.close();
     while (true)
     {
@@ -235,21 +235,21 @@ fn void Application.request_warm_reload(&self, String reason)
 }
 
 <*
- Closes the app and opens it again with the same command line and the same hooks.
+ Closes the app and opens it again with the same command line and the same config.
 
  @param [&inout] self
  @require self.state != UNINITIALIZED : "the app is not open"
 *>
 fn void Application.warm_reload(&self)
 {
-    app::Hooks hooks = self.hooks;
+    app::Config config = self.config;
     String[] args = self.args;
     uint reloads = self.warm_reloads + 1;
     self.log.info("Warm reload %d: closing the app to open it again.", reloads);
 
     self.close();
     self.warm_reloads = reloads; // The close cleared the app, and the open keeps this field.
-    self.open(args, hooks);
+    self.open(args, config);
 }
 
 module magic::app @private;
@@ -263,7 +263,7 @@ import magic;
 fn bool forward_event(void* listener, void* sender, events::Event* evt)
 {
     app::Application* app = listener;
-    app.hooks.on_event(app, sender, evt);
+    app.config.hooks.on_event(app, sender, evt);
     return false; // The program hears the event, and the other listeners get it too.
 }
 

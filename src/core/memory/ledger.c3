@@ -7,7 +7,7 @@ struct Ledger
 {
     // Each allocator that the ledger gives points at the ledger. Do not move it while a block is allocated.
     memory::Usage usage;
-    Allocator backing;
+    Allocator backing; // The heap if it is empty. Set it before the first allocation: a block goes back to its source.
     debug::Log* log; // The ledger logs here, if set. Not owned.
     memory::TaggedAllocator[memory::Tag::len] tags;
 }
@@ -22,25 +22,6 @@ fn Allocator Ledger.allocator(&self, memory::Tag tag)
     memory::TaggedAllocator* tagged = &self.tags[tag.ordinal];
     if (!tagged.ledger) *tagged = { .ledger = self, .tag = tag };
     return tagged;
-}
-
-<*
- Makes `backing` give all the memory, which is possible only while no block is allocated.
-
- @param [&inout] self
- @param backing : "null for the heap"
- @return "false, with no change, if a block is allocated"
-*>
-fn bool Ledger.use_backing(&self, Allocator backing)
-{
-    // A block must go back to the allocator that gave it.
-    if (self.usage.total.live() > 0)
-    {
-        if (self.log) self.log.error("A backing allocator can only be installed while nothing is allocated.");
-        return false;
-    }
-    self.backing = backing;
-    return true;
 }
 
 <* @param [&in] self *>
