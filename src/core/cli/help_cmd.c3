@@ -19,7 +19,7 @@ import magic;
 *>
 fn void run(void* context, app::Application* app, String[] args)
 {
-    if (app.state != RUNNING)
+    if (app.state == UNINITIALIZED)
     {
         app.commands.queue.push(COMMAND.name, {}); // The gems register their commands later, and the list needs them.
         return;

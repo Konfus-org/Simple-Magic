@@ -48,6 +48,7 @@ fn void close(platform::Window* window)
 {
     ((Sdl*)window.backend).destroy_window();
     window.native = null;
+    window.title = {}; // SDL owned the text, and freed it with the window.
 }
 
 <*
@@ -92,10 +93,11 @@ fn bool apply(platform::Window* window)
             sdl3::set_window_title(target, window.title.zstr_tcopy());
         };
     }
+    // Before the size, because a window that is still fullscreen does not take it.
+    sdl3::set_window_fullscreen(target, window.mode == FULLSCREEN);
     if (window.size.width > 0 && window.size.height > 0)
     {
         sdl3::set_window_size(target, (CInt)window.size.width, (CInt)window.size.height);
     }
-    sdl3::set_window_fullscreen(target, window.mode == FULLSCREEN);
     return true;
 }

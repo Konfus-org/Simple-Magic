@@ -78,6 +78,7 @@ fn void on_unload(gems::Gem* gem)
     if (gem.owner.window.backend == gem.state)
     {
         gem.owner.window.native = null;
+        gem.owner.window.title = {}; // SDL freed it with the window.
         gem.owner.window.backend = null;
     }
     if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;

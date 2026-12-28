@@ -42,3 +42,15 @@ fn void the_help_option_lists_every_option_of_the_engine() @test
         );
     };
 }
+
+fn void the_help_option_lists_the_commands_of_an_app_that_exits_in_its_first_frame() @test
+{
+    cli::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)
+    {
+        app.state = EXITING;
+
+        app.commands.process_queue(app);
+
+        test::eq(heard.count("headless,"), 1);
+    };
+}
