@@ -589,3 +589,39 @@ fn void run_answers_zero_after_a_warm_reload() @test
         test::eq(code, 0);
     };
 }
+
+fn void open_warns_about_an_option_that_no_command_has() @test
+{
+    support::@with_app({ "app", "--bogus" }; Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("unknown option: bogus"), 1);
+    };
+}
+
+fn void a_queued_command_runs_in_the_frame() @test
+{
+    support::@with_app(; Application* app, Machine* machine)
+    {
+        commands::Recorder r;
+        app.commands.register({ .name = "greet", .run = &commands::record, .context = &r });
+        app.commands.queue("greet", { "Ada" });
+
+        (void)app.update();
+
+        test::eq(r.runs, 1);
+    };
+}
+
+fn void close_frees_a_queued_command_that_did_not_run() @test
+{
+    support::@with_machine({}; Machine* machine)
+    {
+        Application app;
+        app.open({ "app" }, machine);
+        app.commands.queue("greet", { "Ada" });
+
+        app.close();
+
+        test::eq(machine.heard.count("Memory leak"), 0);
+    };
+}

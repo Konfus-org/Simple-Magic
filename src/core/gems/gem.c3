@@ -237,6 +237,7 @@ fn void sweep(Gem* self)
     Application* app = self.owner;
     sz dropped = app.log.forget_library(&app.libraries, self.base)
         + app.events.forget_library(&app.libraries, self.base)
+        + app.commands.registry.forget_library(&app.libraries, self.base)
         + app.apis.reset_in_library(&app.libraries, self.base);
     if (dropped)
     {

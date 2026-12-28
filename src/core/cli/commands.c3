@@ -1,17 +1,72 @@
 <* The commands that each app reads from its command line. *>
 module magic::cli;
-import magic;
+import std::collections::list, magic;
 
-const double FPS_DEFAULT_SECONDS @private = 30;
+const int FPS_DEFAULT_SECONDS @private = 30;
 
-<* The commands of the command line, and the state that they start. *>
+<*
+ The options of the engine. `run_option` runs each one, but not `help`, at once when the app opens.
+ A gem cannot register a command with one of their names.
+*>
+const Command[] CORE @private = {
+    HELP,
+    { .name = "name", .short_name = "n", .help = "Define name of application: --name <name>" },
+    { .name = "window", .short_name = "w",
+        .help = "Define window properties: --window <width> <height> <windowed|fullscreen>" },
+    { .name = "dirs", .short_name = "d", .help = "Define directories: --dirs <root> <gems> <assets>" },
+    { .name = "fps", .short_name = "f",
+        .help = @sprintf("Log the frame rate: --fps [seconds between reports, default %s]", FPS_DEFAULT_SECONDS) },
+    { .name = "frame-cap", .help = "Hold the loop to a frame rate: --frame-cap <frames per second>" },
+    { .name = "render-backend",
+        .help = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>" },
+    { .name = "headless", .help = "Run with no window and no renderer" },
+    { .name = "frames", .help = "Exit after a number of frames: --frames <count>" },
+};
+
+const Command HELP @private = { .name = "help", .short_name = "h", .help = "Get info on available options" };
+
+<* A run of a command that waits for the next update. *>
+struct Request @private
+{
+    String name;   // Owned.
+    String[] args; // Owned, and each string in it.
+}
+
+<* The commands of the command line, the runs that wait, and the state that the commands start. *>
 struct Commands
 {
     FrameRate frame_rate; // `--fps` starts it.
+    commands::Registry registry; // The commands of the gems and the program.
+    List{Request} pending; // In the order of the calls of `queue`.
+    Allocator allocator; // Gives the copies that `pending` holds.
 }
 
 <*
- Runs each option of the command line `argv` in order, and warns about an option that it does not know.
+ @param [&inout] self
+ @param [&in] log : "gets a warning for a registration that is refused"
+*>
+fn void Commands.init(&self, Allocator allocator, Log* log)
+{
+    self.allocator = allocator;
+    self.registry.init(allocator, log);
+    self.pending.init(allocator, 0);
+}
+
+<*
+ Frees the commands, and each run that waits.
+
+ @param [&inout] self
+*>
+fn void Commands.free(&self)
+{
+    foreach (request : self.pending) free_request(request, self.allocator);
+    self.pending.free();
+    self.registry.free();
+}
+
+<*
+ Reads the command line `argv`. An option of the engine runs at once, because it sets how the app opens.
+ Each other option goes into the queue, because the gems that have their commands load later.
 
  @param [&inout] self
  @param [&inout] app : "the options change it"
@@ -19,13 +74,83 @@ struct Commands
 *>
 fn void Commands.run(&self, Application* app, String[] argv)
 {
-    // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
-    for (usz i = 1; i < argv.len && is_option(argv[i]);)
+    @each_option(argv; String name, String[] args)
     {
-        String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
-        usz first = ++i;
-        while (i < argv.len && !is_option(argv[i])) i++;
-        run_option(self, app, name, argv[first:i - first]);
+        if (is_core(name) && !HELP.is_named(name))
+        {
+            run_option(self, app, name, args);
+        }
+        else
+        {
+            self.queue(name, args);
+        }
+    };
+}
+
+<*
+ Registers `command`. It runs nothing: `queue` asks for a run, and `update` does it.
+
+ @param [&inout] self
+ @return "true if the command is registered"
+ @require command.name.len > 0 : "a command has a name"
+ @require command.run != null
+*>
+fn bool Commands.register(&self, Command command)
+{
+    if (is_core(command.name) || is_core(command.short_name))
+    {
+        self.registry.log.warn("Command '%s' is not registered: an option of the engine has one of its names.",
+            command.name);
+        return false;
+    }
+    return self.registry.register(command);
+}
+
+<*
+ Removes the command with the name `name`.
+
+ @param [&inout] self
+*>
+fn void Commands.unregister(&self, String name) => self.registry.unregister(name);
+
+<*
+ Asks for one run of the command with the name `name`. The run occurs at the next `update`, so a caller can
+ ask at any time, and the command always runs at the same place in the frame.
+
+ @param [&inout] self
+ @param [in] args : "the arguments of the run, which the queue copies"
+ @require name.len > 0
+*>
+fn void Commands.queue(&self, String name, String[] args)
+{
+    String[] copy = alloc::new_array(self.allocator, String, args.len);
+    foreach (i, arg : args) copy[i] = arg.copy(self.allocator);
+    self.pending.push({ name.copy(self.allocator), copy });
+}
+
+<*
+ Runs each command that waits in the queue, in order. Warns about a name that no command has.
+ The app calls it after the gems load, and at the end of each frame.
+
+ @param [&inout] self
+ @param [&inout] app : "each command gets it"
+*>
+fn void Commands.update(&self, Application* app)
+{
+    // A command that queues a command adds to the end. That run waits for the next update, so a frame cannot hang.
+    for (sz left = self.pending.len(); left > 0; left--)
+    {
+        Request request = self.pending[0];
+        self.pending.remove_at(0);
+        defer free_request(request, self.allocator);
+
+        if (HELP.is_named(request.name))
+        {
+            foreach (command : CORE) log_help(&app.log, command);
+            foreach (command : self.registry.commands) log_help(&app.log, command);
+            continue;
+        }
+        if (!self.registry.run(app, request.name, request.args)) app.log.warn("unknown option: %s", request.name);
     }
 }
 
@@ -33,6 +158,52 @@ module magic::cli @private;
 import magic;
 
 fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-';
+
+<* Says if an option of the engine has `name` as its name or its short name. *>
+fn bool is_core(String name)
+{
+    foreach (command : CORE)
+    {
+        if (command.is_named(name)) return true;
+    }
+    return false;
+}
+
+<* Frees the copies that `queue` made. *>
+fn void free_request(Request request, Allocator allocator)
+{
+    foreach (arg : request.args) arg.free(allocator);
+    alloc::free(allocator, request.args.ptr);
+    request.name.free(allocator);
+}
+
+<* @param [&in] log *>
+fn void log_help(Log* log, Command command)
+{
+    if (command.short_name.len)
+    {
+        log.info("%s, %s, %s", command.short_name, command.name, command.help);
+        return;
+    }
+    log.info("%s, %s", command.name, command.help);
+}
+
+<*
+ Runs the body for each option of the command line `argv`, with the name of the option and its arguments.
+
+ @param [in] argv : "the first entry is the program, which is not an option"
+*>
+macro @each_option(String[] argv; @body(String name, String[] args))
+{
+    // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
+    for (usz i = 1; i < argv.len && is_option(argv[i]);)
+    {
+        String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
+        usz first = ++i;
+        while (i < argv.len && !is_option(argv[i])) i++;
+        @body(name, argv[first:i - first]);
+    }
+}
 
 <*
  @param [&inout] self
@@ -43,19 +214,6 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
 {
     switch (name)
     {
-        case "h":
-        case "help":
-            app.log.info("h, help, Get info on available options");
-            app.log.info("n, name, Define name of application: --name <name>");
-            app.log.info("w, window, Define window properties: --window <width> <height> <windowed|fullscreen>");
-            app.log.info("d, dirs, Define directories: --dirs <root> <gems> <assets>");
-            app.log.info("f, fps, Log the frame rate: --fps [seconds between reports, default %d]",
-                (int)FPS_DEFAULT_SECONDS);
-            app.log.info("frame-cap, Hold the loop to a frame rate: --frame-cap <frames per second>");
-            app.log.info(
-                "render-backend, Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>");
-            app.log.info("headless, Run with no window and no renderer");
-            app.log.info("frames, Exit after a number of frames: --frames <count>");
         case "n":
         case "name":
             if (args.len < 1)
@@ -123,8 +281,6 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
                 return;
             }
             app.frame_limit = count;
-        default:
-            app.log.warn("unknown option: %s", name);
     }
 }
 

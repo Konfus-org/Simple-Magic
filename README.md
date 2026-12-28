@@ -6,7 +6,8 @@ Magic is written in [C3](https://c3-lang.org). Its platform gem and its GPU gem 
 
 ## What
 
-- **The core is small.** It has the app, the main loop, the log, the events, the memory books and the gem loader.
+- **The core is small.** It has the app, the main loop, the log, the events, the commands, the memory books and the
+  gem loader.
 - **Each other part is a gem.** The window, the input, the renderer and the file log are gems.
 - **A gem is a dynamic library.** It tells the engine its name, the gems that it needs and the functions that it
   supplies.
@@ -47,7 +48,7 @@ To write a program, start from the QA app in `tests/qa`. To write a gem, copy `s
 The build gets the compiler and the libraries, builds the engine and its gems, and runs the tests. Its last line
 is the command that starts `magic-qa`, the QA app.
 
-- To see the options of the command line, run `magic-qa --help`.
+- To see the options of the command line, run `magic-qa --help`. A gem adds an option when it registers a command.
 - To see a hot reload, change a gem and build it while the QA app runs: `./build.sh template`.
 
 [Contributing](CONTRIBUTING.md) has the requirements of the build, its options and its output.
