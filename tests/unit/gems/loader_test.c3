@@ -303,6 +303,19 @@ fn void a_gem_whose_file_is_gone_is_unloaded_by_a_hot_reload() @test
     };
 }
 
+fn void a_reload_that_does_not_open_frees_its_copy_of_the_library() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        machine.library(HOT_FILE).stamp = 0;
+        gems::Gem* gem = loaded(app, "hot");
+
+        gem.reload();
+
+        test::eq(gem.loaded_from, "");
+    };
+}
+
 fn void a_gem_that_cannot_hot_reload_asks_for_a_warm_reload() @test
 {
     @with_gems({ WARM }; app::Application* app, Machine* machine)

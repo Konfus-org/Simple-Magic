@@ -127,6 +127,7 @@ fn void hot_reload(gems::Gem* self)
 
     if (catch open_lib(self))
     {
+        close_lib(self); // The copy of the file is there, also when the library did not open.
         self.owner.log.error(
             "Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.",
             self.path
