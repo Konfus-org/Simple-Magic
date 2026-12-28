@@ -14,6 +14,8 @@ const String HOT_FILE = "hot" +++ platform::LIBRARY_EXT;
 
 const String WARM_FILE = "warm" +++ platform::LIBRARY_EXT;
 
+const String UNLOADER_FILE = "unloader" +++ platform::LIBRARY_EXT;
+
 const FakeLibrary HOT = { .file = HOT_FILE, .describe = &describe_hot };
 
 const FakeLibrary WARM = { .file = WARM_FILE, .describe = &describe_warm };
@@ -37,6 +39,8 @@ const FakeLibrary COMMANDER = {
 const FakeLibrary HEARER = { .file = "hearer" +++ platform::LIBRARY_EXT, .describe = &describe_hearer };
 
 const FakeLibrary POLLER = { .file = "poller" +++ platform::LIBRARY_EXT, .describe = &describe_poller };
+
+const FakeLibrary UNLOADER = { .file = UNLOADER_FILE, .describe = &describe_unloader };
 
 const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
@@ -175,6 +179,27 @@ fn uint describe_warm(void* desc, uint abi)
         "The tests",
         hooks: { .on_load = &warm_on_load, .on_unload = &warm_on_unload },
         reload: WARM
+    );
+}
+
+<* @param [&inout] gem *>
+fn void unloader_on_unload(gems::Gem* gem)
+{
+    gems::Gem* warm = gem.owner.gems.find("warm");
+    if (warm) gem.owner.gems.unload(warm);
+}
+
+<* @param [&out] desc *>
+fn uint describe_unloader(void* desc, uint abi)
+{
+    return gems::describe(
+        desc,
+        abi,
+        "unloader",
+        "1.0",
+        "Unloads the gem warm when it unloads",
+        "The tests",
+        hooks: { .on_unload = &unloader_on_unload }
     );
 }
 

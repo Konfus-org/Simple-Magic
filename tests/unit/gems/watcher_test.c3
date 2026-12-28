@@ -122,6 +122,20 @@ fn void the_watcher_asks_for_a_warm_reload_for_a_gem_that_needs_one() @test
     };
 }
 
+fn void a_gem_that_reloads_can_unload_a_different_gem() @test
+{
+    @with_gems({ UNLOADER, WARM }; app::Application* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(UNLOADER_FILE).stamp = 2;
+
+        watch_at(app, { 250, 500 });
+
+        test::eq(machine.heard.count("warm: unloaded"), 1);
+        test::eq(app.gems.loaded.len(), 1);
+    };
+}
+
 fn void the_app_watches_its_gems_every_frame() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
