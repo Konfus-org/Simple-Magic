@@ -65,7 +65,7 @@ fn void Gem.unload(&self)
 }
 
 <*
- Frees the state, closes the library and frees the gem. Stops the app if the gem did not free all its memory.
+ Frees the state, releases the library and frees the gem. Stops the app if the gem did not free all its memory.
  A game calls `Loader.unload`, because the loader must not keep a gem that is freed.
 
  @param [&inout] self : "unloaded, or never loaded; not to be used afterwards"
@@ -78,7 +78,7 @@ fn void Gem.free(&self)
         alloc::free(self.memory.allocator(DYNAMIC_LIBRARY), self.state);
     }
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
-    self.close_lib();
+    self.release_lib();
     self.memory.free(&self.owner.log, self.path);
     self.listenings.free();
     self.loggers.free();
@@ -177,19 +177,19 @@ fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
     // From a copy in each build, because a second open of the same file gives the library that is open.
     if (catch err = next.try_open_lib(from_copy: true))
     {
-        next.close_lib(); // The copy of the file is there, also when the library did not open.
+        next.release_lib(); // The copy of the file is there, also when the library did not open.
         log.error("Gem '%s' did not reload, so the old one stays: %s", self.path, err);
         return HOT;
     }
     if (next.desc.state.size != self.desc.state.size)
     {
-        next.close_lib();
+        next.release_lib();
         self.owner.request_warm_reload(string::tformat("the state of gem '%s' has a new size", self.desc.name));
         return WARM;
     }
 
     self.unload();
-    self.close_lib();
+    self.release_lib();
     self.lib = next.lib;
     self.desc = next.desc;
     self.loaded_from = next.loaded_from;
@@ -221,16 +221,17 @@ fn void? Gem.try_open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
     return self.try_read_desc();
 }
 
-<* @param [&inout] self *>
-fn void Gem.close_lib(&self)
+<*
+ Gives the library to the loader, which closes it at the end of the frame. The code that calls this can be in it.
+
+ @param [&inout] self
+*>
+fn void Gem.release_lib(&self)
 {
-    if (self.lib) self.owner.libraries.close(self.lib);
+    self.owner.gems.unused.push({ .lib = self.lib, .loaded_from = self.loaded_from });
     self.lib = null;
-    self.desc = {};
-    if (!self.loaded_from) return;
-    self.owner.files.delete_file(self.loaded_from);
-    self.loaded_from.free(self.owner.memory.allocator(DYNAMIC_LIBRARY));
     self.loaded_from = {};
+    self.desc = {};
 }
 
 <*

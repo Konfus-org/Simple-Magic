@@ -7,10 +7,18 @@ $featdef MAGIC_HOT_RELOAD_GEMS;
 <* True if a gem loads from a copy and the watcher is on: in a debug build, or with MAGIC_HOT_RELOAD_GEMS. *>
 const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
 
+<* An open library that no gem uses. *>
+struct UnusedLibrary @private
+{
+    void* lib; // Null if the library did not open.
+    String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
+}
+
 <* The gems of one app. *>
 struct Loader
 {
     List{gems::Gem*} loaded; // In the order of the loads.
+    List{gems::UnusedLibrary} unused; // They close at the end of the frame.
     gems::Watcher watcher;
     uint copies; // The number of the next hot reload copy, so that each copy has a different name.
 }
@@ -27,8 +35,10 @@ fn void Loader.init(&self, app::Application* app)
         .watcher = { .enabled = HOT_RELOAD, .poll_interval = WATCH_POLL_INTERVAL, .settle_time = WATCH_SETTLE_TIME },
     };
     self.loaded.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
+    self.unused.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
 
     self.load_all(app, app.dirs.gem_folder);
+    self.close_unused(app);
 }
 
 <*
@@ -110,7 +120,8 @@ fn gems::Gem*? Loader.try_load(&self, app::Application* app, String path)
 }
 
 <*
- Unloads one gem and removes it from the loader.
+ Unloads one gem and removes it from the loader. The library closes at the end of the frame, so a gem can unload
+ itself from its own command.
 
  @param [&inout] self
  @param [&inout] gem : "freed: not to be used afterwards"
@@ -132,11 +143,14 @@ fn void Loader.unload(&self, gems::Gem* gem)
  Unloads each gem in the opposite order of the loads, so that a gem unloads before the gems that it requires.
 
  @param [&inout] self
+ @param [&inout] app
 *>
-fn void Loader.unload_all(&self)
+fn void Loader.unload_all(&self, app::Application* app)
 {
     while (self.loaded.len()) self.unload(self.loaded[^1]);
+    self.close_unused(app);
     self.loaded.free();
+    self.unused.free();
 }
 
 <*
@@ -161,12 +175,16 @@ fn void Loader.poll_events(&self)
 }
 
 <*
- Lets the watcher look for a gem file that changed, one time each frame.
+ Lets the watcher look for a gem file that changed, then closes each library that no gem uses, one time each frame.
 
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Loader.update(&self, app::Application* app, chrono::Millis now) => self.watcher.update(app, now);
+fn void Loader.update(&self, app::Application* app, chrono::Millis now)
+{
+    self.watcher.update(app, now);
+    self.close_unused(app);
+}
 
 module magic::gems @private;
 import std::collections::list, magic;
@@ -193,6 +211,24 @@ fn gems::Gem*? try_open_gem(app::Application* app, String path)
         return err~;
     }
     return gem;
+}
+
+<*
+ Closes each library that no gem uses, and deletes its copy. No code of a gem can be running.
+
+ @param [&inout] self
+ @param [&inout] app
+*>
+fn void Loader.close_unused(&self, app::Application* app)
+{
+    foreach (library : self.unused)
+    {
+        if (library.lib) app.libraries.close(library.lib);
+        if (!library.loaded_from) continue;
+        app.files.delete_file(library.loaded_from);
+        library.loaded_from.free(self.unused.allocator);
+    }
+    self.unused.clear();
 }
 
 <*
