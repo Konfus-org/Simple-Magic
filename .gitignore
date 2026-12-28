@@ -1,9 +1,10 @@
 # ==============================================================================
 # Build output (c3c) and runtime logs
 # ==============================================================================
-# Ignore build output and the file log gem's logs
+# Ignore build output, the file log gem's logs and what the build downloads
 build/
 logs/
+deps/
 
 # ==============================================================================
 # CLion & JetBrains IDEs
