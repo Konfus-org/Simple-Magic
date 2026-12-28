@@ -56,7 +56,7 @@ fn chrono::Millis std_timestamp(platform::Clock* clock) => (chrono::Millis)std::
 <* @param [&in] clock *>
 fn chrono::DateTime std_datetime(platform::Clock* clock)
 {
-    std::time::DateTime now = datetime::now();
+    std::time::TzDateTime now = datetime::now().to_local();
     return {
         .year = now.year,
         .month = (char)now.month.ordinal + 1,
