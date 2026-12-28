@@ -52,7 +52,7 @@ You do not install a compiler or a library. The build gets each one and puts it 
 cd build/bin/win-clang-x64 && ./magic-qa --headless --frames 600
 ```
 
-The [README](README.md#running-it) has the options of the command line.
+To see the options of the command line, run `./magic-qa --help`.
 
 ### Build flags
 
@@ -66,7 +66,7 @@ Give a flag to `c3c` as `-D NAME`.
 
 ## Make a change
 
-1. Read the [README](README.md) to learn what Magic is and where each thing is.
+1. Read the [README](README.md) to learn what Magic is and how it works.
 2. Once for each clone, turn the git hooks on: `git config core.hooksPath .githooks`.
 3. Make a branch from `dev`. Name it `<type>/<feature>`, such as `fix/aligned-block-release` ([CI](docs/CI.md#branches)).
 4. Before you change an area, read its doc in `docs/`.
