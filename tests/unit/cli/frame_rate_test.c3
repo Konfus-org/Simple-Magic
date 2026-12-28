@@ -10,7 +10,7 @@ fn void the_fps_option_logs_the_frame_rate() @test
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
-        app.commands.run(&app, { "app", "--fps", "0" });
+        app.commands.init(&app, { "app", "--fps", "0" });
 
         app.commands.frame_rate.update(&app.log, 16);
 
@@ -26,7 +26,7 @@ fn void the_frame_rate_is_averaged_over_the_frames_since_the_last_report() @test
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
-        app.commands.run(&app, { "app", "--fps", "0.1" });
+        app.commands.init(&app, { "app", "--fps", "0.1" });
         app.commands.frame_rate.update(&app.log, 40);
         app.commands.frame_rate.update(&app.log, 40);
 
@@ -44,7 +44,7 @@ fn void a_report_starts_the_next_average_afresh() @test
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
-        app.commands.run(&app, { "app", "--fps", "0" });
+        app.commands.init(&app, { "app", "--fps", "0" });
         app.commands.frame_rate.update(&app.log, 1000);
 
         app.commands.frame_rate.update(&app.log, 16);
@@ -61,7 +61,7 @@ fn void the_fps_option_waits_its_seconds_between_reports() @test
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
-        app.commands.run(&app, { "app", "--fps", "2" });
+        app.commands.init(&app, { "app", "--fps", "2" });
 
         app.commands.frame_rate.update(&app.log, 1999);
 
@@ -77,7 +77,7 @@ fn void without_the_fps_option_no_frame_rate_is_logged() @test
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
-        app.commands.run(&app, { "app", "--name", "Tested" });
+        app.commands.init(&app, { "app", "--name", "Tested" });
 
         app.commands.frame_rate.update(&app.log, 16);
 
@@ -93,7 +93,7 @@ fn void a_frame_rate_under_the_floor_is_warned_about() @test
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
-        app.commands.run(&app, { "app", "--fps", "0" });
+        app.commands.init(&app, { "app", "--fps", "0" });
 
         app.commands.frame_rate.update(&app.log, 1000);
 
@@ -109,7 +109,7 @@ fn void a_frame_rate_over_the_floor_is_not_warned_about() @test
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
-        app.commands.run(&app, { "app", "--fps", "0" });
+        app.commands.init(&app, { "app", "--fps", "0" });
 
         app.commands.frame_rate.update(&app.log, 16);
 
@@ -125,7 +125,7 @@ fn void the_fps_option_with_seconds_that_are_no_number_logs_no_frame_rate() @tes
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
-        app.commands.run(&app, { "app", "--fps", "soon" });
+        app.commands.init(&app, { "app", "--fps", "soon" });
 
         app.commands.frame_rate.update(&app.log, 16);
 

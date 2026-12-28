@@ -48,14 +48,30 @@ struct Commands
 }
 
 <*
+ Reads the command line `argv`. An option of the engine runs at once, because it sets how the app opens.
+ Each other option goes into the queue, because the gems that have their commands load later.
+
  @param [&inout] self
- @param [&in] log : "gets a warning for a registration that is refused"
+ @param [&inout] app : "the options change it"
+ @param [in] argv : "the first entry is the program, which is not an option"
 *>
-fn void Commands.init(&self, Allocator allocator, debug::Log* log)
+fn void Commands.init(&self, app::Application* app, String[] argv)
 {
-    self.allocator = allocator;
-    self.registry.init(allocator, log);
-    self.pending.init(allocator, 0);
+    self.allocator = app.memory.allocator(APPLICATION);
+    self.registry.init(self.allocator, &app.log);
+    self.pending.init(self.allocator, 0);
+
+    @each_option(argv; String name, String[] args)
+    {
+        if (is_core(name) && !HELP.is_named(name))
+        {
+            run_option(self, app, name, args);
+        }
+        else
+        {
+            self.queue(name, args);
+        }
+    };
 }
 
 <*
@@ -68,29 +84,6 @@ fn void Commands.free(&self)
     foreach (request : self.pending) request.free(self.allocator);
     self.pending.free();
     self.registry.free();
-}
-
-<*
- Reads the command line `argv`. An option of the engine runs at once, because it sets how the app opens.
- Each other option goes into the queue, because the gems that have their commands load later.
-
- @param [&inout] self
- @param [&inout] app : "the options change it"
- @param [in] argv : "the first entry is the program, which is not an option"
-*>
-fn void Commands.run(&self, app::Application* app, String[] argv)
-{
-    @each_option(argv; String name, String[] args)
-    {
-        if (is_core(name) && !HELP.is_named(name))
-        {
-            run_option(self, app, name, args);
-        }
-        else
-        {
-            self.queue(name, args);
-        }
-    };
 }
 
 <*
@@ -138,7 +131,7 @@ fn void Commands.queue(&self, String name, String[] args)
 
 <*
  Runs each command that waits in the queue, in order. Warns about a name that no command has.
- The app calls it after the gems load, and at the end of each frame.
+ The app calls it at the end of each frame.
 
  @param [&inout] self
  @param [&inout] app : "each command gets it"

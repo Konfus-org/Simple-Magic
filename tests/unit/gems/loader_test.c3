@@ -386,10 +386,12 @@ fn void a_warm_reload_loads_every_gem_fresh_with_no_state_kept() @test
     };
 }
 
-fn void the_command_of_a_gem_runs_after_the_gems_load_with_its_option_on_the_command_line() @test
+fn void the_option_of_a_gem_runs_its_command_in_the_first_frame() @test
 {
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; app::Application* app, Machine* machine)
     {
+        (void)app.update();
+
         test::eq(machine.heard.count("commander: shout hey"), 1);
     };
 }
@@ -398,6 +400,8 @@ fn void the_option_of_a_gem_is_not_warned_about() @test
 {
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; app::Application* app, Machine* machine)
     {
+        (void)app.update();
+
         test::eq(machine.heard.count("unknown option"), 0);
     };
 }
@@ -418,6 +422,9 @@ fn void a_reload_of_a_gem_does_not_run_its_option_again() @test
 {
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; app::Application* app, Machine* machine)
     {
+        machine.running = true;
+        (void)app.update();
+
         loaded(app, "commander").reload();
         (void)app.update();
 

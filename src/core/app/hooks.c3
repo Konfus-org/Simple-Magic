@@ -7,6 +7,7 @@ interface Hooks
 {
     <*
      Runs after the defaults are set and before the command line is read.
+     Register a command in `on_start`, because the commands are not open here.
 
      @param [&inout] app
     *>

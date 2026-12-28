@@ -17,7 +17,9 @@ struct Loader
 }
 
 <*
- @param [&out] self
+ Loads each gem of the gem folder of `owner`.
+
+ @param [&inout] self
  @param [&inout] owner : "the app that the gems load into"
 *>
 fn void Loader.init(&self, app::Application* owner)
@@ -28,7 +30,7 @@ fn void Loader.init(&self, app::Application* owner)
     };
     self.loaded.init(owner.memory.allocator(DYNAMIC_LIBRARY), 0);
 
-    self.load_all(app.dirs.gem_folder);
+    self.load_all(owner.dirs.gem_folder);
 }
 
 <*

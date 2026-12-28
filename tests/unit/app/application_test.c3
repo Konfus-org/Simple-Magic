@@ -590,10 +590,12 @@ fn void run_answers_zero_after_a_warm_reload() @test
     };
 }
 
-fn void open_warns_about_an_option_that_no_command_has() @test
+fn void the_first_frame_warns_about_an_option_that_no_command_has() @test
 {
     support::@with_app({ "app", "--bogus" }; app::Application* app, Machine* machine)
     {
+        (void)app.update();
+
         test::eq(machine.heard.count("unknown option: bogus"), 1);
     };
 }
@@ -623,6 +625,22 @@ fn void close_frees_a_queued_command_that_did_not_run() @test
         app.close();
 
         test::eq(machine.heard.count("Memory leak"), 0);
+    };
+}
+
+fn void close_writes_the_leak_report_to_the_log_file() @test
+{
+    support::@with_machine({}; Machine* machine)
+    {
+        app::Application app;
+        app.open(NO_OPTIONS, machine);
+        app.log.open_file(&app.files, &app.clock, "root", "app");
+        // One tag is adrift but the total balances, because a total that does not balance stops the test.
+        app.memory.usage.tagged[memory::Tag.TEXTURE.ordinal].allocated += 7;
+
+        app.close();
+
+        test::eq(machine.calls.count("TEXTURE: 7 bytes allocated"), 1); // Only a write to the file has the text.
     };
 }
 

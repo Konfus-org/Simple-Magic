@@ -63,10 +63,13 @@ macro @with_apis(; @body(gems::Apis* registry, Heard* heard))
 {
     support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
-        gems::Apis registry;
-        registry.init(mem, log);
-        defer registry.free();
-        @body(&registry, heard);
+        app::Application app;
+        app.log.init(mem);
+        defer app.log.free();
+        app.log.register(&support::hear, heard);
+        app.apis.init(&app);
+        defer app.apis.free();
+        @body(&app.apis, heard);
     };
 }
 

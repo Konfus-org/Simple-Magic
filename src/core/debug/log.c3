@@ -35,6 +35,7 @@ fn void Log.free(&self)
 <*
  Writes each later line to the console and to `<root>/logs/<app_name>_<date>.log`. Closes the file that was open.
  The filelog gem calls this for the log of the app, so a program that has the gem does not.
+ The file stays open when that gem unloads, so that the leak report of the app goes to the file.
 
  @param [&inout] self
  @param [&in] files

@@ -30,7 +30,7 @@ struct Application
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
     String name;
     uint warm_reloads; // The number of warm reloads in this run.
-    String[] args; // A copy of the command line, which a warm reload reads again.
+    String[] args; // The command line, which a warm reload reads again. Not owned.
     bool headless; // With no window and no renderer.
     uint frame_cap; // The largest number of frames in one second. 0 for no cap.
     ulong frame_limit; // The app exits after this number of frames. 0 for no limit.
@@ -41,7 +41,6 @@ struct Application
     chrono::Frame frame;
     memory::Ledger memory; // The record of each engine allocation.
     debug::Log log;
-    debug::Log leak_log; // Writes a leak to the log file when the gems are gone.
     events::Registry events;
     cli::Commands commands;
     gems::Apis apis;
@@ -56,10 +55,11 @@ struct Application
 }
 
 <*
- Opens the app: memory, log, events, the command line, gems, window and renderer, in that order.
+ Opens the app: log, events, the command line, gems, window and renderer, in that order.
+ The first `update` runs the commands of the gems that the command line names.
 
  @param [&inout] self
- @param [in] args : "the app keeps a copy"
+ @param [in] args : "must stay in memory until the app closes"
  @require self.state == UNINITIALIZED : "the app is already open"
 *>
 fn void Application.open(&self, String[] args, app::Hooks hooks = null)
@@ -67,6 +67,7 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
     *self = {
         .name = "Magic",
         .warm_reloads = self.warm_reloads,
+        .args = args,
         .dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" },
         .hooks = hooks,
         .memory.log = &self.log,
@@ -78,34 +79,20 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
         .renderer = { .api = graphics::DEFAULTS, .log = &self.log },
     };
 
-    // The log is first, so that each later step can log. A log with no logger writes to stdout.
-    self.log.init(self.memory.allocator(LOGGING));
+    // On the heap and not in the ledger, so that the log can report the leaks after all else is free.
+    self.log.init(mem);
     self.events.init(self.memory.allocator(EVENT));
-    self.apis.init(self.memory.allocator(DYNAMIC_LIBRARY), &self.log);
-    self.commands.init(self.memory.allocator(APPLICATION), &self.log);
 
-    // After the defaults, so that the program can change them. Before the command line, so that it wins.
+    // Before the first allocation, so that the program can install a backing allocator. Before the command line
+    // and the Api registry, so that they see what the program set.
     if (self.hooks && &self.hooks.on_init) self.hooks.on_init(self);
-
-    // After on_init, which can install a backing allocator only while nothing is allocated.
-    // The app owns the copy, because a warm reload reads it again.
-    self.args = copy_args(args, self.memory.allocator(APPLICATION));
-    self.commands.run(self, self.args);
-
     if (self.hooks && &self.hooks.on_event) self.events.listen(self, &forward_event);
     self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
 
-    self.apis.register(&self.window.api);
-    self.apis.register(&self.input.api);
-    self.apis.register(&self.clock.api);
-    self.apis.register(&self.files.api);
-    self.apis.register(&self.libraries.api);
-    self.apis.register(&self.renderer.api);
+    // Each line uses what the lines before it set.
+    self.commands.init(self, args);
+    self.apis.init(self);
     self.gems.init(self);
-
-    // After the gems, because a gem registers the commands of its options in on_load.
-    self.commands.update(self);
-
     if (!self.headless)
     {
         self.window.open();
@@ -114,11 +101,6 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
 
     self.state = RUNNING;
     if (self.hooks && &self.hooks.on_start) self.hooks.on_start(self);
-
-    // The program, a gem or the command line can own the names, and can free them before `close`. So the log copies
-    // them now. The heap gives the memory, so that the ledger does not count it as a leak.
-    self.leak_log.init(mem);
-    self.leak_log.open_file(&self.files, &self.clock, self.dirs.root, self.name);
 }
 
 <*
@@ -140,20 +122,15 @@ fn void Application.close(&self)
     self.commands.free();
     self.apis.free();
     self.events.free();
-    free_args(self.args, self.memory.allocator(APPLICATION));
 
-    // The log frees its list before the leak report, so that the ledger can balance.
-    self.log.free();
-    // The gem that opens the log file is unloaded, so the app writes a leak to the file.
-    debug::Log* report_log = self.memory.usage.total.live() ? &self.leak_log : &self.log;
     // The report is not in the assertion, because a release build leaves the assertion out.
-    bool balanced = self.memory.report_leaks(report_log);
+    bool balanced = self.memory.report_leaks(&self.log);
     debug::@assert_true(
-        report_log,
+        &self.log,
         balanced,
         "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
     );
-    self.leak_log.free();
+    self.log.free();
 
     *self = {};
 }
@@ -266,40 +243,17 @@ fn void Application.request_warm_reload(&self, String reason)
 fn void Application.warm_reload(&self)
 {
     app::Hooks hooks = self.hooks;
+    String[] args = self.args;
     uint reloads = self.warm_reloads + 1;
     self.log.info("Warm reload %d: closing the app to open it again.", reloads);
 
-    @pool()
-    {
-        // The close frees the command line of the app, so a temporary copy goes to the open.
-        String[] args = copy_args(self.args, tmem);
-        self.close();
-        self.warm_reloads = reloads; // The close cleared the app, and the open keeps this field.
-        self.open(args, hooks);
-    };
+    self.close();
+    self.warm_reloads = reloads; // The close cleared the app, and the open keeps this field.
+    self.open(args, hooks);
 }
 
 module magic::app @private;
 import magic;
-
-<*
- Copies the array `args` and each string in it.
-
- @param [in] args
-*>
-fn String[] copy_args(String[] args, Allocator allocator)
-{
-    String[] copy = alloc::new_array(allocator, String, args.len);
-    foreach (i, arg : args) copy[i] = arg.copy(allocator);
-    return copy;
-}
-
-<* @param [inout] args *>
-fn void free_args(String[] args, Allocator allocator)
-{
-    foreach (arg : args) arg.free(allocator);
-    alloc::free(allocator, args.ptr);
-}
 
 <*
  @param [&inout] listener : "the app"
