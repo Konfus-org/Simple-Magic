@@ -6,10 +6,17 @@ import magic;
 
 const usz QA_ENTITIES = 100;
 
+<* A picture of 2 by 2 pixels: red and green above blue and white. *>
+const char[*] QA_BMP = x"424D460000000000000036000000" // The header of the file.
+    x"28000000020000000200000001001800000000001000000000000000000000000000000000000000"
+    x"FF0000FFFFFF00000000FF00FF000000";
+
 <* The files that QA loads with the loaders of the gems. They are here, so that the build output has only the app. *>
 const QaFile[*] QA_FILES = {
     { "QA/triangle.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n" },
     { "QA/triangle.obj.meta", `{ "id": 1, "type": "Model", "origin": [0, 1, 0] }` },
+    { "QA/colors.bmp", (String)&QA_BMP },
+    { "QA/colors.bmp.meta", `{ "id": 2, "type": "Texture" }` },
 };
 
 // --- Types ---
@@ -132,6 +139,17 @@ fn void Qa.check_loaders(&self, app::Application* app)
         assets::Handle{assets::Model} triangle = { 1 };
         assets::Model* model = assets::try_load(&registry, triangle) ?? null;
         debug::@assert_true(&app.log, model && is_qa_triangle(model), "the assimp gem loaded a wrong triangle");
+    }
+    if (app.gems.find("SDL_textures"))
+    {
+        assets::Handle{assets::Texture} colors = { 2 };
+        assets::Texture* texture = assets::try_load(&registry, colors) ?? null;
+        char[*] pixels = x"FF0000FF 00FF00FF 0000FFFF FFFFFFFF";
+        debug::@assert_true(
+            &app.log,
+            texture && texture.width == 2 && texture.height == 2 && texture.pixels == pixels[..],
+            "the SDL_textures gem loaded a wrong picture"
+        );
     }
 }
 

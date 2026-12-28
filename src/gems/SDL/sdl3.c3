@@ -199,6 +199,22 @@ $assert GpuColorTargetInfo::size == 64;
 $assert GpuColorTargetInfo::members[3].offset == 16 &&& GpuColorTargetInfo::members[4].offset == 32;
 $assert GpuColorTargetInfo::members[6].offset == 40 &&& GpuColorTargetInfo::members[9].offset == 56;
 
+const uint PIXELFORMAT_RGBA32 = 0x16762004; // On a little-endian machine, which each system of Magic is.
+
+struct Surface
+{
+    uint flags;
+    uint format;
+    CInt w;
+    CInt h;
+    CInt pitch;
+    void* pixels;
+    CInt refcount;
+    void* reserved;
+}
+
+typedef IoStream = void*;
+
 // Init
 extern fn bool init(uint flags) @cname("SDL_Init");
 extern fn void quit() @cname("SDL_Quit");
@@ -262,3 +278,9 @@ extern fn GpuRenderPass begin_gpu_render_pass(
     void* depth_stencil
 ) @cname("SDL_BeginGPURenderPass");
 extern fn void end_gpu_render_pass(GpuRenderPass pass) @cname("SDL_EndGPURenderPass");
+
+// Pictures
+extern fn IoStream io_from_const_mem(void* mem, usz size) @cname("SDL_IOFromConstMem");
+extern fn Surface* load_surface_io(IoStream src, bool closeio) @cname("SDL_LoadSurface_IO");
+extern fn Surface* convert_surface(Surface* surface, uint format) @cname("SDL_ConvertSurface");
+extern fn void destroy_surface(Surface* surface) @cname("SDL_DestroySurface");

@@ -123,7 +123,7 @@ build_target() {
 }
 
 gems=(template flecs assimp)
-if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
+if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures SDL_gpu); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
     gems=("${named[@]}") # Just the gems named: the way to rebuild one while the app runs.
