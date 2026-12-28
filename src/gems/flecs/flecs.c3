@@ -156,7 +156,7 @@ fn void flecs_free(void* ptr) => host.memory.release(ptr, false);
 <* @param level : "0 and more is a trace of flecs, and less than 0 is a fault" *>
 fn void write_to_magic_log(int level, ZString file, int line, ZString message)
 {
-    debug::Level magic_level = DEBUG;
+    debug::Level magic_level = TRACE;
     if (level == -2) magic_level = WARN;
     if (level == -3) magic_level = ERROR;
     if (level <= -4) magic_level = FATAL;

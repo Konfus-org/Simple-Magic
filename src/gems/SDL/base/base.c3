@@ -108,8 +108,8 @@ fn debug::Level level_from(LogPriority priority)
 {
     switch (priority)
     {
-        case TRACE:
-        case VERBOSE:  return TRACE;
+        case TRACE:    return TRACE;
+        case VERBOSE:  return VERBOSE;
         case DEBUG:    return DEBUG;
         case WARN:     return WARN;
         case ERROR:    return ERROR;
