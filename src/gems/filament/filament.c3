@@ -1,6 +1,6 @@
 <* A gem that implements the renderer with Filament: it draws the entities of the world from the camera. *>
 module filament;
-import std::collections::map, filament_c, magic;
+import filament_c, magic;
 
 // --- Types ---
 
@@ -57,7 +57,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 // --- Private API ---
 
 module filament @private;
-import std::collections::map, filament_c, magic;
+import filament_c, magic;
 
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
