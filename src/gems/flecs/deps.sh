@@ -27,7 +27,7 @@ if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$version" ]]; then
     cmake --build "$tmp/build" --config Release --parallel >&2
     # Visual Studio puts the files in a folder for the configuration.
     find "$tmp/build" -type f \
-        \( -name flecs.dll -o -name flecs.lib -o -name libflecs.so -o -name libflecs.dylib \) \
+        \( -name flecs_c.dll -o -name flecs_c.lib -o -name libflecs_c.so -o -name libflecs_c.dylib \) \
         -exec cp {} "$dir/lib/" \;
     rm -rf "$tmp"
     echo "$version" > "$dir/version"
@@ -46,14 +46,14 @@ printf '%s\n' -L "$dir/lib"
 # A gem is in the Gems folder of the app, so it looks for the library one folder up.
 case "$(uname -s)" in
     Linux)
-        copy_to_app libflecs.so
+        copy_to_app libflecs_c.so
         printf '%s\n' -z '-rpath=$ORIGIN/..'
         ;;
     Darwin)
-        copy_to_app libflecs.dylib
+        copy_to_app libflecs_c.dylib
         printf '%s\n' -z -rpath -z @loader_path/..
         ;;
     *)
-        copy_to_app flecs.dll
+        copy_to_app flecs_c.dll
         ;;
 esac
