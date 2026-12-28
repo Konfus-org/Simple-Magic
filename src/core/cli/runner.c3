@@ -1,12 +1,12 @@
 <* The runner: it runs the commands of the command line and of the queue. *>
-module magic::commands;
+module magic::cli;
 import magic;
 
 <* The commands of an app, and the runs that wait. *>
 struct Runner
 {
-    commands::Registry registry;
-    commands::Queue queue;
+    cli::Registry registry;
+    cli::Queue queue;
 }
 
 <*
@@ -25,7 +25,7 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
 
     @each_option(argv; String name, String[] args)
     {
-        commands::Command*? command = self.registry.find(name);
+        cli::Command*? command = self.registry.find(name);
         if (try command && command.is_startup)
         {
             command.run(command.context, app, args);
@@ -55,10 +55,10 @@ fn void Runner.update(&self, app::Application* app)
     // A command that queues a command adds to the end. That run waits for the next update, so a frame cannot hang.
     for (sz left = self.queue.requests.len(); left > 0; left--)
     {
-        commands::Request request = self.queue.pop();
+        cli::Request request = self.queue.pop();
         defer request.free(self.queue.allocator);
 
-        commands::Command*? command = self.registry.find(request.name);
+        cli::Command*? command = self.registry.find(request.name);
         if (catch command)
         {
             app.log.warn("unknown option: %s", request.name);
@@ -73,7 +73,7 @@ fn void Runner.update(&self, app::Application* app)
     }
 }
 
-module magic::commands @private;
+module magic::cli @private;
 import magic;
 
 fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-' && arg != "--";

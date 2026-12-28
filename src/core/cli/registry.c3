@@ -1,11 +1,11 @@
 <* The commands that the app and its gems registered, by name. *>
-module magic::commands;
+module magic::cli;
 import std::collections::list, magic;
 
 <* Each command that can run by its name. *>
 struct Registry
 {
-    List{commands::Command} commands;
+    List{cli::Command} commands;
     debug::Log* log; // Not owned.
 }
 
@@ -30,7 +30,7 @@ fn void Registry.free(&self) => self.commands.free();
  @require command.name.len > 0 : "a command has a name"
  @require command.run != null
 *>
-fn bool Registry.register(&self, commands::Command command)
+fn bool Registry.register(&self, cli::Command command)
 {
     foreach (&other : self.commands)
     {
@@ -67,7 +67,7 @@ fn void Registry.unregister(&self, String name)
  @param [&in] self
  @return? NOT_FOUND
 *>
-fn commands::Command*? Registry.find(&self, String name)
+fn cli::Command*? Registry.find(&self, String name)
 {
     foreach (&command : self.commands)
     {

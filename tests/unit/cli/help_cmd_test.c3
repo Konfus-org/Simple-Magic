@@ -4,10 +4,10 @@ import magic;
 
 fn void the_help_option_lists_a_registered_command() @test
 {
-    commands::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)
+    cli::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)
     {
         app.commands.registry.register(
-            { .name = "greet", .short_name = "g", .help = "Say hello: --greet [name]", .run = &commands::record }
+            { .name = "greet", .short_name = "g", .help = "Say hello: --greet [name]", .run = &cli::record }
         );
 
         app.commands.update(app);
@@ -18,7 +18,7 @@ fn void the_help_option_lists_a_registered_command() @test
 
 fn void the_help_option_lists_every_option_of_the_engine() @test
 {
-    commands::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)
+    cli::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)
     {
         app.commands.update(app);
 

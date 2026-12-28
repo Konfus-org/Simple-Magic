@@ -627,8 +627,8 @@ fn void a_queued_command_runs_in_the_frame() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
-        commands::Recorder r;
-        app.commands.registry.register({ .name = "greet", .run = &commands::record, .context = &r });
+        cli::Recorder r;
+        app.commands.registry.register({ .name = "greet", .run = &cli::record, .context = &r });
         app.commands.queue.push("greet", { "Ada" });
 
         (void)app.update();

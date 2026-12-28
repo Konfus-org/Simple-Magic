@@ -9,7 +9,7 @@ import magic;
  A command of the gem. `--hello` runs it in the first frame, and `owner.commands.queue.push("hello", ...)` runs it at
  a later time.
 *>
-const commands::Command HELLO @private = {
+const cli::Command HELLO @private = {
     .name = "hello",
     .help = "Log a line from the template gem: --hello [name]",
     .run = &hello,

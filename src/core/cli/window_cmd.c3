@@ -2,7 +2,7 @@
 module magic::cli::window_cmd;
 import magic;
 
-const commands::Command COMMAND = {
+const cli::Command COMMAND = {
     .name = "window",
     .short_name = "w",
     .help = "Define window properties: --window <width> <height> <windowed|fullscreen>",

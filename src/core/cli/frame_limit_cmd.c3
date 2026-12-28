@@ -2,7 +2,7 @@
 module magic::cli::frame_limit_cmd;
 import magic;
 
-const commands::Command COMMAND = {
+const cli::Command COMMAND = {
     .name = "frames",
     .help = "Exit after a number of frames: --frames <count>",
     .is_startup = true,

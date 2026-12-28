@@ -6,7 +6,7 @@ const int DEFAULT_SECONDS @private = 30;
 
 const double FPS_FLOOR @private = 30;
 
-const commands::Command COMMAND = {
+const cli::Command COMMAND = {
     .name = "fps",
     .short_name = "f",
     .help = @sprintf("Log the frame rate: --fps [seconds between reports, default %s]", DEFAULT_SECONDS),

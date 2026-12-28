@@ -2,7 +2,7 @@
 module magic::cli::render_backend_cmd;
 import magic;
 
-const commands::Command COMMAND = {
+const cli::Command COMMAND = {
     .name = "render-backend",
     .help = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>",
     .is_startup = true,
