@@ -1,56 +1,30 @@
-<*
- A gem to copy from: rename the module, fill in describe(), delete any hook
- the gem does not need.
-
- A hot reload runs on_reload, on_unload, then the new library's on_load and
- on_reloaded: undo in on_unload everything on_load registered. A gem that
- cannot be swapped while the app runs says `reload: WARM`, and reloading it
- restarts the whole app instead.
-*>
+<* A gem to copy: change the name of the module, fill in `describe`, and delete a hook that the gem does not use. *>
 module template;
-import std::collections::list, magic;
+import magic;
 
-<* @param [&in] owner *>
-fn void on_load(App* owner)
-{
-	// TODO
-}
-
-<*
- @param [&in] owner
- @param [&inout] state
-*>
-fn void on_reload(App* owner, List{char}* state)
-{
-	// TODO: write what the new library needs to carry on into `state`.
-}
-
-<*
- @param [&in] owner
- @param [&inout] state
-*>
-fn void on_reloaded(App* owner, List{char}* state)
-{
-	// TODO: read it back.
-}
-
-<* @param [&in] owner *>
-fn void on_unload(App* owner)
-{
-	// TODO
-}
-
+<* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-	return gems::describe(desc, abi, "template", "1.0", "What this gem is for, in one line.", "Jeremy Hummel",
-		// requires: { "SDL_base" },
-		hooks: {
-			.on_load = &on_load,
-			.on_reload = &on_reload,
-			.on_reloaded = &on_reloaded,
-			.on_unload = &on_unload,
-		},
-		// implements: gems::@implements((platform::Api){ .setup = &my_setup }),
-		// reload: WARM,
-	);
+    // `gems::describe` also takes `requires`, `implements` and `reload` (src/magic/gems/desc.c3).
+    return gems::describe(desc, abi, "template", "1.0", "What this gem is for, in one line.", "Jeremy Hummel",
+        hooks: { .on_load = &on_load, .on_unload = &on_unload });
+}
+
+module template @private;
+import magic;
+
+<*
+ @param [&inout] owner
+ @param [&inout] state : "keep the state of the gem here, allocated from `owner.memory`"
+*>
+fn void on_load(App* owner, void** state)
+{
+}
+
+<*
+ @param [&inout] owner : "remove each thing that `on_load` registered, because a hot reload runs the two hooks"
+ @param [&inout] state
+*>
+fn void on_unload(App* owner, void** state)
+{
 }

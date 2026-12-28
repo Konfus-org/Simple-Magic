@@ -1,49 +1,42 @@
-<*
- Tagged memory accounting.
-
- The tag is part of the allocator: `app.memory.allocator(PLATFORM)` is a
- standard `Allocator`, so any std container (List, DString, HashMap...) can be
- handed one and its traffic is booked against that tag automatically.
-
-   List{int} numbers;
-   numbers.init(app.memory.allocator(INPUT));
-   defer numbers.free();
-*>
+<* The tags of the ledger. *>
 module magic::memory;
 
+<* The use of a block of memory. *>
 enum Tag : char
 {
-	UNKNOWN,
-	ARRAY,
-	LIST,
-	STRING,
-	APPLICATION,
-	EVENT,
-	LOGGING,
-	PLATFORM,
-	INPUT,
-	RENDERING,
-	DYNAMIC_LIBRARY,
-	TEXTURE,
-	MATERIAL,
-	MODEL,
+    UNKNOWN,
+    ARRAY,
+    LIST,
+    STRING,
+    APPLICATION,
+    EVENT,
+    LOGGING,
+    PLATFORM,
+    INPUT,
+    RENDERING,
+    DYNAMIC_LIBRARY,
+    TEXTURE,
+    MATERIAL,
+    MODEL,
 }
 
+<* The bytes that were allocated and freed. *>
 struct Stats
 {
-	sz allocated;
-	sz deallocated;
+    sz allocated;
+    sz deallocated;
+}
+
+<* The stats of each tag, and of all the tags together. *>
+struct Usage
+{
+    Stats[Tag::len] tagged;
+    Stats total;
 }
 
 <*
- Bytes still held.
+ Gives the bytes that are not freed.
 
  @pure
 *>
 fn sz Stats.live(self) => self.allocated - self.deallocated;
-
-struct Usage
-{
-	Stats[Tag::len] tagged;
-	Stats total;
-}

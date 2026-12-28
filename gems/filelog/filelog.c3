@@ -1,99 +1,79 @@
-<*
- Logs to the console and to `<root>/logs/<app name>.log`.
-*>
+<* A gem that logs to the console and to the file `<root>/logs/<app name>.log`. *>
 module filelog;
-import std::io, std::time, magic;
+import std::io, magic;
 
-const String LOG_FOLDER = "logs";
+const String LOG_FOLDER @private = "logs";
 
-<* An open log file, or none: console logging goes on without one. *>
+<* The log file of the app. *>
 struct LogFile @private
 {
-	File file;
-	bool is_open;
+    Platform* platform; // Not owned.
+    String path;        // Owned.
+    bool is_open;       // False when the file does not take lines. The console gets the lines in the two cases.
+}
+
+<* @param [&out] desc *>
+fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
+{
+    return gems::describe(desc, abi, "filelog", "1.0", "Console and file logging", "Jeremy Hummel",
+        hooks: { .on_load = &on_load, .on_unload = &on_unload });
+}
+
+module filelog @private;
+import std::io, magic;
+
+<*
+ @param [&inout] owner
+ @param [&inout] state
+*>
+fn void on_load(App* owner, void** state)
+{
+    Allocator allocator = owner.memory.allocator(LOGGING);
+    LogFile* log_file = alloc::new(allocator, LogFile, { .platform = &owner.platform });
+    @pool()
+    {
+        String folder = string::tformat("%s/%s", owner.dirs.root, LOG_FOLDER);
+        log_file.path = string::format(allocator, "%s/%s.log", folder, owner.name);
+        bool has_folder = owner.platform.create_dir(folder) || owner.platform.has_dir(folder);
+        // An empty write makes the file, and shows if the file takes data.
+        log_file.is_open = has_folder && owner.platform.write_file(log_file.path, "");
+    };
+    if (!log_file.is_open)
+    {
+        owner.log.warn("The file log could not open '%s'; logging to the console only.", log_file.path);
+    }
+    owner.log.register(&write_line, log_file);
+    *state = log_file;
 }
 
 <*
- Opens `name` for appending. On failure the log stays closed.
-
- @param [in] name
+ @param [&inout] owner
+ @param [&inout] state
 *>
-fn bool LogFile.open(&self, String name)
+fn void on_unload(App* owner, void** state)
 {
-	if (try opened = file::open(name, "a"))
-	{
-		self.file = opened;
-		self.is_open = true;
-	}
-	return self.is_open;
-}
-
-<*
- Appends one line. A file that fails to take it is closed, so one bad disk
- does not cost a failed write per message; the console still gets them.
-
- @param [in] text
-*>
-fn void LogFile.write_line(&self, String text)
-{
-	if (!self.is_open) return;
-	if (catch self.file.write(text), self.file.write("\n"), self.file.flush())
-	{
-		io::eprintn("filelog: writing the log file failed; logging to the console only.");
-		self.close();
-	}
-}
-
-fn void LogFile.close(&self)
-{
-	if (!self.is_open) return;
-	self.is_open = false;
-	if (catch self.file.close()) io::eprintn("filelog: closing the log file failed.");
+    // The logger goes before its data is freed and before the engine closes this library.
+    owner.log.unregister(&write_line);
+    Allocator allocator = owner.memory.allocator(LOGGING);
+    LogFile* log_file = *state;
+    log_file.path.free(allocator);
+    alloc::free(allocator, log_file);
+    *state = null;
 }
 
 <* @param [&inout] context : "the LogFile" *>
 fn void write_line(void* context, log::Level level, String file, int line, String message)
 {
-	@pool()
-	{
-		std::time::DateTime now = datetime::now();
-		String stamp = string::tformat("%04d-%02d-%02d %02d:%02d:%02d.%03d",
-			now.year, now.month.ordinal + 1, now.day, now.hour, now.min, now.sec, now.usec / 1000);
-		String text = string::tformat("[%s] [%s] %s:%d: %s", stamp, level, file, line, message);
-		io::printn(text);
-		((LogFile*)context).write_line(text);
-	};
-}
-
-<* @param [&inout] owner *>
-fn void on_load(App* owner)
-{
-	LogFile* log_file = alloc::new(owner.memory.allocator(LOGGING), LogFile);
-	@pool()
-	{
-		String folder = string::tformat("%s/%s", owner.dirs.root, LOG_FOLDER);
-		String name = string::tformat("%s/%s.log", folder, owner.name);
-		bool has_folder = owner.platform.create_dir(folder) || owner.platform.dir_exists(folder);
-		if (!has_folder || !log_file.open(name))
-		{
-			owner.log.warn("The file log could not open '%s'; logging to the console only.", name);
-		}
-	};
-	owner.log.register(&write_line, log_file);
-}
-
-<* @param [&inout] owner *>
-fn void on_unload(App* owner)
-{
-	// Unregistered before the file closes, and both before this library is unmapped.
-	LogFile* log_file = owner.log.unregister(&write_line);
-	if (!log_file) return;
-	log_file.close();
-	alloc::free(owner.memory.allocator(LOGGING), log_file);
-}
-
-fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
-{
-	return gems::describe(desc, abi, "filelog", "1.0", "Console and file logging", "Jeremy Hummel",
-		hooks: { .on_load = &on_load, .on_unload = &on_unload });
+    LogFile* log_file = context;
+    @pool()
+    {
+        chrono::DateTime now = log_file.platform.datetime();
+        String text = string::tformat("[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] %s:%d: %s\n", now.year, now.month,
+            now.day, now.hour, now.minute, now.second, now.millisecond, level, file, line, message);
+        io::print(text);
+        if (!log_file.is_open || log_file.platform.write_file(log_file.path, text)) return;
+        // One warning, then no more writes, so that a bad disk does not fail one write for each line.
+        io::eprintn("filelog: writing the log file failed; logging to the console only.");
+        log_file.is_open = false;
+    };
 }

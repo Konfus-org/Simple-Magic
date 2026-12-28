@@ -1,8 +1,11 @@
-<* Time: its unit, calendar dates, and frames with their deltas. *>
+<* The units of time. *>
 module magic::chrono;
 
-<* Engine time: milliseconds, as a double. *>
+<* Milliseconds: the unit of engine time. *>
 alias Millis = double;
 
-<* The fixed step, in milliseconds: physics runs at exactly 60 Hz. *>
+<* Nanoseconds: the unit of a file stamp. *>
+alias Nanos = long;
+
+<* The fixed step, which gives 60 fixed updates each second. *>
 const Millis FIXED_DT = 1000.0 / 60.0;

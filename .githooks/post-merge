@@ -1,0 +1,17 @@
+#!/bin/sh
+# After a pull of dev, deletes each local branch whose work dev holds, and lists the rest.
+# A branch goes when a merge of it into dev changes nothing, which holds after a squash merge too.
+# A branch that a worktree holds stays.
+target=$(git symbolic-ref --short -q HEAD) || exit 0
+[ "$target" = dev ] || exit 0
+tree=$(git rev-parse "$target^{tree}")
+git for-each-ref --format='%(refname:short) %(worktreepath)' refs/heads | while read -r branch path; do
+    [ "$branch" = dev ] || [ "$branch" = main ] || [ -n "$path" ] && continue
+    case $branch in backup/*) continue ;; esac
+    if [ "$(git merge-tree --write-tree "$target" "$branch" 2>/dev/null)" = "$tree" ]; then
+        git branch -q -D "$branch" && echo "post-merge: deleted $branch, because its work is in $target." >&2
+    else
+        echo "post-merge: $branch has work that is not in $target." >&2
+    fi
+done
+exit 0

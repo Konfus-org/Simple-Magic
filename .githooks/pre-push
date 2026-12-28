@@ -1,0 +1,13 @@
+#!/bin/sh
+# Refuses a push to dev or main (docs/CI.md): they change only through a pull request on GitHub.
+# To push all the same, run the push with FORCE=1, as `FORCE=1 git push origin dev`.
+[ "$FORCE" = 1 ] && exit 0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case $remote_ref in
+        refs/heads/dev|refs/heads/main)
+            echo "pre-push: ${remote_ref#refs/heads/} takes no direct push. Open a pull request." >&2
+            echo "pre-push: to push all the same, run the push again with FORCE=1 before it." >&2
+            exit 1 ;;
+    esac
+done
+exit 0

@@ -1,29 +1,46 @@
-<* The program an app runs. *>
+<* The hooks of the program that an app runs. *>
 module magic::app;
 import magic;
 
-<*
- The program the app runs: implement the hooks it needs on a type of its own,
- which keeps whatever it wants across frames (and across warm reloads, since
- it lives outside the engine). Every hook is optional and is handed the app.
-*>
+<* The hooks that a program can implement on a type of its own, which stays across a warm reload. *>
 interface Hooks
 {
-	<* After the defaults, before the command line. @param [&inout] app *>
-	fn void on_init(App* app) @optional;
-	<* Everything is up; the loop is about to run. @param [&inout] app *>
-	fn void on_start(App* app) @optional;
-	<*
-	 Every event, ahead of any other listener.
+    <*
+     Runs after the defaults are set and before the command line is read.
 
-	 @param [&inout] app
-	 @param [&in] evt
-	*>
-	fn void on_event(App* app, void* sender, Event* evt) @optional;
-	<* Once a frame. @param [&inout] app *>
-	fn void on_update(App* app, Millis dt) @optional;
-	<* At exactly chrono::FIXED_DT steps. @param [&inout] app *>
-	fn void on_fixed_update(App* app, Millis dt) @optional;
-	<* Before any teardown. @param [&inout] app *>
-	fn void on_exit(App* app) @optional;
+     @param [&inout] app
+    *>
+    fn void on_init(App* app) @optional;
+    <*
+     Runs when the app is open, before the first frame.
+
+     @param [&inout] app
+    *>
+    fn void on_start(App* app) @optional;
+    <*
+     Runs for each event, before the other listeners.
+
+     @param [&inout] app
+     @param [in] sender
+     @param [&in] evt
+    *>
+    fn void on_event(App* app, void* sender, Event* evt) @optional;
+    <*
+     Runs one time each frame.
+
+     @param [&inout] app
+    *>
+    fn void on_update(App* app, Millis dt) @optional;
+    <*
+     Runs one time for each `chrono::FIXED_DT` of time.
+
+     @param [&inout] app
+    *>
+    fn void on_fixed_update(App* app, Millis dt) @optional;
+    <*
+     Runs before the app closes anything.
+
+     @param [&inout] app
+    *>
+    fn void on_exit(App* app) @optional;
 }

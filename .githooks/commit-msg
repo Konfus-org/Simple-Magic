@@ -1,0 +1,47 @@
+#!/bin/sh
+# Refuses a commit from an agent on a branch with a bad name, and a direct commit on dev or main (docs/CI.md).
+# Also refuses a message with a Co-Authored-By line or a "Generated with" line, and a commit with Claude as its
+# author (AGENTS.md).
+# Claude Code sets CLAUDECODE in the shell of an agent. The user's own commits pass.
+# The file `types` holds the branch types. The Branch job of CI applies the same name rule: change the two together.
+[ -n "$CLAUDECODE" ] || exit 0
+types=$(tr -d '\r\n' < "$(dirname "$0")/types")
+branch=$(git symbolic-ref --short -q HEAD)
+first=$(git stripspace --strip-comments < "$1" | head -n 1)
+
+# LC_ALL=C makes grep read bytes, so that an emoji at the start of a line does not hide it.
+if git stripspace --strip-comments < "$1" |
+    LC_ALL=C grep -Eiq '^[[:space:]]*(Co-Authored-By|Claude-Session):|^[^[:alnum:]]*Generated with '; then
+    echo "commit-msg: remove the Co-Authored-By, Claude-Session and 'Generated with' lines, then commit again." >&2
+    exit 1
+fi
+case $(git var GIT_AUTHOR_IDENT) in
+    Claude\ *|*anthropic.com*)
+        echo "commit-msg: the author of this commit is Claude. Set user.name and user.email to the user's." >&2
+        echo "commit-msg: the SessionStart hook in .claude/settings.json does it for a new session." >&2
+        exit 1 ;;
+esac
+case $first in FORCE:\ *) exit 0 ;; esac
+
+case $branch in
+    '') ;;
+    dev|main)
+        # git merge --squash leaves SQUASH_MSG, and a merge in progress leaves MERGE_HEAD.
+        dir=$(git rev-parse --path-format=absolute --git-dir)
+        if [ ! -f "$dir/SQUASH_MSG" ] && [ ! -f "$dir/MERGE_HEAD" ]; then
+            echo "commit-msg: $branch takes no direct commit. Commit on a branch, then merge it." >&2
+            echo "commit-msg: to commit here all the same, start the subject with 'FORCE: '." >&2
+            exit 1
+        fi ;;
+    *)
+        suffix=${branch##*-}
+        if ! printf '%s\n' "$branch" | grep -Eq "^($types)/[a-z0-9]+(-[a-z0-9]+)*\$" ||
+            { printf '%s\n' "$suffix" | grep -Eq '^[a-z0-9]{6}$' && printf '%s\n' "$suffix" | grep -q '[0-9]' &&
+                printf '%s\n' "$suffix" | grep -q '[a-z]'; }; then
+            echo "commit-msg: '$branch' is not a branch name of the form <type>/<feature>." >&2
+            echo "commit-msg: the type is one of $types, and the name has no random suffix." >&2
+            echo "commit-msg: rename the branch with 'git branch -m <type>/<feature>', then commit again." >&2
+            echo "commit-msg: an example is fix/aligned-block-release." >&2
+            exit 1
+        fi ;;
+esac

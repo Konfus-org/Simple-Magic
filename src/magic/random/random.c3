@@ -1,49 +1,53 @@
-<*
- Random numbers and IDs, on the standard library's generators.
- A `Random` is a generator to own: numbers and ids come from it.
-*>
+<* Random numbers and ids, from the generators of the C3 standard library. *>
 module magic::random;
 import std::math::random;
 
-<* A random number generator, seeded from system entropy on first use. *>
+<* A random number generator that gets its seed from the system on its first use. *>
 struct Random
 {
-	DefaultRandom generator;
-	bool seeded;
-}
-
-<* @param [&inout] self *>
-fn DefaultRandom* Random.source(&self)
-{
-	if (!self.seeded)
-	{
-		random::seed_entropy(&self.generator);
-		self.seeded = true;
-	}
-	return &self.generator;
+    DefaultRandom generator;
+    bool seeded;
 }
 
 <*
  @param [&inout] self
  @param [out] bytes
 *>
-fn void Random.fill_bytes(&self, char[] bytes) => self.source().next_bytes(bytes);
+fn void Random.fill_bytes(&self, char[] bytes) => source(self).next_bytes(bytes);
 
 <* @param [&inout] self *>
-fn uint Random.next_uint(&self) => self.source().next_int();
+fn uint Random.next_uint(&self) => source(self).next_int();
 
 <* @param [&inout] self *>
-fn ulong Random.next_ulong(&self) => self.source().next_long();
+fn ulong Random.next_ulong(&self) => source(self).next_long();
 
 <*
- A fresh random id, laid out as a version 4 UUID.
+ Makes a random id with the layout of a version 4 UUID.
 
  @param [&inout] self
 *>
 fn Id Random.new_id(&self)
 {
-	Id id = { self.next_ulong(), self.next_ulong() };
-	id.high = (id.high & ~0xF000UL) | 0x4000;
-	id.low = (id.low & ~(0xC000UL << 48)) | (0x8000UL << 48);
-	return id;
+    Id id = { self.next_ulong(), self.next_ulong() };
+    id.high = (id.high & ~0xF000UL) | 0x4000;
+    id.low = (id.low & ~(0xC000UL << 48)) | (0x8000UL << 48);
+    return id;
+}
+
+module magic::random @private;
+import std::math::random;
+
+<*
+ Gives the generator, with a seed from the system on the first call.
+
+ @param [&inout] self
+*>
+fn DefaultRandom* source(Random* self)
+{
+    if (!self.seeded)
+    {
+        random::seed_entropy(&self.generator);
+        self.seeded = true;
+    }
+    return &self.generator;
 }

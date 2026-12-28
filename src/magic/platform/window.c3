@@ -5,13 +5,13 @@ import magic;
 <* How the window takes the screen. *>
 enum WindowMode : char
 {
-	WINDOWED,
-	FULLSCREEN,
+    WINDOWED,
+    FULLSCREEN,
 }
 
 struct Window
 {
-	String title;
-	Size size;
-	WindowMode mode;
+    String title;
+    Size size;
+    WindowMode mode;
 }

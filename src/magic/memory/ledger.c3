@@ -1,77 +1,74 @@
-<* The books every tagged allocation is kept in. *>
+<* The ledger: the record of each tagged allocation. *>
 module magic::memory;
 import magic::log;
 
-<*
- The books: who allocated what, plus the allocator everything is finally
- served from. The app owns one, `app.memory`; allocators it hands out point
- back at it, so it must stay where it is while anything is allocated.
-*>
+<* The record of the bytes that each tag holds, and the allocator that gives all the memory. *>
 struct Ledger
 {
-	Usage usage;
-	Allocator backing;
-	Log* log; // Where the ledger says what it refuses or warns about, if set. Not owned.
-	TaggedAllocator[Tag::len] tags;
+    // Each allocator that the ledger gives points at the ledger. Do not move it while a block is allocated.
+    Usage usage;
+    Allocator backing;
+    Log* log; // The ledger logs here, if set. Not owned.
+    TaggedAllocator[Tag::len] tags;
 }
 
 <*
- The allocator to give anything that should be booked against `tag`.
+ Gives the allocator that records its blocks against `tag`.
 
  @param [&inout] self
 *>
 fn Allocator Ledger.allocator(&self, Tag tag)
 {
-	TaggedAllocator* tagged = &self.tags[tag.ordinal];
-	if (!tagged.ledger) *tagged = { .ledger = self, .tag = tag };
-	return tagged;
+    TaggedAllocator* tagged = &self.tags[tag.ordinal];
+    if (!tagged.ledger) *tagged = { .ledger = self, .tag = tag };
+    return tagged;
 }
 
 <*
- Serve every allocation from `backing` instead of the heap. Only allowed
- while nothing is allocated (before the first allocation, or between a warm
- reload's close and open): memory already handed out must go back to the
- allocator it came from. Null resets to the heap.
+ Makes `backing` give all the memory, which is possible only while no block is allocated.
 
  @param [&inout] self
- @return "false (and nothing changed) if anything is still allocated"
+ @param backing : "null for the heap"
+ @return "false, with no change, if a block is allocated"
 *>
 fn bool Ledger.use_backing(&self, Allocator backing)
 {
-	if (self.usage.total.live() > 0)
-	{
-		if (self.log) self.log.error("A backing allocator can only be installed while nothing is allocated.");
-		return false;
-	}
-	self.backing = backing;
-	return true;
+    // A block must go back to the allocator that gave it.
+    if (self.usage.total.live() > 0)
+    {
+        if (self.log) self.log.error("A backing allocator can only be installed while nothing is allocated.");
+        return false;
+    }
+    self.backing = backing;
+    return true;
 }
 
 <* @param [&in] self *>
 fn Stats Ledger.usage_for(&self, Tag tag) => self.usage.tagged[tag.ordinal];
 
 <*
- Logs every tag whose books do not balance.
+ Warns about each tag that does not balance.
 
  @param [&in] self
  @param [&in] log
- @return "true when everything allocated was freed"
+ @return "true if each allocated byte was freed"
 *>
 fn bool Ledger.report_leaks(&self, Log* log)
 {
-	log.info("Memory allocated over lifetime: %d bytes", self.usage.total.allocated);
-	log.info("Memory deallocated over lifetime: %d bytes", self.usage.total.deallocated);
-	foreach (tag : Tag::values)
-	{
-		Stats stats = self.usage.tagged[tag.ordinal];
-		if (stats.allocated == stats.deallocated) continue;
-		log.warn("  %s: %d bytes allocated, %d freed -- %d adrift",
-			tag, stats.allocated, stats.deallocated, stats.live());
-	}
-	return self.usage.total.allocated == self.usage.total.deallocated;
+    log.debug("Memory allocated over lifetime: %d bytes", self.usage.total.allocated);
+    log.debug("Memory deallocated over lifetime: %d bytes", self.usage.total.deallocated);
+    foreach (tag : Tag::values)
+    {
+        Stats stats = self.usage.tagged[tag.ordinal];
+        if (stats.allocated == stats.deallocated) continue;
+        log.warn("  %s: %d bytes allocated, %d freed -- %d adrift",
+            tag, stats.allocated, stats.deallocated, stats.live());
+    }
+    return self.usage.total.allocated == self.usage.total.deallocated;
 }
 
 module magic::memory @private;
+import magic::log;
 
 <* @param [&in] self *>
 fn Allocator source(Ledger* self) @inline => self.backing ?: mem;
@@ -79,9 +76,9 @@ fn Allocator source(Ledger* self) @inline => self.backing ?: mem;
 <* @param [&inout] self *>
 fn void book(Ledger* self, Tag tag, sz allocated, sz deallocated)
 {
-	Stats* tagged = &self.usage.tagged[tag.ordinal];
-	tagged.allocated += allocated;
-	tagged.deallocated += deallocated;
-	self.usage.total.allocated += allocated;
-	self.usage.total.deallocated += deallocated;
+    Stats* tagged = &self.usage.tagged[tag.ordinal];
+    tagged.allocated += allocated;
+    tagged.deallocated += deallocated;
+    self.usage.total.allocated += allocated;
+    self.usage.total.deallocated += deallocated;
 }
