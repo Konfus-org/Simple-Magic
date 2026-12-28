@@ -73,3 +73,28 @@ fn void a_window_command_that_runs_later_changes_the_open_window() @test
         test::eq(machine.calls.count("apply_window"), 1);
     };
 }
+
+fn void the_window_option_warns_about_a_width_that_is_no_number() @test
+{
+    @with_commands({ "app", "--window", "abc", "600", "windowed" }; app::Application* app, Heard* heard)
+    {
+        test::eq(heard.count("--window: 'abc' x '600' is not a window size"), 1);
+    };
+}
+
+fn void the_window_option_warns_about_a_height_that_is_no_number() @test
+{
+    @with_commands({ "app", "--window", "800", "abc", "windowed" }; app::Application* app, Heard* heard)
+    {
+        test::eq(heard.count("--window: '800' x 'abc' is not a window size"), 1);
+    };
+}
+
+fn void the_window_option_with_a_bad_size_changes_nothing() @test
+{
+    @with_commands({ "app", "--window", "800", "abc", "fullscreen" }; app::Application* app, Heard* heard)
+    {
+        test::eq(app.window.size.width, 0u);
+        test::eq(app.window.mode, platform::WindowMode.WINDOWED);
+    };
+}
