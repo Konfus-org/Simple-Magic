@@ -14,7 +14,7 @@ const String HOT_FILE = "hot" +++ platform::LIBRARY_EXT;
 
 const String WARM_FILE = "warm" +++ platform::LIBRARY_EXT;
 
-const FakeLibrary HOT = { .file = HOT_FILE, .describe = &describe_hot, .code = &forgotten_listener };
+const FakeLibrary HOT = { .file = HOT_FILE, .describe = &describe_hot };
 
 const FakeLibrary WARM = { .file = WARM_FILE, .describe = &describe_warm };
 
@@ -32,8 +32,9 @@ const FakeLibrary ANOTHER_ABI = {
 const FakeLibrary COMMANDER = {
     .file = "commander" +++ platform::LIBRARY_EXT,
     .describe = &describe_commander,
-    .code = &shout,
 };
+
+const FakeLibrary HEARER = { .file = "hearer" +++ platform::LIBRARY_EXT, .describe = &describe_hearer };
 
 const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
@@ -75,31 +76,22 @@ macro @with_apis(; @body(gems::Apis* registry, Heard* heard))
  @param [in] sender
  @param [&in] evt
 *>
-fn bool forgotten_listener(void* listener, void* sender, events::Event* evt)
+fn bool hear_resize(void* listener, void* sender, events::Event* evt)
 {
     ((app::Application*)listener).log.info("hot: heard %s", evt.code);
     return false;
 }
 
-<*
- @param [&inout] owner
- @param [&inout] state : "how many times the gem has been loaded"
-*>
-fn void hot_on_load(app::Application* owner, void** state)
+<* @param [&inout] gem : "its state is how many times it has been loaded" *>
+fn void hot_on_load(gems::Gem* gem)
 {
-    *state = (void*)((uptr)*state + 1);
-    owner.log.info("hot: loaded, load %d", (uptr)*state);
-    owner.events.listen(owner, &forgotten_listener, WINDOW_RESIZED); // It never stops listening.
+    gem.state = (void*)((uptr)gem.state + 1);
+    gem.owner.log.info("hot: loaded, load %d", (uptr)gem.state);
+    gem.listen(gem.owner, &hear_resize, WINDOW_RESIZED);
 }
 
-<*
- @param [&inout] owner
- @param [&in] state
-*>
-fn void hot_on_unload(
-    app::Application* owner,
-    void** state
-) => owner.log.info("hot: unloaded after load %d", (uptr)*state);
+<* @param [&inout] gem *>
+fn void hot_on_unload(gems::Gem* gem) => gem.owner.log.info("hot: unloaded after load %d", (uptr)gem.state);
 
 <* @param [&inout] window *>
 fn bool hot_apply(platform::Window* window)
@@ -123,11 +115,11 @@ fn uint describe_hot(void* desc, uint abi)
     );
 }
 
-<* @param [&inout] owner *>
-fn void warm_on_load(app::Application* owner, void** state) => owner.log.info("warm: loaded");
+<* @param [&inout] gem *>
+fn void warm_on_load(gems::Gem* gem) => gem.owner.log.info("warm: loaded");
 
-<* @param [&inout] owner *>
-fn void warm_on_unload(app::Application* owner, void** state) => owner.log.info("warm: unloaded");
+<* @param [&inout] gem *>
+fn void warm_on_unload(gems::Gem* gem) => gem.owner.log.info("warm: unloaded");
 
 <* @param [&out] desc *>
 fn uint describe_warm(void* desc, uint abi)
@@ -144,13 +136,10 @@ fn uint describe_warm(void* desc, uint abi)
     );
 }
 
-<*
- @param [&inout] owner
- @param [&inout] state
-*>
-fn void dependent_on_load(app::Application* owner, void** state)
+<* @param [&inout] gem *>
+fn void dependent_on_load(gems::Gem* gem)
 {
-    owner.log.info("dependent: loaded, hot is %s", owner.gems.find("hot") ? "up" : "missing");
+    gem.owner.log.info("dependent: loaded, hot is %s", gem.owner.gems.find("hot") ? "up" : "missing");
 }
 
 <* @param [&out] desc *>
@@ -179,13 +168,14 @@ fn void shout(void* context, app::Application* app, String[] args)
 }
 
 <*
- @param [&inout] owner
- @param [&inout] state
+ @param [in] context
+ @param [&inout] app
+ @param [in] args
 *>
-fn void commander_on_load(app::Application* owner, void** state)
-{
-    owner.commands.register({ .name = "shout", .run = &shout }); // Never unregistered.
-}
+fn void whisper(void* context, app::Application* app, String[] args) => app.log.info("whisper");
+
+<* @param [&inout] gem *>
+fn void commander_on_load(gems::Gem* gem) => (void)gem.register_command({ .name = "shout", .run = &shout });
 
 <* @param [&out] desc *>
 fn uint describe_commander(void* desc, uint abi)
@@ -198,6 +188,44 @@ fn uint describe_commander(void* desc, uint abi)
         "Registers a command",
         "The tests",
         hooks: { .on_load = &commander_on_load }
+    );
+}
+
+<* @param [&inout] context : "the machine, which keeps the line in its calls" *>
+fn void hearer_log(void* context, debug::Level level, String file, int line, String message)
+{
+    ((Machine*)context).did("hearer: logged %s", message);
+}
+
+<*
+ @param [&inout] listener : "the machine, which keeps the event in its calls"
+ @param [in] sender
+ @param [&in] evt
+*>
+fn bool hearer_event(void* listener, void* sender, events::Event* evt)
+{
+    ((Machine*)listener).did("hearer: heard %s", evt.code);
+    return false;
+}
+
+<* @param [&inout] gem *>
+fn void hearer_on_load(gems::Gem* gem)
+{
+    gem.register_logger(&hearer_log, gem.owner.window.backend);
+    gem.listen(gem.owner.window.backend, &hearer_event);
+}
+
+<* @param [&out] desc *>
+fn uint describe_hearer(void* desc, uint abi)
+{
+    return gems::describe(
+        desc,
+        abi,
+        "hearer",
+        "1.0",
+        "Hears each log line and each event",
+        "The tests",
+        hooks: { .on_load = &hearer_on_load }
     );
 }
 

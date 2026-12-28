@@ -279,7 +279,7 @@ fn void a_hot_reload_keeps_what_the_gem_implements() @test
     };
 }
 
-fn void a_hot_reload_drops_what_the_old_library_left_registered() @test
+fn void a_hot_reload_stops_the_listeners_of_the_old_library() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
@@ -288,16 +288,6 @@ fn void a_hot_reload_drops_what_the_old_library_left_registered() @test
         app.events.fire(null, { .code = WINDOW_RESIZED });
 
         test::eq(machine.heard.count("hot: heard WINDOW_RESIZED"), 1);
-    };
-}
-
-fn void a_hot_reload_names_a_gem_that_left_callbacks_registered() @test
-{
-    @with_gems({ HOT }; app::Application* app, Machine* machine)
-    {
-        loaded(app, "hot").reload();
-
-        test::eq(machine.heard.count("Gem 'hot' left 1 callback(s) registered"), 1);
     };
 }
 
@@ -402,7 +392,7 @@ fn void the_option_of_a_gem_is_not_warned_about() @test
     };
 }
 
-fn void unloading_a_gem_drops_the_command_that_it_left_registered() @test
+fn void unloading_a_gem_removes_its_command() @test
 {
     @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
     {
@@ -411,6 +401,125 @@ fn void unloading_a_gem_drops_the_command_that_it_left_registered() @test
         app.gems.unload(gem);
 
         test::@error(app.commands.registry.find("shout"), NOT_FOUND);
+    };
+}
+
+fn void a_gem_hears_each_event_that_it_listens_to() @test
+{
+    @with_gems({ HEARER }; app::Application* app, Machine* machine)
+    {
+        app.events.fire(null, { .code = WINDOW_RESIZED });
+
+        test::eq(machine.calls.count("hearer: heard WINDOW_RESIZED"), 1);
+    };
+}
+
+fn void the_logger_of_a_gem_gets_each_line() @test
+{
+    @with_gems({ HEARER }; app::Application* app, Machine* machine)
+    {
+        app.log.info("a line");
+
+        test::eq(machine.calls.count("hearer: logged a line"), 1);
+    };
+}
+
+fn void unloading_a_gem_stops_its_listener_of_one_code() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        app.gems.unload(loaded(app, "hot"));
+
+        app.events.fire(null, { .code = WINDOW_RESIZED });
+
+        test::eq(machine.heard.count("hot: heard WINDOW_RESIZED"), 0);
+    };
+}
+
+fn void unloading_a_gem_stops_its_listener_of_each_event() @test
+{
+    @with_gems({ HEARER }; app::Application* app, Machine* machine)
+    {
+        app.gems.unload(loaded(app, "hearer"));
+
+        app.events.fire(null, { .code = WINDOW_RESIZED });
+
+        test::eq(machine.calls.count("hearer: heard"), 0);
+    };
+}
+
+fn void unloading_a_gem_removes_its_logger() @test
+{
+    @with_gems({ HEARER }; app::Application* app, Machine* machine)
+    {
+        app.gems.unload(loaded(app, "hearer"));
+
+        app.log.info("a line");
+
+        test::eq(machine.calls.count("hearer: logged a line"), 0);
+    };
+}
+
+fn void a_hot_reload_registers_a_logger_one_time() @test
+{
+    @with_gems({ HEARER }; app::Application* app, Machine* machine)
+    {
+        loaded(app, "hearer").reload();
+
+        app.log.info("a line");
+
+        test::eq(machine.calls.count("hearer: logged a line"), 1);
+    };
+}
+
+fn void a_hot_reload_registers_a_command_again() @test
+{
+    @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
+    {
+        loaded(app, "commander").reload();
+
+        test::eq(@ok(app.commands.registry.find("shout")), true);
+        test::eq(machine.heard.count("is not registered"), 0);
+    };
+}
+
+fn void unloading_a_gem_keeps_what_others_registered() @test
+{
+    @with_gems({ HEARER, COMMANDER }; app::Application* app, Machine* machine)
+    {
+        app.commands.register({ .name = "whisper", .run = &shout });
+
+        app.gems.unload(loaded(app, "hearer"));
+        app.gems.unload(loaded(app, "commander"));
+        app.events.fire(null, { .code = WINDOW_RESIZED });
+        app.log.info("a line");
+
+        test::eq(@ok(app.commands.registry.find("whisper")), true);
+        test::eq(machine.events, (usz)1);
+        test::eq(machine.heard.count("a line"), 1);
+    };
+}
+
+fn void unloading_a_gem_keeps_a_command_that_took_its_name() @test
+{
+    @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
+    {
+        app.commands.unregister("shout");
+        app.commands.register({ .name = "shout", .run = &whisper });
+
+        app.gems.unload(loaded(app, "commander"));
+
+        test::eq(@ok(app.commands.registry.find("shout")), true);
+    };
+}
+
+fn void a_gem_is_told_that_its_command_is_refused() @test
+{
+    @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
+    {
+        bool registered = loaded(app, "commander").register_command({ .name = "shout", .run = &whisper });
+
+        test::eq(registered, false);
     };
 }
 

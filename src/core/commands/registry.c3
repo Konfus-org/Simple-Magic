@@ -91,23 +91,3 @@ fn bool Registry.run(&self, app::Application* app, String name, String[] args)
     command.run(command.context, app, args);
     return true;
 }
-
-<*
- Removes each command whose hook is in `library`.
-
- @param [&inout] self
- @param [&inout] libraries
- @param [in] library : "a result of `Libraries.library_of`"
- @return "the number of commands that it removed"
-*>
-fn sz Registry.forget_library(&self, platform::Libraries* libraries, void* library)
-{
-    sz dropped = 0;
-    foreach_r (i, command : self.commands)
-    {
-        if (!libraries.has_address(library, (void*)command.run)) continue;
-        self.commands.remove_at(i);
-        dropped++;
-    }
-    return dropped;
-}

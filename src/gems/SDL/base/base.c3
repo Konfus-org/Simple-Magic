@@ -29,24 +29,18 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 module sdl_base @private;
 import magic, sdl3;
 
-<*
- @param [&inout] owner
- @param [&inout] state
-*>
-fn void on_load(app::Application* owner, void** state)
+<* @param [&inout] gem *>
+fn void on_load(gems::Gem* gem)
 {
-    route_memory_to_magic(owner);
+    route_memory_to_magic(gem.owner);
     sdl3::set_log_priorities(TRACE);
-    sdl3::set_log_output_function(&write_to_magic_log, &owner.log);
+    sdl3::set_log_output_function(&write_to_magic_log, &gem.owner.log);
     // No subsystem flags, because each other SDL gem starts the subsystems that it uses.
-    if (!sdl3::init(0)) owner.log.error("SDL did not initialize: %s", sdl3::get_error());
+    if (!sdl3::init(0)) gem.owner.log.error("SDL did not initialize: %s", sdl3::get_error());
 }
 
-<*
- @param [&inout] owner
- @param [&inout] state
-*>
-fn void on_unload(app::Application* owner, void** state)
+<* @param [&inout] gem *>
+fn void on_unload(gems::Gem* gem)
 {
     sdl3::quit();
     // After the quit, so that the log gets the lines that SDL writes during the quit.
