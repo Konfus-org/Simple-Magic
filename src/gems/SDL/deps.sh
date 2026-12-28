@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
-SDL_VERSION=3.4.16
+SDL_VERSION=3.4.22
 dir=deps/SDL3
 tmp=deps/SDL3.tmp
 
