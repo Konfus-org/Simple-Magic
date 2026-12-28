@@ -53,7 +53,8 @@ macro ulong? try_version(assets::Registry* registry, handle)
 }
 
 <*
- Loads an asset that has a user again from its file. If the file does not load, the asset stays as it is.
+ Loads an asset that has a user again from its file. If the file does not load, the asset stays as it is. The new file
+ must not need an asset that needs this one, because the two then keep each other loaded until the app closes.
 
  @param [&inout] registry
  @return? NOT_LOADED

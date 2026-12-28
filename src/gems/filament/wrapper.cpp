@@ -56,7 +56,7 @@ void fit_layer(void* window, unsigned int* width, unsigned int* height);
 extern "C" __declspec(dllimport) int __stdcall IsIconic(void* window);
 extern "C" __declspec(dllimport) void* __stdcall LoadLibraryA(const char* name);
 extern "C" __declspec(dllimport) void* __stdcall GetProcAddress(void* library, const char* name);
-#else
+#elif !defined(__APPLE__)
 #include <dlfcn.h>
 #endif
 
@@ -149,17 +149,15 @@ struct State {
     size_t drawn; // The drawables that this frame uses.
 };
 
-// Says if Vulkan has a GPU. Filament looks for one on a thread of its own, and stops the app if there is none.
+#if !defined(__APPLE__)
+// Says if Vulkan has a GPU for Filament, which needs version 1.1. Filament looks for one on a thread of its own, and
+// stops the app if there is none.
 bool has_vulkan() {
 #if defined(_WIN32)
     void* library = LoadLibraryA("vulkan-1.dll");
     auto find = [&](const char* name) { return GetProcAddress(library, name); };
 #else
-#if defined(__APPLE__)
-    void* library = dlopen("libvulkan.1.dylib", RTLD_NOW);
-#else
     void* library = dlopen("libvulkan.so.1", RTLD_NOW);
-#endif
     auto find = [&](const char* name) { return dlsym(library, name); };
 #endif
     if (!library) return false;
@@ -176,15 +174,28 @@ bool has_vulkan() {
         const char* const* extensions = nullptr;
     } info;
     auto create = (int (*)(const void*, const void*, void**))find("vkCreateInstance");
-    auto count_gpus = (int (*)(void*, uint32_t*, void**))find("vkEnumeratePhysicalDevices");
+    auto list_gpus = (int (*)(void*, uint32_t*, void**))find("vkEnumeratePhysicalDevices");
+    auto describe = (void (*)(void*, void*))find("vkGetPhysicalDeviceProperties");
     auto destroy = (void (*)(void*, const void*))find("vkDestroyInstance");
     void* instance = nullptr;
-    if (!create || !count_gpus || !destroy || create(&info, nullptr, &instance) != 0) return false;
-    uint32_t gpus = 0;
-    int result = count_gpus(instance, &gpus, nullptr);
+    if (!create || !list_gpus || !describe || !destroy || create(&info, nullptr, &instance) != 0) return false;
+    void* gpus[16];
+    uint32_t count = 16;
+    bool is_found = false;
+    // An error is below 0. The value for a list that is too short is not.
+    if (list_gpus(instance, &count, gpus) >= 0) {
+        for (uint32_t i = 0; i < count; i++) {
+            // Larger than `VkPhysicalDeviceProperties`, which has 824 bytes and starts with the version.
+            alignas(8) uint32_t properties[512];
+            describe(gpus[i], properties);
+            const uint32_t version_1_1 = (1u << 22) | (1u << 12);
+            is_found = is_found || properties[0] >= version_1_1;
+        }
+    }
     destroy(instance, nullptr);
-    return result == 0 && gpus > 0;
+    return is_found;
 }
+#endif
 
 float3 to_filament(float3 v) { return {v.x, v.y, -v.z}; }
 
@@ -371,13 +382,15 @@ EXPORT State* mg_filament_open(void* window, int backend, LogFn log, void* log_c
     Engine::Backend wanted = (Engine::Backend)backend;
 #if !defined(__APPLE__)
     // The default of macOS is Metal, which each Mac has.
-    if (wanted == Engine::Backend::DEFAULT) wanted = has_vulkan() ? Engine::Backend::VULKAN : Engine::Backend::OPENGL;
-#endif
-    if (wanted == Engine::Backend::VULKAN && !has_vulkan()) {
-        state->lines.add(true, "Vulkan has no GPU on this machine.");
-    } else {
-        state->engine = Engine::Builder().backend(wanted).build();
+    bool can_use_vulkan = has_vulkan();
+    if (wanted == Engine::Backend::DEFAULT) wanted = can_use_vulkan ? Engine::Backend::VULKAN : Engine::Backend::OPENGL;
+    if (wanted == Engine::Backend::VULKAN && !can_use_vulkan) {
+        state->lines.add(true, "Vulkan 1.1 has no GPU on this machine.");
+        close(state);
+        return nullptr;
     }
+#endif
+    state->engine = Engine::Builder().backend(wanted).build();
     if (!state->engine) {
         close(state);
         return nullptr;
