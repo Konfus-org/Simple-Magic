@@ -19,8 +19,9 @@ Write the engine as data that flows through functions.
 ## Visibility
 
 - Public is for what a game, a gem or an editor uses. Each other thing is private.
-- The compiler gives a method the visibility of its type. For a public type, write internal code as a `@private`
-  function, not as a method. For a `@private` type, write it as a method.
+- The compiler gives a method the visibility of its type. For a public type, write the steps of its lifecycle as
+  methods, such as `Gem.load` and `Gem.free`, and other internal code as a `@private` function.
+  For a `@private` type, write all of it as methods.
 - Each public function has a unit test ([Tests](TESTS.md)).
 - A type that only one gem uses stays in that gem.
 - In a gem, only the entry point is public.
@@ -36,11 +37,14 @@ Write the engine as data that flows through functions.
 - A gem has no module-level variable. It keeps its state in the state slot, `gem.state`.
   The one exception is the allocator of `src/gems/SDL/base`, because the memory functions of SDL get no context.
 - Allocate from `gem.memory`, not from `gem.owner.memory`. A gem that unloads and did not free all of it stops the app.
-- The state slot stays across a hot reload.
+- Describe the type of the state with `gems::@state`. The engine allocates the state, keeps it across a hot reload and
+  frees it. If the state holds more memory, give the type a method `free`.
+- The state must not hold what closes with the library of the gem: a function, a constant text, an `any`, a `typeid` or
+  an allocator that the gem makes. Use the allocators of `gem.memory`. If that is not possible, use `reload: WARM`.
 - Register a listener, a logger or a command with the `Gem`, such as `gem.register_command`. The engine then removes it
   when the gem unloads. It does not know of a registration with `gem.owner.events`, `gem.owner.log` or
   `gem.owner.commands`, and a call to a function of a closed library is a crash.
-- `on_unload` gives back each other thing that `on_load` took.
+- `on_unload` gives back each thing that `on_load` took, but not what the state keeps. Both run in each hot reload.
 - An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.
 - If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`. Do the same if you change the fields of
   `Application` or of a struct in it, because a gem reads them at their place in memory.

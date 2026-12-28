@@ -18,7 +18,7 @@ const cli::Command HELLO @private = {
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    // `gems::describe` also takes `requires`, `implements` and `reload` (src/core/gems/desc.c3).
+    // `gems::describe` also takes `requires`, `implements`, `state` and `reload` (src/core/gems/desc.c3).
     return gems::describe(
         desc,
         abi,
@@ -34,7 +34,7 @@ module template @private;
 import magic;
 
 <*
- Keep the state of the gem in `gem.state`, allocated from `gem.memory`, and free it in an `on_unload` hook.
+ To keep a state, describe its type with `state: gems::@state(<type>)`. The engine then has it in `gem.state`.
 
  @param [&inout] gem
 *>

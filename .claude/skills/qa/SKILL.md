@@ -19,7 +19,7 @@ You check one branch. You find bugs, reject hacks and give a verdict. Do not fix
    - A test that is skipped, deleted or made weaker, and a warning that is turned off.
 5. **Look for these bugs:**
    - Wrong results at the edges: empty, zero, the largest value, a missing file.
-   - Memory that a gem does not give back in `on_unload`.
+   - Memory of a gem that neither `on_unload` nor the `free` of its state gives back.
    - A listener, a logger or a command that a gem does not register with its `Gem`.
    - A block that goes back to a different allocator than the one that gave it.
    - Code that works on one OS only.

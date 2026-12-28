@@ -50,6 +50,50 @@ fn void describe_keeps_what_the_gem_implements() @test
     test::eq(desc.implements().len, 1);
 }
 
+fn void state_has_the_size_of_its_type() @test
+{
+    gems::State state = gems::@state(HotState);
+
+    test::eq(state.size, HotState::size);
+}
+
+fn void the_free_of_a_state_calls_the_one_of_its_type() @test
+{
+    support::@with_heard_log(; debug::Log* log, Heard* heard)
+    {
+        HotState hot = { .log = log, .loads = 3 };
+        gems::State state = gems::@state(HotState);
+
+        state.free(&hot);
+
+        test::eq(heard.count("hot: freed after load 3"), 1);
+    };
+}
+
+fn void state_of_a_type_with_no_free_has_none() @test
+{
+    gems::State state = gems::@state(GrownHotState);
+
+    test::eq((void*)state.free, null);
+}
+
+fn void describe_keeps_the_state() @test
+{
+    gems::Desc desc;
+
+    gems::describe(
+        &desc,
+        gems::ABI_VERSION,
+        "test",
+        "1.0",
+        "a test gem",
+        "nobody",
+        state: gems::@state(HotState)
+    );
+
+    test::eq(desc.state.size, HotState::size);
+}
+
 fn void describe_keeps_a_warm_reload_request() @test
 {
     gems::Desc desc;

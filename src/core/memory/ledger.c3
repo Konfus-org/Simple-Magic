@@ -9,13 +9,20 @@ struct Ledger
     memory::Usage usage;
     Allocator backing; // The heap if it is empty. Set it before the first allocation: a block goes back to its source.
     memory::TaggedAllocator[memory::Tag::len] tags;
+    // The type data that each allocator gets. A gem has its own copy, which closes with its library, so an allocator
+    // with that copy could not stay across a hot reload.
+    typeid allocator_type;
 }
 
 <*
  @param [&out] self
  @param backing : "gives all the memory; the heap if it is empty"
+ @param allocator_type : "of a `TaggedAllocator`; the one of the first caller of `allocator` if it is empty"
 *>
-fn void Ledger.init(&self, Allocator backing) => *self = { .backing = backing };
+fn void Ledger.init(&self, Allocator backing, typeid allocator_type = {})
+{
+    *self = { .backing = backing, .allocator_type = allocator_type };
+}
 
 <*
  Warns about each tag that does not balance, and stops the app if there is a leak.
@@ -54,7 +61,8 @@ fn Allocator Ledger.allocator(&self, memory::Tag tag)
 {
     memory::TaggedAllocator* tagged = &self.tags[tag.ordinal];
     if (!tagged.ledger) *tagged = { .ledger = self, .tag = tag };
-    return tagged;
+    if (!self.allocator_type) self.allocator_type = memory::TaggedAllocator::typeid;
+    return (Allocator)any_make(tagged, self.allocator_type);
 }
 
 <* @param [&in] self *>

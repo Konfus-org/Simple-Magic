@@ -38,6 +38,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
             (platform::InputApi){ .read = &read_input },
             (platform::ClockApi){ .sleep = &sleep }
         ),
+        state: gems::@state(Sdl),
         // The window is in SDL, where the engine cannot keep it across a hot reload.
         reload: WARM
     );
@@ -49,10 +50,9 @@ import magic, sdl3;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    Sdl* sdl = alloc::new(gem.memory.allocator(PLATFORM), Sdl);
+    Sdl* sdl = gem.state;
     sdl.log = &gem.owner.log;
     sdl.map_keys();
-    gem.state = sdl;
     gem.owner.window.backend = sdl;
     gem.owner.input.backend = sdl;
     if (!sdl3::init_sub_system(SUBSYSTEMS))
@@ -80,6 +80,4 @@ fn void on_unload(gems::Gem* gem)
     }
     if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;
     sdl3::quit_sub_system(SUBSYSTEMS);
-    alloc::free(gem.memory.allocator(PLATFORM), gem.state);
-    gem.state = null;
 }

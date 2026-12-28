@@ -34,6 +34,16 @@ fn void allocations_come_from_the_backing_allocator() @test
     test::eq(counting.acquired, 1);
 }
 
+fn void an_allocator_gets_the_type_that_the_ledger_was_given() @test
+{
+    memory::Ledger ledger;
+    ledger.init({}, Backing::typeid);
+
+    Allocator allocator = ledger.allocator(STRING);
+
+    test::eq(allocator.type == Backing::typeid, true);
+}
+
 fn void free_warns_about_nothing_when_the_books_balance() @test
 {
     support::@with_heard_log(; debug::Log* log, Heard* heard)

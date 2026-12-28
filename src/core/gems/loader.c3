@@ -4,7 +4,7 @@ import std::collections::list, magic;
 
 $featdef MAGIC_HOT_RELOAD_GEMS;
 
-<* True if gems open from copies and the watcher is on: in a debug build, or with MAGIC_HOT_RELOAD_GEMS. *>
+<* True if a gem loads from a copy and the watcher is on: in a debug build, or with MAGIC_HOT_RELOAD_GEMS. *>
 const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
 
 <* The gems of one app. *>
@@ -69,7 +69,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
             if (!gem || !has_requirements(self, gem)) continue;
             pool[i] = null; // Before on_load, which can look for the gem.
             took_one = true;
-            activate(gem);
+            gem.load();
             self.loaded.push(gem);
         }
     }
@@ -90,7 +90,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
                     : "no gem in the folder provides"
             );
         }
-        free_gem(gem); // The gem did not get on_load, so it gets no on_unload.
+        gem.free(); // The gem did not get on_load, so it gets no on_unload.
     }
 }
 
@@ -104,7 +104,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
 fn gems::Gem*? Loader.load(&self, app::Application* app, String path)
 {
     gems::Gem* gem = open_gem(app, path)!;
-    activate(gem);
+    gem.load();
     self.loaded.push(gem);
     return gem;
 }
@@ -123,7 +123,9 @@ fn void Loader.unload(&self, gems::Gem* gem)
         self.loaded.remove_at(i);
         break;
     }
-    unload_gem(gem);
+    gem.owner.log.info("Unloading gem '%s' %s by %s.", gem.desc.name, gem.desc.version, gem.desc.author);
+    gem.unload();
+    gem.free();
 }
 
 <*
@@ -133,7 +135,7 @@ fn void Loader.unload(&self, gems::Gem* gem)
 *>
 fn void Loader.unload_all(&self)
 {
-    foreach_r (gem : self.loaded) unload_gem(gem);
+    while (self.loaded.len()) self.unload(self.loaded[^1]);
     self.loaded.free();
 }
 
@@ -170,16 +172,16 @@ module magic::gems @private;
 import std::collections::list, magic;
 
 <*
+ Opens the library of a gem and reads its description. `load` then starts the gem.
+
  @param [&inout] app
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
 fn gems::Gem*? open_gem(app::Application* app, String path)
 {
-    // A gem can call this. An allocator that its code makes has the type data of its library, which can close before
-    // the new gem unloads. The engine made this one.
-    Allocator allocator = app.gems.loaded.allocator;
+    Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
     gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
-    gem.memory.init(allocator);
+    gem.memory.init(allocator, allocator.type);
     gem.listenings.init(allocator, 0);
     gem.loggers.init(allocator, 0);
     gem.commands.init(allocator, 0);
@@ -187,12 +189,7 @@ fn gems::Gem*? open_gem(app::Application* app, String path)
     if (catch err = open_lib(gem))
     {
         app.log.error("Gem '%s' did not open: %s", path, err);
-        free_gem(gem);
-        return err~;
-    }
-    if (catch err = read_desc(gem))
-    {
-        free_gem(gem);
+        gem.free();
         return err~;
     }
     return gem;
