@@ -65,14 +65,14 @@ struct FakeEntities
 // --- Public API ---
 
 <* Runs the body with the scene of an app that has `FILES`, a world and an open realm. *>
-macro @with_scene(; @body(app::Application* app, scene::Scene* scene))
+macro @with_scene(; @body(app::Application* app, scene::Scene* scene, Machine* machine))
 {
     FakeEntities entities; // It must outlive the app, which empties the scene when it closes.
     support::@with_app(files: FILES[..]; app::Application* app, Machine* machine)
     {
         app.world = { .entities = ENTITIES, .backend = &entities };
         test::@check(@ok(app.scene.try_open(REALM)));
-        @body(app, &app.scene);
+        @body(app, &app.scene, machine);
     };
 }
 

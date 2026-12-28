@@ -33,6 +33,7 @@ struct LoadedDomain
     assets::Handle{assets::Domain} domain;
     ecs::Entity[] entities; // Owned.
     ulong version; // Of the asset that the entities come from.
+    ulong realm_version; // Of the realm that gave them their place.
 }
 
 // --- Public API ---
@@ -114,6 +115,7 @@ fn void? Scene.try_load(&self, assets::Handle{assets::Domain} domain)
         .domain = domain,
         .entities = self.add_entities(asset, corner),
         .version = assets::try_version(self.assets, domain) ?? 0,
+        .realm_version = assets::try_version(self.assets, self.realm) ?? 0,
     });
 }
 
@@ -135,8 +137,8 @@ fn void Scene.unload(&self, assets::Handle{assets::Domain} domain)
 }
 
 <*
- Makes the entities of a domain again if its asset loaded again, such as after a reload of the gem that loads it. The
- app calls it in each frame.
+ Makes the entities of a domain again if its asset or the realm loaded again, such as after a reload of the gem that
+ loads it. The app calls it in each frame.
 
  @param [&inout] self
 *>
@@ -146,8 +148,9 @@ fn void Scene.update(&self)
     {
         // The old entities stay if the domain does not load now, or if the realm has it no longer.
         ulong? version = assets::try_version(self.assets, loaded.domain);
-        if (catch version) continue;
-        if (version == loaded.version) continue;
+        ulong? realm_version = assets::try_version(self.assets, self.realm);
+        if (catch version, realm_version) continue;
+        if (version == loaded.version && realm_version == loaded.realm_version) continue;
         assets::Domain*? asset = assets::try_get(self.assets, loaded.domain);
         float[<3>]? corner = self.try_find_corner(loaded.domain);
         if (catch asset, corner) continue;
@@ -155,6 +158,7 @@ fn void Scene.update(&self)
         self.delete_entities(loaded.entities);
         loaded.entities = self.add_entities(asset, corner);
         loaded.version = version;
+        loaded.realm_version = realm_version;
     }
 }
 
