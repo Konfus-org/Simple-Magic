@@ -4,6 +4,9 @@ module magic::chrono;
 <* The fixed step, which gives 60 fixed updates each second. *>
 const chrono::Millis FIXED_DT = 1000.0 / 60.0;
 
+<* The most time that waits for the fixed steps. More steps would make the next frame long too. *>
+const chrono::Millis MAX_CATCH_UP = 250;
+
 <* The weight of the newest frame in the mean, so that one long frame does not look like a slow app. *>
 const double MEAN_WEIGHT @private = 0.05;
 
@@ -26,7 +29,7 @@ fn void Frame.next(&self, chrono::Millis now)
     self.dt = self.last_poll > 0 ? now - self.last_poll : 0;
     self.mean_dt = self.mean_dt > 0 ? self.mean_dt + (self.dt - self.mean_dt) * MEAN_WEIGHT : self.dt;
     self.last_poll = now;
-    self.accumulator += self.dt;
+    self.accumulator = min(self.accumulator + self.dt, MAX_CATCH_UP);
 }
 
 <*
