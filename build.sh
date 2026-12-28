@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Builds the engine's QA app and every gem into build/bin/<system>-clang-<processor>, such as build/bin/win-clang-x64,
-# and runs the unit tests. That folder holds only what the app needs to run.
+# Builds the engine's QA app and every gem into build/bin/<system>-clang-<processor>-<configuration>,
+# such as build/bin/win-clang-x64-debug, and runs the unit tests. That folder holds only what the app needs to run.
 # Gets what the build needs and puts it in deps/: c3c, and what each gem names in the deps.sh of its folder.
 #
+#   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
 #   ./build.sh template filelog                 # rebuild just those gems
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
@@ -66,13 +67,40 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
+# The arguments: a configuration, --no-sdl, or the names of gems.
+config=debug
+sdl=yes
+named=()
+for arg in "$@"; do
+    case "$arg" in
+        --debug | --optimized | --release) config="${arg#--}" ;;
+        --no-sdl) sdl=no ;;
+        -*) echo "Unknown option '$arg'. The options are --debug, --optimized, --release and --no-sdl." >&2; exit 1 ;;
+        *) named+=("$arg") ;;
+    esac
+done
+
+# What each configuration gives to c3c. Debug and optimized keep the checks of the compiler and a console.
+# Release is what a person who is not a developer gets: no checks, no console window, and the C runtime
+# that Windows users have. The other two use the debug C runtime, which only a developer machine has.
+case "$config" in
+    debug) config_args=(-O0) ;;
+    optimized) config_args=(-O1) ;;
+    release) config_args=(-O3 --wincrt=dynamic) ;;
+esac
+
 # The name of this system and processor, such as win-clang-x64. c3c makes its code with LLVM, as clang does.
 case "$(uname -s)" in Linux) os=linux ;; Darwin) os=macos ;; *) os=win ;; esac
 case "$(uname -m)" in arm64 | aarch64) arch=arm64 ;; *) arch=x64 ;; esac
 # out holds only what a person needs to run the app, so the folder can go into a zip as it is.
 # obj holds each other file of the build: the unit tests, the object files, and the .pdb and .lib files of Windows.
-out="build/bin/$os-clang-$arch"
-obj="build/obj/$os-clang-$arch"
+out="build/bin/$os-clang-$arch-$config"
+obj="build/obj/$os-clang-$arch-$config"
+
+# In release the app is a Windows app with no console window. The linker sets that, so the `main` of a program
+# stays the same in each configuration and gets the same arguments. A gem is a library and has no subsystem.
+app_args=()
+if [[ "$config" == release && "$os" == win ]]; then app_args=(-z -subsystem:windows -z -entry:wmainCRTStartup); fi
 
 # Builds one target into a folder. <target> <folder> [more c3c arguments]
 build_target() {
@@ -81,21 +109,22 @@ build_target() {
     # On Windows the linker puts the .pdb next to the output and the .lib in the current folder. Send them to obj.
     if [[ "$os" == win ]]; then side=(-z "-pdb:$obj/$target.pdb" -z "-implib:$obj/$target.lib"); fi
     # The ${x[@]+...} form is for macOS's bash 3, where an empty array counts as unset.
-    "$C3C" build "$target" --output-dir "$dir" --build-dir "$obj" --no-headers ${side[@]+"${side[@]}"} "$@"
+    "$C3C" build "$target" --output-dir "$dir" --build-dir "$obj" --no-headers "${config_args[@]}" \
+        ${side[@]+"${side[@]}"} "$@"
 }
 
 gems=(template filelog)
-if [[ "${1:-}" != "--no-sdl" ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
+if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
 
-if [[ $# -gt 0 && "$1" != "--no-sdl" ]]; then
-    gems=("$@") # Just the gems named: the way to rebuild one while the app runs.
+if [[ ${#named[@]} -gt 0 ]]; then
+    gems=("${named[@]}") # Just the gems named: the way to rebuild one while the app runs.
 else
     check_layout
     # A full build starts from an empty folder, so that no file of an older build stays in it.
     rm -rf "$out"
     mkdir -p "$out" "$obj"
-    build_target magic-qa "$out"
-    # The unit tests need nothing built and nothing on disk.
+    build_target magic-qa "$out" ${app_args[@]+"${app_args[@]}"}
+    # The unit tests need nothing built and nothing on disk. They run with the checks of the compiler on.
     "$C3C" test magic-tests --output-dir "$obj" --build-dir "$obj"
 fi
 mkdir -p "$out/Gems" "$obj"
