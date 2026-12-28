@@ -133,7 +133,7 @@ fn void a_container_given_a_tagged_allocator_is_booked() @test
     numbers.init(ledger.allocator(LIST));
     defer numbers.free();
 
-    for (int i = 0; i < 1000; i++) numbers.push(i);
+    for (int i; i < 1000; i++) numbers.push(i);
 
     test::ge(ledger.usage_for(LIST).live(), 1000 * int::size);
 }
