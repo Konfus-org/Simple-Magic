@@ -64,12 +64,13 @@ jobs:
       - uses: actions/checkout@v5
 
       # build.sh gets c3c, and each gem gets its own libraries, into deps/ (CONTRIBUTING.md).
+      # The key has the workflow, because the workflow sets the cmake arguments of SDL.
       # A new version of c3c needs no new key: build.sh gets c3c again when its version changes.
       - name: Cache deps
         uses: actions/cache@v4
         with:
           path: deps
-          key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh') }}
+          key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh', '.github/workflows/ci.yml') }}
 
       # A step of its own, so that the result shows if the build of SDL hangs.
       - name: Get SDL

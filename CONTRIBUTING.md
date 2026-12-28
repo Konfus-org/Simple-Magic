@@ -2,8 +2,12 @@
 
 ## Build
 
-You need `bash`, `curl` and `git`. On Linux and macOS you also need `cmake` and a C compiler, because SDL
-has no prebuilt library for them. On Windows, use Git Bash.
+You need `bash`, `curl` and `git`. On Windows, use Git Bash.
+
+On Linux and macOS you also need `cmake` and a C compiler, because SDL has no prebuilt library for them. On Linux,
+the build of SDL also needs the development packages of X11 or Wayland, which the
+[SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
+`SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
 
 ```sh
 ./build.sh                                 # get what is missing, build everything and run the tests
@@ -50,7 +54,7 @@ makes its code with LLVM.
 
 ### What the build downloads
 
-You do not install a compiler or a library. The build gets each one and puts it in `deps/`, which Git ignores.
+You do not install `c3c` or a library that a gem links to. The build gets each one and puts it in `deps/`, which Git ignores.
 
 | Thing | Who gets it | Where the version is |
 | --- | --- | --- |

@@ -21,7 +21,10 @@ get_c3c() {
     mkdir -p "$tmp"
     case "$(uname -s)" in
         Linux) curl -fsSL "$base/c3-linux.tar.gz" | tar -xz -C "$tmp" ;;
-        Darwin) curl -fsSL -o "$tmp/c3.zip" "$base/c3-macos.zip" && unzip -q "$tmp/c3.zip" -d "$tmp" ;;
+        Darwin)
+            curl -fsSL -o "$tmp/c3.zip" "$base/c3-macos.zip"
+            unzip -q "$tmp/c3.zip" -d "$tmp"
+            ;;
         *)
             # Git Bash has no unzip on some machines. Windows has a tar that reads a zip.
             curl -fsSL -o "$tmp/c3.zip" "$base/c3-windows.zip"
@@ -131,9 +134,10 @@ mkdir -p "$out/Gems" "$obj"
 for gem in "${gems[@]}"; do
     # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
     # and prints the c3c arguments that link to the libraries.
-    # The target `<folder>_<part>` is in the folder `src/gems/<folder>`.
+    # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
     deps_args=()
-    deps_script="src/gems/${gem%%_*}/deps.sh"
+    deps_script="src/gems/$gem/deps.sh"
+    if [[ ! -f "$deps_script" ]]; then deps_script="src/gems/${gem%%_*}/deps.sh"; fi
     if [[ -f "$deps_script" ]]; then
         deps_output="$(bash "$deps_script" "$out")"
         while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
