@@ -8,7 +8,7 @@ Magic is written in [C3](https://c3-lang.org). Its platform gem and its GPU gem 
 
 - **The core is small.** It has the app, the main loop, the log, the events, the commands, the memory books and the
   gem loader.
-- **Each other part is a gem.** The window, the input, the renderer and the file log are gems.
+- **Each other part is a gem.** The window, the input and the renderer are gems.
 - **A gem is a dynamic library.** It tells the engine its name, the gems that it needs and the functions that it
   supplies.
 - **Your program gives the engine a set of hooks.** The engine calls them when the app starts, on each frame and on
