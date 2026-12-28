@@ -18,6 +18,12 @@
         "tests/qa/**"
       ]
     },
+    "cubes": {
+      "type": "executable",
+      "sources": [
+        "samples/cubes/**"
+      ]
+    },
     "magic-tests": {
       "type": "test",
       "test-sources": [

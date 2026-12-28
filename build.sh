@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds the engine's QA app and every gem into build/bin/<system>-clang-<processor>-<configuration>,
+# Builds the engine's QA app, the samples and every gem into build/bin/<system>-clang-<processor>-<configuration>,
 # such as build/bin/win-clang-x64-debug, and runs the unit tests. That folder holds only what the app needs to run.
 # Gets what the build needs and puts it in deps/: c3c, and what each gem names in the deps.sh of its folder.
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
 #   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 830 MB
-#   ./build.sh template SDL_platform            # rebuild just those gems
+#   ./build.sh template cubes                   # rebuild just those gems and samples
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -77,7 +77,7 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
-# The arguments: a configuration, --no-sdl, --no-filament, or the names of gems.
+# The arguments: a configuration, --no-sdl, --no-filament, or the names of gems and samples.
 config=debug
 sdl=yes
 filament=yes
@@ -129,12 +129,25 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
+# Builds one sample beside the QA app, so that it uses the same gems, and copies its assets. <sample>
+build_sample() {
+    build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
+    mkdir -p "$out/Assets/$1"
+    cp -R "samples/$1/Assets/." "$out/Assets/$1/"
+}
+
+samples=(cubes)
 gems=(template flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
-    gems=("${named[@]}") # Just the gems named: the way to rebuild one while the app runs.
+    # Just the ones named: the way to rebuild a gem while the app runs.
+    samples=()
+    gems=()
+    for name in "${named[@]}"; do
+        if [[ -d "samples/$name" ]]; then samples+=("$name"); else gems+=("$name"); fi
+    done
 else
     check_layout
     # A full build starts from empty folders, so that no file of an older build stays in them.
@@ -149,7 +162,8 @@ else
     "$C3C" test magic-tests --output-dir "$obj" --build-dir "$obj"
 fi
 mkdir -p "$out/Gems" "$obj"
-for gem in "${gems[@]}"; do
+for sample in ${samples[@]+"${samples[@]}"}; do build_sample "$sample"; done
+for gem in ${gems[@]+"${gems[@]}"}; do
     # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
     # and prints the c3c arguments that link to the libraries.
     # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
@@ -164,4 +178,4 @@ for gem in "${gems[@]}"; do
 done
 
 echo
-echo "Run it:  cd $out && ./magic-qa"
+echo "Run it:  cd $out && ./cubes, or ./magic-qa"

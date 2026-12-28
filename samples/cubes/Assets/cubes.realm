@@ -1,0 +1,8 @@
+{
+    "domain_size": 50,
+    "domains": [
+        { "domain": 101, "cell": [0, 0, 0] },
+        { "domain": 102, "cell": [1, 0, 0] }
+    ],
+    "sun": { "direction": [0.45, -0.75, 0.5], "color": [1, 0.96, 0.88], "intensity": 100000 }
+}

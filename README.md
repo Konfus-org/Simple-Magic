@@ -40,7 +40,7 @@ and its model gem uses [Assimp](https://www.assimp.org).
   and opens it again in the same process. A gem whose state has a new size also gets a warm reload, and its state
   starts again.
 
-To write a program, start from the QA app in `tests/qa`. To write a gem, copy `src/gems/template`.
+To write a program, start from the sample in `samples/cubes`. To write a gem, copy `src/gems/template`.
 
 ## Run it
 
@@ -48,8 +48,8 @@ To write a program, start from the QA app in `tests/qa`. To write a gem, copy `s
 ./build.sh
 ```
 
-The build gets the compiler and the libraries, builds the engine and its gems, and runs the tests. Its last line
-is the command that starts `magic-qa`, the QA app.
+The build gets the compiler and the libraries, builds the engine, its gems and its samples, and runs the tests. Its last
+line has the commands that start `cubes`, a small realm to walk through, and `magic-qa`, the QA app.
 
 - To see the options of the command line, run `magic-qa --help`. A gem adds an option when it registers a command.
 - To see a hot reload, change a gem and build it while the QA app runs: `./build.sh template`.
