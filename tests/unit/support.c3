@@ -339,7 +339,7 @@ fn void Machine.on_init(&self, app::Application* app) @dynamic
     self.gems_at_init = app.gems.loaded.len();
     self.events_at_init = self.events;
     if (self.fails_on_init) app.state = ERROR;
-    if (self.warm_reload_on_init && app.warm_reloads == 0) app.request_warm_reload("the test asked for one");
+    if (self.warm_reload_on_init && self.inits == 1) app.request_warm_reload("the test asked for one");
 }
 
 <*

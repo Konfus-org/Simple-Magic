@@ -53,7 +53,7 @@ fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
 *>
 fn void Qa.on_init(&self, app::Application* app) @dynamic
 {
-    app.log.info("QA heard on_init (warm reloads so far: %d).", app.warm_reloads);
+    app.log.info("QA heard on_init.");
 }
 
 <*

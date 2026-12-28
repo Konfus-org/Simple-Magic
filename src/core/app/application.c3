@@ -29,7 +29,6 @@ struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
     String name;
-    uint warm_reloads; // The number of warm reloads in this run.
     String[] args; // The command line, which a warm reload reads again. Not owned.
     bool headless; // With no window and no renderer.
     uint frame_cap; // The largest number of frames in one second. 0 for no cap.
@@ -68,7 +67,6 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     app::Platform platform = config.platform ? *config.platform : DEFAULT_PLATFORM;
     *self = {
         .name = config.name ?: "Magic",
-        .warm_reloads = self.warm_reloads,
         .args = args,
         .headless = config.headless,
         .dirs = config.dirs.root ? config.dirs : DEFAULT_DIRS,
@@ -246,11 +244,9 @@ fn void Application.warm_reload(&self)
 {
     app::Config config = self.config;
     String[] args = self.args;
-    uint reloads = self.warm_reloads + 1;
-    self.log.info("Warm reload %d: closing the app to open it again.", reloads);
+    self.log.info("Warm reload: closing the app to open it again.");
 
     self.close();
-    self.warm_reloads = reloads; // The close cleared the app, and the open keeps this field.
     self.open(args, config);
 }
 
