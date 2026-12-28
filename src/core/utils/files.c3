@@ -1,4 +1,4 @@
-<* What makes a text into the name of a file. *>
+<* What the standard library does not do with files. *>
 module magic::utils;
 
 <* The characters that a file name cannot have on each OS. *>
@@ -6,6 +6,7 @@ const String FORBIDDEN_IN_FILE_NAME @private = `<>:"/\|?*`;
 
 <*
  Gives a copy of `text` that each OS takes as a file name, with `_` in place of each character that it cannot have.
+ It is a copy because `text` can be a literal, which is read-only.
 
  @return "a text from `allocator`, which the caller frees"
 *>

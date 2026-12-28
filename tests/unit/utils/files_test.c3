@@ -1,4 +1,4 @@
-<* Tests of the names of files. *>
+<* Tests of the file functions. *>
 module magic::tests::utils;
 import magic;
 
