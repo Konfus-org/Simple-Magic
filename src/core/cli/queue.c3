@@ -12,21 +12,16 @@ struct Request
 <* The runs that wait, in the order of the calls of `push`. *>
 struct Queue
 {
-    List{cli::Request} requests;
-    Allocator allocator; // Gives the copies that the requests hold.
+    List{cli::Request} requests; // Its allocator also gives the copies that the requests hold.
 }
 
 <* @param [&inout] self *>
-fn void Queue.init(&self, Allocator allocator)
-{
-    self.allocator = allocator;
-    self.requests.init(allocator, 0);
-}
+fn void Queue.init(&self, Allocator allocator) => self.requests.init(allocator, 0);
 
 <* @param [&inout] self *>
 fn void Queue.free(&self)
 {
-    foreach (request : self.requests) request.free(self.allocator);
+    foreach (request : self.requests) request.free(self.requests.allocator);
     self.requests.free();
 }
 
@@ -40,9 +35,10 @@ fn void Queue.free(&self)
 *>
 fn void Queue.push(&self, String name, String[] args)
 {
-    String[] copy = alloc::new_array(self.allocator, String, args.len);
-    foreach (i, arg : args) copy[i] = arg.copy(self.allocator);
-    self.requests.push({ name.copy(self.allocator), copy });
+    Allocator allocator = self.requests.allocator;
+    String[] copy = alloc::new_array(allocator, String, args.len);
+    foreach (i, arg : args) copy[i] = arg.copy(allocator);
+    self.requests.push({ name.copy(allocator), copy });
 }
 
 <*

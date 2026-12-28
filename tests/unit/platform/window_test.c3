@@ -65,28 +65,3 @@ fn void pump_answers_whether_the_window_is_still_there() @test
         test::eq(running, true);
     };
 }
-
-fn void poll_event_hands_out_the_event_of_the_window() @test
-{
-    @with_window(; platform::Window* window, Machine* machine)
-    {
-        machine.pending_events = 1;
-        events::Event evt;
-
-        window.poll_event(&evt);
-
-        test::eq(evt.code, events::Code.WINDOW_OPENED);
-    };
-}
-
-fn void poll_event_answers_false_once_there_are_no_more() @test
-{
-    @with_window(; platform::Window* window, Machine* machine)
-    {
-        events::Event evt;
-
-        bool more = window.poll_event(&evt);
-
-        test::eq(more, false);
-    };
-}

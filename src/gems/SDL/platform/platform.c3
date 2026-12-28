@@ -4,9 +4,10 @@ import magic, sdl3;
 
 const uint SUBSYSTEMS @private = sdl3::INIT_VIDEO | sdl3::INIT_EVENTS;
 
-<* The data of this gem, which `window.backend` and `input.backend` point at. *>
+<* The data of this gem, which `gem.state`, `window.backend` and `input.backend` point at. *>
 struct Sdl @private
 {
+    debug::Log* log; // The log of the app.
     sdl3::Window window;
     bool running;
     float wheel_steps; // The vertical steps of the wheel since the last pump.
@@ -25,12 +26,11 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         "SDL platform backend: window, events, input, time and files",
         "Jeremy Hummel",
         requires: { "SDL_base" },
-        hooks: { .on_load = &on_load, .on_unload = &on_unload },
+        hooks: { .on_load = &on_load, .on_unload = &on_unload, .on_poll_events = &on_poll_events },
         implements: gems::@implements(
             (platform::WindowApi){
                 .open = &open,
                 .close = &close,
-                .poll_event = &poll_event,
                 .pump = &pump,
                 .apply = &apply,
             },
@@ -59,7 +59,9 @@ import magic, sdl3;
 fn void on_load(gems::Gem* gem)
 {
     Sdl* sdl = alloc::new(gem.owner.memory.allocator(PLATFORM), Sdl);
+    sdl.log = &gem.owner.log;
     sdl.map_keys();
+    gem.state = sdl;
     gem.owner.window.backend = sdl;
     gem.owner.input.backend = sdl;
     if (!sdl3::init_sub_system(SUBSYSTEMS))
@@ -71,10 +73,15 @@ fn void on_load(gems::Gem* gem)
 <* @param [&inout] gem *>
 fn void on_unload(gems::Gem* gem)
 {
-    // A direct call, because the entry of the `WindowApi` can already have a different function.
-    close(&gem.owner.window);
+    ((Sdl*)gem.state).destroy_window();
+    // A gem that took over the window or the input has its own data there.
+    if (gem.owner.window.backend == gem.state)
+    {
+        gem.owner.window.native = null;
+        gem.owner.window.backend = null;
+    }
+    if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;
     sdl3::quit_sub_system(SUBSYSTEMS);
-    alloc::free(gem.owner.memory.allocator(PLATFORM), gem.owner.window.backend);
-    gem.owner.window.backend = null;
-    gem.owner.input.backend = null;
+    alloc::free(gem.owner.memory.allocator(PLATFORM), gem.state);
+    gem.state = null;
 }

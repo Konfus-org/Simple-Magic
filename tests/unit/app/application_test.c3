@@ -117,6 +117,14 @@ fn void open_sets_the_platform_up() @test
     };
 }
 
+fn void open_gives_the_window_the_name_of_the_app() @test
+{
+    support::@with_app({ "app", "--name", "Tested" }; app::Application* app, Machine* machine)
+    {
+        test::eq(app.window.title, "Tested");
+    };
+}
+
 fn void open_starts_the_renderer_once_the_platform_is_up() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
@@ -326,16 +334,17 @@ fn void an_uncapped_frame_does_not_sleep() @test
     };
 }
 
-fn void the_fps_option_reports_the_apps_frames() @test
+fn void the_fps_command_reports_the_apps_frames() @test
 {
-    support::@with_app({ "app", "--fps", "0" }; app::Application* app, Machine* machine)
+    support::@with_app(NO_OPTIONS; app::Application* app, Machine* machine)
     {
         machine.running = true;
         support::frame_at(app, machine, 1000);
+        app.commands.queue.push("fps", {});
 
         support::frame_at(app, machine, 1016);
 
-        test::eq(machine.heard.count("FPS: "), 1);
+        test::eq(machine.heard.count("FPS: 62.5"), 1);
     };
 }
 
@@ -443,16 +452,15 @@ fn void a_short_frame_carries_its_time_to_the_next_fixed_step() @test
     };
 }
 
-fn void platform_events_reach_the_program() @test
+fn void the_events_of_a_gem_reach_the_program_in_the_same_frame() @test
 {
-    support::@with_app(; app::Application* app, Machine* machine)
+    support::@with_app(NO_OPTIONS, { gems::POLLER }; app::Application* app, Machine* machine)
     {
         machine.running = true;
-        machine.pending_events = 2;
 
         support::frame_at(app, machine, 1000);
 
-        test::eq(machine.events, (usz)2);
+        test::eq(machine.events, (usz)1);
     };
 }
 
@@ -628,7 +636,7 @@ fn void a_queued_command_runs_in_the_frame() @test
     support::@with_app(; app::Application* app, Machine* machine)
     {
         cli::Recorder r;
-        app.commands.registry.register({ .name = "greet", .run = &cli::record, .context = &r });
+        app.commands.registry.register({ .name = "greet", .run = &cli::record, .context = &r }, &app.log);
         app.commands.queue.push("greet", { "Ada" });
 
         (void)app.update();

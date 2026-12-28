@@ -7,7 +7,8 @@ fn void the_help_option_lists_a_registered_command() @test
     cli::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)
     {
         app.commands.registry.register(
-            { .name = "greet", .short_name = "g", .help = "Say hello: --greet [name]", .run = &cli::record }
+            { .name = "greet", .short_name = "g", .help = "Say hello: --greet [name]", .run = &cli::record },
+            &app.log
         );
 
         app.commands.update(app);
@@ -30,7 +31,7 @@ fn void the_help_option_lists_every_option_of_the_engine() @test
             ) + heard.count(
                 "--dirs"
             ) + heard.count(
-                "--fps"
+                "fps,"
             ) + heard.count(
                 "--frame-cap"
             ) + heard.count("--render-backend") + heard.count("headless,") + heard.count("--frames"),

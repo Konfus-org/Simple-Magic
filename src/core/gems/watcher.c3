@@ -28,28 +28,28 @@ struct FileWatch @private
  Reloads each gem whose file changed and settled, one time in each `poll_interval`.
 
  @param [&inout] self
- @param [&inout] gems
+ @param [&inout] app
 *>
-fn void Watcher.update(&self, gems::Loader* gems, chrono::Millis now)
+fn void Watcher.update(&self, app::Application* app, chrono::Millis now)
 {
     if (!self.enabled || now < self.next_poll) return;
     self.next_poll = now + self.poll_interval;
 
     // Stamps from two functions do not compare, because a platform gem can give finer stamps than the default.
     // When the function changes, and on the first poll, the stamps of the files now are the baseline.
-    platform::Files* files = &gems.owner.files;
+    platform::Files* files = &app.files;
     if (files.api.modified_time != self.clock)
     {
         self.clock = files.api.modified_time;
-        foreach (gem : gems.loaded) gem.watch = { .seen = files.modified_time(gem.path) };
+        foreach (gem : app.gems.loaded) gem.watch = { .seen = files.modified_time(gem.path) };
         return;
     }
 
-    foreach (gem : gems.loaded)
+    foreach (gem : app.gems.loaded)
     {
         chrono::Nanos stamp = files.modified_time(gem.path);
         if (!gem.watch.has_settled(stamp, now, self.settle_time)) continue;
-        gems.owner.log.info("Gem file '%s' changed.", gem.path);
+        app.log.info("Gem file '%s' changed.", gem.path);
         // A warm reload reloads all the gems at the end of the frame.
         if (gem.reload() == WARM) return;
     }

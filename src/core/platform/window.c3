@@ -6,7 +6,6 @@ import magic;
 const platform::WindowApi WINDOW_DEFAULTS = {
     .open = fn(window) => false,
     .close = fn(window) {},
-    .poll_event = fn(window, out) => false,
     .pump = fn(window) => false,
     .apply = fn(window) => false,
 };
@@ -16,12 +15,6 @@ alias WindowFn = fn bool(platform::Window* window);
 
 <* @param [&inout] window *>
 alias CloseWindowFn = fn void(platform::Window* window);
-
-<*
- @param [&inout] window
- @param [&out] out
-*>
-alias PollEventFn = fn bool(platform::Window* window, events::Event* out);
 
 <* How the window takes the screen. *>
 enum WindowMode : char
@@ -35,7 +28,6 @@ struct WindowApi
 {
     platform::WindowFn open; // Open the window that the fields ask for.
     platform::CloseWindowFn close;
-    platform::PollEventFn poll_event;
     platform::WindowFn pump; // Copy the real window into the fields. False when the window is gone.
     platform::WindowFn apply; // Make the real window what the fields say.
 }
@@ -48,7 +40,6 @@ struct Window
     maths::Size size;
     platform::WindowMode mode;
     void* native; // The window handle of the platform. A render backend draws on it.
-    debug::Log* log; // The implementation logs here. Not owned.
     void* backend; // The data of the implementation.
 }
 
@@ -57,12 +48,6 @@ fn bool Window.open(&self) => self.api.open(self);
 
 <* @param [&inout] self *>
 fn void Window.close(&self) => self.api.close(self);
-
-<*
- @param [&inout] self
- @param [&out] out
-*>
-fn bool Window.poll_event(&self, events::Event* out) => self.api.poll_event(self, out);
 
 <* @param [&inout] self *>
 fn bool Window.pump(&self) => self.api.pump(self);

@@ -36,6 +36,8 @@ const FakeLibrary COMMANDER = {
 
 const FakeLibrary HEARER = { .file = "hearer" +++ platform::LIBRARY_EXT, .describe = &describe_hearer };
 
+const FakeLibrary POLLER = { .file = "poller" +++ platform::LIBRARY_EXT, .describe = &describe_poller };
+
 const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
 const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
@@ -60,17 +62,14 @@ fn int gem_greet() => 2;
 
 fn TestApi defaults() => { &default_greet, &default_count };
 
-macro @with_apis(; @body(gems::Apis* registry, Heard* heard))
+macro @with_apis(; @body(gems::Apis* registry, debug::Log* log, Heard* heard))
 {
     support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
         app::Application app;
-        app.log.init(mem);
-        defer app.log.free();
-        app.log.register(&support::hear, heard);
         app.apis.init(&app);
         defer app.apis.free();
-        @body(&app.apis, heard);
+        @body(&app.apis, log, heard);
     };
 }
 
@@ -97,11 +96,7 @@ fn void hot_on_load(gems::Gem* gem)
 fn void hot_on_unload(gems::Gem* gem) => gem.owner.log.info("hot: unloaded after load %d", (uptr)gem.state);
 
 <* @param [&inout] window *>
-fn bool hot_apply(platform::Window* window)
-{
-    window.log.info("hot: applied");
-    return true;
-}
+fn bool hot_apply(platform::Window* window) => ((Machine*)window.backend).did("hot: applied");
 
 <* @param [&out] desc *>
 fn uint describe_hot(void* desc, uint abi)
@@ -232,6 +227,27 @@ fn uint describe_hearer(void* desc, uint abi)
     );
 }
 
+<* @param [&inout] gem *>
+fn void poller_on_poll_events(gems::Gem* gem)
+{
+    ((Machine*)gem.owner.window.backend).did("poller: polled");
+    gem.owner.events.queue(null, { .code = WINDOW_OPENED });
+}
+
+<* @param [&out] desc *>
+fn uint describe_poller(void* desc, uint abi)
+{
+    return gems::describe(
+        desc,
+        abi,
+        "poller",
+        "1.0",
+        "Queues one event each frame",
+        "The tests",
+        hooks: { .on_poll_events = &poller_on_poll_events }
+    );
+}
+
 <*
  The entry point of a gem with a different ABI version, which fills in nothing.
 
@@ -270,5 +286,5 @@ fn gems::Gem* loaded(app::Application* app, String name)
 *>
 fn void watch_at(app::Application* app, chrono::Millis[] times)
 {
-    foreach (now : times) app.gems.update(now);
+    foreach (now : times) app.gems.update(app, now);
 }

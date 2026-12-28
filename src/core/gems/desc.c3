@@ -3,7 +3,7 @@ module magic::gems;
 import std::collections::list;
 
 <* The version of what a gem and the engine share: `Desc`, `Hooks`, the `Api` tables and the layout of `Application`. *>
-const uint ABI_VERSION = 16;
+const uint ABI_VERSION = 17;
 
 <* The name of the function that each gem exports. *>
 const ZString ENTRY_POINT @private = "mg_gem_describe";
@@ -26,6 +26,8 @@ struct Hooks
 {
     gems::Hook on_load; // Runs when each gem that this gem requires is loaded.
     gems::Hook on_unload; // Runs while each gem that this gem requires is loaded.
+    // Runs at the start of each frame. The gem puts its events in `owner.events`, which fire at the end of the frame.
+    gems::Hook on_poll_events; // It must not load or unload a gem.
 }
 
 <* How the engine gives a gem a new library. *>

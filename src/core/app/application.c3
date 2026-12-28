@@ -32,8 +32,7 @@ struct Application
     String[] args; // The command line, which a warm reload reads again. Not owned.
     bool headless; // With no window and no renderer.
     uint frame_cap; // The largest number of frames in one second. 0 for no cap.
-    ulong frame_limit; // The app exits after this number of frames. 0 for no limit.
-    ulong frames; // The number of frames that ran.
+    ulong frame_limit; // The number of frames that are left before the app exits. 0 for no limit.
     app::State state;
     app::Dirs dirs;
     app::Config config; // What the program gave, which a warm reload reads again.
@@ -42,7 +41,6 @@ struct Application
     debug::Log log;
     events::Registry events;
     cli::Runner commands;
-    frame_rate_cmd::FrameRate frame_rate; // `--fps` starts it.
     gems::Apis apis;
     gems::Loader gems;
     platform::Window window;
@@ -71,18 +69,18 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .headless = config.headless,
         .dirs = config.dirs.root ? config.dirs : DEFAULT_DIRS,
         .config = config,
-        .memory = { .backing = config.backing, .log = &self.log },
-        .window = { .api = platform.window, .title = config.name, .backend = platform.backend, .log = &self.log },
+        .window = { .api = platform.window, .backend = platform.backend },
         .input = { .api = platform.input, .backend = platform.backend },
         .clock = { .api = platform.clock, .backend = platform.backend },
         .files = { .api = platform.files, .backend = platform.backend },
-        .libraries = { .api = platform.libraries, .backend = platform.backend, .log = &self.log },
-        .renderer = { .api = platform.renderer, .backend = platform.backend, .log = &self.log },
+        .libraries = { .api = platform.libraries, .backend = platform.backend },
+        .renderer = { .api = platform.renderer, .backend = platform.backend },
     };
 
     // On the heap and not in the ledger, so that the log can report the leaks after all else is free.
     self.log.init(mem);
     if (config.logger) self.log.register(config.logger, config.logger_context);
+    self.memory.init(config.backing);
     self.events.init(self.memory.allocator(EVENT));
     self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
 
@@ -90,13 +88,16 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.commands.init(self, args);
     self.apis.init(self);
     self.gems.init(self);
+
     if (!self.headless)
     {
+        self.window.title = self.name;
         self.window.open();
         self.renderer.api.init(&self.renderer, self.render_backend, &self.window);
     }
 
     self.state = RUNNING;
+
     // Last, so that the program gets no event before it is ready for one.
     if (config.hooks && &config.hooks.on_event) self.events.listen(self, &forward_event);
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
@@ -122,13 +123,7 @@ fn void Application.close(&self)
     self.apis.free();
     self.events.free();
 
-    // The report is not in the assertion, because a release build leaves the assertion out.
-    bool balanced = self.memory.report_leaks(&self.log);
-    debug::@assert_true(
-        &self.log,
-        balanced,
-        "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
-    );
+    self.memory.free(&self.log);
     self.log.free();
 
     *self = {};
@@ -159,11 +154,9 @@ fn bool? Application.update(&self)
 
     chrono::Millis now = self.clock.timestamp();
     self.frame.next(now);
-    self.frame_rate.update(&self.log, self.frame.dt);
 
-    // The events of the window go into the queue, which fires at the end of the frame.
-    events::Event evt;
-    while (self.window.poll_event(&evt)) self.events.queue(null, evt);
+    // Before the pump, which says if one of the events closed the window.
+    self.gems.poll_events();
 
     // A headless app has no window that can close.
     if (!self.window.pump() && !self.headless) self.state = EXITING;
@@ -189,9 +182,9 @@ fn bool? Application.update(&self)
     // gem that was loaded when the frame queued it.
     self.commands.update(self);
     // Last, so that a gem reloads between two frames.
-    self.gems.update(now);
+    self.gems.update(self, now);
 
-    if (self.frame_limit && ++self.frames >= self.frame_limit) self.state = EXITING;
+    if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
     if (self.frame_cap)
     {
         chrono::Millis left = 1000.0 / self.frame_cap - (self.clock.timestamp() - now);

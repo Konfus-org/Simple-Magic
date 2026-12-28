@@ -19,22 +19,26 @@ struct Runner
 *>
 fn void Runner.init(&self, app::Application* app, String[] argv)
 {
-    self.registry.init(app.memory.allocator(APPLICATION), &app.log);
+    self.registry.init(app.memory.allocator(APPLICATION));
     self.queue.init(app.memory.allocator(APPLICATION));
-    foreach (command : cli::COMMANDS) self.registry.register(command);
+    foreach (command : cli::COMMANDS) self.registry.register(command, &app.log);
 
-    @each_option(argv; String name, String[] args)
+    // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
+    for (usz i = 1; i < argv.len && is_option(argv[i]);)
     {
+        String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
+        usz first = ++i;
+        while (i < argv.len && !is_option(argv[i])) i++;
+        String[] args = argv[first:i - first];
+
         cli::Command*? command = self.registry.find(name);
         if (try command && command.is_startup)
         {
             command.run(command.context, app, args);
+            continue;
         }
-        else
-        {
-            self.queue.push(name, args);
-        }
-    };
+        self.queue.push(name, args);
+    }
 }
 
 <* @param [&inout] self *>
@@ -56,7 +60,7 @@ fn void Runner.update(&self, app::Application* app)
     for (sz left = self.queue.requests.len(); left > 0; left--)
     {
         cli::Request request = self.queue.pop();
-        defer request.free(self.queue.allocator);
+        defer request.free(self.queue.requests.allocator);
 
         cli::Command*? command = self.registry.find(request.name);
         if (catch command)
@@ -74,23 +78,5 @@ fn void Runner.update(&self, app::Application* app)
 }
 
 module magic::cli @private;
-import magic;
 
 fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-' && arg != "--";
-
-<*
- Runs the body for each option of the command line `argv`, with the name of the option and its arguments.
-
- @param [in] argv : "the first entry is the program, which is not an option"
-*>
-macro @each_option(String[] argv; @body(String name, String[] args))
-{
-    // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
-    for (usz i = 1; i < argv.len && is_option(argv[i]);)
-    {
-        String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
-        usz first = ++i;
-        while (i < argv.len && !is_option(argv[i])) i++;
-        @body(name, argv[first:i - first]);
-    }
-}

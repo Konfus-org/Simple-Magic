@@ -26,5 +26,4 @@ fn void run(void* context, app::Application* app, String[] args)
         return;
     }
     app.name = args[0];
-    app.window.title = app.name;
 }

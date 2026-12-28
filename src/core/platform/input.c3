@@ -6,10 +6,7 @@ const usz HISTORY = 3;
 
 // The default reads no key, so an app with no platform gem has no input.
 const platform::InputApi INPUT_DEFAULTS = {
-    .read = fn(input, out)
-{
-    *out = {};
-},
+    .read = fn(input, out) { *out = {}; },
 };
 
 <*
@@ -23,8 +20,8 @@ struct InputState
 {
     // Fixed arrays, so that a copy of a state owns nothing.
     float[platform::KeyCode::len] keyboard;
-    float[MAX_CONTROLLERS* platform::ButtonCode::len] buttons;
-    float[MAX_CONTROLLERS* platform::AxisCode::len] analog;
+    float[MAX_CONTROLLERS * platform::ButtonCode::len] buttons;
+    float[MAX_CONTROLLERS * platform::AxisCode::len] analog;
 }
 
 <* The functions of the input. *>
@@ -67,8 +64,8 @@ macro usz axis_index(usz controller, platform::AxisCode axis) => controller * pl
 fn void Input.update(&self, maths::Size screen)
 {
     for (usz row = HISTORY - 1; row > 0; row--) self.rows[row] = self.rows[row - 1];
+    self.screen = screen; // Before the read, which packs the position of the mouse with it.
     self.api.read(self, &self.rows[0]);
-    self.screen = screen;
 }
 
 <* @param [&in] self *>
@@ -88,38 +85,28 @@ fn bool Input.is_button_pressed(
     &self,
     platform::ButtonCode button,
     usz controller = 0
-) => controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) > 0;
+) => button_at(self, 0, controller, button) > 0;
 
 <* @param [&in] self *>
 fn bool Input.was_button_pressed(
     &self,
     platform::ButtonCode button,
     usz controller = 0
-) => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) > 0;
+) => button_at(self, 1, controller, button) > 0;
 
 <* @param [&in] self *>
 fn bool Input.is_button_released(
     &self,
     platform::ButtonCode button,
     usz controller = 0
-) => controller < MAX_CONTROLLERS && button_at(
-    self,
-    0,
-    controller,
-    button
-) <= 0 && button_at(self, 1, controller, button) > 0;
+) => button_at(self, 0, controller, button) <= 0 && button_at(self, 1, controller, button) > 0;
 
 <* @param [&in] self *>
 fn bool Input.was_button_released(
     &self,
     platform::ButtonCode button,
     usz controller = 0
-) => controller < MAX_CONTROLLERS && button_at(
-    self,
-    1,
-    controller,
-    button
-) <= 0 && button_at(self, 2, controller, button) > 0;
+) => button_at(self, 1, controller, button) <= 0 && button_at(self, 2, controller, button) > 0;
 
 <*
  Gives the tilt of `axis` in this frame.
@@ -137,23 +124,14 @@ fn float Input.tilt(
 
  @param [&in] self
 *>
-fn float[<2>] Input.mouse_position(
-    &self
-) => unpack_mouse_pos(self.rows[0].analog[axis_index(0, MOUSE)], self.screen.width);
+fn float[<2>] Input.mouse_position(&self) => mouse_at(self, 0);
 
 <*
  Gives the movement of the mouse since the last frame.
 
  @param [&in] self
 *>
-fn float[<2>] Input.mouse_delta(&self)
-{
-    usz slot = axis_index(0, MOUSE);
-    return unpack_mouse_pos(
-        self.rows[0].analog[slot],
-        self.screen.width
-    ) - unpack_mouse_pos(self.rows[1].analog[slot], self.screen.width);
-}
+fn float[<2>] Input.mouse_delta(&self) => mouse_at(self, 0) - mouse_at(self, 1);
 
 <*
  Gives the steps of the mouse wheel in this frame.
@@ -187,10 +165,20 @@ fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
 <* @param [&in] self *>
 fn float key_at(platform::Input* self, usz row, platform::KeyCode key) => self.rows[row].keyboard[key.ordinal];
 
-<* @param [&in] self *>
+<*
+ Gives the value of a button in a row, or 0 for a controller that is out of range.
+
+ @param [&in] self
+*>
 fn float button_at(
     platform::Input* self,
     usz row,
     usz controller,
     platform::ButtonCode button
-) => self.rows[row].buttons[button_index(controller, button)];
+) => controller < MAX_CONTROLLERS ? self.rows[row].buttons[button_index(controller, button)] : 0;
+
+<* @param [&in] self *>
+fn float[<2>] mouse_at(
+    platform::Input* self,
+    usz row
+) => unpack_mouse_pos(self.rows[row].analog[axis_index(0, MOUSE)], self.screen.width);

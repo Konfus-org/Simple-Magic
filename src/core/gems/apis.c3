@@ -14,7 +14,6 @@ struct ApiFn
 struct Apis
 {
     List{gems::ApiFn} fns;
-    debug::Log* log; // Not owned.
 }
 
 <*
@@ -26,13 +25,12 @@ struct Apis
 fn void Apis.init(&self, app::Application* app)
 {
     self.fns.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
-    self.log = &app.log;
-    self.register(&app.window.api);
-    self.register(&app.input.api);
-    self.register(&app.clock.api);
-    self.register(&app.files.api);
-    self.register(&app.libraries.api);
-    self.register(&app.renderer.api);
+    self.register(&app.window.api, &app.log);
+    self.register(&app.input.api, &app.log);
+    self.register(&app.clock.api, &app.log);
+    self.register(&app.files.api, &app.log);
+    self.register(&app.libraries.api, &app.log);
+    self.register(&app.renderer.api, &app.log);
 }
 
 <*
@@ -40,13 +38,14 @@ fn void Apis.init(&self, app::Application* app)
 
  @param [&inout] self
  @param [&inout] api
+ @param [&in] log : "gets a warning for an entry that is refused"
 *>
-macro void Apis.register(&self, api)
+macro void Apis.register(&self, api, debug::Log* log)
 {
     // The name has the module of the table, such as `magic::platform::WindowApi.open`, so two tables share no name.
     var $Type = $Typeof(*api);
     $foreach $member : $Type::members:
-        register_fn(self, $Type::qname +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member);
+        register_fn(self, $Type::qname +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member, log);
     $endforeach
 }
 
@@ -75,15 +74,16 @@ import std::collections::list, magic;
  @param [&inout] self
  @param [&inout] address : "the entry of the table"
  @param [in] fallback
+ @param [&in] log
 *>
-fn void register_fn(gems::Apis* self, String name, void** address, void* fallback)
+fn void register_fn(gems::Apis* self, String name, void** address, void* fallback, debug::Log* log)
 {
     foreach (entry : self.fns)
     {
         if (entry.name != name) continue;
         if (entry.address != address)
         {
-            self.log.warn("Api function '%s' is already registered elsewhere; this one is dropped.", name);
+            log.warn("Api function '%s' is already registered elsewhere; this one is dropped.", name);
         }
         return;
     }

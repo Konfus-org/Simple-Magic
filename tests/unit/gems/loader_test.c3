@@ -25,7 +25,7 @@ fn void a_loaded_gem_implements_the_api_functions_it_names() @test
     {
         app.window.apply();
 
-        test::eq(machine.heard.count("hot: applied"), 1);
+        test::eq(machine.calls.count("hot: applied"), 1);
     };
 }
 
@@ -114,7 +114,7 @@ fn void a_gem_loads_by_its_path() @test
         machine.libraries[1] = HOT;
         machine.libraries[1].stamp = 1;
 
-        gems::Gem*? gem = app.gems.load("Gems/" +++ HOT_FILE);
+        gems::Gem*? gem = app.gems.load(app, "Gems/" +++ HOT_FILE);
 
         test::eq(@ok(gem), true);
     };
@@ -124,9 +124,21 @@ fn void a_missing_file_does_not_load() @test
 {
     @with_gems({ WARM }; app::Application* app, Machine* machine)
     {
-        gems::Gem*? gem = app.gems.load("Gems/missing" +++ platform::LIBRARY_EXT);
+        gems::Gem*? gem = app.gems.load(app, "Gems/missing" +++ platform::LIBRARY_EXT);
 
         test::eq(@ok(gem), false);
+    };
+}
+
+fn void a_missing_file_is_logged_with_its_cause() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        machine.library(HOT_FILE).stamp = 0;
+
+        (void)app.gems.load(app, "Gems/" +++ HOT_FILE);
+
+        test::eq(machine.heard.count("did not open: platform::LIBRARY_NOT_OPENED"), 1);
     };
 }
 
@@ -299,7 +311,20 @@ fn void a_gem_whose_file_is_gone_is_unloaded_by_a_hot_reload() @test
 
         loaded(app, "hot").reload();
 
-        test::eq(machine.heard.count("did not reload and is now unloaded"), 1);
+        test::eq(machine.heard.count("did not reload and is now unloaded: platform::LIBRARY_NOT_OPENED"), 1);
+    };
+}
+
+fn void a_reload_that_does_not_open_frees_its_copy_of_the_library() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        machine.library(HOT_FILE).stamp = 0;
+        gems::Gem* gem = loaded(app, "hot");
+
+        gem.reload();
+
+        test::eq(gem.loaded_from, "");
     };
 }
 
@@ -418,6 +443,30 @@ fn void a_gem_hears_each_event_that_it_listens_to() @test
     };
 }
 
+fn void each_gem_with_the_hook_polls_its_events() @test
+{
+    FakeLibrary second = POLLER;
+    second.file = "second" +++ platform::LIBRARY_EXT;
+    @with_gems({ POLLER, HOT, second }; app::Application* app, Machine* machine)
+    {
+        app.gems.poll_events();
+
+        test::eq(machine.calls.count("poller: polled"), 2);
+    };
+}
+
+fn void an_unloaded_gem_does_not_poll_its_events() @test
+{
+    @with_gems({ POLLER }; app::Application* app, Machine* machine)
+    {
+        app.gems.unload(loaded(app, "poller"));
+
+        app.gems.poll_events();
+
+        test::eq(machine.calls.count("poller: polled"), 0);
+    };
+}
+
 fn void the_logger_of_a_gem_gets_each_line() @test
 {
     @with_gems({ HEARER }; app::Application* app, Machine* machine)
@@ -491,7 +540,7 @@ fn void unloading_a_gem_keeps_what_others_registered() @test
 {
     @with_gems({ HEARER, COMMANDER }; app::Application* app, Machine* machine)
     {
-        app.commands.registry.register({ .name = "whisper", .run = &shout });
+        app.commands.registry.register({ .name = "whisper", .run = &shout }, &app.log);
 
         app.gems.unload(loaded(app, "hearer"));
         app.gems.unload(loaded(app, "commander"));
@@ -509,7 +558,7 @@ fn void unloading_a_gem_keeps_a_command_that_took_its_name() @test
     @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
     {
         app.commands.registry.unregister("shout");
-        app.commands.registry.register({ .name = "shout", .run = &whisper });
+        app.commands.registry.register({ .name = "shout", .run = &whisper }, &app.log);
 
         app.gems.unload(loaded(app, "commander"));
 

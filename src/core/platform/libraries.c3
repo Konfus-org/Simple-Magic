@@ -2,6 +2,9 @@
 module magic::platform;
 import std::os, magic;
 
+<* The file is not there, or it is not a library that this OS can open. *>
+excuse LIBRARY_NOT_OPENED;
+
 <* The file extension of a dynamic library on this OS. *>
 const String LIBRARY_EXT = env::WIN32 ? ".dll" : env::DARWIN ? ".dylib" : ".so";
 
@@ -14,9 +17,9 @@ const platform::LibrariesApi LIBRARIES_DEFAULTS = {
 
 <*
  @param [&inout] libraries
- @return "the opened library; null if it did not open"
+ @return? platform::LIBRARY_NOT_OPENED
 *>
-alias OpenLibraryFn = fn void* (platform::Libraries* libraries, String path);
+alias OpenLibraryFn = fn void*?(platform::Libraries* libraries, String path);
 
 <*
  @param [&inout] libraries
@@ -29,7 +32,7 @@ alias CloseLibraryFn = fn void(platform::Libraries* libraries, void* library);
  @param [&in] library
  @return "where `name` is in the library; null if the library exports no such name"
 *>
-alias FindSymbolFn = fn void* (platform::Libraries* libraries, void* library, ZString name);
+alias FindSymbolFn = fn void*(platform::Libraries* libraries, void* library, ZString name);
 
 <* The functions of the dynamic libraries. *>
 struct LibrariesApi
@@ -43,15 +46,14 @@ struct LibrariesApi
 struct Libraries
 {
     platform::LibrariesApi api;
-    debug::Log* log; // The implementation logs here. Not owned.
     void* backend; // The data of the implementation.
 }
 
 <*
  @param [&inout] self
- @return "the opened library; null if it did not open"
+ @return? platform::LIBRARY_NOT_OPENED
 *>
-fn void* Libraries.open(&self, String path) => self.api.open(self, path);
+fn void*? Libraries.open(&self, String path) => self.api.open(self, path);
 
 <*
  @param [&inout] self
@@ -69,16 +71,13 @@ fn void* Libraries.find_symbol(&self, void* library, ZString name) => self.api.f
 module magic::platform @private;
 import std::os, magic;
 
-<* @param [&in] libraries *>
-fn void* std_open_library(platform::Libraries* libraries, String path) => @pool()
+<*
+ @param [&in] libraries
+ @return? platform::LIBRARY_NOT_OPENED
+*>
+fn void*? std_open_library(platform::Libraries* libraries, String path) => @pool()
 {
-    DylibHandle? library = os::dlopen_try(path.zstr_tcopy(), { .resolve_now = true });
-    if (catch err = library)
-    {
-        if (libraries.log) libraries.log.error("'%s' did not open: %s", path, err);
-        return null;
-    }
-    return (void*)library;
+    return (void*)os::dlopen_try(path.zstr_tcopy(), { .resolve_now = true }) ?? platform::LIBRARY_NOT_OPENED~;
 }
 
 <*

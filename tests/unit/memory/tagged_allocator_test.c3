@@ -136,37 +136,11 @@ fn void a_container_given_a_tagged_allocator_is_booked() @test
     test::ge(ledger.usage_for(LIST).live(), 1000 * int::size);
 }
 
-fn void allocating_under_the_unknown_tag_is_warned_about() @test
-{
-    support::@with_heard_log(; debug::Log* log, Heard* heard)
-    {
-        memory::Ledger ledger = { .log = log };
-
-        char* block = @take(ledger.allocator(UNKNOWN), 8);
-        defer ledger.allocator(UNKNOWN).release(block, false);
-
-        test::eq(heard.at(0), "Allocating 8 bytes with the UNKNOWN memory tag.");
-    };
-}
-
-fn void allocating_under_a_known_tag_is_not_warned_about() @test
-{
-    support::@with_heard_log(; debug::Log* log, Heard* heard)
-    {
-        memory::Ledger ledger = { .log = log };
-
-        char* block = @take(ledger.allocator(STRING), 8);
-        defer ledger.allocator(STRING).release(block, false);
-
-        test::eq(heard.len(), 0);
-    };
-}
-
 fn void growing_to_a_larger_alignment_releases_the_old_block_the_way_it_was_acquired() @test
 {
     Backing backing;
     memory::Ledger ledger;
-    ledger.backing = &backing;
+    ledger.init(&backing);
     Allocator texture = ledger.allocator(TEXTURE);
     char* block = @take(texture, 4); // Not aligned.
 
@@ -180,7 +154,7 @@ fn void a_block_is_released_the_way_it_was_acquired_whatever_the_caller_says() @
 {
     Backing backing;
     memory::Ledger ledger;
-    ledger.backing = &backing;
+    ledger.init(&backing);
     Allocator texture = ledger.allocator(TEXTURE);
     char* block = @take(texture, 4); // Not aligned.
 

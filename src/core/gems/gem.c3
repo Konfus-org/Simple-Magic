@@ -99,7 +99,7 @@ fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
 *>
 fn bool Gem.register_command(&self, cli::Command command)
 {
-    if (!self.owner.commands.registry.register(command)) return false;
+    if (!self.owner.commands.registry.register(command, &self.owner.log)) return false;
     self.commands.push(command);
     return true;
 }
@@ -117,19 +117,16 @@ fn bool is_loaded(gems::Gem* self) => self.lib != null;
 *>
 fn void hot_reload(gems::Gem* self)
 {
-    if (is_loaded(self))
-    {
-        if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
-        unbind(self);
-        unregister(self);
-        close_lib(self);
-    }
+    if (is_loaded(self)) deactivate(self);
+    close_lib(self);
 
-    if (catch open_lib(self))
+    if (catch err = open_lib(self))
     {
+        close_lib(self); // The copy of the file is there, also when the library did not open.
         self.owner.log.error(
-            "Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.",
-            self.path
+            "Gem '%s' did not reload and is now unloaded: %s. What it implemented is back to the defaults.",
+            self.path,
+            err
         );
         return;
     }
@@ -140,9 +137,7 @@ fn void hot_reload(gems::Gem* self)
         return;
     }
 
-    bind(self);
-    if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
-    self.owner.log.info("Hot reloaded gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
+    activate(self, "Hot reloaded");
 }
 
 <*
@@ -155,9 +150,7 @@ fn void unload_gem(gems::Gem* self)
     if (is_loaded(self))
     {
         self.owner.log.info("Unloading gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
-        if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
-        unbind(self);
-        unregister(self);
+        deactivate(self);
     }
     free_gem(self);
 }
@@ -176,7 +169,7 @@ fn void free_gem(gems::Gem* self)
 
 <*
  @param [&inout] self
- @return? platform::FILE_NOT_FOUND
+ @return? platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
 fn void? open_lib(gems::Gem* self) => @pool()
 {
@@ -185,15 +178,12 @@ fn void? open_lib(gems::Gem* self) => @pool()
         // The gem opens from a copy, so that a build can write the file while the gem is loaded.
         opened = string::tformat("%s.%d.tmp", self.path, self.owner.gems.copies++);
         if (!self.owner.files.copy_file(self.path, opened)) return platform::FILE_NOT_FOUND~;
+        self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
     $endif
 
     // The stamp comes before the open, so that a later build is a change.
     self.watch = { .seen = self.owner.files.modified_time(self.path) };
-    self.lib = self.owner.libraries.open(opened);
-    $if HOT_RELOAD:
-        self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
-    $endif
-    if (!self.lib) return platform::FILE_NOT_FOUND~;
+    self.lib = self.owner.libraries.open(opened)!;
 }
 
 <* @param [&inout] self *>
@@ -242,12 +232,29 @@ fn void? read_desc(gems::Gem* self)
     }
 }
 
-<* @param [&inout] self *>
-fn void activate(gems::Gem* self)
+<*
+ Puts the functions of the gem in place and runs `on_load`.
+
+ @param [&inout] self
+ @param verb : "what occurred to the gem, for the log"
+*>
+fn void activate(gems::Gem* self, String verb = "Loaded")
 {
     bind(self);
     if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
-    self.owner.log.info("Loaded gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
+    self.owner.log.info("%s gem '%s' %s by %s.", verb, self.desc.name, self.desc.version, self.desc.author);
+}
+
+<*
+ Runs `on_unload` and removes each thing that the gem replaced or registered.
+
+ @param [&inout] self
+*>
+fn void deactivate(gems::Gem* self)
+{
+    if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
+    unbind(self);
+    unregister(self);
 }
 
 <*
@@ -284,8 +291,7 @@ fn void unbind(gems::Gem* self)
     foreach (entry : self.desc.implements())
     {
         gems::ApiFn*? api_fn = self.owner.apis.find(entry.name);
-        if (catch api_fn) continue;
-        if (*api_fn.address == entry.address) *api_fn.address = api_fn.fallback;
+        if (try api_fn && *api_fn.address == entry.address) *api_fn.address = api_fn.fallback;
     }
 }
 
@@ -311,8 +317,7 @@ fn void unregister(gems::Gem* self)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
         cli::Command*? registered = app.commands.registry.find(command.name);
-        if (catch registered) continue;
-        if (registered.run == command.run) app.commands.registry.unregister(command.name);
+        if (try registered && registered.run == command.run) app.commands.registry.unregister(command.name);
     }
     self.listenings.clear();
     self.loggers.clear();
