@@ -32,8 +32,10 @@ else()
     # Filament has the C++ library of LLVM in its symbols. It goes into the library, because few machines have it.
     find_package(Threads REQUIRED)
     target_compile_options(filament_c PRIVATE -stdlib=libc++)
+    # The assembly code of Filament does not say that it needs no executable stack, so the linker asks for one.
+    # From glibc 2.41, a library that asks for it does not load.
     target_link_options(filament_c PRIVATE
-        -stdlib=libc++ -static-libstdc++ -Wl,--exclude-libs,ALL -Wl,--no-undefined
+        -stdlib=libc++ -static-libstdc++ -Wl,--exclude-libs,ALL -Wl,--no-undefined -Wl,-z,noexecstack
     )
     target_link_libraries(filament_c PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
 endif()

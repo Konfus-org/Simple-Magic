@@ -7,7 +7,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
-FILAMENT_VERSION=1.82.0
+# The last version for Linux with no WebGPU, which adds 50 MB and needs libX11 to load. 1.82.0 also does not run on
+# Ubuntu 24.04, the system of the CI: its material compiler needs glibc 2.43.
+FILAMENT_VERSION=1.77.0
 source_dir=src/gems/filament
 dir=deps/filament
 package=deps/filament/package
@@ -46,8 +48,9 @@ if [[ "$(cat "$package/version" 2>/dev/null || true)" != "$FILAMENT_VERSION" ]];
     strip=0
     if [[ -n "$top" ]]; then strip=1; fi
     base="https://github.com/google/filament/releases/download/v$FILAMENT_VERSION"
+    # As root, tar gives each file its owner on the build machine of Filament, and a container can refuse that.
     curl -fsSL "$base/filament-v$FILAMENT_VERSION-$name.tgz" |
-        tar -xz -C "$package" --strip-components="$strip" "${files[@]}"
+        tar -xz --no-same-owner -C "$package" --strip-components="$strip" "${files[@]}"
     echo "$FILAMENT_VERSION" > "$package/version"
 fi
 
