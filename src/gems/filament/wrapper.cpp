@@ -49,6 +49,11 @@ void* make_layer(void* window);
 void fit_layer(void* window, unsigned int* width, unsigned int* height);
 #endif
 
+#if defined(_WIN32)
+// Not <windows.h>, which makes macros of words that Filament and this file use, such as `near`.
+extern "C" __declspec(dllimport) int __stdcall IsIconic(void* window);
+#endif
+
 using namespace filament;
 using namespace filament::math;
 
@@ -424,6 +429,9 @@ EXPORT bool mg_filament_begin_frame(State* state, uint32_t width, uint32_t heigh
     write_lines(state);
 #if defined(__APPLE__)
     fit_layer(state->window, &width, &height);
+#elif defined(_WIN32)
+    // A minimized window keeps its size in Magic, but Vulkan gets a size of 0 and cannot draw.
+    if (IsIconic(state->window)) return false;
 #endif
     if (!width || !height) return false;
     state->view->setViewport({0, 0, width, height});
