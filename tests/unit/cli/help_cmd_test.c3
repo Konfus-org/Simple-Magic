@@ -2,7 +2,7 @@
 module magic::tests::cli;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void the_help_option_lists_a_registered_command() @test
 {

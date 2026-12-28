@@ -142,12 +142,12 @@ after it.
 | `Constants and faults` | `const`, faults |
 | `Types` | `enum`, `struct` and `union`, `alias`. Public types come first. |
 | `Public API` | Public functions, from the entry points to the small ones. Then public methods, one type after the other. |
-| `Tests` | The `@test` functions |
 | `Private API` | `module <name> @private;`, then internal methods, private functions and the methods of private types |
 
 - Import the standard library first, then third-party modules, then ours. Sort each group by the alphabet:
   `import std::collections::list, sdl3, magic;`.
-- In a test file, put the helpers in `Private API`. They need no private module.
+- Put a test in a test file, never beside the code that it tests. In a test file, `Public API` holds the `@test`
+  functions, and `Private API` holds the helpers with no private module.
 - In a file of bindings, such as `src/gems/SDL/sdl3.c3`, keep the names and the order of the library. Use no banners.
 
 ### Text

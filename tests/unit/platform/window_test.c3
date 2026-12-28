@@ -2,7 +2,7 @@
 module magic::tests::platform;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void open_asks_the_table() @test
 {

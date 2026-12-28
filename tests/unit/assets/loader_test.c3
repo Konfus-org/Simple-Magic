@@ -2,7 +2,7 @@
 module magic::tests::assets;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void can_read_takes_each_extension_of_the_loader() @test
 {

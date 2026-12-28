@@ -2,7 +2,7 @@
 module magic::tests::platform;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void sleep_hands_on_how_long() @test
 {

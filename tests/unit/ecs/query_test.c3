@@ -2,7 +2,7 @@
 module magic::tests::ecs;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void each_gives_the_components_of_each_entity() @test
 {

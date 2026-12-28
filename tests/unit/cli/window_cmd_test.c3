@@ -2,7 +2,7 @@
 module magic::tests::cli;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void the_window_option_sets_the_height() @test
 {

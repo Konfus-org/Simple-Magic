@@ -2,7 +2,7 @@
 module magic::tests::cli;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void a_command_is_named_by_its_name() @test
 {

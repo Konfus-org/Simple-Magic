@@ -2,7 +2,7 @@
 module magic::tests::random;
 import magic;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void fill_bytes_fills_the_buffer() @test
 {

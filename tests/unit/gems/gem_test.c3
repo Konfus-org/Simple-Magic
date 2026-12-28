@@ -8,7 +8,7 @@ const FakeFile[*] NOTE_FILES = { tests::assets::FIRST_FILE, tests::assets::FIRST
 
 const FakeLibrary[*] ARCHIVE = { { .file = "archive" +++ platform::LIBRARY_EXT, .describe = &describe_archive } };
 
-// --- Tests ---
+// --- Public API ---
 
 fn void a_gem_replaces_the_loader_of_an_asset_type() @test
 {

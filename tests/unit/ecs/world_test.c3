@@ -2,7 +2,7 @@
 module magic::tests::ecs;
 import magic, magic::tests::ecs::holder, magic::tests::ecs::other;
 
-// --- Tests ---
+// --- Public API ---
 
 fn void create_gives_the_entity_of_the_table() @test
 {
