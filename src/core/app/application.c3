@@ -54,6 +54,7 @@ struct Application
     cli::Runner commands;
     gems::Apis apis;
     assets::Registry assets;
+    scene::Scene scene;
     gems::Loader gems;
 
     // The parts that a gem can replace.
@@ -110,6 +111,9 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
     self.assets.register(assets::model_loader());
     self.assets.register(assets::material_loader());
+    self.assets.register(assets::domain_loader());
+    self.assets.register(assets::realm_loader());
+    self.scene.init(self.memory.allocator(ENTITY), &self.assets, &self.world);
     self.gems.init(self);
 
     if (!self.headless)
@@ -146,6 +150,8 @@ fn void Application.close(&self)
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
     self.close_window();
+    // Its entities are in the world of a gem.
+    self.scene.free();
     self.gems.unload_all(self);
     self.assets.free();
     self.commands.free();
