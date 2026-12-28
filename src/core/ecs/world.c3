@@ -172,7 +172,8 @@ macro void World.remove(&self, ecs::Entity entity, $Type) => self.entities.remov
          it.position.x += it.velocity.x;
      };
 
- In the body, `return` leaves the function that has the loop. C3 does not permit `break` and `continue` there.
+ In the body, `return` leaves the function that has the loop. Do not use `break` or `continue` there: C3 gives them to
+ the loop around the `@each`, and does not compile them if there is none. To skip an entity, use `if` and `else`.
  A change of an entity or of its set of components waits for the end of the loop. `get` thus does not find a
  component that `add` made in the loop.
 
