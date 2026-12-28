@@ -118,6 +118,15 @@ fn void? try_load_itself(assets::Source* source, Page* page) => (void)assets::tr
  @param [&in] source
  @param [&inout] page
 *>
+fn void? try_load_itself_if_it_has_text(assets::Source* source, Page* page)
+{
+    if (source.data.len) try_load_itself(source, page)!;
+}
+
+<*
+ @param [&in] source
+ @param [&inout] page
+*>
 fn void? try_load_empty_page(assets::Source* source, Page* page)
 {
     page.note = FIRST;

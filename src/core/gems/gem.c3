@@ -63,13 +63,16 @@ fn void Gem.load(&self, String verb = "Loaded")
 }
 
 <*
- Runs `on_unload` and removes each thing that the gem replaced or registered. The state stays, and `load` can
- start the gem again. To remove the gem, call `Loader.unload`.
+ Frees the assets that the gem loaded, runs `on_unload` and removes each thing that the gem replaced or registered. The
+ state stays, and `load` can start the gem again. To remove the gem, call `Loader.unload`.
 
  @param [&inout] self
 *>
 fn void Gem.unload(&self)
 {
+    // Before `on_unload`, which can close the library that frees the assets.
+    foreach (loader : self.asset_loaders) self.owner.assets.unregister(loader);
+    self.asset_loaders.clear();
     if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
     self.unbind();
     self.unregister();
@@ -177,7 +180,7 @@ fn bool Gem.register_command(&self, cli::Command command)
 }
 
 <*
- Registers `loader` until the gem unloads. The engine then frees the assets that it loaded.
+ Registers `loader` until the gem unloads. The engine then frees the assets that it loaded, before `on_unload`.
 
  @param [&inout] self
  @return "false if a loader calls this"
@@ -343,7 +346,7 @@ fn void Gem.unbind(&self)
 }
 
 <*
- Removes each thing that the gem registered with its `Gem`.
+ Removes each thing that the gem registered with its `Gem`, apart from its asset loaders.
 
  @param [&inout] self
 *>
@@ -361,7 +364,6 @@ fn void Gem.unregister(&self)
     }
 
     foreach (logger : self.loggers) app.log.unregister(logger);
-    foreach (loader : self.asset_loaders) app.assets.unregister(loader);
     foreach (command : self.commands)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
@@ -375,5 +377,4 @@ fn void Gem.unregister(&self)
     self.listenings.clear();
     self.loggers.clear();
     self.commands.clear();
-    self.asset_loaders.clear();
 }

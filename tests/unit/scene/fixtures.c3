@@ -19,17 +19,21 @@ const ecs::EntitiesApi ENTITIES = {
     .query_end = fn(world, query) {},
 };
 
-<* A realm with two domains of one entity, and one that names a domain with no file. *>
+<* A realm with three domains of one entity, and a domain that has no file. *>
 const FakeFile[*] FILES = {
     {
         "a.realm",
-        `{ "domain_size": 10, "domains": [{ "domain": 7 }, { "domain": 8, "cell": [1, 0, -2] }, { "domain": 99 }] }`
+        `{ "domain_size": 10, "domains": [{ "domain": 7 }, { "domain": 8, "cell": [1, 0, -2] }, { "domain": 99 }, { "domain": 10 }] }`
     },
     { "a.realm.meta", `{ "id": 6, "type": "Realm" }` },
     { "a.domain", `{ "entities": [{ "camera": { "far": 5 } }] }` },
     { "a.domain.meta", `{ "id": 7, "type": "Domain" }` },
     { "b.domain", `{ "entities": [{ "transform": { "position": [1, 2, 3] } }] }` },
     { "b.domain.meta", `{ "id": 8, "type": "Domain" }` },
+    { "c.domain", `{ "entities": [{ "renderer": { "materials": [5] } }] }` },
+    { "c.domain.meta", `{ "id": 10, "type": "Domain" }` },
+    { "c.material", "{}" },
+    { "c.material.meta", `{ "id": 5, "type": "Material" }` },
     { "outside.domain", "{}" },
     { "outside.domain.meta", `{ "id": 9, "type": "Domain" }` },
 };
@@ -39,6 +43,10 @@ const assets::Handle{assets::Realm} REALM = { 6 };
 const assets::Handle{assets::Domain} FIRST = { 7 };
 
 const assets::Handle{assets::Domain} SECOND = { 8 };
+
+const assets::Handle{assets::Domain} PAINTED = { 10 };
+
+const assets::Handle{assets::Material} PAINT = { 5 };
 
 const assets::Handle{assets::Domain} OUTSIDE = { 9 };
 

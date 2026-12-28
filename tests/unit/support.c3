@@ -10,7 +10,7 @@ const String ASSET_FOLDER = "Assets";
 
 const usz MAX_LIBRARIES = 12;
 
-const usz MAX_FILES = 8;
+const usz MAX_FILES = 16;
 
 <* A command line with no options. *>
 const String[] NO_OPTIONS = { "app" };

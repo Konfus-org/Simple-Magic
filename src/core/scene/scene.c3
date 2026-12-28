@@ -16,7 +16,8 @@ excuse NOT_IN_REALM;
      app.scene.try_load(forest_edge)!; // Its entities are now in `app.world`.
      app.scene.unload(forest_edge); // And now they are gone.
 
- A warm reload empties the scene as it empties the world, so fill it in the `on_init` hook of the program.
+ A warm reload empties the scene as it empties the world, so fill it in the `on_init` hook of the program. Close the
+ scene before you unload the ECS gem, because its entities go with that gem.
 *>
 struct Scene
 {
@@ -31,6 +32,7 @@ struct LoadedDomain
 {
     assets::Handle{assets::Domain} domain;
     ecs::Entity[] entities; // Owned.
+    ulong version; // Of the asset that the entities come from.
 }
 
 // --- Public API ---
@@ -107,10 +109,12 @@ fn void? Scene.try_load(&self, assets::Handle{assets::Domain} domain)
     if (self.is_loaded(domain)) return;
     float[<3>] corner = self.try_find_corner(domain)!;
 
-    assets::Domain* loaded = assets::try_load(self.assets, domain)!;
-    ecs::Entity[] entities = alloc::new_array(self.domains.allocator, ecs::Entity, loaded.entities.len);
-    foreach (i, &entity : loaded.entities) entities[i] = self.add_entity(entity, corner);
-    self.domains.push({ .domain = domain, .entities = entities });
+    assets::Domain* asset = assets::try_load(self.assets, domain)!;
+    self.domains.push({
+        .domain = domain,
+        .entities = self.add_entities(asset, corner),
+        .version = assets::try_version(self.assets, domain) ?? 0,
+    });
 }
 
 <*
@@ -123,11 +127,34 @@ fn void Scene.unload(&self, assets::Handle{assets::Domain} domain)
     foreach (i, loaded : self.domains)
     {
         if (loaded.domain.id != domain.id) continue;
-        foreach (entity : loaded.entities) self.world.delete(entity);
-        alloc::free(self.domains.allocator, loaded.entities);
+        self.delete_entities(loaded.entities);
         self.domains.remove_at(i);
         assets::unload(self.assets, domain);
         return;
+    }
+}
+
+<*
+ Makes the entities of a domain again if its asset loaded again, such as after a reload of the gem that loads it. The
+ app calls it in each frame.
+
+ @param [&inout] self
+*>
+fn void Scene.update(&self)
+{
+    foreach (&loaded : self.domains)
+    {
+        // The old entities stay if the domain does not load now, or if the realm has it no longer.
+        ulong? version = assets::try_version(self.assets, loaded.domain);
+        if (catch version) continue;
+        if (version == loaded.version) continue;
+        assets::Domain*? asset = assets::try_get(self.assets, loaded.domain);
+        float[<3>]? corner = self.try_find_corner(loaded.domain);
+        if (catch asset, corner) continue;
+
+        self.delete_entities(loaded.entities);
+        loaded.entities = self.add_entities(asset, corner);
+        loaded.version = version;
     }
 }
 
@@ -161,6 +188,30 @@ fn float[<3>]? Scene.try_find_corner(&self, assets::Handle{assets::Domain} domai
         if (place.domain.id == domain.id) return (float[<3>])place.cell * realm.domain_size;
     }
     return NOT_IN_REALM~;
+}
+
+<*
+ @param [&inout] self
+ @param [&in] domain
+ @return "owned by the caller, who gives it to `delete_entities`"
+*>
+fn ecs::Entity[] Scene.add_entities(&self, assets::Domain* domain, float[<3>] corner)
+{
+    ecs::Entity[] made = alloc::new_array(self.domains.allocator, ecs::Entity, domain.entities.len);
+    foreach (i, &entity : domain.entities) made[i] = self.add_entity(entity, corner);
+    return made;
+}
+
+<*
+ Deletes the entities from the world, and frees the array.
+
+ @param [&inout] self
+ @param [in] entities
+*>
+fn void Scene.delete_entities(&self, ecs::Entity[] entities)
+{
+    foreach (entity : entities) self.world.delete(entity);
+    alloc::free(self.domains.allocator, entities);
 }
 
 <*

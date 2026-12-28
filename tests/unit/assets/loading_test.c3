@@ -4,6 +4,22 @@ import magic;
 
 // --- Public API ---
 
+fn void a_reload_that_needs_the_asset_itself_leaves_the_old_one() @test
+{
+    FakeFile[*] files = { PAGE_FILE, PAGE_META };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register(assets::loader{Page}({ "page" }, &try_load_itself_if_it_has_text));
+        (void)assets::try_load(registry, PAGE);
+        machine.files[0].text = "itself";
+
+        test::eq(@catch(assets::try_reload(registry, PAGE)), assets::NOT_LOADED);
+
+        assets::unload(registry, PAGE);
+        test::eq(@catch(assets::try_get(registry, PAGE)), assets::NOT_LOADED);
+    };
+}
+
 fn void try_reload_reads_the_file_again() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
