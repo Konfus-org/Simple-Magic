@@ -4,7 +4,7 @@ import std::io, libc, magic;
 
 // --- Constants and faults ---
 
-const platform::FilesApi FILES_DEFAULTS = {
+const platform::FileSystemApi FILE_SYSTEM_DEFAULTS = {
     .copy_file = &std_copy_file,
     .delete_file = fn(files, p) => @ok(file::delete(p)),
     .move_file = &std_move_file,
@@ -24,7 +24,7 @@ excuse FILE_NOT_FOUND;
 // --- Types ---
 
 <* The functions of the files. *>
-struct FilesApi
+struct FileSystemApi
 {
     platform::TwoPathFn copy_file;
     platform::PathFn delete_file;
@@ -40,67 +40,67 @@ struct FilesApi
 }
 
 <* The files and the folders of the disk. *>
-struct Files
+struct FileSystem
 {
-    platform::FilesApi api;
+    platform::FileSystemApi api;
     void* backend; // The data of the implementation.
 }
 
 <* @param [&inout] files *>
-alias TwoPathFn = fn bool(platform::Files* files, String from, String to);
+alias TwoPathFn = fn bool(platform::FileSystem* files, String from, String to);
 
 <* @param [&inout] files *>
-alias PathFn = fn bool(platform::Files* files, String path);
+alias PathFn = fn bool(platform::FileSystem* files, String path);
 
 <*
  @param [&inout] files
  @param [in] data
 *>
-alias WriteFileFn = fn bool(platform::Files* files, String path, char[] data);
+alias WriteFileFn = fn bool(platform::FileSystem* files, String path, char[] data);
 
 <*
  @param [&inout] files
  @return "a stamp that changes when the file changes; 0 if there is no such file"
 *>
-alias ModifiedTimeFn = fn chrono::Nanos(platform::Files* files, String path);
+alias ModifiedTimeFn = fn chrono::Nanos(platform::FileSystem* files, String path);
 
 <* @param [&inout] files *>
-alias ReadDirFn = fn String[](platform::Files* files, Allocator allocator, String path, bool recursive);
+alias ReadDirFn = fn String[](platform::FileSystem* files, Allocator allocator, String path, bool recursive);
 
 <*
  @param [&inout] files
  @return? platform::FILE_NOT_FOUND
 *>
-alias ReadFileFn = fn char[]?(platform::Files* files, Allocator allocator, String path);
+alias ReadFileFn = fn char[]?(platform::FileSystem* files, Allocator allocator, String path);
 
 // --- Public API ---
 
 <* @param [&inout] self *>
-fn bool Files.copy_file(&self, String from, String to) => self.api.copy_file(self, from, to);
+fn bool FileSystem.copy_file(&self, String from, String to) => self.api.copy_file(self, from, to);
 
 <* @param [&inout] self *>
-fn bool Files.delete_file(&self, String path) => self.api.delete_file(self, path);
+fn bool FileSystem.delete_file(&self, String path) => self.api.delete_file(self, path);
 
 <* @param [&inout] self *>
-fn bool Files.move_file(&self, String from, String to) => self.api.move_file(self, from, to);
+fn bool FileSystem.move_file(&self, String from, String to) => self.api.move_file(self, from, to);
 
 <* @param [&inout] self *>
-fn bool Files.has_file(&self, String path) => self.api.has_file(self, path);
+fn bool FileSystem.has_file(&self, String path) => self.api.has_file(self, path);
 
 <* @param [&inout] self *>
-fn bool Files.has_dir(&self, String path) => self.api.has_dir(self, path);
+fn bool FileSystem.has_dir(&self, String path) => self.api.has_dir(self, path);
 
 <* @param [&inout] self *>
-fn bool Files.create_dir(&self, String dir) => self.api.create_dir(self, dir);
+fn bool FileSystem.create_dir(&self, String dir) => self.api.create_dir(self, dir);
 
 <* @param [&inout] self *>
-fn bool Files.delete_dir(&self, String dir) => self.api.delete_dir(self, dir);
+fn bool FileSystem.delete_dir(&self, String dir) => self.api.delete_dir(self, dir);
 
 <*
  @param [&inout] self
  @return "a stamp that changes when the file changes; 0 if there is no such file"
 *>
-fn chrono::Nanos Files.modified_time(&self, String path) => self.api.modified_time(self, path);
+fn chrono::Nanos FileSystem.modified_time(&self, String path) => self.api.modified_time(self, path);
 
 <*
  Gives the entries of `dir` that have `filter` in their names, or all the entries if `filter` is empty.
@@ -108,7 +108,7 @@ fn chrono::Nanos Files.modified_time(&self, String path) => self.api.modified_ti
  @param [&inout] self
  @return "names from `allocator`: free each name, then the array"
 *>
-fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter = "", bool recursive = false)
+fn String[] FileSystem.read_dir(&self, Allocator allocator, String dir, String filter = "", bool recursive = false)
 {
     String[] names = self.api.read_dir(self, allocator, dir, recursive);
     if (!filter) return names;
@@ -130,7 +130,7 @@ fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter
  @param [&inout] self
  @return? platform::FILE_NOT_FOUND
 *>
-fn String? Files.try_read_text(
+fn String? FileSystem.try_read_text(
     &self,
     Allocator allocator,
     String path
@@ -143,7 +143,7 @@ fn String? Files.try_read_text(
  @param [in] data
  @return "false if the file did not take the data"
 *>
-fn bool Files.write_file(&self, String path, char[] data) => self.api.write_file(self, path, data);
+fn bool FileSystem.write_file(&self, String path, char[] data) => self.api.write_file(self, path, data);
 
 // --- Private API ---
 
@@ -151,7 +151,7 @@ module magic::platform @private;
 import std::io, std::time, libc, magic;
 
 <* @param [&in] files *>
-fn bool std_copy_file(platform::Files* files, String from, String to) => @pool()
+fn bool std_copy_file(platform::FileSystem* files, String from, String to) => @pool()
 {
     char[]? data = file::load_temp(from);
     if (catch data) return false;
@@ -159,13 +159,13 @@ fn bool std_copy_file(platform::Files* files, String from, String to) => @pool()
 }
 
 <* @param [&in] files *>
-fn bool std_move_file(platform::Files* files, String from, String to) => @pool()
+fn bool std_move_file(platform::FileSystem* files, String from, String to) => @pool()
 {
     return libc::rename(from.zstr_tcopy(), to.zstr_tcopy()) == 0;
 }
 
 <* @param [&in] files *>
-fn chrono::Nanos std_modified_time(platform::Files* files, String path)
+fn chrono::Nanos std_modified_time(platform::FileSystem* files, String path)
 {
     Time? modified = file::last_modified(path);
     if (catch modified) return 0;
@@ -174,7 +174,7 @@ fn chrono::Nanos std_modified_time(platform::Files* files, String path)
 }
 
 <* @param [&in] files *>
-fn String[] std_read_dir(platform::Files* files, Allocator allocator, String dir, bool recursive) => @pool()
+fn String[] std_read_dir(platform::FileSystem* files, Allocator allocator, String dir, bool recursive) => @pool()
 {
     PathList? found = path::ls(tmem, path::tnew(dir) ?? (Path)dir, recursive: recursive);
     if (catch found) return {};
@@ -187,7 +187,7 @@ fn String[] std_read_dir(platform::Files* files, Allocator allocator, String dir
  @param [&in] files
  @return? platform::FILE_NOT_FOUND
 *>
-fn char[]? std_try_read_file(platform::Files* files, Allocator allocator, String path)
+fn char[]? std_try_read_file(platform::FileSystem* files, Allocator allocator, String path)
 {
     return file::load(allocator, path) ?? platform::FILE_NOT_FOUND~;
 }
@@ -196,7 +196,7 @@ fn char[]? std_try_read_file(platform::Files* files, Allocator allocator, String
  @param [&in] files
  @param [in] data
 *>
-fn bool std_write_file(platform::Files* files, String path, char[] data)
+fn bool std_write_file(platform::FileSystem* files, String path, char[] data)
 {
     File? file = file::open(path, "ab");
     if (catch file) return false;

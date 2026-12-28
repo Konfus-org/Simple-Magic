@@ -60,7 +60,7 @@ struct Application
     platform::Window window;
     platform::Input input;
     platform::Clock clock;
-    platform::Files files;
+    platform::FileSystem files;
     platform::Libraries libraries;
     graphics::Renderer renderer;
     ecs::World world;
@@ -106,7 +106,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.log.open_file(&self.files, &self.clock, self.dirs.root, self.name);
     self.apis.init(self);
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
-    // `Files`, and a gem that replaces `Files` must have the same files.
+    // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
     self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
     self.gems.init(self);
 

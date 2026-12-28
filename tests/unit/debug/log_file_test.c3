@@ -110,7 +110,7 @@ fn void a_file_that_opens_replaces_the_file_that_was_open() @test
 {
     @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
     {
-        platform::Files files = { .api = support::FILES, .backend = machine };
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
         log.open_file(&files, clock, "root", "second");
 
         log.at(INFO, "a.c3", 7, "hi");
@@ -136,7 +136,7 @@ fn void the_file_name_has_no_character_that_a_file_name_cannot_have() @test
 {
     @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
     {
-        platform::Files files = { .api = support::FILES, .backend = machine };
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
         log.open_file(&files, clock, "root", "a/b: c");
 
         log.at(INFO, "a.c3", 7, "hi");
@@ -152,7 +152,7 @@ macro @with_log_file(FakeLibrary[] held = {}; @body(debug::Log* log, platform::C
 {
     support::@with_machine(held; Machine* machine)
     {
-        platform::Files files = { .api = support::FILES, .backend = machine };
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
         platform::Clock clock = { .api = support::CLOCK, .backend = machine };
         debug::Log log;
         log.init(mem);

@@ -20,7 +20,7 @@ const String SIDECAR_EXT = ".meta";
 struct Registry
 {
     Allocator allocator; // Gives the memory of each asset.
-    platform::Files* files; // Not owned.
+    platform::FileSystem* files; // Not owned.
     debug::Log* log; // Not owned.
     HashMap{ulong, assets::File} by_id;
     List{assets::Loader} loaders; // The last one that can read a file loads it.
@@ -50,7 +50,7 @@ struct File @private
  @param [&inout] log : "must stay in memory until the registry is free"
  @param folder : "empty for an app with no assets"
 *>
-fn void Registry.init(&self, Allocator allocator, platform::Files* files, debug::Log* log, String folder)
+fn void Registry.init(&self, Allocator allocator, platform::FileSystem* files, debug::Log* log, String folder)
 {
     *self = { .allocator = allocator, .files = files, .log = log };
     self.by_id.init(allocator);

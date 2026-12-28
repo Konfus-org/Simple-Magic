@@ -213,7 +213,7 @@ fn void a_new_platform_clock_is_not_a_change() @test
 
  @param [&in] files
 *>
-fn bool copy_during_a_build(platform::Files* files, String from, String to)
+fn bool copy_during_a_build(platform::FileSystem* files, String from, String to)
 {
     ((Machine*)files.backend).library(HOT_FILE).stamp++;
     return true;
@@ -224,4 +224,4 @@ fn bool copy_during_a_build(platform::Files* files, String from, String to)
 
  @param [&in] files
 *>
-fn chrono::Nanos another_clock(platform::Files* files, String path) => 99;
+fn chrono::Nanos another_clock(platform::FileSystem* files, String path) => 99;

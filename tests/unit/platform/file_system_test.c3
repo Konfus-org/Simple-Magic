@@ -1,4 +1,4 @@
-<* Tests of the files: each method calls its entry of the `FilesApi`, and `read_dir` filters the names. *>
+<* Tests of the files: each method calls its entry of the `FileSystemApi`, and `read_dir` filters the names. *>
 module magic::tests::platform;
 import magic;
 
@@ -10,7 +10,7 @@ const FakeLibrary[] THREE_FILES = { { .file = "a.txt" }, { .file = "b.dat" }, { 
 
 fn void copy_file_hands_on_both_paths_in_order() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         files.copy_file("from", "to");
 
@@ -20,7 +20,7 @@ fn void copy_file_hands_on_both_paths_in_order() @test
 
 fn void move_file_hands_on_both_paths_in_order() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         files.move_file("from", "to");
 
@@ -30,7 +30,7 @@ fn void move_file_hands_on_both_paths_in_order() @test
 
 fn void delete_file_hands_on_the_path() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         files.delete_file("gone");
 
@@ -40,7 +40,7 @@ fn void delete_file_hands_on_the_path() @test
 
 fn void has_file_hands_on_the_path() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         files.has_file("there");
 
@@ -50,7 +50,7 @@ fn void has_file_hands_on_the_path() @test
 
 fn void has_dir_hands_on_the_path() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         files.has_dir("folder");
 
@@ -60,7 +60,7 @@ fn void has_dir_hands_on_the_path() @test
 
 fn void create_dir_hands_on_the_path() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         files.create_dir("folder");
 
@@ -70,7 +70,7 @@ fn void create_dir_hands_on_the_path() @test
 
 fn void delete_dir_hands_on_the_path() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         files.delete_dir("folder");
 
@@ -80,7 +80,7 @@ fn void delete_dir_hands_on_the_path() @test
 
 fn void a_file_operation_answers_what_the_table_answers() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         machine.refuses = true;
 
@@ -92,7 +92,7 @@ fn void a_file_operation_answers_what_the_table_answers() @test
 
 fn void modified_time_is_the_files_stamp() @test
 {
-    @with_files(THREE_FILES; platform::Files* files, Machine* machine)
+    @with_files(THREE_FILES; platform::FileSystem* files, Machine* machine)
     {
         machine.library("b.dat").stamp = 77;
 
@@ -104,7 +104,7 @@ fn void modified_time_is_the_files_stamp() @test
 
 fn void write_file_hands_on_the_path_and_the_data() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         files.write_file("notes.txt", "a line");
 
@@ -114,7 +114,7 @@ fn void write_file_hands_on_the_path_and_the_data() @test
 
 fn void write_file_says_when_the_file_did_not_take_the_data() @test
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         machine.refuses = true;
 
@@ -126,7 +126,7 @@ fn void write_file_says_when_the_file_did_not_take_the_data() @test
 
 fn void read_text_is_the_files_contents() @test => @pool()
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         String? text = files.try_read_text(tmem, "notes.txt");
 
@@ -136,7 +136,7 @@ fn void read_text_is_the_files_contents() @test => @pool()
 
 fn void read_text_of_a_file_that_does_not_read_fails() @test => @pool()
 {
-    @with_files(; platform::Files* files, Machine* machine)
+    @with_files(; platform::FileSystem* files, Machine* machine)
     {
         machine.refuses = true;
 
@@ -148,7 +148,7 @@ fn void read_text_of_a_file_that_does_not_read_fails() @test => @pool()
 
 fn void read_dir_keeps_only_names_containing_the_filter() @test => @pool()
 {
-    @with_files(THREE_FILES; platform::Files* files, Machine* machine)
+    @with_files(THREE_FILES; platform::FileSystem* files, Machine* machine)
     {
         String[] names = files.read_dir(tmem, "folder", ".txt");
 
@@ -158,7 +158,7 @@ fn void read_dir_keeps_only_names_containing_the_filter() @test => @pool()
 
 fn void read_dir_keeps_the_filtered_names_in_order() @test => @pool()
 {
-    @with_files(THREE_FILES; platform::Files* files, Machine* machine)
+    @with_files(THREE_FILES; platform::FileSystem* files, Machine* machine)
     {
         String[] names = files.read_dir(tmem, "folder", ".txt");
 
@@ -168,7 +168,7 @@ fn void read_dir_keeps_the_filtered_names_in_order() @test => @pool()
 
 fn void read_dir_with_no_filter_lists_every_entry() @test => @pool()
 {
-    @with_files(THREE_FILES; platform::Files* files, Machine* machine)
+    @with_files(THREE_FILES; platform::FileSystem* files, Machine* machine)
     {
         String[] names = files.read_dir(tmem, "folder");
 
@@ -178,7 +178,7 @@ fn void read_dir_with_no_filter_lists_every_entry() @test => @pool()
 
 fn void read_dir_with_a_filter_nothing_matches_lists_nothing() @test => @pool()
 {
-    @with_files(THREE_FILES; platform::Files* files, Machine* machine)
+    @with_files(THREE_FILES; platform::FileSystem* files, Machine* machine)
     {
         String[] names = files.read_dir(tmem, "folder", ".png");
 
@@ -188,7 +188,7 @@ fn void read_dir_with_a_filter_nothing_matches_lists_nothing() @test => @pool()
 
 fn void read_dir_stays_out_of_subfolders_unless_asked() @test => @pool()
 {
-    @with_files(THREE_FILES; platform::Files* files, Machine* machine)
+    @with_files(THREE_FILES; platform::FileSystem* files, Machine* machine)
     {
         files.read_dir(tmem, "folder");
 
@@ -198,7 +198,7 @@ fn void read_dir_stays_out_of_subfolders_unless_asked() @test => @pool()
 
 fn void read_dir_passes_on_a_request_for_subfolders() @test => @pool()
 {
-    @with_files(THREE_FILES; platform::Files* files, Machine* machine)
+    @with_files(THREE_FILES; platform::FileSystem* files, Machine* machine)
     {
         files.read_dir(tmem, "folder", recursive: true);
 
@@ -209,11 +209,11 @@ fn void read_dir_passes_on_a_request_for_subfolders() @test => @pool()
 // --- Private API ---
 
 <* Run the body with the files on a machine that holds `held`. *>
-macro @with_files(FakeLibrary[] held = {}; @body(platform::Files* files, Machine* machine))
+macro @with_files(FakeLibrary[] held = {}; @body(platform::FileSystem* files, Machine* machine))
 {
     support::@with_machine(held; Machine* machine)
     {
-        platform::Files files = { .api = support::FILES, .backend = machine };
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
         @body(&files, machine);
     };
 }

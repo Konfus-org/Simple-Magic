@@ -14,7 +14,7 @@ const usz KEPT_LOG_FILES = 10;
 <* The part of a `Log` that writes to the console and to `<root>/logs/<app name>_<date>.log`. *>
 struct LogFile
 {
-    platform::Files* files; // Not owned.
+    platform::FileSystem* files; // Not owned.
     platform::Clock* clock; // Not owned.
     Allocator allocator;
     String folder; // Owned.
@@ -53,7 +53,7 @@ fn bool is_log_name(String name, String app_name)
 fn void LogFile.init(
     &self,
     Allocator allocator,
-    platform::Files* files,
+    platform::FileSystem* files,
     platform::Clock* clock,
     String root,
     String app_name)
