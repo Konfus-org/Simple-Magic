@@ -2,7 +2,7 @@
 
 Magic is a small game engine. You make a game from **gems**: plugins that the engine loads while the game runs.
 
-Magic is written in [C3](https://c3-lang.org). Its platform gem and its GPU gem use [SDL 3](https://libsdl.org),
+Magic is written in [C3](https://c3-lang.org). Its platform gem and its texture gem use [SDL 3](https://libsdl.org),
 its ECS gem uses [flecs](https://www.flecs.dev), and its model gem uses [Assimp](https://www.assimp.org).
 
 ## What

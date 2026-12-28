@@ -89,7 +89,6 @@ Give a flag to `c3c` as `-D NAME`.
 | --- | --- |
 | `MAGIC_LOG_DEBUG`, `MAGIC_LOG_VERBOSE`, `MAGIC_LOG_TRACE`, `MAGIC_LOG_QUIET` | Sets the level of the log. |
 | `MAGIC_HOT_RELOAD_GEMS` | Keeps the reload of gems on in a release build. A debug build always has it on. |
-| `MAGIC_GPU_DEBUG` | Given to the `SDL_gpu` gem, turns on the validation layers of the GPU driver. |
 
 ## Make a change
 

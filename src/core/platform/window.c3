@@ -21,6 +21,16 @@ enum WindowMode : char
     FULLSCREEN,
 }
 
+<* The system that shows the window. *>
+enum WindowSystem : char
+{
+    NONE,
+    WIN32,
+    COCOA,
+    X11,
+    WAYLAND,
+}
+
 <* The functions of a window. *>
 struct WindowApi
 {
@@ -30,12 +40,22 @@ struct WindowApi
     platform::WindowFn apply; // Make the real window what the fields say.
 }
 
+<* The window as the operating system knows it, so that a renderer needs no library of the platform gem. *>
+struct NativeWindow
+{
+    // By the system: the `HWND`, the `NSWindow*`, the `Window` number of X11 or the `wl_surface*`. Null if no window is
+    // open. Not owned.
+    void* handle;
+    void* display; // The `Display*` of X11 or the `wl_display*`. Null on the other systems. Not owned.
+    platform::WindowSystem system;
+}
+
 <* The window, as the app wants it and as the platform reports it. *>
 struct Window
 {
     platform::WindowApi api;
     String title;
-    void* native; // The window handle of the platform. A render backend draws on it.
+    platform::NativeWindow native; // A renderer draws on it.
     void* backend; // The data of the implementation.
     maths::Size size;
     platform::WindowMode mode;

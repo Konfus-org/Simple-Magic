@@ -84,7 +84,7 @@ fn void on_unload(gems::Gem* gem)
     // A gem that took over the window or the input has its own data there.
     if (gem.owner.window.backend == gem.state)
     {
-        gem.owner.window.native = null;
+        gem.owner.window.native = {};
         gem.owner.window.backend = null;
     }
 

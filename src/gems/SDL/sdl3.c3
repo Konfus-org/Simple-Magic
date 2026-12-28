@@ -6,16 +6,20 @@
 module sdl3;
 
 typedef Window = void*;
-typedef GpuDevice = void*;
-typedef GpuCommandBuffer = void*;
-typedef GpuTexture = void*;
-typedef GpuRenderPass = void*;
+typedef PropertiesId = uint;
 
 const uint INIT_VIDEO = 0x20;
 const uint INIT_EVENTS = 0x4000;
 
 const ulong WINDOW_FULLSCREEN = 0x1;
 const ulong WINDOW_RESIZABLE = 0x20;
+
+const ZString PROP_WINDOW_COCOA_WINDOW_POINTER = "SDL.window.cocoa.window";
+const ZString PROP_WINDOW_WAYLAND_DISPLAY_POINTER = "SDL.window.wayland.display";
+const ZString PROP_WINDOW_WAYLAND_SURFACE_POINTER = "SDL.window.wayland.surface";
+const ZString PROP_WINDOW_WIN32_HWND_POINTER = "SDL.window.win32.hwnd";
+const ZString PROP_WINDOW_X11_DISPLAY_POINTER = "SDL.window.x11.display";
+const ZString PROP_WINDOW_X11_WINDOW_NUMBER = "SDL.window.x11.window";
 
 constset EventType : uint
 {
@@ -157,48 +161,6 @@ macro uint button_mask(char button) => 1u << (button - 1);
 
 const uint SCANCODE_COUNT = 512;
 
-const uint GPU_SHADERFORMAT_SPIRV = 1 << 1;
-const uint GPU_SHADERFORMAT_DXIL = 1 << 3;
-const uint GPU_SHADERFORMAT_MSL = 1 << 4;
-
-constset GpuLoadOp : CInt
-{
-    LOAD,
-    CLEAR,
-    DONT_CARE
-}
-constset GpuStoreOp : CInt
-{
-    STORE,
-    DONT_CARE,
-    RESOLVE,
-    RESOLVE_AND_STORE
-}
-
-struct FColor
-{
-    float r, g, b, a;
-}
-
-struct GpuColorTargetInfo
-{
-    GpuTexture texture;
-    uint mip_level;
-    uint layer_or_depth_plane;
-    FColor clear_color;
-    GpuLoadOp load_op;
-    GpuStoreOp store_op;
-    GpuTexture resolve_texture;
-    uint resolve_mip_level;
-    uint resolve_layer;
-    bool cycle;
-    bool cycle_resolve_texture;
-    char padding1, padding2;
-}
-$assert GpuColorTargetInfo::size == 64;
-$assert GpuColorTargetInfo::members[3].offset == 16 &&& GpuColorTargetInfo::members[4].offset == 32;
-$assert GpuColorTargetInfo::members[6].offset == 40 &&& GpuColorTargetInfo::members[9].offset == 56;
-
 const uint PIXELFORMAT_RGBA32 = 0x16762004; // On a little-endian machine, which each system of Magic is.
 
 struct Surface
@@ -240,6 +202,17 @@ extern fn LogOutputFunction get_default_log_output_function() @cname("SDL_GetDef
 // Windows
 extern fn Window create_window(ZString title, CInt w, CInt h, ulong flags) @cname("SDL_CreateWindow");
 extern fn void destroy_window(Window window) @cname("SDL_DestroyWindow");
+extern fn PropertiesId get_window_properties(Window window) @cname("SDL_GetWindowProperties");
+extern fn void* get_pointer_property(
+    PropertiesId props,
+    ZString name,
+    void* default_value
+) @cname("SDL_GetPointerProperty");
+extern fn long get_number_property(
+    PropertiesId props,
+    ZString name,
+    long default_value
+) @cname("SDL_GetNumberProperty");
 extern fn bool get_window_size(Window window, CInt* w, CInt* h) @cname("SDL_GetWindowSize");
 extern fn bool set_window_size(Window window, CInt w, CInt h) @cname("SDL_SetWindowSize");
 extern fn ZString get_window_title(Window window) @cname("SDL_GetWindowTitle");
@@ -254,30 +227,6 @@ extern fn uint get_mouse_state(float* x, float* y) @cname("SDL_GetMouseState");
 
 // Time
 extern fn void delay_ns(ulong ns) @cname("SDL_DelayNS");
-
-// GPU
-extern fn GpuDevice create_gpu_device(uint format_flags, bool debug_mode, ZString name) @cname("SDL_CreateGPUDevice");
-extern fn void destroy_gpu_device(GpuDevice device) @cname("SDL_DestroyGPUDevice");
-extern fn ZString get_gpu_device_driver(GpuDevice device) @cname("SDL_GetGPUDeviceDriver");
-extern fn bool claim_window_for_gpu_device(GpuDevice device, Window window) @cname("SDL_ClaimWindowForGPUDevice");
-extern fn void release_window_from_gpu_device(GpuDevice device, Window window) @cname("SDL_ReleaseWindowFromGPUDevice");
-extern fn GpuCommandBuffer acquire_gpu_command_buffer(GpuDevice device) @cname("SDL_AcquireGPUCommandBuffer");
-extern fn bool wait_and_acquire_gpu_swapchain_texture(
-    GpuCommandBuffer cmd,
-    Window window,
-    GpuTexture* texture,
-    uint* w,
-    uint* h
-) @cname("SDL_WaitAndAcquireGPUSwapchainTexture");
-extern fn bool cancel_gpu_command_buffer(GpuCommandBuffer cmd) @cname("SDL_CancelGPUCommandBuffer");
-extern fn bool submit_gpu_command_buffer(GpuCommandBuffer cmd) @cname("SDL_SubmitGPUCommandBuffer");
-extern fn GpuRenderPass begin_gpu_render_pass(
-    GpuCommandBuffer cmd,
-    GpuColorTargetInfo* color_targets,
-    uint count,
-    void* depth_stencil
-) @cname("SDL_BeginGPURenderPass");
-extern fn void end_gpu_render_pass(GpuRenderPass pass) @cname("SDL_EndGPURenderPass");
 
 // Pictures
 extern fn IoStream io_from_const_mem(void* mem, usz size) @cname("SDL_IOFromConstMem");

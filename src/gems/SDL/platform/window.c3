@@ -44,7 +44,7 @@ fn bool open(platform::Window* window)
         sdl.log.error("SDL_CreateWindow failed: %s", sdl3::get_error());
         return false;
     }
-    window.native = (void*)sdl.window;
+    window.native = native_of(sdl.window);
     sdl.running = true;
     return true;
 }
@@ -53,7 +53,7 @@ fn bool open(platform::Window* window)
 fn void close(platform::Window* window)
 {
     ((Sdl*)window.backend).destroy_window();
-    window.native = null;
+    window.native = {};
     window.title = {}; // SDL owned the text, and freed it with the window.
 }
 
@@ -121,4 +121,27 @@ fn void Sdl.destroy_window(&self)
     if (!self.window) return;
     sdl3::destroy_window(self.window);
     self.window = {};
+}
+
+<* Asks SDL for the window of the operating system. The dummy driver of SDL has none. *>
+fn platform::NativeWindow native_of(sdl3::Window window)
+{
+    PropertiesId known = sdl3::get_window_properties(window);
+    void* hwnd = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_WIN32_HWND_POINTER, null);
+    if (hwnd) return { .handle = hwnd, .system = WIN32 };
+    void* cocoa = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_COCOA_WINDOW_POINTER, null);
+    if (cocoa) return { .handle = cocoa, .system = COCOA };
+    void* surface = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_WAYLAND_SURFACE_POINTER, null);
+    if (surface)
+    {
+        void* display = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_WAYLAND_DISPLAY_POINTER, null);
+        return { .handle = surface, .display = display, .system = WAYLAND };
+    }
+    long x11 = sdl3::get_number_property(known, sdl3::PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+    if (x11)
+    {
+        void* display = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_X11_DISPLAY_POINTER, null);
+        return { .handle = (void*)(uptr)x11, .display = display, .system = X11 };
+    }
+    return {};
 }
