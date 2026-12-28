@@ -39,45 +39,35 @@ fn void Registry.free(&self)
 }
 
 <*
- Registers `hook` for the events of `code`, after the hooks that are already registered.
+ Registers `hook` for the events of `code`, or for each event if there is no `code`.
+ The hooks for each event run before the hooks of one code, and then in the order of registration.
 
  @param [&inout] self
  @param [in] listener : "given to the hook with each event"
  @require hook != null
 *>
-fn void Registry.listen(&self, events::Code code, void* listener, events::Hook hook)
+macro void Registry.listen(&self, void* listener, events::Hook hook, events::Code code = ...)
 {
-    self.by_code[code.ordinal].push({ listener, hook });
+    $if $defined(code):
+        self.by_code[code.ordinal].push({ listener, hook });
+    $else
+        self.catch_all.push({ listener, hook });
+    $endif
 }
 
 <*
- Registers `hook` for each event, before the hooks of one code.
+ Removes one registration. Give it the same arguments as `listen`.
 
- @param [&inout] self
- @param [in] listener : "given to the hook with each event"
- @require hook != null
-*>
-fn void Registry.listen_any(&self, void* listener, events::Hook hook)
-{
-    self.catch_all.push({ listener, hook });
-}
-
-<*
  @param [&inout] self
  @param [in] listener
 *>
-fn void Registry.unlisten(&self, events::Code code, void* listener, events::Hook hook)
+macro void Registry.stop_listening(&self, void* listener, events::Hook hook, events::Code code = ...)
 {
-    remove_registration(&self.by_code[code.ordinal], listener, hook);
-}
-
-<*
- @param [&inout] self
- @param [in] listener
-*>
-fn void Registry.unlisten_any(&self, void* listener, events::Hook hook)
-{
-    remove_registration(&self.catch_all, listener, hook);
+    $if $defined(code):
+        remove_registration(&self.by_code[code.ordinal], listener, hook);
+    $else
+        remove_registration(&self.catch_all, listener, hook);
+    $endif
 }
 
 <*

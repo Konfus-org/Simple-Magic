@@ -89,7 +89,7 @@ fn void hot_on_load(app::Application* owner, void** state)
 {
     *state = (void*)((uptr)*state + 1);
     owner.log.info("hot: loaded, load %d", (uptr)*state);
-    owner.events.listen(WINDOW_RESIZED, owner, &forgotten_listener); // Never unlistened.
+    owner.events.listen(owner, &forgotten_listener, WINDOW_RESIZED); // It never stops listening.
 }
 
 <*

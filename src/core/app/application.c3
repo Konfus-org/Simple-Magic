@@ -92,8 +92,8 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
     self.args = copy_args(args, self.memory.allocator(APPLICATION));
     self.commands.run(self, self.args);
 
-    if (self.hooks && &self.hooks.on_event) self.events.listen_any(self, &forward_event);
-    self.events.listen(APP_REQUEST_EXIT, self, &on_request_exit);
+    if (self.hooks && &self.hooks.on_event) self.events.listen(self, &forward_event);
+    self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
 
     self.apis.register(&self.window.api);
     self.apis.register(&self.input.api);
