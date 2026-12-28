@@ -26,7 +26,7 @@ interface Hooks
     *>
     fn void on_update(app::Application* app, chrono::Millis dt) @optional;
     <*
-     Runs one time for each `chrono::FIXED_DT` of time.
+     Runs one time for each `chrono::FIXED_DT` of time. A long frame drops the time over `chrono::MAX_CATCH_UP`.
 
      @param [&inout] app
     *>

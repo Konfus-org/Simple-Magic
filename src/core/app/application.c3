@@ -54,7 +54,7 @@ struct Application
 
 <*
  Opens the app: log, events, the command line, gems, window, renderer and then the program, in that order.
- The first `update` runs the commands of the gems that the command line names.
+ The first `try_update` runs the commands of the gems that the command line names.
 
  @param [&inout] self
  @param [in] args : "must stay in memory until the app closes"
