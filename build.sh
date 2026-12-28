@@ -68,8 +68,10 @@ check_layout() {
         "$(git ls-files '*.c3' | while read -r f; do awk '/^$/{if(++b==2){print FILENAME;exit}} !/^$/{b=0}' "$f"; done || true)"
     report "No doc comment on the first line" \
         "$(git ls-files 'src/*.c3' | while read -r f; do [[ "$(head -c2 "$f")" != "<*" ]] && echo "$f"; done || true)"
+    # Not \b, because the git of macOS reads it as the letter b.
+    local start='(^|[^[:alnum:]_])' end='([^[:alnum:]_]|$)'
     report "I/O, time or OS calls of the standard library (use the platform module and the log)" \
-        "$(git grep -InE '\b(io|libc|file|path|thread|datetime)::|\bstd::(io|os|time|thread)\b|^import .*\blibc\b' \
+        "$(git grep -InE "$start((io|libc|file|path|thread|datetime)::|std::(io|os|time|thread)$end|libc *[,;])" \
             -- '*.c3' ':!src/core/platform/' | cut -d: -f1,2 || true)"
     [[ $bad -eq 0 ]] || exit 1
 }
