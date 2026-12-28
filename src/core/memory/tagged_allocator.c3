@@ -22,10 +22,10 @@ struct Header @private
 fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
 {
     sz header = header_size(alignment);
-    char* block = source(self.ledger).acquire(size + header, init_type, alignment)!;
+    char* block = self.ledger.source().acquire(size + header, init_type, alignment)!;
     char* ptr = block + header;
     *header_of(ptr) = { (uint)header, alignment > 0, size };
-    book(self.ledger, self.tag, size, 0);
+    self.ledger.book(self.tag, size, 0);
     return ptr;
 }
 
@@ -40,19 +40,19 @@ fn void*? TaggedAllocator.resize(&self, void* old_ptr, sz new_size, sz alignment
     char* block;
     if (header == old.offset)
     {
-        block = source(self.ledger).resize((char*)old_ptr - old.offset, new_size + header, alignment)!;
+        block = self.ledger.source().resize((char*)old_ptr - old.offset, new_size + header, alignment)!;
     }
     else
     {
         // The new alignment gives a header of a different size, so the data moves to a new block.
-        block = source(self.ledger).acquire(new_size + header, NO_ZERO, alignment)!;
+        block = self.ledger.source().acquire(new_size + header, NO_ZERO, alignment)!;
         mem::copy(block + header, old_ptr, old.size < new_size ? old.size : new_size);
         // On Windows, an aligned block and an unaligned block have different release functions.
-        source(self.ledger).release((char*)old_ptr - old.offset, old.aligned);
+        self.ledger.source().release((char*)old_ptr - old.offset, old.aligned);
     }
     char* ptr = block + header;
     *header_of(ptr) = { (uint)header, header == old.offset ? old.aligned : alignment > 0, new_size };
-    book(self.ledger, self.tag, new_size, old.size);
+    self.ledger.book(self.tag, new_size, old.size);
     return ptr;
 }
 
@@ -64,8 +64,8 @@ fn void TaggedAllocator.release(&self, void* ptr, bool aligned) @dynamic
 {
     if (!ptr) return;
     memory::Header header = *header_of(ptr);
-    book(self.ledger, self.tag, 0, header.size);
-    source(self.ledger).release((char*)ptr - header.offset, header.aligned);
+    self.ledger.book(self.tag, 0, header.size);
+    self.ledger.source().release((char*)ptr - header.offset, header.aligned);
 }
 
 module magic::memory @private;

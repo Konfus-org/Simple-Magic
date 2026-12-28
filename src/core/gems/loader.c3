@@ -66,7 +66,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
         took_one = false;
         foreach (i, gem : pool)
         {
-            if (!gem || !has_requirements(self, gem)) continue;
+            if (!gem || !self.has_requirements_of(gem)) continue;
             pool[i] = null; // Before on_load, which can look for the gem.
             took_one = true;
             gem.load();
@@ -186,7 +186,7 @@ fn gems::Gem*? open_gem(app::Application* app, String path)
     gem.loggers.init(allocator, 0);
     gem.commands.init(allocator, 0);
 
-    if (catch err = open_lib(gem))
+    if (catch err = gem.open_lib())
     {
         app.log.error("Gem '%s' did not open: %s", path, err);
         gem.free();
@@ -201,7 +201,7 @@ fn gems::Gem*? open_gem(app::Application* app, String path)
  @param [&in] self
  @param [&in] gem
 *>
-fn gems::Gem* required_by(gems::Loader* self, gems::Gem* gem)
+fn gems::Gem* Loader.dependent_of(&self, gems::Gem* gem)
 {
     foreach (other : self.loaded)
     {
@@ -228,7 +228,7 @@ fn bool is_waiting(gems::Gem*[] pool, String name)
  @param [&in] self
  @param [&in] gem
 *>
-fn bool has_requirements(gems::Loader* self, gems::Gem* gem)
+fn bool Loader.has_requirements_of(&self, gems::Gem* gem)
 {
     foreach (needed : gem.desc.requires()) if (!self.find(needed)) return false;
     return true;
