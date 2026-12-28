@@ -117,6 +117,14 @@ fn void open_sets_the_platform_up() @test
     };
 }
 
+fn void open_gives_the_window_the_name_of_the_app() @test
+{
+    support::@with_app({ "app", "--name", "Tested" }; app::Application* app, Machine* machine)
+    {
+        test::eq(app.window.title, "Tested");
+    };
+}
+
 fn void open_starts_the_renderer_once_the_platform_is_up() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)

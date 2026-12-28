@@ -102,6 +102,7 @@ fn void Qa.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
     self.stats_timer += dt;
     if (self.stats_timer < 1000) return;
     app.log.info("QA memory usage: %d bytes", app.memory.usage.total.live());
+    app.log.info("QA frame rate: %.1f FPS", app.frame.rate());
     self.stats_timer = 0;
 }
 

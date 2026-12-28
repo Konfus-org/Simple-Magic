@@ -87,42 +87,29 @@ fn void* Log.unregister(&self, debug::Logger logger)
 }
 
 <*
- Formats one line and gives it to the file and to each logger.
+ Formats one line and gives it to the file and to each logger. A message from a different log gives its own place.
 
  @param [&in] self
- @param [in] args
 *>
-fn void Log.write(&self, debug::Level level, String file, int line, String fmt, any[] args) => @pool()
+fn void Log.at(&self, debug::Level level, String file, int line, String fmt, args...) => @pool()
 {
     String message = string::tformat(fmt, ...args);
-    if (self.file) self.file.write(level, file, line, message);
-    if (!self.file && self.sinks.is_empty())
+    if (self.file)
+    {
+        self.file.write(level, file, line, message);
+    }
+    else if (self.sinks.is_empty())
     {
         platform::write_console(string::tformat("[%s] %s:%d: %s\n", level, file, line, message));
-        return;
     }
     foreach (sink : self.sinks) sink.logger(sink.context, level, file, line, message);
 }
-
-<*
- Logs a line with a given level, file and line, for a message that comes from a different log.
-
- @param [&in] self
-*>
-macro void Log.at(
-    &self,
-    debug::Level level,
-    String file,
-    int line,
-    String fmt,
-    args...
-) => self.write(level, file, line, fmt, args);
 
 <* @param [&in] self *>
 macro void Log.trace(&self, String fmt, args...)
 {
     $if TRACE_ENABLED:
-        self.write(TRACE, $$FILE, $$LINE, fmt, args);
+        self.at(TRACE, $$FILE, $$LINE, fmt, ...args);
     $endif
 }
 
@@ -130,7 +117,7 @@ macro void Log.trace(&self, String fmt, args...)
 macro void Log.debug(&self, String fmt, args...)
 {
     $if DEBUG_ENABLED:
-        self.write(DEBUG, $$FILE, $$LINE, fmt, args);
+        self.at(DEBUG, $$FILE, $$LINE, fmt, ...args);
     $endif
 }
 
@@ -138,7 +125,7 @@ macro void Log.debug(&self, String fmt, args...)
 macro void Log.info(&self, String fmt, args...)
 {
     $if INFO_ENABLED:
-        self.write(INFO, $$FILE, $$LINE, fmt, args);
+        self.at(INFO, $$FILE, $$LINE, fmt, ...args);
     $endif
 }
 
@@ -146,12 +133,12 @@ macro void Log.info(&self, String fmt, args...)
 macro void Log.warn(&self, String fmt, args...)
 {
     $if WARN_ENABLED:
-        self.write(WARN, $$FILE, $$LINE, fmt, args);
+        self.at(WARN, $$FILE, $$LINE, fmt, ...args);
     $endif
 }
 
 <* @param [&in] self *>
-macro void Log.error(&self, String fmt, args...) => self.write(ERROR, $$FILE, $$LINE, fmt, args);
+macro void Log.error(&self, String fmt, args...) => self.at(ERROR, $$FILE, $$LINE, fmt, ...args);
 
 <* @param [&in] self *>
-macro void Log.fatal(&self, String fmt, args...) => self.write(FATAL, $$FILE, $$LINE, fmt, args);
+macro void Log.fatal(&self, String fmt, args...) => self.at(FATAL, $$FILE, $$LINE, fmt, ...args);

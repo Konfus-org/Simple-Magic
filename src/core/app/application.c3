@@ -32,8 +32,7 @@ struct Application
     String[] args; // The command line, which a warm reload reads again. Not owned.
     bool headless; // With no window and no renderer.
     uint frame_cap; // The largest number of frames in one second. 0 for no cap.
-    ulong frame_limit; // The app exits after this number of frames. 0 for no limit.
-    ulong frames; // The number of frames that ran.
+    ulong frame_limit; // The number of frames that are left before the app exits. 0 for no limit.
     app::State state;
     app::Dirs dirs;
     app::Config config; // What the program gave, which a warm reload reads again.
@@ -42,7 +41,6 @@ struct Application
     debug::Log log;
     events::Registry events;
     cli::Runner commands;
-    frame_rate_cmd::FrameRate frame_rate; // `--fps` starts it.
     gems::Apis apis;
     gems::Loader gems;
     platform::Window window;
@@ -72,7 +70,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .dirs = config.dirs.root ? config.dirs : DEFAULT_DIRS,
         .config = config,
         .memory = { .backing = config.backing, .log = &self.log },
-        .window = { .api = platform.window, .title = config.name, .backend = platform.backend, .log = &self.log },
+        .window = { .api = platform.window, .backend = platform.backend, .log = &self.log },
         .input = { .api = platform.input, .backend = platform.backend },
         .clock = { .api = platform.clock, .backend = platform.backend },
         .files = { .api = platform.files, .backend = platform.backend },
@@ -90,13 +88,16 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.commands.init(self, args);
     self.apis.init(self);
     self.gems.init(self);
+
     if (!self.headless)
     {
+        self.window.title = self.name;
         self.window.open();
         self.renderer.api.init(&self.renderer, self.render_backend, &self.window);
     }
 
     self.state = RUNNING;
+
     // Last, so that the program gets no event before it is ready for one.
     if (config.hooks && &config.hooks.on_event) self.events.listen(self, &forward_event);
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
@@ -159,7 +160,6 @@ fn bool? Application.update(&self)
 
     chrono::Millis now = self.clock.timestamp();
     self.frame.next(now);
-    self.frame_rate.update(&self.log, self.frame.dt);
 
     // The events of the window go into the queue, which fires at the end of the frame.
     events::Event evt;
@@ -191,7 +191,7 @@ fn bool? Application.update(&self)
     // Last, so that a gem reloads between two frames.
     self.gems.update(now);
 
-    if (self.frame_limit && ++self.frames >= self.frame_limit) self.state = EXITING;
+    if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
     if (self.frame_cap)
     {
         chrono::Millis left = 1000.0 / self.frame_cap - (self.clock.timestamp() - now);

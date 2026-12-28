@@ -30,7 +30,7 @@ fn void the_help_option_lists_every_option_of_the_engine() @test
             ) + heard.count(
                 "--dirs"
             ) + heard.count(
-                "--fps"
+                "fps,"
             ) + heard.count(
                 "--frame-cap"
             ) + heard.count("--render-backend") + heard.count("headless,") + heard.count("--frames"),

@@ -4,10 +4,14 @@ module magic::chrono;
 <* The fixed step, which gives 60 fixed updates each second. *>
 const chrono::Millis FIXED_DT = 1000.0 / 60.0;
 
+<* The weight of the newest frame in the mean, so that one long frame does not look like a slow app. *>
+const double MEAN_WEIGHT @private = 0.05;
+
 <* The time of one frame. *>
 struct Frame
 {
     chrono::Millis dt;
+    chrono::Millis mean_dt; // The smoothed delta. 0 before the second frame.
     chrono::Millis last_poll; // 0 before the first frame, so that the first frame has a delta of 0.
     chrono::Millis accumulator;
 }
@@ -20,6 +24,14 @@ struct Frame
 fn void Frame.next(&self, chrono::Millis now)
 {
     self.dt = self.last_poll > 0 ? now - self.last_poll : 0;
+    self.mean_dt = self.mean_dt > 0 ? self.mean_dt + (self.dt - self.mean_dt) * MEAN_WEIGHT : self.dt;
     self.last_poll = now;
     self.accumulator += self.dt;
 }
+
+<*
+ Gives the smoothed number of frames in one second, or 0 before the second frame.
+
+ @param [&in] self
+*>
+fn double Frame.rate(&self) => self.mean_dt > 0 ? 1000.0 / self.mean_dt : 0;

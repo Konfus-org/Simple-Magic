@@ -16,7 +16,7 @@ const platform::LibrariesApi LIBRARIES_DEFAULTS = {
  @param [&inout] libraries
  @return "the opened library; null if it did not open"
 *>
-alias OpenLibraryFn = fn void* (platform::Libraries* libraries, String path);
+alias OpenLibraryFn = fn void*(platform::Libraries* libraries, String path);
 
 <*
  @param [&inout] libraries
@@ -29,7 +29,7 @@ alias CloseLibraryFn = fn void(platform::Libraries* libraries, void* library);
  @param [&in] library
  @return "where `name` is in the library; null if the library exports no such name"
 *>
-alias FindSymbolFn = fn void* (platform::Libraries* libraries, void* library, ZString name);
+alias FindSymbolFn = fn void*(platform::Libraries* libraries, void* library, ZString name);
 
 <* The functions of the dynamic libraries. *>
 struct LibrariesApi

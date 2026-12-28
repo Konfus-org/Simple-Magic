@@ -18,58 +18,43 @@ const String[] NO_OPTIONS = { "app" };
 
 const platform::WindowApi WINDOW = {
     .open = &open_window,
-        .close = fn(w) => (void)machine_of(w)
-        .did("close_window"),
-            .poll_event = &poll_event,
-            .pump = fn(w) => machine_of(w).running,
-            .apply = fn(w) => machine_of(w)
-            .did("apply_window"),
-            };
+    .close = fn(w) => (void)machine_of(w).did("close_window"),
+    .poll_event = &poll_event,
+    .pump = fn(w) => machine_of(w).running,
+    .apply = fn(w) => machine_of(w).did("apply_window"),
+};
 
 const platform::InputApi INPUT = {
-    .read = fn(i, out)
-{
-    *out = machine_of(i).input;
-},
+    .read = fn(i, out) { *out = machine_of(i).input; },
 };
 
 const platform::ClockApi CLOCK = {
-    .sleep = fn(c, ms) => (void)machine_of(c)
-    .did("sleep %s", ms),
-        .timestamp = &timestamp,
-        .datetime = fn(c) => {
-            .year = 2024, .month = 2, .day = 29, .hour = 13, .minute = 14, .second = 15, .millisecond = 16
-        },
-    };
+    .sleep = fn(c, ms) => (void)machine_of(c).did("sleep %s", ms),
+    .timestamp = &timestamp,
+    .datetime = fn(c) => {
+        .year = 2024, .month = 2, .day = 29, .hour = 13, .minute = 14, .second = 15, .millisecond = 16
+    },
+};
 
 const platform::FilesApi FILES = {
-    .copy_file = fn(f, from, to) => machine_of(f)
-    .did("copy_file %s %s", from, to),
-        .delete_file = fn(f, path) => machine_of(f)
-        .did("delete_file %s", path),
-            .move_file = fn(f, from, to) => machine_of(f)
-            .did("move_file %s %s", from, to),
-                .has_file = fn(f, path) => machine_of(f)
-                .did("has_file %s", path),
-                    .has_dir = fn(f, path) => machine_of(f)
-                    .did("has_dir %s", path),
-                        .create_dir = fn(f, path) => machine_of(f)
-                        .did("create_dir %s", path),
-                            .delete_dir = fn(f, path) => machine_of(f)
-                            .did("delete_dir %s", path),
-                                .modified_time = &modified_time,
-                                .read_dir = &read_dir,
-                                .read_file = &read_file,
-                                .write_file = fn(f, path, data) => machine_of(f)
-                                .did("write_file %s %s", path, (String)data),
-                                };
+    .copy_file = fn(f, from, to) => machine_of(f).did("copy_file %s %s", from, to),
+    .delete_file = fn(f, path) => machine_of(f).did("delete_file %s", path),
+    .move_file = fn(f, from, to) => machine_of(f).did("move_file %s %s", from, to),
+    .has_file = fn(f, path) => machine_of(f).did("has_file %s", path),
+    .has_dir = fn(f, path) => machine_of(f).did("has_dir %s", path),
+    .create_dir = fn(f, path) => machine_of(f).did("create_dir %s", path),
+    .delete_dir = fn(f, path) => machine_of(f).did("delete_dir %s", path),
+    .modified_time = &modified_time,
+    .read_dir = &read_dir,
+    .read_file = &read_file,
+    .write_file = fn(f, path, data) => machine_of(f).did("write_file %s %s", path, (String)data),
+};
 
 const platform::LibrariesApi LIBRARIES = {
     .open = &open_library,
-    .close = fn(l, library) => (void)machine_of(l)
-    .did("close_library %s", ((FakeLibrary*)library).file),
-        .find_symbol = fn(l, library, name) => (void*)((FakeLibrary*)library).describe,
-    };
+    .close = fn(l, library) => (void)machine_of(l).did("close_library %s", ((FakeLibrary*)library).file),
+    .find_symbol = fn(l, library, name) => (void*)((FakeLibrary*)library).describe,
+};
 
 const graphics::Api RENDERER = {
     .init = fn(r, backend, window) => ((Machine*)r.backend).did("init %s", backend),

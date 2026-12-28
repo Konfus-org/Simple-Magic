@@ -117,13 +117,8 @@ fn bool is_loaded(gems::Gem* self) => self.lib != null;
 *>
 fn void hot_reload(gems::Gem* self)
 {
-    if (is_loaded(self))
-    {
-        if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
-        unbind(self);
-        unregister(self);
-        close_lib(self);
-    }
+    if (is_loaded(self)) deactivate(self);
+    close_lib(self);
 
     if (catch open_lib(self))
     {
@@ -141,9 +136,7 @@ fn void hot_reload(gems::Gem* self)
         return;
     }
 
-    bind(self);
-    if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
-    self.owner.log.info("Hot reloaded gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
+    activate(self, "Hot reloaded");
 }
 
 <*
@@ -156,9 +149,7 @@ fn void unload_gem(gems::Gem* self)
     if (is_loaded(self))
     {
         self.owner.log.info("Unloading gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
-        if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
-        unbind(self);
-        unregister(self);
+        deactivate(self);
     }
     free_gem(self);
 }
@@ -243,12 +234,29 @@ fn void? read_desc(gems::Gem* self)
     }
 }
 
-<* @param [&inout] self *>
-fn void activate(gems::Gem* self)
+<*
+ Puts the functions of the gem in place and runs `on_load`.
+
+ @param [&inout] self
+ @param verb : "what occurred to the gem, for the log"
+*>
+fn void activate(gems::Gem* self, String verb = "Loaded")
 {
     bind(self);
     if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
-    self.owner.log.info("Loaded gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
+    self.owner.log.info("%s gem '%s' %s by %s.", verb, self.desc.name, self.desc.version, self.desc.author);
+}
+
+<*
+ Runs `on_unload` and removes each thing that the gem replaced or registered.
+
+ @param [&inout] self
+*>
+fn void deactivate(gems::Gem* self)
+{
+    if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
+    unbind(self);
+    unregister(self);
 }
 
 <*
@@ -285,8 +293,7 @@ fn void unbind(gems::Gem* self)
     foreach (entry : self.desc.implements())
     {
         gems::ApiFn*? api_fn = self.owner.apis.find(entry.name);
-        if (catch api_fn) continue;
-        if (*api_fn.address == entry.address) *api_fn.address = api_fn.fallback;
+        if (try api_fn && *api_fn.address == entry.address) *api_fn.address = api_fn.fallback;
     }
 }
 
@@ -312,8 +319,7 @@ fn void unregister(gems::Gem* self)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
         cli::Command*? registered = app.commands.registry.find(command.name);
-        if (catch registered) continue;
-        if (registered.run == command.run) app.commands.registry.unregister(command.name);
+        if (try registered && registered.run == command.run) app.commands.registry.unregister(command.name);
     }
     self.listenings.clear();
     self.loggers.clear();

@@ -43,3 +43,24 @@ fn void time_taken_from_the_accumulator_is_not_added_back() @test
 
     test::eq(frame.accumulator, 10.0);
 }
+
+fn void the_rate_is_the_number_of_frames_in_one_second() @test
+{
+    chrono::Frame frame;
+    frame.next(1000);
+
+    frame.next(1016);
+
+    test::eq(frame.rate(), 62.5);
+}
+
+fn void one_long_frame_changes_the_rate_only_a_little() @test
+{
+    chrono::Frame frame;
+    frame.next(1000);
+    frame.next(1010);
+
+    frame.next(1110); // The mean goes from 10 to 14.5 milliseconds.
+
+    test::gt(frame.rate(), 60.0);
+}

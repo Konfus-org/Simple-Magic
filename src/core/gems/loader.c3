@@ -194,20 +194,10 @@ fn gems::Gem* required_by(gems::Loader* self, gems::Gem* gem)
 {
     foreach (other : self.loaded)
     {
-        if (other != gem && has_requirement(other, gem.desc.name)) return other;
+        if (other == gem) continue;
+        foreach (needed : other.desc.requires()) if (needed == gem.desc.name) return other;
     }
     return null;
-}
-
-<*
- Says if `gem` requires the gem with the name `name`.
-
- @param [&in] gem
-*>
-fn bool has_requirement(gems::Gem* gem, String name)
-{
-    foreach (needed : gem.desc.requires()) if (needed == name) return true;
-    return false;
 }
 
 <*
