@@ -40,7 +40,7 @@ struct File @private
     bool has_failed; // The last load failed, and no loader changed since then.
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Finds each asset below `folder`, and loads none.
@@ -147,6 +147,8 @@ fn void Registry.unregister(&self, assets::Loader loader)
         return;
     }
 }
+
+// --- Private API ---
 
 module magic::assets @private;
 import std::collections::list, std::collections::map, std::collections::object, std::encoding::json, magic;

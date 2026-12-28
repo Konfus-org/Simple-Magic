@@ -8,7 +8,7 @@ const CInt DEFAULT_WIDTH = 1280;
 
 const CInt DEFAULT_HEIGHT = 720;
 
-// --- Public API ---
+// --- Private API ---
 
 <* @param [&inout] window *>
 fn bool open(platform::Window* window)
@@ -110,8 +110,6 @@ fn bool apply(platform::Window* window)
     if (is_resized) sdl.known_size = size;
     return true;
 }
-
-// --- Methods and internal helpers ---
 
 <*
  Destroys the window, if it is open. There is no SDL_Quit, because the SDL_base gem owns the library.

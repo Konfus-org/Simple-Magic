@@ -230,7 +230,7 @@ fn void an_update_keeps_the_last_frame() @test
     test::eq(input.was_key_pressed(SPACE), true);
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <*
  @param [&in] input

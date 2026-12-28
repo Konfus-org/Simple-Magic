@@ -27,7 +27,7 @@ struct UnusedLibrary @private
     String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Loads each gem of the gem folder of `app`.
@@ -205,6 +205,8 @@ fn void Loader.update(&self, app::Application* app, chrono::Millis now)
     self.watcher.update(app, now);
     self.close_unused(app);
 }
+
+// --- Private API ---
 
 module magic::gems @private;
 import std::collections::list, magic;

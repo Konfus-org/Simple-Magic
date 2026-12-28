@@ -23,7 +23,7 @@ struct LogFile
     bool has_failed; // The file did not take a line. The console still gets the lines.
 }
 
-// --- Public API ---
+// --- Private API ---
 
 <* Answers if `name` is `<app_name>_<date>.log`, so that the app deletes no other file. *>
 fn bool is_log_name(String name, String app_name)
@@ -41,8 +41,6 @@ fn bool is_log_name(String name, String app_name)
 
     return true;
 }
-
-// --- Methods and internal helpers ---
 
 <*
  Copies the names. The first line makes the file.

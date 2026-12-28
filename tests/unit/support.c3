@@ -196,8 +196,6 @@ fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
     }
 }
 
-// --- Methods and internal helpers ---
-
 <* @param [&inout] self *>
 fn void Heard.init(&self) => self.messages.init(mem);
 
@@ -389,6 +387,8 @@ fn void Machine.on_exit(&self, app::Application* app) @dynamic
     // No memory is at this address, so a read of the name stops the test.
     if (self.loses_name_on_exit) app.name = (String)((char*)(uptr)8)[:4];
 }
+
+// --- Private API ---
 
 module magic::tests::support @private;
 import std::collections::list, magic;

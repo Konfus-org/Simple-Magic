@@ -20,7 +20,7 @@ struct Sink @private
     void* context;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @param [&inout] self *>
 fn void Log.init(&self, Allocator allocator)

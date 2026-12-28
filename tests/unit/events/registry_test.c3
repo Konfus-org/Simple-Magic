@@ -285,7 +285,7 @@ fn void events_queued_while_processing_are_delivered_too() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* @param [&inout] self *>
 fn void Recorder.free(&self) => self.heard.free();

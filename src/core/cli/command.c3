@@ -21,7 +21,7 @@ struct Command
 *>
 alias Hook = fn void(void* context, app::Application* app, String[] args);
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Says if `name` is the name or the short name of the command.

@@ -127,7 +127,7 @@ fn void unregister_leaves_the_other_commands() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <*
  @param [&inout] context : "a Recorder"

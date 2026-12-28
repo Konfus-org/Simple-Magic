@@ -47,7 +47,7 @@ fn int main(String[] args)
     return app.run(args, { .hooks = &qa, .backing = &qa.counting });
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* @param [&inout] self *>
 fn void*? CountingAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic

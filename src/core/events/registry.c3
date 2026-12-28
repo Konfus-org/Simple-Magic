@@ -24,7 +24,7 @@ struct Queued @private
     events::Event event;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @param [&inout] self *>
 fn void Registry.init(&self, Allocator allocator)
@@ -114,6 +114,8 @@ fn void Registry.process_queue(&self)
         self.fire(queued.sender, queued.event);
     }
 }
+
+// --- Private API ---
 
 module magic::events @private;
 import std::collections::list, magic;

@@ -23,7 +23,7 @@ struct Frame
     chrono::Millis accumulator;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Starts the frame at `now`, with the time since the last frame as its delta.

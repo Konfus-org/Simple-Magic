@@ -61,7 +61,7 @@ fn void a_component_with_no_id_matches_no_entity() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* @param [&inout] world *>
 fn void leave_early(ecs::World* world)

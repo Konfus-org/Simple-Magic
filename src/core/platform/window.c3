@@ -47,7 +47,7 @@ alias WindowFn = fn bool(platform::Window* window);
 <* @param [&inout] window *>
 alias CloseWindowFn = fn void(platform::Window* window);
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @param [&inout] self *>
 fn bool Window.open(&self) => self.api.open(self);

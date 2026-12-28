@@ -10,7 +10,7 @@ const cli::Command COMMAND = {
     .action = &run,
 };
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 module magic::cli::headless_cmd @private;
 import magic;

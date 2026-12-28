@@ -49,7 +49,7 @@ fn void find_symbol_looks_in_the_library_handed_in() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* Run the body with the libraries on a machine that holds `held`. *>
 macro @with_libraries(FakeLibrary[] held = {}; @body(platform::Libraries* libraries, Machine* machine))

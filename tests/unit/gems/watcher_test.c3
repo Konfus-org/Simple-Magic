@@ -206,7 +206,7 @@ fn void a_new_platform_clock_is_not_a_change() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <*
  A copy during which a build writes the file again.
