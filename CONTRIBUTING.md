@@ -94,7 +94,8 @@ Give a flag to `c3c` as `-D NAME`.
 
 1. Read the [README](README.md) to learn what Magic is and how it works.
 2. Once for each clone, turn the git hooks on: `git config core.hooksPath .githooks`.
-3. Make a branch from `dev`. Name it `<type>/<feature>`, such as `fix/aligned-block-release` ([CI](docs/CI.md#branches)).
+3. Make a work branch from `dev`. Name it `<type>/<feature>`, such as `fix/aligned-block-release`. If the work has more
+   than one topic, make a branch from the work branch for each topic ([CI](docs/CI.md#branches)).
 4. Before you change an area, read its doc in `docs/`.
 5. Make the change. Keep it to one topic.
 6. Give new behaviour a unit test. For a fix, write the test first and see it fail.

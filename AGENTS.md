@@ -14,7 +14,9 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
 - **New behaviour gets a unit test.** For a fix, write the test first and see it fail ([Tests](docs/TESTS.md)).
 - **Run `./build.sh` before you say that the work is complete.** It must show no warning and no failed test.
 - **Give each command a time limit** (the timeouts skill).
-- **Branch from `dev`, and merge back into `dev`.** `main` takes only the merge of `dev` ([CI](docs/CI.md)).
+- **Make one work branch from `dev`.** Make each feature branch from the work branch, and merge it back there. When all
+  the work is done and reviewed, one merge takes the work branch into `dev`. `main` takes only the merge of `dev`
+  ([CI](docs/CI.md#branches)).
 - **Name the branch `<type>/<feature>`,** such as `fix/aligned-block-release`. If the session gives you a different
   name, rename the branch before the first commit.
 - **Do not commit on `dev` or `main`.** They change only through a pull request that CI passed.
