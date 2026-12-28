@@ -13,15 +13,15 @@ struct ApiFn
 <* Each `Api` function that the gems of the app can replace. *>
 struct Apis
 {
-    List{ApiFn} fns;
-    Log* log; // Not owned.
+    List{gems::ApiFn} fns;
+    debug::Log* log; // Not owned.
 }
 
 <*
  @param [&inout] self
  @param [&in] log : "gets a warning for a registration that is refused"
 *>
-fn void Apis.init(&self, Allocator allocator, Log* log)
+fn void Apis.init(&self, Allocator allocator, debug::Log* log)
 {
     self.fns.init(allocator, 0);
     self.log = log;
@@ -46,7 +46,7 @@ macro void Apis.register(&self, api)
  @param [&in] self
  @return? NOT_FOUND
 *>
-fn ApiFn*? Apis.find(&self, String name)
+fn gems::ApiFn*? Apis.find(&self, String name)
 {
     foreach (&entry : self.fns)
     {
@@ -63,7 +63,7 @@ fn ApiFn*? Apis.find(&self, String name)
  @param [in] library : "a result of `Libraries.library_of`"
  @return "the number of entries that it changed"
 *>
-fn sz Apis.reset_in_library(&self, Libraries* libraries, void* library)
+fn sz Apis.reset_in_library(&self, platform::Libraries* libraries, void* library)
 {
     sz reset = 0;
     foreach (entry : self.fns)
@@ -88,7 +88,7 @@ import std::collections::list, magic::debug, magic::platform;
  @param [&inout] address : "the entry of the table"
  @param [in] fallback
 *>
-fn void register_fn(Apis* self, String name, void** address, void* fallback)
+fn void register_fn(gems::Apis* self, String name, void** address, void* fallback)
 {
     foreach (entry : self.fns)
     {

@@ -5,11 +5,11 @@ import magic;
 const FakeLibrary[] ONE_LIBRARY = { { .file = "one.so", .code = &in_the_library } };
 
 <* Run the body with the libraries on a machine that holds `held`. *>
-macro @with_libraries(FakeLibrary[] held = {}; @body(Libraries* libraries, Machine* machine))
+macro @with_libraries(FakeLibrary[] held = {}; @body(platform::Libraries* libraries, Machine* machine))
 {
     support::@with_machine(held; Machine* machine)
     {
-        Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
+        platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
         @body(&libraries, machine);
     };
 }
@@ -20,7 +20,7 @@ fn int outside_the_library() => 2;
 
 fn void open_opens_the_file_named() @test
 {
-    @with_libraries(ONE_LIBRARY; Libraries* libraries, Machine* machine)
+    @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
         void* library = libraries.open("Gems/one.so");
 
@@ -30,7 +30,7 @@ fn void open_opens_the_file_named() @test
 
 fn void a_library_that_is_not_there_does_not_open() @test
 {
-    @with_libraries(ONE_LIBRARY; Libraries* libraries, Machine* machine)
+    @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
         void* library = libraries.open("Gems/other.so");
 
@@ -40,7 +40,7 @@ fn void a_library_that_is_not_there_does_not_open() @test
 
 fn void close_closes_the_library_handed_in() @test
 {
-    @with_libraries(ONE_LIBRARY; Libraries* libraries, Machine* machine)
+    @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
         libraries.close(machine.library("one.so"));
 
@@ -51,7 +51,7 @@ fn void close_closes_the_library_handed_in() @test
 fn void find_symbol_looks_in_the_library_handed_in() @test
 {
     FakeLibrary[] two = { { .file = "one.so" }, { .file = "gem.so", .describe = &describes_nothing } };
-    @with_libraries(two; Libraries* libraries, Machine* machine)
+    @with_libraries(two; platform::Libraries* libraries, Machine* machine)
     {
         void* found = libraries.find_symbol(machine.library("gem.so"), "mg_gem_describe");
 
@@ -64,7 +64,7 @@ fn uint describes_nothing(void* desc, uint abi) => 0;
 
 fn void a_library_has_the_address_of_its_own_code() @test
 {
-    @with_libraries(ONE_LIBRARY; Libraries* libraries, Machine* machine)
+    @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
         void* library = libraries.library_of(&in_the_library);
 
@@ -76,7 +76,7 @@ fn void a_library_has_the_address_of_its_own_code() @test
 
 fn void a_library_does_not_hold_code_from_outside_it() @test
 {
-    @with_libraries(ONE_LIBRARY; Libraries* libraries, Machine* machine)
+    @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
         void* library = libraries.library_of(&in_the_library);
 
@@ -88,7 +88,7 @@ fn void a_library_does_not_hold_code_from_outside_it() @test
 
 fn void no_library_has_an_address_that_is_in_none() @test
 {
-    @with_libraries(ONE_LIBRARY; Libraries* libraries, Machine* machine)
+    @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
         void* library = libraries.library_of(&outside_the_library);
 

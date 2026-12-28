@@ -4,7 +4,7 @@ import std::collections::list, magic;
 
 fn void an_allocation_is_booked_against_its_tag() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     Allocator input = ledger.allocator(INPUT);
 
     char* block = @take(input, 100);
@@ -15,7 +15,7 @@ fn void an_allocation_is_booked_against_its_tag() @test
 
 fn void an_allocation_is_not_booked_against_other_tags() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     Allocator input = ledger.allocator(INPUT);
 
     char* block = @take(input, 100);
@@ -26,7 +26,7 @@ fn void an_allocation_is_not_booked_against_other_tags() @test
 
 fn void the_total_counts_every_tag() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     char* a = @take(ledger.allocator(INPUT), 100);
     defer ledger.allocator(INPUT).release(a, false);
 
@@ -38,7 +38,7 @@ fn void the_total_counts_every_tag() @test
 
 fn void releasing_balances_the_books() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     Allocator input = ledger.allocator(INPUT);
     char* block = @take(input, 100);
 
@@ -49,7 +49,7 @@ fn void releasing_balances_the_books() @test
 
 fn void growing_books_the_new_size() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     Allocator input = ledger.allocator(INPUT);
     char* block = @take(input, 100);
 
@@ -61,7 +61,7 @@ fn void growing_books_the_new_size() @test
 
 fn void growing_keeps_the_contents() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     Allocator input = ledger.allocator(INPUT);
     char* block = @take(input, 4);
     mem::copy(block, "abcd".ptr, 4);
@@ -74,7 +74,7 @@ fn void growing_keeps_the_contents() @test
 
 fn void zeroed_memory_comes_back_zeroed() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     Allocator array = ledger.allocator(ARRAY);
 
     char*? bytes = array.acquire(64, ZERO);
@@ -90,7 +90,7 @@ fn void zeroed_memory_comes_back_zeroed() @test
 
 fn void an_over_aligned_block_is_aligned() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     Allocator texture = ledger.allocator(TEXTURE);
 
     char* block = @take(texture, 10, 128);
@@ -101,7 +101,7 @@ fn void an_over_aligned_block_is_aligned() @test
 
 fn void growing_an_over_aligned_block_keeps_it_aligned() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     Allocator texture = ledger.allocator(TEXTURE);
     char* block = @take(texture, 10, 128);
 
@@ -113,7 +113,7 @@ fn void growing_an_over_aligned_block_keeps_it_aligned() @test
 
 fn void growing_to_a_larger_alignment_keeps_the_contents() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     Allocator texture = ledger.allocator(TEXTURE);
     char* block = @take(texture, 4);
     mem::copy(block, "abcd".ptr, 4);
@@ -126,7 +126,7 @@ fn void growing_to_a_larger_alignment_keeps_the_contents() @test
 
 fn void a_container_given_a_tagged_allocator_is_booked() @test
 {
-    Ledger ledger;
+    memory::Ledger ledger;
     List{int} numbers;
     numbers.init(ledger.allocator(LIST));
     defer numbers.free();
@@ -138,9 +138,9 @@ fn void a_container_given_a_tagged_allocator_is_booked() @test
 
 fn void allocating_under_the_unknown_tag_is_warned_about() @test
 {
-    support::@with_heard_log(; Log* log, Heard* heard)
+    support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
-        Ledger ledger = { .log = log };
+        memory::Ledger ledger = { .log = log };
 
         char* block = @take(ledger.allocator(UNKNOWN), 8);
         defer ledger.allocator(UNKNOWN).release(block, false);
@@ -151,9 +151,9 @@ fn void allocating_under_the_unknown_tag_is_warned_about() @test
 
 fn void allocating_under_a_known_tag_is_not_warned_about() @test
 {
-    support::@with_heard_log(; Log* log, Heard* heard)
+    support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
-        Ledger ledger = { .log = log };
+        memory::Ledger ledger = { .log = log };
 
         char* block = @take(ledger.allocator(STRING), 8);
         defer ledger.allocator(STRING).release(block, false);
@@ -165,7 +165,7 @@ fn void allocating_under_a_known_tag_is_not_warned_about() @test
 fn void growing_to_a_larger_alignment_releases_the_old_block_the_way_it_was_acquired() @test
 {
     Backing backing;
-    Ledger ledger;
+    memory::Ledger ledger;
     ledger.use_backing(&backing);
     Allocator texture = ledger.allocator(TEXTURE);
     char* block = @take(texture, 4); // Not aligned.
@@ -179,7 +179,7 @@ fn void growing_to_a_larger_alignment_releases_the_old_block_the_way_it_was_acqu
 fn void a_block_is_released_the_way_it_was_acquired_whatever_the_caller_says() @test
 {
     Backing backing;
-    Ledger ledger;
+    memory::Ledger ledger;
     ledger.use_backing(&backing);
     Allocator texture = ledger.allocator(TEXTURE);
     char* block = @take(texture, 4); // Not aligned.

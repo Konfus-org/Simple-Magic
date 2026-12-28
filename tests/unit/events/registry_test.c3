@@ -5,7 +5,7 @@ import std::collections::list, magic;
 <* A listener that keeps what it hears. *>
 struct Recorder
 {
-    List{Event} heard;
+    List{events::Event} heard;
     bool handles; // Answer: handled.
     events::Registry* requeue; // If set, queue APP_REQUEST_EXIT on hearing APP_INITIALIZED.
     List{String}* order; // If set, note `name` there on hearing anything.
@@ -20,7 +20,7 @@ fn void Recorder.free(&self) => self.heard.free();
  @param [in] sender
  @param [&in] evt
 *>
-fn bool record(void* listener, void* sender, Event* evt)
+fn bool record(void* listener, void* sender, events::Event* evt)
 {
     Recorder* r = listener;
     r.heard.push(*evt);
@@ -264,7 +264,7 @@ fn void a_queued_event_keeps_its_own_copy_of_the_payload() @test
         Recorder r;
         defer r.free();
         registry.listen_any(&r, &record);
-        Event resize = { .code = WINDOW_RESIZED, .data.resize.size = { 640, 480 } };
+        events::Event resize = { .code = WINDOW_RESIZED, .data.resize.size = { 640, 480 } };
         registry.queue(null, resize);
         resize.data.resize.size = { 1, 1 };
 
@@ -297,14 +297,14 @@ fn void events_queued_while_processing_are_delivered_too() @test
  @param [in] sender
  @param [&in] evt
 *>
-fn bool record_outside(void* listener, void* sender, Event* evt) => record(listener, sender, evt);
+fn bool record_outside(void* listener, void* sender, events::Event* evt) => record(listener, sender, evt);
 
 <* Run the body with libraries that tell `record` as lying in a gem's library, and `record_outside` in none. *>
-macro @with_gem_holding_record(; @body(Libraries* libraries, void* library))
+macro @with_gem_holding_record(; @body(platform::Libraries* libraries, void* library))
 {
     support::@with_machine({ { .file = "gem.so", .code = &record } }; Machine* machine)
     {
-        Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
+        platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
         @body(&libraries, machine.library("gem.so"));
     };
 }
@@ -313,7 +313,7 @@ fn void forgetting_its_library_unhooks_a_listener() @test
 {
     @with_registry(; events::Registry* registry)
     {
-        @with_gem_holding_record(; Libraries* libraries, void* library)
+        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
         {
             Recorder r;
             defer r.free();
@@ -331,7 +331,7 @@ fn void forgetting_its_library_unhooks_a_catch_all_listener() @test
 {
     @with_registry(; events::Registry* registry)
     {
-        @with_gem_holding_record(; Libraries* libraries, void* library)
+        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
         {
             Recorder r;
             defer r.free();
@@ -349,7 +349,7 @@ fn void forgetting_a_library_keeps_the_listeners_outside_it() @test
 {
     @with_registry(; events::Registry* registry)
     {
-        @with_gem_holding_record(; Libraries* libraries, void* library)
+        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
         {
             Recorder r;
             defer r.free();
@@ -367,7 +367,7 @@ fn void forget_library_answers_how_many_listeners_it_dropped() @test
 {
     @with_registry(; events::Registry* registry)
     {
-        @with_gem_holding_record(; Libraries* libraries, void* library)
+        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
         {
             Recorder r;
             defer r.free();

@@ -26,9 +26,9 @@ fn ulong Generator.next_ulong(&self) => source(self).next_long();
 
  @param [&inout] self
 *>
-fn Id Generator.new_id(&self)
+fn random::Id Generator.new_id(&self)
 {
-    Id id = { self.next_ulong(), self.next_ulong() };
+    random::Id id = { self.next_ulong(), self.next_ulong() };
     id.high = (id.high & ~0xF000UL) | 0x4000;
     id.low = (id.low & ~(0xC000UL << 48)) | (0x8000UL << 48);
     return id;
@@ -42,7 +42,7 @@ import std::math::random;
 
  @param [&inout] self
 *>
-fn DefaultRandom* source(Generator* self)
+fn DefaultRandom* source(random::Generator* self)
 {
     if (!self.seeded)
     {

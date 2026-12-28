@@ -7,8 +7,8 @@ const String LOG_FOLDER @private = "logs";
 <* The log file of the app. *>
 struct LogFile @private
 {
-    Files* files; // Not owned.
-    Clock* clock; // Not owned.
+    platform::Files* files; // Not owned.
+    platform::Clock* clock; // Not owned.
     String path; // Owned.
     bool is_open; // False when the file does not take lines. The console gets the lines in the two cases.
 }
@@ -34,7 +34,7 @@ import std::io, magic;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(Application* owner, void** state)
+fn void on_load(app::Application* owner, void** state)
 {
     Allocator allocator = owner.memory.allocator(LOGGING);
     LogFile* log_file = alloc::new(allocator, LogFile, { .files = &owner.files, .clock = &owner.clock });
@@ -58,7 +58,7 @@ fn void on_load(Application* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(Application* owner, void** state)
+fn void on_unload(app::Application* owner, void** state)
 {
     // The logger goes before its data is freed and before the engine closes this library.
     owner.log.unregister(&write_line);

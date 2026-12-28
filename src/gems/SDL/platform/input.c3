@@ -6,13 +6,13 @@ module sdl_platform @private;
 import magic, sdl3;
 
 <* @param [&in] self *>
-fn KeyCode key_from_scancode(Sdl* self, uint scancode)
+fn platform::KeyCode key_from_scancode(Sdl* self, uint scancode)
 {
     return scancode > 0 && scancode < sdl3::SCANCODE_COUNT ? self.key_for_scancode[scancode] : NONE;
 }
 
 <* Gives the engine code of an SDL mouse button. *>
-fn ButtonCode button_from_mouse(char button)
+fn platform::ButtonCode button_from_mouse(char button)
 {
     switch (button)
     {
@@ -31,7 +31,7 @@ fn ButtonCode button_from_mouse(char button)
  @param [&inout] input
  @param [&out] out
 *>
-fn void read_input(Input* input, InputState* out)
+fn void read_input(platform::Input* input, platform::InputState* out)
 {
     Sdl* self = input.backend;
     // The position of the mouse packs with the width of the window.
@@ -76,10 +76,10 @@ fn void read_input(Input* input, InputState* out)
 fn void map_keys(Sdl* self)
 {
     // The scancodes are from the USB HID usage table, which SDL uses (SDL_scancode.h).
-    map_run(self, KeyCode.A, KeyCode.Z, 4);
-    map_run(self, KeyCode.NUM_1, KeyCode.NUM_9, 30);
+    map_run(self, platform::KeyCode.A, platform::KeyCode.Z, 4);
+    map_run(self, platform::KeyCode.NUM_1, platform::KeyCode.NUM_9, 30);
     map(self, NUM_0, 39);
-    map_run(self, KeyCode.F1, KeyCode.F12, 58);
+    map_run(self, platform::KeyCode.F1, platform::KeyCode.F12, 58);
     map(self, ENTER, 40);
     map(self, ESCAPE, 41);
     map(self, BACKSPACE, 42);
@@ -116,7 +116,7 @@ fn void map_keys(Sdl* self)
     map(self, NUMPAD_MINUS, 86);
     map(self, NUMPAD_PLUS, 87);
     map(self, NUMPAD_ENTER, 88);
-    map_run(self, KeyCode.NUMPAD_1, KeyCode.NUMPAD_9, 89);
+    map_run(self, platform::KeyCode.NUMPAD_1, platform::KeyCode.NUMPAD_9, 89);
     map(self, NUMPAD_0, 98);
     map(self, NUMPAD_PERIOD, 99);
     map(self, LEFT_CONTROL, 224);
@@ -130,7 +130,7 @@ fn void map_keys(Sdl* self)
 }
 
 <* @param [&inout] self *>
-fn void map(Sdl* self, KeyCode key, uint scancode)
+fn void map(Sdl* self, platform::KeyCode key, uint scancode)
 {
     self.scancode_for_key[key.ordinal] = scancode;
     self.key_for_scancode[scancode] = key;
@@ -141,10 +141,10 @@ fn void map(Sdl* self, KeyCode key, uint scancode)
 
  @param [&inout] self
 *>
-fn void map_run(Sdl* self, KeyCode first, KeyCode last, uint first_scancode)
+fn void map_run(Sdl* self, platform::KeyCode first, platform::KeyCode last, uint first_scancode)
 {
     for (usz i = first.ordinal; i <= last.ordinal; i++)
     {
-        map(self, KeyCode::from_ordinal(i), first_scancode + (uint)(i - first.ordinal));
+        map(self, platform::KeyCode::from_ordinal(i), first_scancode + (uint)(i - first.ordinal));
     }
 }

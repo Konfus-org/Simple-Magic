@@ -4,7 +4,7 @@ import magic;
 
 fn void a_command_is_named_by_its_name() @test
 {
-    Command command = { .name = "greet", .short_name = "g" };
+    commands::Command command = { .name = "greet", .short_name = "g" };
 
     bool named = command.is_named("greet");
 
@@ -13,7 +13,7 @@ fn void a_command_is_named_by_its_name() @test
 
 fn void a_command_is_named_by_its_short_name() @test
 {
-    Command command = { .name = "greet", .short_name = "g" };
+    commands::Command command = { .name = "greet", .short_name = "g" };
 
     bool named = command.is_named("g");
 
@@ -22,7 +22,7 @@ fn void a_command_is_named_by_its_short_name() @test
 
 fn void a_command_is_not_named_by_part_of_its_name() @test
 {
-    Command command = { .name = "greet", .short_name = "g" };
+    commands::Command command = { .name = "greet", .short_name = "g" };
 
     bool named = command.is_named("gre");
 
@@ -31,7 +31,7 @@ fn void a_command_is_not_named_by_part_of_its_name() @test
 
 fn void a_command_with_no_short_name_is_not_named_by_an_empty_name() @test
 {
-    Command command = { .name = "greet" };
+    commands::Command command = { .name = "greet" };
 
     bool named = command.is_named("");
 

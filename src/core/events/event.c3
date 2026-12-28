@@ -8,7 +8,7 @@ import magic;
  @param [&in] evt
  @return "true if the hook handled the event, which stops the event"
 *>
-alias Hook = fn bool(void* listener, void* sender, Event* evt);
+alias Hook = fn bool(void* listener, void* sender, events::Event* evt);
 
 <* The kind of an event. *>
 enum Code : uint
@@ -30,18 +30,18 @@ enum Code : uint
 
 struct WindowResize
 {
-    Size size;
+    maths::Size size;
 }
 
 struct DeviceChange
 {
-    DeviceKind kind;
+    platform::DeviceKind kind;
 }
 
 struct Press
 {
-    KeyCode key;
-    ButtonCode button;
+    platform::KeyCode key;
+    platform::ButtonCode button;
 }
 
 struct MouseMove
@@ -53,10 +53,10 @@ struct MouseMove
 <* The payload of an event, where the code of the event says which member is set. *>
 union Data
 {
-    WindowResize resize;
-    DeviceChange device;
-    Press press;
-    MouseMove move;
+    events::WindowResize resize;
+    events::DeviceChange device;
+    events::Press press;
+    events::MouseMove move;
     void* user;
 }
 
@@ -64,6 +64,6 @@ union Data
 struct Event
 {
     // The payload is in the event by value, so a queued event owns its data and has nothing to free.
-    Code code;
-    Data data;
+    events::Code code;
+    events::Data data;
 }

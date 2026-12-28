@@ -52,7 +52,7 @@ import magic, sdl3;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(Application* owner, void** state)
+fn void on_load(app::Application* owner, void** state)
 {
     owner.renderer.backend = alloc::new(owner.memory.allocator(RENDERING), Gpu);
     if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
@@ -65,7 +65,7 @@ fn void on_load(Application* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(Application* owner, void** state)
+fn void on_unload(app::Application* owner, void** state)
 {
     shutdown(&owner.renderer);
     sdl3::quit_sub_system(sdl3::INIT_VIDEO);
@@ -77,7 +77,7 @@ fn void on_unload(Application* owner, void** state)
  @param [&inout] renderer
  @param [&in] window
 *>
-fn bool init(Renderer* renderer, graphics::Backend backend, platform::Window* window)
+fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::Window* window)
 {
     Gpu* gpu = renderer.backend;
     if (gpu.device)
@@ -121,7 +121,7 @@ fn bool init(Renderer* renderer, graphics::Backend backend, platform::Window* wi
 }
 
 <* @param [&inout] renderer *>
-fn void shutdown(Renderer* renderer)
+fn void shutdown(graphics::Renderer* renderer)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.device) return;
@@ -135,7 +135,7 @@ fn void shutdown(Renderer* renderer)
  @param [&inout] renderer
  @param [&in] window
 *>
-fn bool begin_frame(Renderer* renderer, platform::Window* window)
+fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.device || !gpu.window) return false;
@@ -166,7 +166,7 @@ fn bool begin_frame(Renderer* renderer, platform::Window* window)
 
  @param [&inout] renderer
 *>
-fn void draw_frame(Renderer* renderer, Millis dt)
+fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.commands || !gpu.swapchain) return;
@@ -190,7 +190,7 @@ fn void draw_frame(Renderer* renderer, Millis dt)
 
  @param [&inout] renderer
 *>
-fn void end_frame(Renderer* renderer)
+fn void end_frame(graphics::Renderer* renderer)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.commands) return;

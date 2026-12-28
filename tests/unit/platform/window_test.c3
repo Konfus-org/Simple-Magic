@@ -3,18 +3,18 @@ module magic::tests::platform;
 import magic;
 
 <* Run the body with a window on a machine that holds `held`. *>
-macro @with_window(FakeLibrary[] held = {}; @body(Window* window, Machine* machine))
+macro @with_window(FakeLibrary[] held = {}; @body(platform::Window* window, Machine* machine))
 {
     support::@with_machine(held; Machine* machine)
     {
-        Window window = { .api = support::WINDOW, .backend = machine };
+        platform::Window window = { .api = support::WINDOW, .backend = machine };
         @body(&window, machine);
     };
 }
 
 fn void open_asks_the_table() @test
 {
-    @with_window(; Window* window, Machine* machine)
+    @with_window(; platform::Window* window, Machine* machine)
     {
         window.open();
 
@@ -24,7 +24,7 @@ fn void open_asks_the_table() @test
 
 fn void open_answers_what_the_table_answers() @test
 {
-    @with_window(; Window* window, Machine* machine)
+    @with_window(; platform::Window* window, Machine* machine)
     {
         machine.refuses = true;
 
@@ -36,7 +36,7 @@ fn void open_answers_what_the_table_answers() @test
 
 fn void close_asks_the_table() @test
 {
-    @with_window(; Window* window, Machine* machine)
+    @with_window(; platform::Window* window, Machine* machine)
     {
         window.close();
 
@@ -46,7 +46,7 @@ fn void close_asks_the_table() @test
 
 fn void apply_asks_the_table() @test
 {
-    @with_window(; Window* window, Machine* machine)
+    @with_window(; platform::Window* window, Machine* machine)
     {
         window.apply();
 
@@ -56,7 +56,7 @@ fn void apply_asks_the_table() @test
 
 fn void pump_answers_whether_the_window_is_still_there() @test
 {
-    @with_window(; Window* window, Machine* machine)
+    @with_window(; platform::Window* window, Machine* machine)
     {
         machine.running = true;
 
@@ -68,10 +68,10 @@ fn void pump_answers_whether_the_window_is_still_there() @test
 
 fn void poll_event_hands_out_the_event_of_the_window() @test
 {
-    @with_window(; Window* window, Machine* machine)
+    @with_window(; platform::Window* window, Machine* machine)
     {
         machine.pending_events = 1;
-        Event evt;
+        events::Event evt;
 
         window.poll_event(&evt);
 
@@ -81,9 +81,9 @@ fn void poll_event_hands_out_the_event_of_the_window() @test
 
 fn void poll_event_answers_false_once_there_are_no_more() @test
 {
-    @with_window(; Window* window, Machine* machine)
+    @with_window(; platform::Window* window, Machine* machine)
     {
-        Event evt;
+        events::Event evt;
 
         bool more = window.poll_event(&evt);
 

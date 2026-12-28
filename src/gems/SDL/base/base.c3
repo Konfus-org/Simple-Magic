@@ -33,7 +33,7 @@ import magic, sdl3;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(Application* owner, void** state)
+fn void on_load(app::Application* owner, void** state)
 {
     route_memory_to_magic(owner);
     sdl3::set_log_priorities(TRACE);
@@ -46,7 +46,7 @@ fn void on_load(Application* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(Application* owner, void** state)
+fn void on_unload(app::Application* owner, void** state)
 {
     sdl3::quit();
     // After the quit, so that the log gets the lines that SDL writes during the quit.
@@ -89,7 +89,7 @@ fn void sdl_free(void* ptr) => sdl_memory.release(ptr, false);
 
  @param [&inout] owner
 *>
-fn void route_memory_to_magic(Application* owner)
+fn void route_memory_to_magic(app::Application* owner)
 {
     // A block that SDL already has must go back to the allocator that gave it.
     if (sdl3::get_num_allocations() > 0)
@@ -135,5 +135,5 @@ fn String category_name(LogCategory category)
 fn void write_to_magic_log(void* userdata, LogCategory category, LogPriority priority, ZString message)
 {
     // A line from SDL has no file and line of the engine, so the line gets the ones of this function.
-    ((Log*)userdata).at(level_from(priority), $$FILE, $$LINE, "[%s] %s", category_name(category), message);
+    ((debug::Log*)userdata).at(level_from(priority), $$FILE, $$LINE, "[%s] %s", category_name(category), message);
 }

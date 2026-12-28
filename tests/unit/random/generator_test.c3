@@ -4,7 +4,7 @@ import magic;
 
 fn void fill_bytes_fills_the_buffer() @test
 {
-    Generator rng;
+    random::Generator rng;
     char[64] bytes;
 
     rng.fill_bytes(&bytes);
@@ -17,8 +17,8 @@ fn void fill_bytes_fills_the_buffer() @test
 
 fn void two_generators_are_seeded_apart() @test
 {
-    Generator a;
-    Generator b;
+    random::Generator a;
+    random::Generator b;
 
     ulong first = a.next_ulong();
 
@@ -27,7 +27,7 @@ fn void two_generators_are_seeded_apart() @test
 
 fn void a_generator_does_not_repeat_itself() @test
 {
-    Generator rng;
+    random::Generator rng;
 
     uint first = rng.next_uint();
 

@@ -2,14 +2,14 @@
 module magic::chrono;
 
 <* The fixed step, which gives 60 fixed updates each second. *>
-const Millis FIXED_DT = 1000.0 / 60.0;
+const chrono::Millis FIXED_DT = 1000.0 / 60.0;
 
 <* The time of one frame. *>
 struct Frame
 {
-    Millis dt;
-    Millis last_poll; // 0 before the first frame, so that the first frame has a delta of 0.
-    Millis accumulator;
+    chrono::Millis dt;
+    chrono::Millis last_poll; // 0 before the first frame, so that the first frame has a delta of 0.
+    chrono::Millis accumulator;
 }
 
 <*
@@ -17,7 +17,7 @@ struct Frame
 
  @param [&inout] self
 *>
-fn void Frame.next(&self, Millis now)
+fn void Frame.next(&self, chrono::Millis now)
 {
     self.dt = self.last_poll > 0 ? now - self.last_poll : 0;
     self.last_poll = now;

@@ -8,7 +8,7 @@ const int FPS_DEFAULT_SECONDS @private = 30;
  The options of the engine. `run_option` runs each one, but not `help`, at once when the app opens.
  A gem cannot register a command with one of their names.
 *>
-const Command[] CORE @private = {
+const commands::Command[] CORE @private = {
     HELP,
     { .name = "name", .short_name = "n", .help = "Define name of application: --name <name>" },
     {
@@ -29,7 +29,7 @@ const Command[] CORE @private = {
     { .name = "frames", .help = "Exit after a number of frames: --frames <count>" },
 };
 
-const Command HELP @private = { .name = "help", .short_name = "h", .help = "Get info on available options" };
+const commands::Command HELP @private = { .name = "help", .short_name = "h", .help = "Get info on available options" };
 
 <* A run of a command that waits for the next update. *>
 struct Request @private
@@ -41,9 +41,9 @@ struct Request @private
 <* The commands of the command line, the runs that wait, and the state that the commands start. *>
 struct Commands
 {
-    FrameRate frame_rate; // `--fps` starts it.
+    cli::FrameRate frame_rate; // `--fps` starts it.
     commands::Registry registry; // The commands of the gems and the program.
-    List{Request} pending; // In the order of the calls of `queue`.
+    List{cli::Request} pending; // In the order of the calls of `queue`.
     Allocator allocator; // Gives the copies that `pending` holds.
 }
 
@@ -51,7 +51,7 @@ struct Commands
  @param [&inout] self
  @param [&in] log : "gets a warning for a registration that is refused"
 *>
-fn void Commands.init(&self, Allocator allocator, Log* log)
+fn void Commands.init(&self, Allocator allocator, debug::Log* log)
 {
     self.allocator = allocator;
     self.registry.init(allocator, log);
@@ -78,7 +78,7 @@ fn void Commands.free(&self)
  @param [&inout] app : "the options change it"
  @param [in] argv : "the first entry is the program, which is not an option"
 *>
-fn void Commands.run(&self, Application* app, String[] argv)
+fn void Commands.run(&self, app::Application* app, String[] argv)
 {
     @each_option(argv; String name, String[] args)
     {
@@ -101,7 +101,7 @@ fn void Commands.run(&self, Application* app, String[] argv)
  @require command.name.len > 0 : "a command has a name"
  @require command.run != null
 *>
-fn bool Commands.register(&self, Command command)
+fn bool Commands.register(&self, commands::Command command)
 {
     if (is_core(command.name) || is_core(command.short_name))
     {
@@ -143,12 +143,12 @@ fn void Commands.queue(&self, String name, String[] args)
  @param [&inout] self
  @param [&inout] app : "each command gets it"
 *>
-fn void Commands.update(&self, Application* app)
+fn void Commands.update(&self, app::Application* app)
 {
     // A command that queues a command adds to the end. That run waits for the next update, so a frame cannot hang.
     for (sz left = self.pending.len(); left > 0; left--)
     {
-        Request request = self.pending[0];
+        cli::Request request = self.pending[0];
         self.pending.remove_at(0);
         defer free_request(request, self.allocator);
 
@@ -178,7 +178,7 @@ fn bool is_core(String name)
 }
 
 <* Frees the copies that `queue` made. *>
-fn void free_request(Request request, Allocator allocator)
+fn void free_request(cli::Request request, Allocator allocator)
 {
     foreach (arg : request.args) arg.free(allocator);
     alloc::free(allocator, request.args.ptr);
@@ -186,7 +186,7 @@ fn void free_request(Request request, Allocator allocator)
 }
 
 <* @param [&in] log *>
-fn void log_help(Log* log, Command command)
+fn void log_help(debug::Log* log, commands::Command command)
 {
     if (command.short_name.len)
     {
@@ -218,7 +218,7 @@ macro @each_option(String[] argv; @body(String name, String[] args))
  @param [&inout] app
  @param [in] args : "the arguments that came after the option"
 *>
-fn void run_option(Commands* self, Application* app, String name, String[] args)
+fn void run_option(cli::Commands* self, app::Application* app, String name, String[] args)
 {
     switch (name)
     {
@@ -238,7 +238,7 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
                 app.log.warn("--window needs 3 values");
                 return;
             }
-            WindowMode? mode = @named(WindowMode, args[2]);
+            platform::WindowMode? mode = @named(platform::WindowMode, args[2]);
             if (catch mode)
             {
                 app.log.warn("--window: '%s' is not a window mode (windowed or fullscreen)", args[2]);
@@ -272,7 +272,7 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
             }
             app.frame_cap = cap;
         case "render-backend":
-            Backend? backend = args.len ? @named(Backend, args[0]) : NOT_FOUND~;
+            graphics::Backend? backend = args.len ? @named(graphics::Backend, args[0]) : NOT_FOUND~;
             if (catch backend)
             {
                 app.log.warn("--render-backend needs a render backend (vulkan, d3d12, metal, ...)");

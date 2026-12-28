@@ -5,7 +5,7 @@ import magic;
 const usz HISTORY = 3;
 
 // The default reads no key, so an app with no platform gem has no input.
-const InputApi INPUT_DEFAULTS = {
+const platform::InputApi INPUT_DEFAULTS = {
     .read = fn(input, out)
 {
     *out = {};
@@ -16,29 +16,29 @@ const InputApi INPUT_DEFAULTS = {
  @param [&inout] input
  @param [&out] out
 *>
-alias ReadInputFn = fn void(Input* input, InputState* out);
+alias ReadInputFn = fn void(platform::Input* input, platform::InputState* out);
 
 <* The input of one frame: 0 for a key that is up, and more than 0 for a key that is down or an axis that is tilted. *>
 struct InputState
 {
     // Fixed arrays, so that a copy of a state owns nothing.
-    float[KeyCode::len] keyboard;
-    float[MAX_CONTROLLERS* ButtonCode::len] buttons;
-    float[MAX_CONTROLLERS* AxisCode::len] analog;
+    float[platform::KeyCode::len] keyboard;
+    float[MAX_CONTROLLERS* platform::ButtonCode::len] buttons;
+    float[MAX_CONTROLLERS* platform::AxisCode::len] analog;
 }
 
 <* The functions of the input. *>
 struct InputApi
 {
-    ReadInputFn read; // Copy the keys, the buttons and the axes of this frame into `out`.
+    platform::ReadInputFn read; // Copy the keys, the buttons and the axes of this frame into `out`.
 }
 
 <* The input of the last frames. *>
 struct Input
 {
-    InputApi api;
-    InputState[HISTORY] rows; // Row 0 is this frame, row 1 is the last frame.
-    Size screen;
+    platform::InputApi api;
+    platform::InputState[HISTORY] rows; // Row 0 is this frame, row 1 is the last frame.
+    maths::Size screen;
     void* backend; // The data of the implementation.
 }
 
@@ -47,21 +47,24 @@ struct Input
 
  @pure
 *>
-macro usz button_index(usz controller, ButtonCode button) => controller * ButtonCode::len + button.ordinal;
+macro usz button_index(
+    usz controller,
+    platform::ButtonCode button
+) => controller * platform::ButtonCode::len + button.ordinal;
 
 <*
  Gives the index of an axis of a controller in `InputState.analog`.
 
  @pure
 *>
-macro usz axis_index(usz controller, AxisCode axis) => controller * AxisCode::len + axis.ordinal;
+macro usz axis_index(usz controller, platform::AxisCode axis) => controller * platform::AxisCode::len + axis.ordinal;
 
 <*
  Moves each frame back by one row and reads the input of this frame.
 
  @param [&inout] self
 *>
-fn void Input.update(&self, Size screen)
+fn void Input.update(&self, maths::Size screen)
 {
     for (usz row = HISTORY - 1; row > 0; row--) self.rows[row] = self.rows[row - 1];
     self.api.read(self, &self.rows[0]);
@@ -69,35 +72,35 @@ fn void Input.update(&self, Size screen)
 }
 
 <* @param [&in] self *>
-fn bool Input.is_key_pressed(&self, KeyCode key) => key_at(self, 0, key) > 0;
+fn bool Input.is_key_pressed(&self, platform::KeyCode key) => key_at(self, 0, key) > 0;
 
 <* @param [&in] self *>
-fn bool Input.was_key_pressed(&self, KeyCode key) => key_at(self, 1, key) > 0;
+fn bool Input.was_key_pressed(&self, platform::KeyCode key) => key_at(self, 1, key) > 0;
 
 <* @param [&in] self *>
-fn bool Input.is_key_released(&self, KeyCode key) => key_at(self, 0, key) <= 0 && key_at(self, 1, key) > 0;
+fn bool Input.is_key_released(&self, platform::KeyCode key) => key_at(self, 0, key) <= 0 && key_at(self, 1, key) > 0;
 
 <* @param [&in] self *>
-fn bool Input.was_key_released(&self, KeyCode key) => key_at(self, 1, key) <= 0 && key_at(self, 2, key) > 0;
+fn bool Input.was_key_released(&self, platform::KeyCode key) => key_at(self, 1, key) <= 0 && key_at(self, 2, key) > 0;
 
 <* @param [&in] self *>
 fn bool Input.is_button_pressed(
     &self,
-    ButtonCode button,
+    platform::ButtonCode button,
     usz controller = 0
 ) => controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) > 0;
 
 <* @param [&in] self *>
 fn bool Input.was_button_pressed(
     &self,
-    ButtonCode button,
+    platform::ButtonCode button,
     usz controller = 0
 ) => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) > 0;
 
 <* @param [&in] self *>
 fn bool Input.is_button_released(
     &self,
-    ButtonCode button,
+    platform::ButtonCode button,
     usz controller = 0
 ) => controller < MAX_CONTROLLERS && button_at(
     self,
@@ -109,7 +112,7 @@ fn bool Input.is_button_released(
 <* @param [&in] self *>
 fn bool Input.was_button_released(
     &self,
-    ButtonCode button,
+    platform::ButtonCode button,
     usz controller = 0
 ) => controller < MAX_CONTROLLERS && button_at(
     self,
@@ -125,7 +128,7 @@ fn bool Input.was_button_released(
 *>
 fn float Input.tilt(
     &self,
-    AxisCode axis,
+    platform::AxisCode axis,
     usz controller = 0
 ) => controller < MAX_CONTROLLERS ? self.rows[0].analog[axis_index(controller, axis)] : 0;
 
@@ -182,12 +185,12 @@ fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
 }
 
 <* @param [&in] self *>
-fn float key_at(Input* self, usz row, KeyCode key) => self.rows[row].keyboard[key.ordinal];
+fn float key_at(platform::Input* self, usz row, platform::KeyCode key) => self.rows[row].keyboard[key.ordinal];
 
 <* @param [&in] self *>
 fn float button_at(
-    Input* self,
+    platform::Input* self,
     usz row,
     usz controller,
-    ButtonCode button
+    platform::ButtonCode button
 ) => self.rows[row].buttons[button_index(controller, button)];

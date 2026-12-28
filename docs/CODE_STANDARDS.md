@@ -66,6 +66,9 @@ All code runs on Linux, macOS and Windows.
 ## Names
 
 - A name does not repeat its module: `events::Registry`, not `EventRegistry`.
+- Write the module each time you use a type of `src/core`: `gems::Loader`, not `Loader`. The name alone does not
+  say what the type is. This rule also applies in the module of the type. Only the declaration of the type and of
+  its methods has no module. A type that a gem, a test or the QA app keeps for itself needs no module.
 - Put the action first and the subject second: `read_dir`, `find_symbol`.
 - Use the words that the code already uses. One word means one thing in all the code.
 - Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name.

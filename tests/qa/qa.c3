@@ -16,7 +16,7 @@ struct Qa (app::Hooks)
     usz events_heard;
     usz updates;
     usz fixed_updates;
-    Millis stats_timer;
+    chrono::Millis stats_timer;
 }
 
 <* @param [&inout] self *>
@@ -51,7 +51,7 @@ fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Qa.on_init(&self, Application* app) @dynamic
+fn void Qa.on_init(&self, app::Application* app) @dynamic
 {
     // Allowed only while nothing is allocated: before the first allocation, and
     // again on a warm reload, which frees everything before it comes back here.
@@ -65,7 +65,7 @@ fn void Qa.on_init(&self, Application* app) @dynamic
  @param [&in] self
  @param [&in] app
 *>
-fn void Qa.on_start(&self, Application* app) @dynamic => app.log.info("QA heard on_start.");
+fn void Qa.on_start(&self, app::Application* app) @dynamic => app.log.info("QA heard on_start.");
 
 <*
  @param [&inout] self
@@ -73,7 +73,7 @@ fn void Qa.on_start(&self, Application* app) @dynamic => app.log.info("QA heard 
  @param [in] sender
  @param [&in] evt
 *>
-fn void Qa.on_event(&self, Application* app, void* sender, Event* evt) @dynamic
+fn void Qa.on_event(&self, app::Application* app, void* sender, events::Event* evt) @dynamic
 {
     self.events_heard++;
     switch (evt.code)
@@ -106,7 +106,7 @@ fn void Qa.on_event(&self, Application* app, void* sender, Event* evt) @dynamic
  @param [&inout] self
  @param [&in] app
 *>
-fn void Qa.on_update(&self, Application* app, Millis dt) @dynamic
+fn void Qa.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
 {
     if (self.updates == 0) app.log.info("QA heard the first on_update, dt %f ms.", dt);
     self.updates++;
@@ -120,13 +120,13 @@ fn void Qa.on_update(&self, Application* app, Millis dt) @dynamic
  @param [&inout] self
  @param [&in] app
 *>
-fn void Qa.on_fixed_update(&self, Application* app, Millis fixed_dt) @dynamic => self.fixed_updates++;
+fn void Qa.on_fixed_update(&self, app::Application* app, chrono::Millis fixed_dt) @dynamic => self.fixed_updates++;
 
 <*
  @param [&in] self
  @param [&in] app
 *>
-fn void Qa.on_exit(&self, Application* app) @dynamic
+fn void Qa.on_exit(&self, app::Application* app) @dynamic
 {
     app.log.info(
         "QA heard on_exit after %d updates, %d fixed updates and %d events.",
@@ -155,6 +155,6 @@ fn void Qa.on_exit(&self, Application* app) @dynamic
 fn int main(String[] args)
 {
     Qa qa;
-    Application app;
+    app::Application app;
     return app.run(args, &qa);
 }

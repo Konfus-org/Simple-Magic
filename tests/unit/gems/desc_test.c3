@@ -4,21 +4,21 @@ import magic;
 
 fn void implements_names_entries_as_apis_register_them() @test
 {
-    Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
+    gems::Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
 
     test::eq(entries.fns[0].name, GREET);
 }
 
 fn void implements_points_at_the_gems_code() @test
 {
-    Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
+    gems::Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
 
     test::eq(entries.fns[0].address, (void*)&gem_greet);
 }
 
 fn void implements_skips_entries_the_gem_leaves_unset() @test
 {
-    Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
+    gems::Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
 
     test::eq(entries.count, (usz)1);
 }
@@ -56,7 +56,7 @@ fn void describe_keeps_a_warm_reload_request() @test
 
     gems::describe(&desc, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody", reload: WARM);
 
-    test::eq(desc.reload, ReloadKind.WARM);
+    test::eq(desc.reload, gems::ReloadKind.WARM);
 }
 
 fn void describe_answers_the_gems_abi_version() @test
