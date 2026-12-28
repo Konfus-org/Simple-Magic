@@ -7,11 +7,12 @@ fn void the_help_option_lists_a_registered_command() @test
     cli::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)
     {
         app.commands.registry.register(
-            { .name = "greet", .short_name = "g", .help = "Say hello: --greet [name]", .run = &cli::record },
+            { .name = "greet", .short_name = "g", .desc = "Say hello: --greet [name]", .action = &cli::record },
             &app.log
         );
+        app.state = RUNNING;
 
-        app.commands.update(app);
+        app.commands.process_queue(app);
 
         test::eq(heard.count("g, greet, Say hello: --greet [name]"), 1);
     };
@@ -21,7 +22,9 @@ fn void the_help_option_lists_every_option_of_the_engine() @test
 {
     cli::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)
     {
-        app.commands.update(app);
+        app.state = RUNNING;
+
+        app.commands.process_queue(app);
 
         test::eq(
             heard.count(

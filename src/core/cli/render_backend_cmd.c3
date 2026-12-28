@@ -4,9 +4,8 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "render-backend",
-    .help = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>",
-    .is_startup = true,
-    .run = &run,
+    .desc = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>",
+    .action = &run,
 };
 
 module magic::cli::render_backend_cmd @private;

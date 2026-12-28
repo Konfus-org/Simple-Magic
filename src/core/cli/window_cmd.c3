@@ -5,9 +5,8 @@ import magic;
 const cli::Command COMMAND = {
     .name = "window",
     .short_name = "w",
-    .help = "Define window properties: --window <width> <height> <windowed|fullscreen>",
-    .is_startup = true,
-    .run = &run,
+    .desc = "Define window properties: --window <width> <height> <windowed|fullscreen>",
+    .action = &run,
 };
 
 module magic::cli::window_cmd @private;
@@ -33,4 +32,5 @@ fn void run(void* context, app::Application* app, String[] args)
     }
     app.window.size = { args[0].to_uint() ?? 0, args[1].to_uint() ?? 0 };
     app.window.mode = mode;
+    if (app.state == RUNNING) app.window.apply();
 }

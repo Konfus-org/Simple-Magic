@@ -173,7 +173,7 @@ fn void shout(void* context, app::Application* app, String[] args)
 fn void whisper(void* context, app::Application* app, String[] args) => app.log.info("whisper");
 
 <* @param [&inout] gem *>
-fn void commander_on_load(gems::Gem* gem) => (void)gem.register_command({ .name = "shout", .run = &shout });
+fn void commander_on_load(gems::Gem* gem) => (void)gem.register_command({ .name = "shout", .action = &shout });
 
 <* @param [&out] desc *>
 fn uint describe_commander(void* desc, uint abi)

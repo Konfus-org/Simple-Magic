@@ -5,8 +5,8 @@ import magic;
 const cli::Command COMMAND = {
     .name = "fps",
     .short_name = "f",
-    .help = "Log the frame rate, from the second frame on",
-    .run = &run,
+    .desc = "Log the frame rate, from the second frame on",
+    .action = &run,
 };
 
 module magic::cli::frame_rate_cmd @private;

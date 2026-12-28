@@ -21,18 +21,14 @@ fn void Registry.free(&self) => self.commands.free();
  @param [&in] log : "gets the warning"
  @return "true if the command is registered"
  @require command.name.len > 0 : "a command has a name"
- @require command.run != null
+ @require command.action != null
 *>
 fn bool Registry.register(&self, cli::Command command, debug::Log* log)
 {
     foreach (&other : self.commands)
     {
         if (!other.is_named(command.name) && !other.is_named(command.short_name)) continue;
-        log.warn(
-            "Command '%s' is not registered: the command '%s' has one of its names.",
-            command.name,
-            other.name
-        );
+        log.warn("Command '%s' is not registered: the command '%s' has one of its names.", command.name, other.name);
         return false;
     }
     self.commands.push(command);

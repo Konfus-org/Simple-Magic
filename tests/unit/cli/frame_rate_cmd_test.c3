@@ -10,7 +10,7 @@ fn void the_fps_command_logs_the_frame_rate() @test
         app.frame.next(1016);
         app.commands.queue.push("fps", {});
 
-        app.commands.update(app);
+        app.commands.process_queue(app);
 
         test::eq(heard.count("FPS: 62.5"), 1);
     };
@@ -22,7 +22,7 @@ fn void the_fps_option_says_that_the_first_frame_has_no_rate() @test
     {
         app.frame.next(1000);
 
-        app.commands.update(app);
+        app.commands.process_queue(app);
 
         test::eq(heard.count("There is no frame rate before the second frame."), 1);
     };

@@ -61,3 +61,15 @@ fn void the_window_option_with_too_few_values_leaves_the_size_alone() @test
 
     test::eq(app.window.size.width, 0u);
 }
+
+fn void a_window_command_that_runs_later_changes_the_open_window() @test
+{
+    support::@with_app(; app::Application* app, Machine* machine)
+    {
+        app.commands.queue.push("window", { "800", "600", "windowed" });
+
+        app.commands.process_queue(app);
+
+        test::eq(machine.calls.count("apply_window"), 1);
+    };
+}

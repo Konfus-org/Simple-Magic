@@ -1,17 +1,18 @@
 <* The runner: it runs the commands of the command line and of the queue. *>
 module magic::cli;
-import magic;
+import std::collections::list, magic;
 
 <* The commands of an app, and the runs that wait. *>
 struct Runner
 {
     cli::Registry registry;
     cli::Queue queue;
+    List{String} kept; // Owned. What `keep` copied.
 }
 
 <*
- Registers the commands of the engine and reads the command line `argv`. A startup command runs at once. Each other
- option goes into the queue, because the gems that have their commands load later.
+ Registers the commands of the engine and runs the options of the command line `argv`. An option that no command has
+ yet goes into the queue, because the gems register their commands later.
 
  @param [&inout] self
  @param [&inout] app : "the options change it"
@@ -21,6 +22,7 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
 {
     self.registry.init(app.memory.allocator(APPLICATION));
     self.queue.init(app.memory.allocator(APPLICATION));
+    self.kept.init(app.memory.allocator(APPLICATION), 0);
     foreach (command : cli::COMMANDS) self.registry.register(command, &app.log);
 
     // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
@@ -32,9 +34,9 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
         String[] args = argv[first:i - first];
 
         cli::Command*? command = self.registry.find(name);
-        if (try command && command.is_startup)
+        if (try command)
         {
-            command.run(command.context, app, args);
+            command.action(command.context, app, args);
             continue;
         }
         self.queue.push(name, args);
@@ -44,8 +46,22 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
 <* @param [&inout] self *>
 fn void Runner.free(&self)
 {
+    foreach (text : self.kept) text.free(self.kept.allocator);
+    self.kept.free();
     self.queue.free();
     self.registry.free();
+}
+
+<*
+ Gives a copy of `text` that stays until the app closes, for a command that stores one of its arguments.
+
+ @param [&inout] self
+*>
+fn String Runner.keep(&self, String text)
+{
+    String copy = text.copy(self.kept.allocator);
+    self.kept.push(copy);
+    return copy;
 }
 
 <*
@@ -54,9 +70,9 @@ fn void Runner.free(&self)
  @param [&inout] self
  @param [&inout] app : "each command gets it"
 *>
-fn void Runner.update(&self, app::Application* app)
+fn void Runner.process_queue(&self, app::Application* app)
 {
-    // A command that queues a command adds to the end. That run waits for the next update, so a frame cannot hang.
+    // A command that queues a command adds to the end. That run waits for the next frame, so a frame cannot hang.
     for (sz left = self.queue.requests.len(); left > 0; left--)
     {
         cli::Request request = self.queue.pop();
@@ -68,12 +84,7 @@ fn void Runner.update(&self, app::Application* app)
             app.log.warn("unknown option: %s", request.name);
             continue;
         }
-        if (command.is_startup)
-        {
-            app.log.warn("Command '%s' did not run: it runs only from the command line.", request.name);
-            continue;
-        }
-        command.run(command.context, app, request.args);
+        command.action(command.context, app, request.args);
     }
 }
 

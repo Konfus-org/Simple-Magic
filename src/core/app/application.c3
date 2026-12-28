@@ -182,7 +182,7 @@ fn bool? Application.update(&self)
     self.events.process_queue();
     // After the hooks and the events, which can queue a command. Before the gems, so that a command runs in the
     // gem that was loaded when the frame queued it.
-    self.commands.update(self);
+    self.commands.process_queue(self);
     // Last, so that a gem reloads between two frames.
     self.gems.update(self, now);
 
