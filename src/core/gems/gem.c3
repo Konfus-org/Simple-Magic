@@ -42,7 +42,7 @@ struct Gem
 *>
 fn void Gem.load(&self, String verb = "Loaded")
 {
-    bind(self);
+    self.bind();
     if (self.desc.state.size && !self.state)
     {
         self.state = alloc::calloc(self.memory.allocator(DYNAMIC_LIBRARY), self.desc.state.size);
@@ -60,8 +60,8 @@ fn void Gem.load(&self, String verb = "Loaded")
 fn void Gem.unload(&self)
 {
     if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
-    unbind(self);
-    unregister(self);
+    self.unbind();
+    self.unregister();
 }
 
 <*
@@ -78,7 +78,7 @@ fn void Gem.free(&self)
         alloc::free(self.memory.allocator(DYNAMIC_LIBRARY), self.state);
     }
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
-    close_lib(self);
+    self.close_lib();
     self.memory.free(&self.owner.log, self.path);
     self.listenings.free();
     self.loggers.free();
@@ -105,13 +105,13 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
         return WARM;
     }
     // A gem that requires this gem can hold data that this gem gave it.
-    gems::Gem* dependent = required_by(&app.gems, self);
+    gems::Gem* dependent = app.gems.dependent_of(self);
     if (dependent)
     {
         app.request_warm_reload(string::tformat("gem '%s' is required by '%s'", self.desc.name, dependent.desc.name));
         return WARM;
     }
-    return hot_reload(self);
+    return self.reload();
 }
 
 <*
@@ -170,26 +170,26 @@ import std::collections::list, magic;
  @param [&inout] self
  @return "WARM if the old state does not fit the new library"
 *>
-fn gems::ReloadKind hot_reload(gems::Gem* self) => @pool()
+fn gems::ReloadKind Gem.reload(&self) => @pool()
 {
     debug::Log* log = &self.owner.log;
     gems::Gem next = { .owner = self.owner, .path = self.path };
     // From a copy in each build, because a second open of the same file gives the library that is open.
-    if (catch err = open_lib(&next, from_copy: true))
+    if (catch err = next.open_lib(from_copy: true))
     {
-        close_lib(&next); // The copy of the file is there, also when the library did not open.
+        next.close_lib(); // The copy of the file is there, also when the library did not open.
         log.error("Gem '%s' did not reload, so the old one stays: %s", self.path, err);
         return HOT;
     }
     if (next.desc.state.size != self.desc.state.size)
     {
-        close_lib(&next);
+        next.close_lib();
         self.owner.request_warm_reload(string::tformat("the state of gem '%s' has a new size", self.desc.name));
         return WARM;
     }
 
     self.unload();
-    close_lib(self);
+    self.close_lib();
     self.lib = next.lib;
     self.desc = next.desc;
     self.loaded_from = next.loaded_from;
@@ -205,7 +205,7 @@ fn gems::ReloadKind hot_reload(gems::Gem* self) => @pool()
  @param from_copy : "so that a build can write the file while the gem is loaded"
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn void? open_lib(gems::Gem* self, bool from_copy = HOT_RELOAD) => @pool()
+fn void? Gem.open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
 {
     String opened = self.path;
     if (from_copy)
@@ -218,11 +218,11 @@ fn void? open_lib(gems::Gem* self, bool from_copy = HOT_RELOAD) => @pool()
     // The stamp comes before the open, so that a later build is a change.
     self.watch = { .seen = self.owner.files.modified_time(self.path) };
     self.lib = self.owner.libraries.open(opened)!;
-    return read_desc(self);
+    return self.read_desc();
 }
 
 <* @param [&inout] self *>
-fn void close_lib(gems::Gem* self)
+fn void Gem.close_lib(&self)
 {
     if (self.lib) self.owner.libraries.close(self.lib);
     self.lib = null;
@@ -237,7 +237,7 @@ fn void close_lib(gems::Gem* self)
  @param [&inout] self
  @return? NOT_A_GEM, WRONG_ABI
 *>
-fn void? read_desc(gems::Gem* self)
+fn void? Gem.read_desc(&self)
 {
     void* describe_export = self.owner.libraries.find_symbol(self.lib, ENTRY_POINT);
     if (!describe_export)
@@ -268,7 +268,7 @@ fn void? read_desc(gems::Gem* self)
 
  @param [&in] self
 *>
-fn void bind(gems::Gem* self)
+fn void Gem.bind(&self)
 {
     foreach (entry : self.desc.implements())
     {
@@ -292,7 +292,7 @@ fn void bind(gems::Gem* self)
 
  @param [&in] self
 *>
-fn void unbind(gems::Gem* self)
+fn void Gem.unbind(&self)
 {
     foreach (entry : self.desc.implements())
     {
@@ -306,7 +306,7 @@ fn void unbind(gems::Gem* self)
 
  @param [&inout] self
 *>
-fn void unregister(gems::Gem* self)
+fn void Gem.unregister(&self)
 {
     app::Application* app = self.owner;
     foreach (listening : self.listenings)

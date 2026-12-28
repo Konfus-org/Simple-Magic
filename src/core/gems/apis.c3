@@ -45,7 +45,7 @@ macro void Apis.register(&self, api, debug::Log* log)
     // The name has the module of the table, such as `magic::platform::WindowApi.open`, so two tables share no name.
     var $Type = $Typeof(*api);
     $foreach $member : $Type::members:
-        register_fn(self, $Type::qname +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member, log);
+        self.register_fn($Type::qname +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member, log);
     $endforeach
 }
 
@@ -76,7 +76,7 @@ import std::collections::list, magic;
  @param [in] fallback
  @param [&in] log
 *>
-fn void register_fn(gems::Apis* self, String name, void** address, void* fallback, debug::Log* log)
+fn void Apis.register_fn(&self, String name, void** address, void* fallback, debug::Log* log)
 {
     foreach (entry : self.fns)
     {

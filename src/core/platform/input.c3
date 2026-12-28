@@ -69,44 +69,44 @@ fn void Input.update(&self, maths::Size screen)
 }
 
 <* @param [&in] self *>
-fn bool Input.is_key_pressed(&self, platform::KeyCode key) => key_at(self, 0, key) > 0;
+fn bool Input.is_key_pressed(&self, platform::KeyCode key) => self.key_at(0, key) > 0;
 
 <* @param [&in] self *>
-fn bool Input.was_key_pressed(&self, platform::KeyCode key) => key_at(self, 1, key) > 0;
+fn bool Input.was_key_pressed(&self, platform::KeyCode key) => self.key_at(1, key) > 0;
 
 <* @param [&in] self *>
-fn bool Input.is_key_released(&self, platform::KeyCode key) => key_at(self, 0, key) <= 0 && key_at(self, 1, key) > 0;
+fn bool Input.is_key_released(&self, platform::KeyCode key) => self.key_at(0, key) <= 0 && self.key_at(1, key) > 0;
 
 <* @param [&in] self *>
-fn bool Input.was_key_released(&self, platform::KeyCode key) => key_at(self, 1, key) <= 0 && key_at(self, 2, key) > 0;
+fn bool Input.was_key_released(&self, platform::KeyCode key) => self.key_at(1, key) <= 0 && self.key_at(2, key) > 0;
 
 <* @param [&in] self *>
 fn bool Input.is_button_pressed(
     &self,
     platform::ButtonCode button,
     usz controller = 0
-) => button_at(self, 0, controller, button) > 0;
+) => self.button_at(0, controller, button) > 0;
 
 <* @param [&in] self *>
 fn bool Input.was_button_pressed(
     &self,
     platform::ButtonCode button,
     usz controller = 0
-) => button_at(self, 1, controller, button) > 0;
+) => self.button_at(1, controller, button) > 0;
 
 <* @param [&in] self *>
 fn bool Input.is_button_released(
     &self,
     platform::ButtonCode button,
     usz controller = 0
-) => button_at(self, 0, controller, button) <= 0 && button_at(self, 1, controller, button) > 0;
+) => self.button_at(0, controller, button) <= 0 && self.button_at(1, controller, button) > 0;
 
 <* @param [&in] self *>
 fn bool Input.was_button_released(
     &self,
     platform::ButtonCode button,
     usz controller = 0
-) => button_at(self, 1, controller, button) <= 0 && button_at(self, 2, controller, button) > 0;
+) => self.button_at(1, controller, button) <= 0 && self.button_at(2, controller, button) > 0;
 
 <*
  Gives the tilt of `axis` in this frame.
@@ -124,14 +124,14 @@ fn float Input.tilt(
 
  @param [&in] self
 *>
-fn float[<2>] Input.mouse_position(&self) => mouse_at(self, 0);
+fn float[<2>] Input.mouse_position(&self) => self.mouse_at(0);
 
 <*
  Gives the movement of the mouse since the last frame.
 
  @param [&in] self
 *>
-fn float[<2>] Input.mouse_delta(&self) => mouse_at(self, 0) - mouse_at(self, 1);
+fn float[<2>] Input.mouse_delta(&self) => self.mouse_at(0) - self.mouse_at(1);
 
 <*
  Gives the steps of the mouse wheel in this frame.
@@ -163,22 +163,22 @@ fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
 }
 
 <* @param [&in] self *>
-fn float key_at(platform::Input* self, usz row, platform::KeyCode key) => self.rows[row].keyboard[key.ordinal];
+fn float Input.key_at(&self, usz row, platform::KeyCode key) => self.rows[row].keyboard[key.ordinal];
 
 <*
  Gives the value of a button in a row, or 0 for a controller that is out of range.
 
  @param [&in] self
 *>
-fn float button_at(
-    platform::Input* self,
+fn float Input.button_at(
+    &self,
     usz row,
     usz controller,
     platform::ButtonCode button
 ) => controller < MAX_CONTROLLERS ? self.rows[row].buttons[button_index(controller, button)] : 0;
 
 <* @param [&in] self *>
-fn float[<2>] mouse_at(
-    platform::Input* self,
+fn float[<2>] Input.mouse_at(
+    &self,
     usz row
 ) => unpack_mouse_pos(self.rows[row].analog[axis_index(0, MOUSE)], self.screen.width);

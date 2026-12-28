@@ -72,10 +72,10 @@ module magic::memory @private;
 import magic::debug;
 
 <* @param [&in] self *>
-fn Allocator source(memory::Ledger* self) @inline => self.backing ?: mem;
+fn Allocator Ledger.source(&self) @inline => self.backing ?: mem;
 
 <* @param [&inout] self *>
-fn void book(memory::Ledger* self, memory::Tag tag, sz allocated, sz deallocated)
+fn void Ledger.book(&self, memory::Tag tag, sz allocated, sz deallocated)
 {
     memory::Stats* tagged = &self.usage.tagged[tag.ordinal];
     tagged.allocated += allocated;

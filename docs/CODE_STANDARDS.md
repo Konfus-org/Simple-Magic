@@ -19,9 +19,10 @@ Write the engine as data that flows through functions.
 ## Visibility
 
 - Public is for what a game, a gem or an editor uses. Each other thing is private.
-- The compiler gives a method the visibility of its type. For a public type, write the steps of its lifecycle as
-  methods, such as `Gem.load` and `Gem.free`, and other internal code as a `@private` function.
-  For a `@private` type, write all of it as methods.
+- A function that acts on a type of ours is a method of that type, such as `gem.bind()`. A function that an `Api` table
+  or a hook needs is not, because its signature is fixed.
+- The compiler cannot hide a method of a public type. Put an internal one after `module <name> @private;`, and do not
+  call it from a different module.
 - Each public function has a unit test ([Tests](TESTS.md)).
 - A type that only one gem uses stays in that gem.
 - In a gem, only the entry point is public.
@@ -119,7 +120,7 @@ All code runs on Linux, macOS and Windows.
 4. Constants, aliases and faults.
 5. Types.
 6. Public functions and methods. The methods of a type stay together.
-7. `module <name> @private;`, then the private functions.
+7. `module <name> @private;`, then the private functions and the internal methods.
 
 A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the library that it binds.
 
