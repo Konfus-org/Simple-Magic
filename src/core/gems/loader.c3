@@ -27,6 +27,8 @@ fn void Loader.init(&self, app::Application* owner)
         .watcher = { .enabled = HOT_RELOAD, .poll_interval = WATCH_POLL_INTERVAL, .settle_time = WATCH_SETTLE_TIME },
     };
     self.loaded.init(owner.memory.allocator(DYNAMIC_LIBRARY), 0);
+
+    self.load_all(app.dirs.gem_folder);
 }
 
 <*
