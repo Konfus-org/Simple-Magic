@@ -47,21 +47,28 @@ if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$SDL_VERSION" ]]; then
     echo "$SDL_VERSION" > "$dir/version"
 fi
 
+# Copies the library into the folder of the app, unless the same file is there.
+# An app that runs holds the file, so a copy over it fails and stops the hot reload of a gem.
+copy_to_app() {
+    [[ -n "$out" ]] || return 0
+    mkdir -p "$out"
+    cmp -s "$dir/lib/$1" "$out/$1" || cp -L "$dir/lib/$1" "$out/"
+}
+
 out="${1:-}"
-if [[ -n "$out" ]]; then mkdir -p "$out"; fi
 printf '%s\n' -L "$dir/lib"
 # A gem is in the Gems folder of the app, so it looks for the library one folder up.
 case "$(uname -s)" in
     Linux)
-        if [[ -n "$out" ]]; then cp -L "$dir/lib/libSDL3.so.0" "$out/"; fi
+        copy_to_app libSDL3.so.0
         printf '%s\n' -z '-rpath=$ORIGIN/..'
         ;;
     Darwin)
-        if [[ -n "$out" ]]; then cp -L "$dir/lib/libSDL3.0.dylib" "$out/"; fi
+        copy_to_app libSDL3.0.dylib
         printf '%s\n' -z -rpath -z @loader_path/..
         ;;
     *)
         # Windows looks for a library in the folder of the app.
-        if [[ -n "$out" ]]; then cp "$dir/lib/SDL3.dll" "$out/"; fi
+        copy_to_app SDL3.dll
         ;;
 esac

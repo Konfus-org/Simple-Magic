@@ -2,11 +2,16 @@
 
 ## Build
 
-You need `bash`, `curl` and `git`. On Linux and macOS you also need `cmake` and a C compiler, because SDL
-has no prebuilt library for them. On Windows, use Git Bash.
+You need `bash`, `curl` and `git`. On Windows, use Git Bash.
+
+On Linux and macOS you also need `cmake` and a C compiler, because SDL has no prebuilt library for them. On Linux,
+the build of SDL also needs the development packages of X11 or Wayland, which the
+[SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
+`SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
 
 ```sh
 ./build.sh                                 # get what is missing, build everything and run the tests
+./build.sh --optimized                     # or --release; --debug is the default
 ./build.sh --no-sdl                        # skip the SDL gems
 ./build.sh template                        # rebuild just that gem
 ```
@@ -16,8 +21,9 @@ It must show no warning and no failed test.
 
 ### The build output
 
-The build writes two folders. `<platform>` is the system, `clang` and the processor, such as `win-clang-x64`,
-`linux-clang-x64` or `macos-clang-arm64`. The name has `clang` because `c3c` makes its code with LLVM.
+The build writes two folders. `<platform>` is the system, `clang`, the processor and the configuration, such as
+`win-clang-x64-debug`, `linux-clang-x64-release` or `macos-clang-arm64-debug`. The name has `clang` because `c3c`
+makes its code with LLVM.
 
 | Folder | Holds |
 | --- | --- |
@@ -29,9 +35,26 @@ The build writes two folders. `<platform>` is the system, `clang` and the proces
 - Do not make the build write a different file into `build/bin/<platform>/`. Put it in `build/obj/<platform>/`.
 - The `filelog` gem writes a `logs` folder where the app runs. Delete it before you make the zip.
 
+### Configurations
+
+| Configuration | Compiler checks | Speed | On Windows |
+| --- | --- | --- | --- |
+| `--debug` | On | Not optimized | A console app, with the debug C runtime |
+| `--optimized` | On | Optimized | A console app, with the debug C runtime |
+| `--release` | Off | Optimized | An app with no console window, with the release C runtime |
+
+- Release only `--release`. The debug C runtime is only on a machine that has Visual Studio.
+- A release app on Windows needs `VCRUNTIME140.dll`, which the Visual C++ Redistributable of Microsoft installs.
+- A release app has no console, so it shows no log. Use the `filelog` gem to read its log.
+- The compiler checks are the contracts, the bounds checks and the null checks. Hot reload is on with them, or
+  with the `MAGIC_HOT_RELOAD_GEMS` flag.
+- `build.sh` sets the subsystem of Windows at the link step. Do not use `@winmain`: it removes the name of the
+  program from the arguments, and the engine then ignores the first option.
+- The unit tests always run with the compiler checks on.
+
 ### What the build downloads
 
-You do not install a compiler or a library. The build gets each one and puts it in `deps/`, which Git ignores.
+You do not install `c3c` or a library that a gem links to. The build gets each one and puts it in `deps/`, which Git ignores.
 
 | Thing | Who gets it | Where the version is |
 | --- | --- | --- |
@@ -49,7 +72,7 @@ You do not install a compiler or a library. The build gets each one and puts it 
 ### Run the QA app
 
 ```sh
-cd build/bin/win-clang-x64 && ./magic-qa --headless --frames 600
+cd build/bin/win-clang-x64-debug && ./magic-qa --headless --frames 600
 ```
 
 To see the options of the command line, run `./magic-qa --help`.
