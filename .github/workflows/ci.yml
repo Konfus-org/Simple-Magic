@@ -14,8 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  C3C_VERSION: "0.8.7"
-  SDL_VERSION: "3.4.16"
   QA_FRAMES: "600"
 
 jobs:
@@ -65,59 +63,21 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install c3c
-        timeout-minutes: 5
-        run: |
-          base="https://github.com/c3lang/c3c/releases/download/v$C3C_VERSION"
-          mkdir -p "$RUNNER_TEMP/c3" && cd "$RUNNER_TEMP/c3"
-          case "$RUNNER_OS" in
-            Linux)   curl -fsSL -o c3.tar.gz "$base/c3-linux.tar.gz" && tar -xzf c3.tar.gz ;;
-            macOS)   curl -fsSL -o c3.zip "$base/c3-macos.zip" && unzip -q c3.zip ;;
-            Windows) curl -fsSL -o c3.zip "$base/c3-windows.zip" && 7z x -y c3.zip > /dev/null ;;
-          esac
-          c3c="$(find "$PWD" -type f \( -name c3c -o -name c3c.exe \) | head -n 1)"
-          chmod +x "$c3c"
-          dirname "$c3c" >> "$GITHUB_PATH"
-          "$c3c" --version
-
-      - name: Cache SDL (Linux)
-        if: runner.os == 'Linux'
-        id: sdl-cache
+      # build.sh gets c3c, and each gem gets its own libraries, into deps/ (CONTRIBUTING.md).
+      # A new version of c3c needs no new key: build.sh gets c3c again when its version changes.
+      - name: Cache deps
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/sdl
-          key: sdl-${{ env.SDL_VERSION }}-${{ runner.os }}-console
+          path: deps
+          key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh') }}
 
-      - name: Build SDL (Linux)
-        if: runner.os == 'Linux' && steps.sdl-cache.outputs.cache-hit != 'true'
+      # A step of its own, so that the result shows if the build of SDL hangs.
+      - name: Get SDL
         timeout-minutes: 15
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSL -o sdl.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
-          tar -xzf sdl.tar.gz
-          # No window system on a CI machine: the QA run is headless.
-          cmake -S "SDL3-$SDL_VERSION" -B sdl-build -DCMAKE_BUILD_TYPE=Release \
-            -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
-            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl"
-          cmake --build sdl-build --parallel
-          cmake --install sdl-build
-
-      - name: Install SDL
-        timeout-minutes: 10
-        run: |
-          case "$RUNNER_OS" in
-            Linux)
-              lib="$(dirname "$(find "$RUNNER_TEMP/sdl" -name 'libSDL3.so*' | head -n 1)")" ;;
-            macOS)
-              brew install sdl3
-              lib="$(brew --prefix sdl3)/lib" ;;
-            Windows)
-              cd "$RUNNER_TEMP"
-              curl -fsSL -o sdl.zip "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-devel-$SDL_VERSION-VC.zip"
-              7z x -y sdl.zip > /dev/null
-              lib="$RUNNER_TEMP/SDL3-$SDL_VERSION/lib/x64" ;;
-          esac
-          echo "SDL3_LIB_DIR=$lib" >> "$GITHUB_ENV"
+        env:
+          # No window system on a Linux CI machine: the QA run is headless.
+          SDL3_CMAKE_ARGS: ${{ runner.os == 'Linux' && '-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF' || '' }}
+        run: bash src/gems/SDL/deps.sh
 
       - name: Build and test
         timeout-minutes: 10
@@ -128,8 +88,9 @@ jobs:
         env:
           SDL_VIDEODRIVER: dummy
         run: |
-          export LD_LIBRARY_PATH="$SDL3_LIB_DIR:${LD_LIBRARY_PATH:-}"
-          export DYLD_LIBRARY_PATH="$SDL3_LIB_DIR:${DYLD_LIBRARY_PATH:-}"
-          export PATH="$SDL3_LIB_DIR:$PATH"
+          lib="$PWD/deps/SDL3/lib"
+          export LD_LIBRARY_PATH="$lib:${LD_LIBRARY_PATH:-}"
+          export DYLD_LIBRARY_PATH="$lib:${DYLD_LIBRARY_PATH:-}"
+          export PATH="$lib:$PATH"
           cd build
           ./magic-qa --headless --frames "$QA_FRAMES" --frame-cap 240

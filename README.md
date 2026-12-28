@@ -98,15 +98,17 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 
 ## Running it
 
-You need [c3c 0.8.7](https://github.com/c3lang/c3c/releases/tag/v0.8.7) and SDL 3.
-Older 0.8 compilers do not build it; CI uses exactly that version.
+You need `bash`, `curl` and `git`, and `cmake` with a C compiler on Linux and macOS. `build.sh` gets the rest and
+puts it in `deps/`: [c3c 0.8.7](https://github.com/c3lang/c3c/releases/tag/v0.8.7), and SDL 3 for the SDL gems.
 
 ```sh
-./build.sh                                 # build everything and run the tests
-SDL3_LIB_DIR=/path/to/sdl3/lib ./build.sh  # if SDL 3 is not installed system-wide
+./build.sh                                 # get what is missing, build everything and run the tests
 ./build.sh --no-sdl                        # skip the SDL gems
 ./build.sh template                        # rebuild just that gem
+SDL3_LIB_DIR=/path/to/sdl3/lib ./build.sh  # use an SDL 3 that is installed
+C3C=/path/to/c3c ./build.sh                # use a c3c that is installed
 
+export PATH="$PWD/deps/SDL3/lib:$PATH"     # LD_LIBRARY_PATH on Linux, DYLD_LIBRARY_PATH on macOS
 cd build && ./magic-qa --name Demo --window 1280 720 windowed
 ```
 
@@ -160,7 +162,8 @@ src/gems/           SDL (base, platform, gpu), filelog, template
 tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/core
 tests/qa/           the magic-qa app
 project.json        build targets
-build.sh            builds everything and runs the tests
+build.sh            gets c3c, builds everything and runs the tests
+deps/               what the build downloads; Git ignores it
 ```
 
 A module is a folder, and each file in it holds one type or one concern:

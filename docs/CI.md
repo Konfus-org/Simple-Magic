@@ -5,8 +5,8 @@ can wait a long time for a runner.
 
 The workflow has one job for each of Linux, macOS and Windows. Each job does these steps:
 
-1. It installs the pinned `c3c` and SDL 3.
-2. It runs `./build.sh`: the build of the QA app, the unit tests and the build of each gem.
+1. It gets SDL 3 with `src/gems/SDL/deps.sh`, in a step of its own.
+2. It runs `./build.sh`: it gets the pinned `c3c`, builds the QA app, runs the unit tests and builds each gem.
 3. It runs `magic-qa --headless --frames 600`.
 
 ## Branches
@@ -44,7 +44,10 @@ The rulesets name their checks by the names of the jobs. If you rename a job, ch
 
 ## Versions
 
-The workflow file sets the versions of `c3c` and SDL. Change a version there and in the README in the same change.
+`build.sh` sets the version of `c3c`. `src/gems/SDL/deps.sh` sets the version of SDL. The workflow uses the two
+scripts, so it has no version of its own.
+
+The workflow keeps `deps/` in a cache. The key of the cache changes when a `deps.sh` changes.
 
 ## Time limit
 
