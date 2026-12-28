@@ -111,7 +111,7 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
         app.request_warm_reload(string::tformat("gem '%s' is required by '%s'", self.desc.name, dependent.desc.name));
         return WARM;
     }
-    return self.reload();
+    return self.hot_reload();
 }
 
 <*
@@ -170,7 +170,7 @@ import std::collections::list, magic;
  @param [&inout] self
  @return "WARM if the old state does not fit the new library"
 *>
-fn gems::ReloadKind Gem.reload(&self) => @pool()
+fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
 {
     debug::Log* log = &self.owner.log;
     gems::Gem next = { .owner = self.owner, .path = self.path };
