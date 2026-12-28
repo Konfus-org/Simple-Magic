@@ -10,6 +10,7 @@ typedef GpuDevice = void*;
 typedef GpuCommandBuffer = void*;
 typedef GpuTexture = void*;
 typedef GpuRenderPass = void*;
+typedef IoStream = void*;
 alias Time = long;
 
 const uint INIT_VIDEO = 0x20;
@@ -271,10 +272,14 @@ extern fn bool time_to_date_time(Time ticks, DateTime* dt, bool local_time) @cna
 // Files
 extern fn bool copy_file(ZString oldpath, ZString newpath) @cname("SDL_CopyFile");
 extern fn bool remove_path(ZString path) @cname("SDL_RemovePath");
+extern fn bool create_directory(ZString path) @cname("SDL_CreateDirectory");
 extern fn bool rename_path(ZString oldpath, ZString newpath) @cname("SDL_RenamePath");
 extern fn bool get_path_info(ZString path, PathInfo* info) @cname("SDL_GetPathInfo");
 extern fn ZString* glob_directory(ZString path, ZString pattern, uint flags, CInt* count) @cname("SDL_GlobDirectory");
 extern fn void* load_file(ZString file, usz* datasize) @cname("SDL_LoadFile");
+extern fn IoStream io_from_file(ZString file, ZString mode) @cname("SDL_IOFromFile");
+extern fn usz write_io(IoStream stream, void* data, usz size) @cname("SDL_WriteIO");
+extern fn bool close_io(IoStream stream) @cname("SDL_CloseIO");
 
 // GPU
 extern fn GpuDevice create_gpu_device(uint format_flags, bool debug_mode, ZString name) @cname("SDL_CreateGPUDevice");

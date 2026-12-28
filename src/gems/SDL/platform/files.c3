@@ -27,6 +27,19 @@ fn bool has_file(platform::Files* files, String path) => is_path_type(path, FILE
 fn bool has_dir(platform::Files* files, String path) => is_path_type(path, DIRECTORY);
 
 <* @param [&in] files *>
+fn bool create_dir(platform::Files* files, String path) => @pool()
+{
+    return sdl3::create_directory(path.zstr_tcopy());
+}
+
+<* @param [&in] files *>
+fn bool delete_dir(platform::Files* files, String path) => @pool()
+{
+    // SDL also removes a file, and is content with a path that is not there.
+    return is_path_type(path, DIRECTORY) && sdl3::remove_path(path.zstr_tcopy());
+}
+
+<* @param [&in] files *>
 fn chrono::Nanos modified_time(platform::Files* files, String path) => @pool()
 {
     sdl3::PathInfo info;
@@ -66,6 +79,18 @@ fn char[]? read_file(platform::Files* files, Allocator allocator, String path)
     if (!data) return platform::FILE_NOT_FOUND~;
     defer sdl3::free(data);
     return alloc::clone_slice(allocator, ((char*)data)[:size]);
+}
+
+<*
+ @param [&in] files
+ @param [in] data
+*>
+fn bool write_file(platform::Files* files, String path, char[] data) => @pool()
+{
+    sdl3::IoStream stream = sdl3::io_from_file(path.zstr_tcopy(), "ab");
+    if (!stream) return false;
+    bool written = sdl3::write_io(stream, data.ptr, data.len) == data.len;
+    return sdl3::close_io(stream) && written;
 }
 
 fn bool is_path_type(String path, PathType type) => @pool()

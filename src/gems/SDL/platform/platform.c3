@@ -42,9 +42,12 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
                 .move_file = &move_file,
                 .has_file = &has_file,
                 .has_dir = &has_dir,
+                .create_dir = &create_dir,
+                .delete_dir = &delete_dir,
                 .modified_time = &modified_time,
                 .read_dir = &read_dir,
                 .read_file = &read_file,
+                .write_file = &write_file,
             }
         ),
         // The window is in SDL, where the engine cannot keep it across a hot reload.
