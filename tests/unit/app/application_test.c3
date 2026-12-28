@@ -720,3 +720,14 @@ fn void close_does_not_read_a_name_whose_gem_is_gone() @test
         test::eq(machine.exits, (usz)1);
     };
 }
+
+fn void close_window_shuts_the_renderer_down_first() @test
+{
+    support::@with_app(; app::Application* app, Machine* machine)
+    {
+        app.close_window();
+
+        test::eq(machine.calls.at(2), "shutdown");
+        test::eq(machine.calls.at(3), "close_window");
+    };
+}

@@ -43,9 +43,9 @@ enum Backend : char
 <* The functions of a renderer, each of which a graphics gem can replace. *>
 struct Api
 {
-    // The app calls `init` only when it opens. It calls `shutdown` when it closes, and before that if the command
-    // `headless` runs, so a renderer must take a second `shutdown`. To replace the renderer of an open app, call
-    // `shutdown` before the load of the new gem and `init` after it, or the old renderer leaks its device.
+    // The app calls `init` only when it opens. It calls `shutdown` before each close of the window and when the app
+    // closes, so a renderer must take a second `shutdown`. To replace the renderer of an open app, call `shutdown`
+    // before the load of the new gem and `init` after it, or the old renderer leaks its device.
     graphics::InitFn init;
     graphics::ShutdownFn shutdown;
     graphics::BeginFrameFn begin_frame;

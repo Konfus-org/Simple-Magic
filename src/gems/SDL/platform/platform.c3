@@ -63,14 +63,13 @@ fn void on_load(gems::Gem* gem)
 <* @param [&inout] gem *>
 fn void on_unload(gems::Gem* gem)
 {
-    ((Sdl*)gem.state).destroy_window();
     // A gem that took over the window or the input has its own data there.
     if (gem.owner.window.backend == gem.state)
     {
-        gem.owner.window.native = null;
-        gem.owner.window.title = {}; // SDL freed it with the window.
+        gem.owner.close_window();
         gem.owner.window.backend = null;
     }
+    ((Sdl*)gem.state).destroy_window(); // The window is still open if a gem took over the `Api`.
     if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;
     sdl3::quit_sub_system(SUBSYSTEMS);
     alloc::free(gem.owner.memory.allocator(PLATFORM), gem.state);
