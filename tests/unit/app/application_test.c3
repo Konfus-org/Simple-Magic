@@ -98,7 +98,7 @@ fn void open_sets_the_platform_up() @test
 {
     support::@with_app(; Application* app, Machine* machine)
     {
-        test::eq(machine.calls.count("setup"), 1);
+        test::eq(machine.calls.count("open_window"), 1);
     };
 }
 
@@ -106,7 +106,7 @@ fn void open_starts_the_renderer_once_the_platform_is_up() @test
 {
     support::@with_app(; Application* app, Machine* machine)
     {
-        test::eq(machine.calls.at(0), "setup");
+        test::eq(machine.calls.at(0), "open_window");
         test::eq(machine.calls.at(1), "init NONE");
     };
 }
@@ -121,7 +121,7 @@ fn void close_shuts_the_renderer_down_before_the_platform() @test
         app.close();
 
         test::eq(machine.calls.at(2), "shutdown");
-        test::eq(machine.calls.at(3), "cleanup");
+        test::eq(machine.calls.at(3), "close_window");
     };
 }
 
@@ -170,7 +170,7 @@ fn void a_frame_takes_the_platforms_input() @test
     support::@with_app(; Application* app, Machine* machine)
     {
         machine.running = true;
-        app.platform.state.input.keyboard[KeyCode.SPACE.ordinal] = 1;
+        machine.input.keyboard[KeyCode.SPACE.ordinal] = 1;
 
         support::frame_at(app, machine, 1000);
 
@@ -190,7 +190,7 @@ fn void a_headless_app_sets_up_no_window_and_no_renderer() @test
 {
     support::@with_app({ "app", "--headless" }; Application* app, Machine* machine)
     {
-        test::eq(machine.calls.count("setup") + machine.calls.count("init"), 0);
+        test::eq(machine.calls.count("open_window") + machine.calls.count("init"), 0);
     };
 }
 
@@ -234,7 +234,7 @@ fn void the_program_can_ask_for_a_headless_app() @test
         app.open(NO_OPTIONS, machine);
         defer app.close();
 
-        test::eq(machine.calls.count("setup"), 0);
+        test::eq(machine.calls.count("open_window"), 0);
     };
 }
 

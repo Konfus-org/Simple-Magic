@@ -91,12 +91,12 @@ fn void resetting_its_library_puts_a_fn_back_to_its_default() @test
     {
         support::@with_machine(A_GEM; Machine* machine)
         {
-            Platform platform = { .api = support::PLATFORM, .backend = machine };
+            Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
             TestApi api = defaults();
             registry.register(&api);
             api.greet = &gem_greet; // As a gem would implement it.
 
-            registry.reset_in_library(&platform, machine.library("gem.so"));
+            registry.reset_in_library(&libraries, machine.library("gem.so"));
 
             test::eq(api.greet(), 1);
         };
@@ -109,12 +109,12 @@ fn void resetting_a_library_answers_how_many_fns_it_reset() @test
     {
         support::@with_machine(A_GEM; Machine* machine)
         {
-            Platform platform = { .api = support::PLATFORM, .backend = machine };
+            Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
             TestApi api = defaults();
             registry.register(&api);
             api.greet = &gem_greet;
 
-            sz reset = registry.reset_in_library(&platform, machine.library("gem.so"));
+            sz reset = registry.reset_in_library(&libraries, machine.library("gem.so"));
 
             test::eq(reset, 1);
         };
@@ -127,27 +127,27 @@ fn void resetting_another_library_leaves_a_fn_implemented() @test
     {
         support::@with_machine({ { .file = "gem.so", .code = &gem_greet }, { .file = "other.so" } }; Machine* machine)
         {
-            Platform platform = { .api = support::PLATFORM, .backend = machine };
+            Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
             TestApi api = defaults();
             registry.register(&api);
             api.greet = &gem_greet;
 
-            registry.reset_in_library(&platform, machine.library("other.so"));
+            registry.reset_in_library(&libraries, machine.library("other.so"));
 
             test::eq(api.greet(), 2);
         };
     };
 }
 
-fn void the_platform_table_registers_a_fn_per_entry() @test
+fn void the_window_table_registers_a_fn_per_entry() @test
 {
     @with_apis(; Apis* registry, Heard* heard)
     {
-        platform::Api api = platform::DEFAULTS;
+        WindowApi api = platform::WINDOW_DEFAULTS;
 
         registry.register(&api);
 
-        test::eq(@ok(registry.find("magic::platform::Api.poll_event")), true);
+        test::eq(@ok(registry.find("magic::platform::WindowApi.poll_event")), true);
     };
 }
 
@@ -155,12 +155,13 @@ fn void tables_of_two_modules_with_one_name_keep_apart() @test
 {
     @with_apis(; Apis* registry, Heard* heard)
     {
-        platform::Api platform_api = platform::DEFAULTS;
+        tests::gems::Api test_api = { .init = &default_greet };
         graphics::Api graphics_api = graphics::DEFAULTS;
-        registry.register(&platform_api);
+        registry.register(&test_api);
 
         registry.register(&graphics_api);
 
         test::eq(@ok(registry.find("magic::graphics::Api.init")), true);
+        test::eq(@ok(registry.find("magic::tests::gems::Api.init")), true);
     };
 }

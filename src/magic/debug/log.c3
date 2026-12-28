@@ -49,16 +49,16 @@ fn void* Log.unregister(&self, Logger logger)
  Removes each logger whose code is in `library`.
 
  @param [&inout] self
- @param [&inout] platform
- @param [in] library : "a result of `Platform.library_of`"
+ @param [&inout] libraries
+ @param [in] library : "a result of `Libraries.library_of`"
  @return "the number of loggers that it removed"
 *>
-fn sz Log.forget_library(&self, Platform* platform, void* library)
+fn sz Log.forget_library(&self, Libraries* libraries, void* library)
 {
     sz dropped = 0;
     foreach_r (i, sink : self.sinks)
     {
-        if (!platform.has_address(library, (void*)sink.logger)) continue;
+        if (!libraries.has_address(library, (void*)sink.logger)) continue;
         self.sinks.remove_at(i);
         dropped++;
     }

@@ -42,13 +42,13 @@ for its platform and GPU gems.
   each frame.
 - **Nothing is global.** There is no engine state outside an app: whatever
   logs, allocates or reads a file is handed what it does it with
-  (`app.log`, `app.memory`, `app.platform`). Two apps in one process share
+  (`app.log`, `app.memory`, `app.files`). Two apps in one process share
   nothing.
-- **Gems** implement **Apis**: the platform and renderer are tables of function
-  pointers, and a gem supplies the ones it implements. The rest keep their
+- **Gems** implement **Apis**: the window, the input, the clock, the files, the libraries and the
+  renderer are tables of function pointers, and a gem supplies the ones it implements. The rest keep their
   defaults. Time, files and library loading default to the standard library,
   so the engine runs with no gems at all. Each function is handed the
-  `Platform` or `Renderer` it is called on, where a gem keeps its own state.
+  `Window`, `Files` or `Renderer` it is called on, where a gem keeps its own state.
 - **The frame:** read the clock, queue the platform's events, update input,
   draw, call `on_update` and the fixed 60 Hz steps, deliver the queued events,
   then check whether any gem file changed.
@@ -152,10 +152,9 @@ src/magic/          the engine core, one folder per module:
   events/           events and who listens to them
   gems/             describing, loading, reloading and watching gems
   graphics/         the render Api table
-  input/            key, button and axis codes, and input history
   maths/            shared maths types
   memory/           tagged allocators and the books they keep
-  platform/         the window, input, time, files and libraries, and their Api table
+  platform/         the window, the input, the clock, the files and the libraries, each with its Api table
   random/           random numbers and unique IDs
 gems/               SDL (base, platform, gpu), filelog, template
 tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/magic

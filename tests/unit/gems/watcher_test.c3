@@ -154,16 +154,16 @@ fn void a_disabled_watcher_reloads_nothing() @test
 <*
  Gives a stamp that the first function does not give.
 
- @param [&in] platform
+ @param [&in] files
 *>
-fn Nanos another_clock(Platform* platform, String path) => 99;
+fn Nanos another_clock(Files* files, String path) => 99;
 
 fn void a_new_platform_clock_is_not_a_change() @test
 {
     @with_gems({ HOT }; Application* app, Machine* machine)
     {
         watch_at(app, { 0 });
-        app.platform.api.modified_time = &another_clock; // As a platform gem coming up would.
+        app.files.api.modified_time = &another_clock; // As a platform gem coming up would.
 
         watch_at(app, { 250, 500, 750 });
 

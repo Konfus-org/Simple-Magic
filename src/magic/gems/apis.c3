@@ -35,7 +35,7 @@ fn void Apis.init(&self, Allocator allocator, Log* log)
 *>
 macro void Apis.register(&self, api)
 {
-    // The name has the module of the table, such as `magic::platform::Api.setup`, so two tables cannot share a name.
+    // The name has the module of the table, such as `magic::platform::WindowApi.open`, so two tables share no name.
     var $Type = $Typeof(*api);
     $foreach $member : $Type::members:
         register_fn(self, $Type::qname +++ "." +++ $member.name, (void**)&api.$member, (void*)api.$member);
@@ -59,16 +59,16 @@ fn ApiFn*? Apis.find(&self, String name)
  Gives its fallback back to each entry that points into `library`.
 
  @param [&in] self
- @param [&inout] platform
- @param [in] library : "a result of `Platform.library_of`"
+ @param [&inout] libraries
+ @param [in] library : "a result of `Libraries.library_of`"
  @return "the number of entries that it changed"
 *>
-fn sz Apis.reset_in_library(&self, Platform* platform, void* library)
+fn sz Apis.reset_in_library(&self, Libraries* libraries, void* library)
 {
     sz reset = 0;
     foreach (entry : self.fns)
     {
-        if (!platform.has_address(library, *entry.address)) continue;
+        if (!libraries.has_address(library, *entry.address)) continue;
         *entry.address = entry.fallback;
         reset++;
     }

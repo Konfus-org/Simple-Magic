@@ -23,9 +23,9 @@ fn void a_loaded_gem_implements_the_api_functions_it_names() @test
 {
     @with_gems({ HOT }; Application* app, Machine* machine)
     {
-        app.platform.sleep(1);
+        app.window.apply();
 
-        test::eq(machine.heard.count("hot: slept"), 1);
+        test::eq(machine.heard.count("hot: applied"), 1);
     };
 }
 
@@ -182,7 +182,7 @@ fn void unloading_a_gem_puts_what_it_implemented_back() @test
 
         app.gems.unload(gem);
 
-        test::eq((void*)app.platform.api.sleep, (void*)support::PLATFORM.sleep);
+        test::eq((void*)app.window.api.apply, (void*)support::WINDOW.apply);
     };
 }
 
@@ -275,7 +275,7 @@ fn void a_hot_reload_keeps_what_the_gem_implements() @test
     {
         loaded(app, "hot").reload();
 
-        test::eq((void*)app.platform.api.sleep, (void*)&hot_sleep);
+        test::eq((void*)app.window.api.apply, (void*)&hot_apply);
     };
 }
 

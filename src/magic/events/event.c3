@@ -35,7 +35,7 @@ struct WindowResize
 
 struct DeviceChange
 {
-    input::DeviceKind kind;
+    DeviceKind kind;
 }
 
 struct Press

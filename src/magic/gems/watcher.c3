@@ -37,17 +37,17 @@ fn void Watcher.update(&self, Loader* gems, Millis now)
 
     // Stamps from two functions do not compare, because a platform gem can give finer stamps than the default.
     // When the function changes, and on the first poll, the stamps of the files now are the baseline.
-    Platform* platform = &gems.owner.platform;
-    if (platform.api.modified_time != self.clock)
+    Files* files = &gems.owner.files;
+    if (files.api.modified_time != self.clock)
     {
-        self.clock = platform.api.modified_time;
-        foreach (gem : gems.loaded) gem.watch = { .seen = platform.modified_time(gem.path) };
+        self.clock = files.api.modified_time;
+        foreach (gem : gems.loaded) gem.watch = { .seen = files.modified_time(gem.path) };
         return;
     }
 
     foreach (gem : gems.loaded)
     {
-        Nanos stamp = platform.modified_time(gem.path);
+        Nanos stamp = files.modified_time(gem.path);
         if (!has_settled(&gem.watch, stamp, now, self.settle_time)) continue;
         gems.owner.log.info("Gem file '%s' changed.", gem.path);
         // A warm reload reloads all the gems at the end of the frame.

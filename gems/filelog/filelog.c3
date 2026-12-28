@@ -7,7 +7,8 @@ const String LOG_FOLDER @private = "logs";
 <* The log file of the app. *>
 struct LogFile @private
 {
-    Platform* platform; // Not owned.
+    Files* files; // Not owned.
+    Clock* clock; // Not owned.
     String path;        // Owned.
     bool is_open;       // False when the file does not take lines. The console gets the lines in the two cases.
 }
@@ -29,14 +30,14 @@ import std::io, magic;
 fn void on_load(Application* owner, void** state)
 {
     Allocator allocator = owner.memory.allocator(LOGGING);
-    LogFile* log_file = alloc::new(allocator, LogFile, { .platform = &owner.platform });
+    LogFile* log_file = alloc::new(allocator, LogFile, { .files = &owner.files, .clock = &owner.clock });
     @pool()
     {
         String folder = string::tformat("%s/%s", owner.dirs.root, LOG_FOLDER);
         log_file.path = string::format(allocator, "%s/%s.log", folder, owner.name);
-        bool has_folder = owner.platform.create_dir(folder) || owner.platform.has_dir(folder);
+        bool has_folder = owner.files.create_dir(folder) || owner.files.has_dir(folder);
         // An empty write makes the file, and shows if the file takes data.
-        log_file.is_open = has_folder && owner.platform.write_file(log_file.path, "");
+        log_file.is_open = has_folder && owner.files.write_file(log_file.path, "");
     };
     if (!log_file.is_open)
     {
@@ -67,11 +68,11 @@ fn void write_line(void* context, debug::Level level, String file, int line, Str
     LogFile* log_file = context;
     @pool()
     {
-        chrono::DateTime now = log_file.platform.datetime();
+        chrono::DateTime now = log_file.clock.datetime();
         String text = string::tformat("[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] %s:%d: %s\n", now.year, now.month,
             now.day, now.hour, now.minute, now.second, now.millisecond, level, file, line, message);
         io::print(text);
-        if (!log_file.is_open || log_file.platform.write_file(log_file.path, text)) return;
+        if (!log_file.is_open || log_file.files.write_file(log_file.path, text)) return;
         // One warning, then no more writes, so that a bad disk does not fail one write for each line.
         io::eprintn("filelog: writing the log file failed; logging to the console only.");
         log_file.is_open = false;

@@ -26,7 +26,7 @@ fn void every_option_on_the_line_runs() @test
 
     app.commands.run(&app, { "app", "--name", "Tested", "--window", "800", "600", "fullscreen" });
 
-    test::eq(app.platform.state.window.size.width, 800u);
+    test::eq(app.window.size.width, 800u);
 }
 
 fn void an_option_takes_no_arguments_past_the_next_option() @test
@@ -35,7 +35,7 @@ fn void an_option_takes_no_arguments_past_the_next_option() @test
 
     app.commands.run(&app, { "app", "--window", "800", "600", "--name", "Tested" });
 
-    test::eq(app.platform.state.window.size.width, 0u);
+    test::eq(app.window.size.width, 0u);
 }
 
 fn void option_names_are_lower_case() @test
@@ -113,7 +113,7 @@ fn void the_name_option_names_the_window() @test
 
     app.commands.run(&app, { "app", "--name", "Tested" });
 
-    test::eq(app.platform.state.name, "Tested");
+    test::eq(app.window.title, "Tested");
 }
 
 fn void the_window_option_sets_the_height() @test
@@ -122,7 +122,7 @@ fn void the_window_option_sets_the_height() @test
 
     app.commands.run(&app, { "app", "--window", "800", "600", "windowed" });
 
-    test::eq(app.platform.state.window.size.height, 600u);
+    test::eq(app.window.size.height, 600u);
 }
 
 fn void the_window_option_sets_the_window_mode() @test
@@ -131,7 +131,7 @@ fn void the_window_option_sets_the_window_mode() @test
 
     app.commands.run(&app, { "app", "--window", "800", "600", "fullscreen" });
 
-    test::eq(app.platform.state.window.mode, WindowMode.FULLSCREEN);
+    test::eq(app.window.mode, WindowMode.FULLSCREEN);
 }
 
 fn void the_window_option_reads_the_mode_in_any_letter_case() @test
@@ -140,7 +140,7 @@ fn void the_window_option_reads_the_mode_in_any_letter_case() @test
 
     app.commands.run(&app, { "app", "--window", "800", "600", "FullScreen" });
 
-    test::eq(app.platform.state.window.mode, WindowMode.FULLSCREEN);
+    test::eq(app.window.mode, WindowMode.FULLSCREEN);
 }
 
 fn void the_window_option_with_an_unknown_mode_leaves_the_size_alone() @test
@@ -149,7 +149,7 @@ fn void the_window_option_with_an_unknown_mode_leaves_the_size_alone() @test
 
     app.commands.run(&app, { "app", "--window", "800", "600", "sideways" });
 
-    test::eq(app.platform.state.window.size.width, 0u);
+    test::eq(app.window.size.width, 0u);
 }
 
 fn void the_window_option_with_part_of_a_modes_name_leaves_the_size_alone() @test
@@ -158,7 +158,7 @@ fn void the_window_option_with_part_of_a_modes_name_leaves_the_size_alone() @tes
 
     app.commands.run(&app, { "app", "--window", "800", "600", "full" });
 
-    test::eq(app.platform.state.window.size.width, 0u);
+    test::eq(app.window.size.width, 0u);
 }
 
 fn void the_window_option_with_too_few_values_leaves_the_size_alone() @test
@@ -167,7 +167,7 @@ fn void the_window_option_with_too_few_values_leaves_the_size_alone() @test
 
     app.commands.run(&app, { "app", "--window", "800", "600" });
 
-    test::eq(app.platform.state.window.size.width, 0u);
+    test::eq(app.window.size.width, 0u);
 }
 
 fn void the_dirs_option_sets_the_root() @test

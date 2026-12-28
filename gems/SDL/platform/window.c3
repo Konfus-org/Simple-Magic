@@ -11,29 +11,28 @@ const CInt DEFAULT_HEIGHT @private = 720;
 module sdl_platform @private;
 import magic, sdl3;
 
-<* @param [&inout] platform *>
-fn bool setup(Platform* platform)
+<* @param [&inout] window *>
+fn bool open(platform::Window* window)
 {
-    Sdl* sdl = platform.backend;
-    platform::State* state = &platform.state;
+    Sdl* sdl = window.backend;
     if (sdl.window)
     {
-        platform.log.warn("SDL platform set up twice; ignoring the second setup.");
+        window.log.warn("The SDL window opened twice; ignoring the second time.");
         return true;
     }
     if (!sdl3::was_init(sdl3::INIT_VIDEO))
     {
-        platform.log.error("SDL video is not up, so no window can open: %s", sdl3::get_error());
+        window.log.error("SDL video is not up, so no window can open: %s", sdl3::get_error());
         return false;
     }
 
-    String title = state.window.title ?: state.name ?: DEFAULT_TITLE;
+    String title = window.title ?: DEFAULT_TITLE;
     CInt width = DEFAULT_WIDTH;
     CInt height = DEFAULT_HEIGHT;
-    if (state.window.size.width > 0 && state.window.size.height > 0)
+    if (window.size.width > 0 && window.size.height > 0)
     {
-        width = (CInt)state.window.size.width;
-        height = (CInt)state.window.size.height;
+        width = (CInt)window.size.width;
+        height = (CInt)window.size.height;
     }
 
     @pool()
@@ -42,64 +41,60 @@ fn bool setup(Platform* platform)
     };
     if (!sdl.window)
     {
-        platform.log.error("SDL_CreateWindow failed: %s", sdl3::get_error());
+        window.log.error("SDL_CreateWindow failed: %s", sdl3::get_error());
         return false;
     }
-    state.native_window = (void*)sdl.window;
+    window.native = (void*)sdl.window;
     sdl.running = true;
     return true;
 }
 
-<* @param [&inout] platform *>
-fn void cleanup(Platform* platform)
+<* @param [&inout] window *>
+fn void close(platform::Window* window)
 {
-    Sdl* sdl = platform.backend;
+    Sdl* sdl = window.backend;
     if (!sdl.window) return;
     sdl3::destroy_window(sdl.window);
     sdl.window = {};
-    platform.state.native_window = null;
+    window.native = null;
     // No SDL_Quit, because the SDL_base gem owns the library.
 }
 
 <*
- Copies the window and the input of SDL into the state of the platform.
+ Copies the window of SDL into the fields of `window`.
 
- @param [&inout] platform
+ @param [&inout] window
  @return "false if no window is open, as the default does"
 *>
-fn bool pump(Platform* platform)
+fn bool pump(platform::Window* window)
 {
-    Sdl* sdl = platform.backend;
-    platform::State* state = &platform.state;
-    sdl3::Window window = sdl.window;
-    if (!window) return false;
+    Sdl* sdl = window.backend;
+    if (!sdl.window) return false;
     CInt width, height;
-    sdl3::get_window_size(window, &width, &height);
-    state.window.title = sdl3::get_window_title(window).str_view();
-    state.window.size = { (uint)width, (uint)height };
-    state.window.mode = sdl3::get_window_flags(window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
-    state.native_window = (void*)window;
-    gather_input(sdl, &state.input, (uint)width);
+    sdl3::get_window_size(sdl.window, &width, &height);
+    window.title = sdl3::get_window_title(sdl.window).str_view();
+    window.size = { (uint)width, (uint)height };
+    window.mode = sdl3::get_window_flags(sdl.window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
+    window.native = (void*)sdl.window;
     return sdl.running;
 }
 
-<* @param [&inout] platform *>
-fn bool set_window(Platform* platform)
+<* @param [&inout] window *>
+fn bool apply(platform::Window* window)
 {
-    platform::State* state = &platform.state;
-    sdl3::Window window = ((Sdl*)platform.backend).window;
-    if (!window) return false;
-    if (state.window.title)
+    sdl3::Window target = ((Sdl*)window.backend).window;
+    if (!target) return false;
+    if (window.title)
     {
         @pool()
         {
-            sdl3::set_window_title(window, state.window.title.zstr_tcopy());
+            sdl3::set_window_title(target, window.title.zstr_tcopy());
         };
     }
-    if (state.window.size.width > 0 && state.window.size.height > 0)
+    if (window.size.width > 0 && window.size.height > 0)
     {
-        sdl3::set_window_size(window, (CInt)state.window.size.width, (CInt)state.window.size.height);
+        sdl3::set_window_size(target, (CInt)window.size.width, (CInt)window.size.height);
     }
-    sdl3::set_window_fullscreen(window, state.window.mode == FULLSCREEN);
+    sdl3::set_window_fullscreen(target, window.mode == FULLSCREEN);
     return true;
 }

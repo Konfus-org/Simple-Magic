@@ -26,18 +26,23 @@ fn ButtonCode button_from_mouse(char button)
 }
 
 <*
- Copies the keyboard and the mouse of SDL into `input`.
+ Copies the keyboard and the mouse of SDL into `out`.
 
- @param [&inout] self
- @param [&out] input
+ @param [&inout] input
+ @param [&out] out
 *>
-fn void gather_input(Sdl* self, input::State* input, uint screen_width)
+fn void read_input(Input* input, InputState* out)
 {
+    Sdl* self = input.backend;
+    // The position of the mouse packs with the width of the window.
+    CInt width, height;
+    if (self.window) sdl3::get_window_size(self.window, &width, &height);
+    uint screen_width = (uint)width;
     CInt key_count;
     bool* held = sdl3::get_keyboard_state(&key_count);
     foreach (i, scancode : self.scancode_for_key)
     {
-        input.keyboard[i] = held && scancode && scancode < (uint)key_count && held[scancode] ? 1 : 0;
+        out.keyboard[i] = held && scancode && scancode < (uint)key_count && held[scancode] ? 1 : 0;
     }
 
     // The mouse buttons go in the row of controller 0, because there is one mouse.
@@ -48,14 +53,14 @@ fn void gather_input(Sdl* self, input::State* input, uint screen_width)
     };
     foreach (sdl_button : sdl_buttons)
     {
-        usz index = input::button_index(0, button_from_mouse(sdl_button));
-        input.buttons[index] = buttons & sdl3::button_mask(sdl_button) ? 1 : 0;
+        usz index = platform::button_index(0, button_from_mouse(sdl_button));
+        out.buttons[index] = buttons & sdl3::button_mask(sdl_button) ? 1 : 0;
     }
 
     // A window with a width of 0 has no position to pack.
-    input.analog[input::axis_index(0, MOUSE)] = screen_width ? input::pack_mouse_pos(x, y, screen_width) : 0;
+    out.analog[platform::axis_index(0, MOUSE)] = screen_width ? platform::pack_mouse_pos(x, y, screen_width) : 0;
     // An axis has one value, so the wheel gives its vertical steps.
-    input.analog[input::axis_index(0, MOUSE_WHEEL)] = self.wheel_steps;
+    out.analog[platform::axis_index(0, MOUSE_WHEEL)] = self.wheel_steps;
     self.wheel_steps = 0;
 }
 
