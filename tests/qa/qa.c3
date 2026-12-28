@@ -58,7 +58,7 @@ fn void Qa.on_init(&self, app::Application* app) @dynamic
     // Called outside the assertion: @assert_true compiles away entirely in release builds.
     bool installed = app.memory.use_backing(&self.counting);
     debug::@assert_true(&app.log, installed, "the QA allocator was refused");
-    app.log.info("QA heard on_init (warm reloads so far: %d).", app.warm_reloads);
+    app.log.info("QA heard on_init.");
 }
 
 <*
