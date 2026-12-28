@@ -61,7 +61,7 @@ fn void Loader.init(&self, app::Application* app)
 fn void Loader.load_all(&self, app::Application* app, String folder)
 {
     if (!folder.len) return; // An app can have no gem folder.
-    platform::Files* files = &app.files;
+    platform::FileSystem* files = &app.files;
     if (!files.has_dir(folder))
     {
         app.log.warn("No gems found in '%s': the folder did not open.", folder);

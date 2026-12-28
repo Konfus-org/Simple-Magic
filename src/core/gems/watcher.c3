@@ -43,7 +43,7 @@ fn void Watcher.update(&self, app::Application* app, chrono::Millis now)
 
     // Stamps from two functions do not compare, because a platform gem can give finer stamps than the default.
     // When the function changes, the stamps of the files now are the baseline.
-    platform::Files* files = &app.files;
+    platform::FileSystem* files = &app.files;
     if (files.api.modified_time != self.clock)
     {
         self.clock = files.api.modified_time;

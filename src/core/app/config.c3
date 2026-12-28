@@ -10,7 +10,7 @@ const app::Platform DEFAULT_PLATFORM @private = {
     .window = platform::WINDOW_DEFAULTS,
     .input = platform::INPUT_DEFAULTS,
     .clock = platform::CLOCK_DEFAULTS,
-    .files = platform::FILES_DEFAULTS,
+    .files = platform::FILE_SYSTEM_DEFAULTS,
     .libraries = platform::LIBRARIES_DEFAULTS,
     .renderer = graphics::DEFAULTS,
     .entities = ecs::DEFAULTS,
@@ -38,7 +38,7 @@ struct Platform
     platform::WindowApi window;
     platform::InputApi input;
     platform::ClockApi clock;
-    platform::FilesApi files;
+    platform::FileSystemApi files;
     platform::LibrariesApi libraries;
     graphics::Api renderer;
     ecs::EntitiesApi entities;

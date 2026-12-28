@@ -46,7 +46,7 @@ fn void Log.free(&self)
  @param root : "the folder that holds `logs`; the log copies it"
  @param app_name : "the log copies it"
 *>
-fn void Log.open_file(&self, platform::Files* files, platform::Clock* clock, String root, String app_name)
+fn void Log.open_file(&self, platform::FileSystem* files, platform::Clock* clock, String root, String app_name)
 {
     self.close_file();
     Allocator allocator = self.sinks.allocator;

@@ -34,7 +34,7 @@ const platform::ClockApi CLOCK = {
     },
 };
 
-const platform::FilesApi FILES = {
+const platform::FileSystemApi FILES = {
     .copy_file = fn(f, from, to) => machine_of(f).did("copy_file %s %s", from, to),
     .delete_file = fn(f, path) => machine_of(f).did("delete_file %s", path),
     .move_file = fn(f, from, to) => machine_of(f).did("move_file %s %s", from, to),
@@ -448,14 +448,14 @@ fn chrono::Millis timestamp(platform::Clock* clock)
 }
 
 <* @param [&in] files *>
-fn chrono::Nanos modified_time(platform::Files* files, String path)
+fn chrono::Nanos modified_time(platform::FileSystem* files, String path)
 {
     if (try library = machine_of(files).try_library_at(path)) return library.stamp;
     return 0;
 }
 
 <* @param [&in] files *>
-fn bool has_file(platform::Files* files, String path)
+fn bool has_file(platform::FileSystem* files, String path)
 {
     Machine* machine = files.backend;
     if (!machine.did("has_file %s", path)) return false;
@@ -467,7 +467,7 @@ fn bool has_file(platform::Files* files, String path)
 
  @param [&in] files
 *>
-fn String[] read_dir(platform::Files* files, Allocator allocator, String path, bool recursive)
+fn String[] read_dir(platform::FileSystem* files, Allocator allocator, String path, bool recursive)
 {
     Machine* machine = files.backend;
     if (!machine.did("read_dir %s%s", path, recursive ? " and below" : ""))
@@ -492,7 +492,7 @@ fn String[] read_dir(platform::Files* files, Allocator allocator, String path, b
 }
 
 <* @param [&in] files *>
-fn char[]? try_read_file(platform::Files* files, Allocator allocator, String path)
+fn char[]? try_read_file(platform::FileSystem* files, Allocator allocator, String path)
 {
     if (!machine_of(files).did("try_read_file %s", path))
     {
