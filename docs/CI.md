@@ -19,6 +19,8 @@ skipped check, and a skipped job of a matrix shows no name.
 
 - Work starts on a branch from `dev`. The branch merges back into `dev` through a pull request.
 - `main` takes only the merge of `dev`, through a pull request. That merge is a release.
+- `dev` always holds each commit of `main`. After a release, merge `main` into a branch from `dev`, and merge that
+  branch into `dev` with a merge commit. A squash loses the link to `main`.
 - The name of a branch is `<type>/<feature>`, such as `fix/aligned-block-release`.
 - The type is `feature`, `fix`, `refactor`, `docs`, `test`, `build` or `ci`.
 - The feature is lower case, with `-` between words and no random suffix.
@@ -32,6 +34,7 @@ skipped check, and a skipped job of a matrix shows no name.
 - The `commit-msg` hook also refuses a commit that names an agent as its author or co-author.
 - The `pre-push` hook refuses a push to `dev` or `main`, for each person. `FORCE=1 git push` goes past it.
 - The `post-merge` hook runs after a pull of `dev`. It deletes each local branch whose work `dev` holds.
+  It also warns when `main` or `origin/main` has a commit that `dev` does not have.
 - To turn the git hooks on, run `git config core.hooksPath .githooks` one time for each clone. A Claude Code session does it at its start.
 - The rulesets in `.github/rulesets/` make GitHub apply the rules. They refuse a push to `dev` or `main`.
   They let a pull request merge only after the Branch, Linux, macOS and Windows jobs pass.
