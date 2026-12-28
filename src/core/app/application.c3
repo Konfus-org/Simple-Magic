@@ -69,7 +69,6 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .headless = config.headless,
         .dirs = config.dirs.root ? config.dirs : DEFAULT_DIRS,
         .config = config,
-        .memory = { .backing = config.backing, .log = &self.log },
         .window = { .api = platform.window, .backend = platform.backend, .log = &self.log },
         .input = { .api = platform.input, .backend = platform.backend },
         .clock = { .api = platform.clock, .backend = platform.backend },
@@ -81,6 +80,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     // On the heap and not in the ledger, so that the log can report the leaks after all else is free.
     self.log.init(mem);
     if (config.logger) self.log.register(config.logger, config.logger_context);
+    self.memory.init(config.backing, &self.log);
     self.events.init(self.memory.allocator(EVENT));
     self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
 
@@ -123,13 +123,7 @@ fn void Application.close(&self)
     self.apis.free();
     self.events.free();
 
-    // The report is not in the assertion, because a release build leaves the assertion out.
-    bool balanced = self.memory.report_leaks(&self.log);
-    debug::@assert_true(
-        &self.log,
-        balanced,
-        "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
-    );
+    self.memory.free(); // Before the log, which gets the leak report.
     self.log.free();
 
     *self = {};
