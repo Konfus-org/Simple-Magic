@@ -119,7 +119,7 @@ fn void load_refuses_a_handle_of_a_different_type() @test
         Page*? page = registry.load((assets::Handle{Page}){ 1 });
 
         test::eq(@catch(page), assets::NOT_LOADED);
-        test::eq(machine.heard.count("it is a 'Note' and not a 'Page'"), 1);
+        test::eq(machine.heard.count("it is a 'Note', and the handle is of a 'magic.tests.assets.Page'"), 1);
     };
 }
 
@@ -422,4 +422,98 @@ fn void free_frees_each_asset_that_has_a_user() @test
     app.close();
 
     test::eq(machine.backing.live, 0);
+}
+
+fn void load_refuses_a_type_that_only_shares_the_name_of_a_loaded_asset() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)registry.load(FIRST);
+
+        other::Note*? note = registry.load((assets::Handle{other::Note}){ 1 });
+
+        test::eq(@catch(note), assets::NOT_LOADED);
+    };
+}
+
+fn void get_refuses_a_type_that_only_shares_the_name_of_a_loaded_asset() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)registry.load(FIRST);
+
+        other::Note*? note = registry.get((assets::Handle{other::Note}){ 1 });
+
+        test::eq(@catch(note), assets::NOT_LOADED);
+    };
+}
+
+fn void a_get_with_the_wrong_type_does_not_stop_the_right_one() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)registry.load(FIRST);
+        registry.register(settings_loader());
+
+        (void)registry.get((assets::Handle{other::Note}){ 1 });
+
+        test::eq(text_of(registry, FIRST), FIRST_META.text);
+    };
+}
+
+fn void release_refuses_a_handle_of_a_different_type() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)registry.load(FIRST);
+        Note* note = registry.get(FIRST) ?? null;
+
+        registry.release((assets::Handle{Page}){ 1 });
+
+        Note* after = registry.get(FIRST) ?? null;
+        test::eq(machine.calls.count("read_file Assets/first.txt.meta"), 2);
+        test::eq((uptr)after, (uptr)note);
+    };
+}
+
+fn void an_asset_loads_again_when_the_loader_of_what_it_needs_comes_back() @test
+{
+    @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)registry.load(PAGE);
+        registry.unregister(note_loader());
+        registry.register(page_loader());
+        (void)registry.get(PAGE);
+
+        registry.register(note_loader());
+
+        Page*? page = registry.get(PAGE);
+        test::eq(@ok(page), true);
+    };
+}
+
+fn void a_free_function_cannot_load_an_asset() @test
+{
+    @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register(assets::loader{Page}({ "page" }, &load_empty_page, &free_page_with_a_load));
+        (void)registry.load(PAGE);
+
+        registry.release(PAGE);
+
+        test::eq(machine.heard.count("a loader frees an asset"), 1);
+        test::eq(text_of(registry, FIRST), "");
+    };
+}
+
+fn void register_refuses_a_loader_during_a_load() @test
+{
+    @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register(assets::loader{Page}({ "page" }, &load_page_and_register));
+
+        (void)registry.load(PAGE);
+
+        test::eq(machine.heard.count("during a load"), 1);
+    };
 }

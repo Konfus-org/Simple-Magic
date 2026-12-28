@@ -16,13 +16,15 @@ struct File @private
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
     usz users;
     bool is_loading;
-    bool has_failed; // The last load failed, and the type has the same loader since then.
+    bool has_failed; // The last load failed, and no loader changed since then.
 }
 
 <*
  The assets of an app. A file is an asset when it has a sidecar, such as `Brass.mat.meta` for `Brass.mat`:
 
      { "id": 300085, "type": "Material" }
+
+ An id is a number from 1 to 9223372036854775807, the largest one that the JSON parser reads.
 
  `load` adds a user and `release` removes one. The last release frees the asset:
 
@@ -39,6 +41,8 @@ struct Registry
     debug::Log* log; // Not owned.
     HashMap{ulong, assets::File} by_id;
     List{assets::Loader} loaders; // The last loader of a type is the one in use.
+    uint loads; // The number of loads that run now. An asset can load the assets that it needs.
+    uint frees; // The number of frees that run now.
 }
 
 <*
@@ -92,11 +96,17 @@ fn void Registry.free(&self)
  load again with it at the next `get`. A gem calls `Gem.register_asset_loader`.
 
  @param [&inout] self
- @return "false if a different type with the same name has a loader"
+ @return "false if a different type with the same name has a loader, or if a loader calls this"
  @require loader.load != null
 *>
 fn bool Registry.register(&self, assets::Loader loader)
 {
+    // The asset that loads now would get the free function of the new loader.
+    if (self.loads || self.frees)
+    {
+        self.log.error("The loader of '%s' is not registered during a load or a free.", loader.cname);
+        return false;
+    }
     assets::Loader*? current = find_loader(self, loader.type);
     if (try current && current.cname != loader.cname)
     {
@@ -159,7 +169,10 @@ macro Registry.get(&self, handle)
 
  @param [&inout] self
 *>
-macro void Registry.release(&self, handle) => release_asset(self, handle.id);
+macro void Registry.release(&self, handle)
+{
+    release_asset(self, handle.id, handle.type_name(), handle.type_cname());
+}
 
 module magic::assets @private;
 import std::collections::list, std::collections::map, std::collections::object, std::encoding::json, magic;
@@ -228,6 +241,22 @@ fn assets::Loader*? find_loader(assets::Registry* self, String type)
 }
 
 <*
+ Says if a handle of the type `cname` can name `file`. The name alone is not enough, because two modules can have a
+ type with one name, and a pointer of the wrong type reads memory that is not its own.
+
+ @param [&in] self
+ @param [&in] file
+ @param cname : "the name of the type of the handle, with its module"
+*>
+fn bool is_of_type(assets::Registry* self, assets::File* file, String type, String cname)
+{
+    if (file.type != type) return false;
+    assets::Loader*? loader = find_loader(self, type);
+    if (catch loader) return true; // The load says that there is no loader.
+    return loader.cname == cname;
+}
+
+<*
  @param [&inout] self
  @param cname : "the name of the type of the handle, with its module"
  @return? NOT_LOADED
@@ -241,12 +270,12 @@ fn void*? load_asset(assets::Registry* self, ulong id, String type, String cname
         self.log.error("No asset has the id %d.", id);
         return NOT_LOADED~;
     }
-    if (file.type != type)
+    if (!is_of_type(self, file, type, cname))
     {
-        self.log.error("'%s' did not load: it is a '%s' and not a '%s'.", file.path, file.type, type);
+        self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.path, file.type, cname);
         return NOT_LOADED~;
     }
-    if (!file.asset) load_file(self, file, cname)!;
+    if (!file.asset) load_file(self, file)!;
     file.users++;
     return file.asset;
 }
@@ -260,21 +289,29 @@ fn void*? get_asset(assets::Registry* self, ulong id, String type, String cname)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
-    if (!file.users || file.type != type) return NOT_LOADED~;
+    if (!file.users || !is_of_type(self, file, type, cname)) return NOT_LOADED~;
     if (!file.asset)
     {
         // A caller can ask in each frame, and the log needs the cause one time.
         if (file.has_failed) return NOT_LOADED~;
-        load_file(self, file, cname)!;
+        load_file(self, file)!;
     }
     return file.asset;
 }
 
-<* @param [&inout] self *>
-fn void release_asset(assets::Registry* self, ulong id)
+<*
+ @param [&inout] self
+ @param cname : "the name of the type of the handle, with its module"
+*>
+fn void release_asset(assets::Registry* self, ulong id, String type, String cname)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return;
+    if (!is_of_type(self, file, type, cname))
+    {
+        self.log.error("'%s' keeps its user: it is a '%s', and the handle is of a '%s'.", file.path, file.type, cname);
+        return;
+    }
     if (!file.users)
     {
         self.log.error("'%s' was released more times than it was loaded.", file.path);
@@ -289,11 +326,16 @@ fn void release_asset(assets::Registry* self, ulong id)
 
  @param [&inout] self
  @param [&inout] file
- @param cname : "the name of the type of the handle, with its module"
  @return? NOT_LOADED
 *>
-fn void? load_file(assets::Registry* self, assets::File* file, String cname) => @pool()
+fn void? load_file(assets::Registry* self, assets::File* file) => @pool()
 {
+    if (self.frees)
+    {
+        // The loader of the file can be on its way out, and then nothing frees what it loads now.
+        self.log.error("'%s' did not load: a loader frees an asset now.", file.path);
+        return NOT_LOADED~;
+    }
     if (file.is_loading)
     {
         self.log.error("'%s' did not load: it needs itself.", file.path);
@@ -301,19 +343,17 @@ fn void? load_file(assets::Registry* self, assets::File* file, String cname) => 
     }
     file.is_loading = true;
     file.has_failed = true;
-    defer file.is_loading = false;
+    self.loads++;
+    defer
+    {
+        file.is_loading = false;
+        self.loads--;
+    }
 
-    assets::Loader*? found = find_loader(self, file.type);
-    if (catch found)
+    assets::Loader*? loader = find_loader(self, file.type);
+    if (catch loader)
     {
         self.log.error("'%s' did not load: the type '%s' has no loader.", file.path, file.type);
-        return NOT_LOADED~;
-    }
-    // A copy, because a load can register a loader, which moves the list.
-    assets::Loader loader = *found;
-    if (loader.cname != cname)
-    {
-        self.log.error("'%s' did not load: its loader makes a '%s' and not a '%s'.", file.path, loader.cname, cname);
         return NOT_LOADED~;
     }
     if (!loader.can_read(file.path))
@@ -352,13 +392,16 @@ fn void free_asset(assets::Registry* self, assets::File* file)
 {
     void* asset = file.asset;
     file.asset = null;
+    self.frees++;
+    defer self.frees--;
     // Its loader is there: `unregister` frees the assets of a loader before it removes the loader.
     if (try loader = find_loader(self, file.type) && loader.free) loader.free(self, asset);
     alloc::free(self.allocator, asset);
 }
 
 <*
- Frees each asset of one type before the type gets a different loader. The users stay.
+ Frees each asset of one type before the type gets a different loader. The users stay. Each asset that failed can load
+ again, because one of a different type can need an asset of this type.
 
  @param [&inout] self
 *>
@@ -366,10 +409,7 @@ fn void unload_type(assets::Registry* self, String type)
 {
     self.by_id.@each_entry(; entry)
     {
-        if (entry.value.type == type)
-        {
-            entry.value.has_failed = false;
-            if (entry.value.asset) free_asset(self, &entry.value);
-        }
+        entry.value.has_failed = false;
+        if (entry.value.type == type && entry.value.asset) free_asset(self, &entry.value);
     };
 }

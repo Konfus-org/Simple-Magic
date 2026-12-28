@@ -16,7 +16,8 @@ const usz MAX_ALIGNMENT = 16;
 alias LoadFn <Asset> = fn void?(assets::Source* source, Asset* asset);
 
 <*
- Frees what the asset owns, and releases the assets that its `LoadFn` loaded. The registry frees the asset itself.
+ Frees what the asset owns, and releases the assets that its `LoadFn` loaded. It must not load an asset. The registry
+ frees the asset itself.
 
  @param [&inout] registry
  @param [&inout] asset

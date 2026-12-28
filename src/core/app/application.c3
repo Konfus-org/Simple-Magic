@@ -91,7 +91,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.commands.init(self, args);
     self.log.open_file(&self.files, &self.clock, self.dirs.root, self.name);
     self.apis.init(self);
-    // Before the gems, which can register a loader and load an asset.
+    // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
+    // `Files`, and a gem that replaces `Files` must have the same files.
     self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
     self.gems.init(self);
 

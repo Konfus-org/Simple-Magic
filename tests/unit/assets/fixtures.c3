@@ -77,6 +77,32 @@ fn void free_page(assets::Registry* registry, Page* page) => registry.release(pa
 *>
 fn void? load_itself(assets::Source* source, Page* page) => (void)source.registry.load(PAGE)!;
 
+<*
+ @param [&in] source
+ @param [&inout] page
+*>
+fn void? load_empty_page(assets::Source* source, Page* page)
+{
+    page.note = FIRST;
+}
+
+<*
+ Breaks the rule that a `FreeFn` loads nothing.
+
+ @param [&inout] registry
+ @param [&in] page
+*>
+fn void free_page_with_a_load(assets::Registry* registry, Page* page) => (void)registry.load(page.note);
+
+<*
+ @param [&in] source
+ @param [&inout] page
+*>
+fn void? load_page_and_register(assets::Source* source, Page* page)
+{
+    source.registry.register(page_loader());
+}
+
 fn assets::Loader note_loader() => assets::loader{Note}({ "txt", "md" }, &load_note, &free_note);
 
 fn assets::Loader settings_loader() => assets::loader{Note}({ "txt" }, &load_settings, &free_note);
