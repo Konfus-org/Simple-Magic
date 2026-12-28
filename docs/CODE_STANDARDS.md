@@ -39,6 +39,8 @@ Write the engine as data that flows through functions.
 - Allocate from `gem.memory`, not from `gem.owner.memory`. A gem that unloads and did not free all of it stops the app.
 - Describe the type of the state with `gems::@state`. The engine allocates the state, keeps it across a hot reload and
   frees it. If the state holds more memory, give the type a method `free`.
+- The state must not hold what closes with the library of the gem: a function, a constant text, an `any`, a `typeid` or
+  an allocator that the gem makes. Use the allocators of `gem.memory`. If that is not possible, use `reload: WARM`.
 - Register a listener, a logger or a command with the `Gem`, such as `gem.register_command`. The engine then removes it
   when the gem unloads. It does not know of a registration with `gem.owner.events`, `gem.owner.log` or
   `gem.owner.commands`, and a call to a function of a closed library is a crash.

@@ -354,6 +354,18 @@ fn void a_hot_reload_opens_the_library_again() @test
     };
 }
 
+fn void a_hot_reload_opens_a_copy_in_each_build() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "hot");
+
+        gem.reload();
+
+        test::eq(gem.loaded_from.len > 0, true);
+    };
+}
+
 fn void a_gems_hooks_share_its_state() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)

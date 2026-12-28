@@ -20,9 +20,10 @@ struct Gem
     void* lib; // From `Libraries.open`.
     gems::Desc desc;
     String path; // The file of the gem. Owned.
-    String loaded_from; // With hot reload, the copy of the file that is open. Owned.
+    String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
     // The state that the gem describes with `gems::@state`, zero at the first `on_load`. It stays across a hot reload,
-    // so it must not hold a function or a constant text of the gem, which close with the library.
+    // so it must not hold what closes with the library: a function, a constant text or type data of the gem. An `any`,
+    // a `typeid` and an allocator that the gem makes have type data. The allocators of `memory` can stay.
     void* state;
     memory::Ledger memory; // What the gem allocates from. The gem must free all of it before it is gone.
     // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
@@ -51,7 +52,8 @@ fn void Gem.load(&self, String verb = "Loaded")
 }
 
 <*
- Runs `on_unload` and removes each thing that the gem replaced or registered. The state stays.
+ Runs `on_unload` and removes each thing that the gem replaced or registered. The state stays, and `load` can
+ start the gem again. To remove the gem, call `Loader.unload`.
 
  @param [&inout] self
 *>
@@ -172,7 +174,8 @@ fn gems::ReloadKind hot_reload(gems::Gem* self) => @pool()
 {
     debug::Log* log = &self.owner.log;
     gems::Gem next = { .owner = self.owner, .path = self.path };
-    if (catch err = open_lib(&next))
+    // From a copy in each build, because a second open of the same file gives the library that is open.
+    if (catch err = open_lib(&next, from_copy: true))
     {
         close_lib(&next); // The copy of the file is there, also when the library did not open.
         log.error("Gem '%s' did not reload, so the old one stays: %s", self.path, err);
@@ -199,17 +202,18 @@ fn gems::ReloadKind hot_reload(gems::Gem* self) => @pool()
  Opens the library and reads its description.
 
  @param [&inout] self
+ @param from_copy : "so that a build can write the file while the gem is loaded"
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn void? open_lib(gems::Gem* self) => @pool()
+fn void? open_lib(gems::Gem* self, bool from_copy = HOT_RELOAD) => @pool()
 {
     String opened = self.path;
-    $if HOT_RELOAD:
-        // The gem opens from a copy, so that a build can write the file while the gem is loaded.
+    if (from_copy)
+    {
         opened = string::tformat("%s.%d.tmp", self.path, self.owner.gems.copies++);
         if (!self.owner.files.copy_file(self.path, opened)) return platform::FILE_NOT_FOUND~;
         self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
-    $endif
+    }
 
     // The stamp comes before the open, so that a later build is a change.
     self.watch = { .seen = self.owner.files.modified_time(self.path) };
@@ -223,14 +227,10 @@ fn void close_lib(gems::Gem* self)
     if (self.lib) self.owner.libraries.close(self.lib);
     self.lib = null;
     self.desc = {};
-    $if HOT_RELOAD:
-        if (self.loaded_from)
-        {
-            self.owner.files.delete_file(self.loaded_from);
-            self.loaded_from.free(self.owner.memory.allocator(DYNAMIC_LIBRARY));
-            self.loaded_from = {};
-        }
-    $endif
+    if (!self.loaded_from) return;
+    self.owner.files.delete_file(self.loaded_from);
+    self.loaded_from.free(self.owner.memory.allocator(DYNAMIC_LIBRARY));
+    self.loaded_from = {};
 }
 
 <*

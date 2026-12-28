@@ -38,6 +38,7 @@ enum ReloadKind : char
 {
     HOT,  // The engine swaps the library while the app runs. The state of the gem stays.
     WARM, // The engine closes the app and opens it again, for a gem with state outside the engine, such as a window.
+          // A gem whose state has a new size also gets this one, and its state starts again.
 }
 
 <* The type of the state of a gem. The engine allocates the state and frees it. *>
@@ -130,6 +131,8 @@ macro gems::State @state($Type)
 {
     $assert $Type::alignment <= mem::DEFAULT_MEM_ALIGNMENT : "the engine does not align the state for this type";
     $if $defined($Type.free):
+        $Type* state @noinit;
+        $assert $defined(state.free()) : "the `free` of a state takes no other parameter";
         return { $Type::size, (gems::FreeStateFn)&$Type.free };
     $else
         return { .size = $Type::size };
