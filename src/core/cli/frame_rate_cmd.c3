@@ -1,8 +1,18 @@
-<* The frame rate report that `--fps` starts. *>
-module magic::cli;
+<* The option `--fps`: a report of the frame rate. *>
+module magic::cli::frame_rate_cmd;
 import magic;
 
+const int DEFAULT_SECONDS @private = 30;
+
 const double FPS_FLOOR @private = 30;
+
+const commands::Command COMMAND = {
+    .name = "fps",
+    .short_name = "f",
+    .help = @sprintf("Log the frame rate: --fps [seconds between reports, default %s]", DEFAULT_SECONDS),
+    .is_startup = true,
+    .run = &run,
+};
 
 <* The state of the frame rate report. *>
 struct FrameRate
@@ -31,4 +41,23 @@ fn void FrameRate.update(&self, debug::Log* log, chrono::Millis dt)
     if (rate < FPS_FLOOR) log.warn("FPS dropped below %d: running at %.1f.", (int)FPS_FLOOR, rate);
     self.frames = 0;
     self.window = 0;
+}
+
+module magic::cli::frame_rate_cmd @private;
+import magic;
+
+<*
+ @param [in] context
+ @param [&inout] app
+ @param [in] args : "the arguments that came after the option"
+*>
+fn void run(void* context, app::Application* app, String[] args)
+{
+    double seconds = args.len ? args[0].to_double() ?? -1.0 : DEFAULT_SECONDS;
+    if (seconds < 0)
+    {
+        app.log.warn("--fps: '%s' is not a number of seconds", args[0]);
+        return;
+    }
+    app.frame_rate = { .is_on = true, .interval = seconds * 1000 };
 }

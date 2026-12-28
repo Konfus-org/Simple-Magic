@@ -42,7 +42,8 @@ struct Application
     memory::Ledger memory; // The record of each engine allocation.
     debug::Log log;
     events::Registry events;
-    cli::Commands commands;
+    commands::Runner commands;
+    frame_rate_cmd::FrameRate frame_rate; // `--fps` starts it.
     gems::Apis apis;
     gems::Loader gems;
     platform::Window window;
@@ -159,7 +160,7 @@ fn bool? Application.update(&self)
 
     chrono::Millis now = self.clock.timestamp();
     self.frame.next(now);
-    self.commands.frame_rate.update(&self.log, self.frame.dt);
+    self.frame_rate.update(&self.log, self.frame.dt);
 
     // The events of the window go into the queue, which fires at the end of the frame.
     events::Event evt;

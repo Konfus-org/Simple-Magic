@@ -623,8 +623,8 @@ fn void a_queued_command_runs_in_the_frame() @test
     support::@with_app(; app::Application* app, Machine* machine)
     {
         commands::Recorder r;
-        app.commands.register({ .name = "greet", .run = &commands::record, .context = &r });
-        app.commands.queue("greet", { "Ada" });
+        app.commands.registry.register({ .name = "greet", .run = &commands::record, .context = &r });
+        app.commands.queue.push("greet", { "Ada" });
 
         (void)app.update();
 
@@ -638,7 +638,7 @@ fn void close_frees_a_queued_command_that_did_not_run() @test
     {
         app::Application app;
         app.open({ "app" }, machine.config());
-        app.commands.queue("greet", { "Ada" });
+        app.commands.queue.push("greet", { "Ada" });
 
         app.close();
 

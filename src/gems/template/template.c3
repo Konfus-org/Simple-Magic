@@ -6,7 +6,7 @@ module template;
 import magic;
 
 <*
- A command of the gem. `--hello` runs it in the first frame, and `owner.commands.queue("hello", ...)` runs it at
+ A command of the gem. `--hello` runs it in the first frame, and `owner.commands.queue.push("hello", ...)` runs it at
  a later time.
 *>
 const commands::Command HELLO @private = {
@@ -39,7 +39,7 @@ import magic;
 *>
 fn void on_load(app::Application* owner, void** state)
 {
-    owner.commands.register(HELLO);
+    owner.commands.registry.register(HELLO);
 }
 
 <*
@@ -48,7 +48,7 @@ fn void on_load(app::Application* owner, void** state)
 *>
 fn void on_unload(app::Application* owner, void** state)
 {
-    owner.commands.unregister(HELLO.name);
+    owner.commands.registry.unregister(HELLO.name);
 }
 
 <*

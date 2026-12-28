@@ -187,7 +187,7 @@ fn void shout(void* context, app::Application* app, String[] args)
 *>
 fn void commander_on_load(app::Application* owner, void** state)
 {
-    owner.commands.register({ .name = "shout", .run = &shout }); // Never unregistered.
+    owner.commands.registry.register({ .name = "shout", .run = &shout }); // Never unregistered.
 }
 
 <* @param [&out] desc *>
