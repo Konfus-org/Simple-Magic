@@ -2,42 +2,18 @@
 module magic::tests::cli;
 import magic;
 
+// --- Types ---
+
 <* A context that keeps what its command got. *>
 struct Recorder
 {
+    String first; // The first argument of the last run, which is in `text`.
     int runs;
     int arg_count; // Of the last run.
-    String first; // The first argument of the last run, which is in `text`.
     char[32] text; // The queue of the commands frees the arguments after the run, so the Recorder keeps a copy.
 }
 
-<*
- @param [&inout] context : "a Recorder"
- @param [&inout] app
- @param [in] args
-*>
-fn void record(void* context, app::Application* app, String[] args)
-{
-    Recorder* r = context;
-    r.runs++;
-    r.arg_count = (int)args.len;
-    r.first = "";
-    if (!args.len) return;
-    sz len = min(args[0].len, r.text.len);
-    r.text[:len] = args[0][:len];
-    r.first = (String)r.text[:len];
-}
-
-macro @with_registry(; @body(cli::Registry* registry, debug::Log* log, Heard* heard))
-{
-    support::@with_heard_log(; debug::Log* log, Heard* heard)
-    {
-        cli::Registry registry;
-        registry.init(mem);
-        defer registry.free();
-        @body(&registry, log, heard);
-    };
-}
+// --- Tests ---
 
 fn void a_registered_command_is_found_by_its_short_name() @test
 {
@@ -45,7 +21,7 @@ fn void a_registered_command_is_found_by_its_short_name() @test
     {
         registry.register({ .name = "greet", .short_name = "g", .action = &record }, log);
 
-        bool found = @ok(registry.find("g"));
+        bool found = @ok(registry.try_find("g"));
 
         test::eq(found, true);
     };
@@ -57,7 +33,7 @@ fn void a_registered_command_is_found_by_its_name() @test
     {
         registry.register({ .name = "greet", .desc = "Says hello", .action = &record }, log);
 
-        cli::Command*? found = registry.find("greet");
+        cli::Command*? found = registry.try_find("greet");
 
         test::eq(found.desc ?? "", "Says hello");
     };
@@ -67,7 +43,7 @@ fn void a_command_that_is_not_registered_is_not_found() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        cli::Command*? found = registry.find("greet");
+        cli::Command*? found = registry.try_find("greet");
 
         test::@error(found, NOT_FOUND);
     };
@@ -118,7 +94,7 @@ fn void a_refused_command_does_not_replace_the_first_one() @test
         registry.register({ .name = "greet", .action = &record, .context = &first }, log);
         registry.register({ .name = "greet", .action = &record, .context = &second }, log);
 
-        cli::Command*? found = registry.find("greet");
+        cli::Command*? found = registry.try_find("greet");
 
         test::eq(found.context ?? null, (void*)&first);
     };
@@ -131,7 +107,7 @@ fn void an_unregistered_command_is_not_found() @test
         registry.register({ .name = "greet", .action = &record }, log);
 
         registry.unregister("greet");
-        bool found = @ok(registry.find("greet"));
+        bool found = @ok(registry.try_find("greet"));
 
         test::eq(found, false);
     };
@@ -145,8 +121,38 @@ fn void unregister_leaves_the_other_commands() @test
         registry.register({ .name = "grow", .action = &record }, log);
 
         registry.unregister("grow");
-        bool found = @ok(registry.find("greet"));
+        bool found = @ok(registry.try_find("greet"));
 
         test::eq(found, true);
+    };
+}
+
+// --- Methods and internal helpers ---
+
+<*
+ @param [&inout] context : "a Recorder"
+ @param [&inout] app
+ @param [in] args
+*>
+fn void record(void* context, app::Application* app, String[] args)
+{
+    Recorder* r = context;
+    r.runs++;
+    r.arg_count = (int)args.len;
+    r.first = "";
+    if (!args.len) return;
+    sz len = min(args[0].len, r.text.len);
+    r.text[:len] = args[0][:len];
+    r.first = (String)r.text[:len];
+}
+
+macro @with_registry(; @body(cli::Registry* registry, debug::Log* log, Heard* heard))
+{
+    support::@with_heard_log(; debug::Log* log, Heard* heard)
+    {
+        cli::Registry registry;
+        registry.init(mem);
+        defer registry.free();
+        @body(&registry, log, heard);
     };
 }

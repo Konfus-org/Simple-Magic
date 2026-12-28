@@ -2,6 +2,8 @@
 module magic::app;
 import magic;
 
+// --- Constants and faults ---
+
 const app::Dirs DEFAULT_DIRS @private = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" };
 
 const app::Platform DEFAULT_PLATFORM @private = {
@@ -14,6 +16,8 @@ const app::Platform DEFAULT_PLATFORM @private = {
     .entities = ecs::DEFAULTS,
 };
 
+// --- Types ---
+
 <* What the app needs before `on_init`. An empty field gets its default, and the command line wins over each field. *>
 struct Config
 {
@@ -21,11 +25,11 @@ struct Config
     app::Hooks hooks; // The program that the app runs.
     String name;
     app::Dirs dirs; // The defaults apply only when `root` is empty.
-    bool headless; // With no window and no renderer.
     Allocator backing; // Gives all the memory of the ledger. The heap if it is empty.
     debug::Logger logger; // Gets each line from the first one.
     void* logger_context;
     app::Platform* platform; // Replaces each default of the engine, such as with a fake for a test.
+    bool headless; // With no window and no renderer.
 }
 
 <* The functions that an app has before a gem replaces them, and the data that they use. *>

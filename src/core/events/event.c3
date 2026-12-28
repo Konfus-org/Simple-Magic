@@ -2,13 +2,7 @@
 module magic::events;
 import magic;
 
-<*
- @param [in] listener : "the value that the hook was registered with"
- @param [in] sender
- @param [&in] evt
- @return "true if the hook handled the event, which stops the event"
-*>
-alias Hook = fn bool(void* listener, void* sender, events::Event* evt);
+// --- Types ---
 
 <* The kind of an event. *>
 enum Code : uint
@@ -46,8 +40,10 @@ struct Press
 
 struct MouseMove
 {
-    float x, y;
-    float delta_x, delta_y;
+    float x;
+    float y;
+    float delta_x;
+    float delta_y;
 }
 
 <* The payload of an event, where the code of the event says which member is set. *>
@@ -64,6 +60,14 @@ union Data
 struct Event
 {
     // The payload is in the event by value, so a queued event owns its data and has nothing to free.
-    events::Code code;
     events::Data data;
+    events::Code code;
 }
+
+<*
+ @param [in] listener : "the value that the hook was registered with"
+ @param [in] sender
+ @param [&in] evt
+ @return "true if the hook handled the event, which stops the event"
+*>
+alias Hook = fn bool(void* listener, void* sender, events::Event* evt);

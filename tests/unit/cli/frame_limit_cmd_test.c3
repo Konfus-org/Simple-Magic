@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void the_frames_option_sets_the_frame_limit() @test
 {
     app::Application app;

@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void the_fps_command_logs_the_frame_rate() @test
 {
     @with_commands({ "app" }; app::Application* app, Heard* heard)

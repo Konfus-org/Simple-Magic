@@ -2,8 +2,7 @@
 module magic::platform;
 import std::io, libc, magic;
 
-<* The file is not there, or it did not read. *>
-excuse FILE_NOT_FOUND;
+// --- Constants and faults ---
 
 const platform::FilesApi FILES_DEFAULTS = {
     .copy_file = &std_copy_file,
@@ -15,9 +14,37 @@ const platform::FilesApi FILES_DEFAULTS = {
     .delete_dir = fn(files, p) => path::rmdir(p) ?? false,
     .modified_time = &std_modified_time,
     .read_dir = &std_read_dir,
-    .read_file = &std_read_file,
+    .try_read_file = &std_try_read_file,
     .write_file = &std_write_file,
 };
+
+<* The file is not there, or it did not read. *>
+excuse FILE_NOT_FOUND;
+
+// --- Types ---
+
+<* The functions of the files. *>
+struct FilesApi
+{
+    platform::TwoPathFn copy_file;
+    platform::PathFn delete_file;
+    platform::TwoPathFn move_file;
+    platform::PathFn has_file;
+    platform::PathFn has_dir;
+    platform::PathFn create_dir; // With each folder above it.
+    platform::PathFn delete_dir;
+    platform::ModifiedTimeFn modified_time;
+    platform::ReadDirFn read_dir;
+    platform::ReadFileFn try_read_file;
+    platform::WriteFileFn write_file; // At the end of the file. Makes the file if there is none.
+}
+
+<* The files and the folders of the disk. *>
+struct Files
+{
+    platform::FilesApi api;
+    void* backend; // The data of the implementation.
+}
 
 <* @param [&inout] files *>
 alias TwoPathFn = fn bool(platform::Files* files, String from, String to);
@@ -46,28 +73,7 @@ alias ReadDirFn = fn String[](platform::Files* files, Allocator allocator, Strin
 *>
 alias ReadFileFn = fn char[]?(platform::Files* files, Allocator allocator, String path);
 
-<* The functions of the files. *>
-struct FilesApi
-{
-    platform::TwoPathFn copy_file;
-    platform::PathFn delete_file;
-    platform::TwoPathFn move_file;
-    platform::PathFn has_file;
-    platform::PathFn has_dir;
-    platform::PathFn create_dir; // With each folder above it.
-    platform::PathFn delete_dir;
-    platform::ModifiedTimeFn modified_time;
-    platform::ReadDirFn read_dir;
-    platform::ReadFileFn read_file;
-    platform::WriteFileFn write_file; // At the end of the file. Makes the file if there is none.
-}
-
-<* The files and the folders of the disk. *>
-struct Files
-{
-    platform::FilesApi api;
-    void* backend; // The data of the implementation.
-}
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn bool Files.copy_file(&self, String from, String to) => self.api.copy_file(self, from, to);
@@ -106,7 +112,7 @@ fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter
 {
     String[] names = self.api.read_dir(self, allocator, dir, recursive);
     if (!filter) return names;
-    usz kept = 0;
+    usz kept;
     foreach (name : names)
     {
         if (name.contains(filter))
@@ -116,6 +122,7 @@ fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter
         }
         name.free(allocator);
     }
+
     return names[:kept];
 }
 
@@ -123,11 +130,11 @@ fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter
  @param [&inout] self
  @return? platform::FILE_NOT_FOUND
 *>
-fn String? Files.read_text(
+fn String? Files.try_read_text(
     &self,
     Allocator allocator,
     String path
-) => (String)self.api.read_file(self, allocator, path);
+) => (String)self.api.try_read_file(self, allocator, path);
 
 <*
  Writes `data` at the end of the file `path`, and makes the file if there is none.
@@ -178,7 +185,7 @@ fn String[] std_read_dir(platform::Files* files, Allocator allocator, String dir
  @param [&in] files
  @return? platform::FILE_NOT_FOUND
 *>
-fn char[]? std_read_file(platform::Files* files, Allocator allocator, String path)
+fn char[]? std_try_read_file(platform::Files* files, Allocator allocator, String path)
 {
     return file::load(allocator, path) ?? platform::FILE_NOT_FOUND~;
 }

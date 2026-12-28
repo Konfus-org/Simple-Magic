@@ -2,6 +2,8 @@
 module magic::tests::debug;
 import magic;
 
+// --- Tests ---
+
 fn void an_assert_true_that_holds_logs_nothing() @test
 {
     @with_log(; debug::Log* log, Heard* heard)

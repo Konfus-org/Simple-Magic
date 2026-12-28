@@ -2,6 +2,16 @@
 module magic::events;
 import std::collections::list, magic;
 
+// --- Types ---
+
+<* The listeners of each event code, and the events that wait for the end of the frame. *>
+struct Registry
+{
+    List{events::Registration}[events::Code::len] by_code;
+    List{events::Registration} catch_all;
+    List{events::Queued} pending;
+}
+
 struct Registration @private
 {
     void* listener;
@@ -14,13 +24,7 @@ struct Queued @private
     events::Event event;
 }
 
-<* The listeners of each event code, and the events that wait for the end of the frame. *>
-struct Registry
-{
-    List{events::Registration}[events::Code::len] by_code;
-    List{events::Registration} catch_all;
-    List{events::Queued} pending;
-}
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn void Registry.init(&self, Allocator allocator)

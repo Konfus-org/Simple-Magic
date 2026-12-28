@@ -2,23 +2,11 @@
 module magic::tests::platform;
 import magic;
 
+// --- Constants and faults ---
+
 const maths::Size SCREEN = { 640, 480 };
 
-<*
- @param [&in] input
- @param [&out] out
-*>
-fn void read_frame(platform::Input* input, platform::InputState* out) => *out = *(platform::InputState*)input.backend;
-
-<*
- @param [&in] input
- @param [&out] out
-*>
-fn void read_screen(platform::Input* input, platform::InputState* out)
-{
-    *out = {};
-    out.analog[platform::axis_index(0, MOUSE_WHEEL)] = input.screen.width;
-}
+// --- Tests ---
 
 fn void the_read_of_a_frame_gets_the_screen_of_that_frame() @test
 {
@@ -27,39 +15,6 @@ fn void the_read_of_a_frame_gets_the_screen_of_that_frame() @test
     input.update(SCREEN);
 
     test::eq(input.mouse_wheel(), 640.0f);
-}
-
-<* Gives the input after one frame for each state, the oldest first. *>
-fn platform::Input after_frames(platform::InputState[] frames, maths::Size screen = SCREEN)
-{
-    platform::Input input = { .api.read = &read_frame };
-    foreach (&frame : frames)
-    {
-        input.backend = frame;
-        input.update(screen);
-    }
-    return input;
-}
-
-fn platform::InputState key_down(platform::KeyCode key)
-{
-    platform::InputState state;
-    state.keyboard[key.ordinal] = 1;
-    return state;
-}
-
-fn platform::InputState button_down(usz controller, platform::ButtonCode button)
-{
-    platform::InputState state;
-    state.buttons[platform::button_index(controller, button)] = 1;
-    return state;
-}
-
-fn platform::InputState mouse_at(float x, float y)
-{
-    platform::InputState state;
-    state.analog[platform::axis_index(0, MOUSE)] = platform::pack_mouse_pos(x, y, SCREEN.width);
-    return state;
 }
 
 fn void a_key_down_this_frame_is_pressed() @test
@@ -273,4 +228,55 @@ fn void an_update_keeps_the_last_frame() @test
     input.update(SCREEN);
 
     test::eq(input.was_key_pressed(SPACE), true);
+}
+
+// --- Methods and internal helpers ---
+
+<*
+ @param [&in] input
+ @param [&out] out
+*>
+fn void read_frame(platform::Input* input, platform::InputState* out) => *out = *(platform::InputState*)input.backend;
+
+<*
+ @param [&in] input
+ @param [&out] out
+*>
+fn void read_screen(platform::Input* input, platform::InputState* out)
+{
+    *out = {};
+    out.analog[platform::axis_index(0, MOUSE_WHEEL)] = input.screen.width;
+}
+
+<* Gives the input after one frame for each state, the oldest first. *>
+fn platform::Input after_frames(platform::InputState[] frames, maths::Size screen = SCREEN)
+{
+    platform::Input input = { .api.read = &read_frame };
+    foreach (&frame : frames)
+    {
+        input.backend = frame;
+        input.update(screen);
+    }
+    return input;
+}
+
+fn platform::InputState key_down(platform::KeyCode key)
+{
+    platform::InputState state;
+    state.keyboard[key.ordinal] = 1;
+    return state;
+}
+
+fn platform::InputState button_down(usz controller, platform::ButtonCode button)
+{
+    platform::InputState state;
+    state.buttons[platform::button_index(controller, button)] = 1;
+    return state;
+}
+
+fn platform::InputState mouse_at(float x, float y)
+{
+    platform::InputState state;
+    state.analog[platform::axis_index(0, MOUSE)] = platform::pack_mouse_pos(x, y, SCREEN.width);
+    return state;
 }

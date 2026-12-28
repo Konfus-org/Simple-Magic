@@ -2,40 +2,19 @@
 module magic::tests::events;
 import std::collections::list, magic;
 
+// --- Types ---
+
 <* A listener that keeps what it hears. *>
 struct Recorder
 {
     List{events::Event} heard;
-    bool handles; // Answer: handled.
     events::Registry* requeue; // If set, queue APP_REQUEST_EXIT on hearing APP_INITIALIZED.
     List{String}* order; // If set, note `name` there on hearing anything.
     String name;
+    bool handles; // Answer: handled.
 }
 
-<* @param [&inout] self *>
-fn void Recorder.free(&self) => self.heard.free();
-
-<*
- @param [&inout] listener : "a Recorder"
- @param [in] sender
- @param [&in] evt
-*>
-fn bool record(void* listener, void* sender, events::Event* evt)
-{
-    Recorder* r = listener;
-    r.heard.push(*evt);
-    if (r.order) r.order.push(r.name);
-    if (r.requeue && evt.code == APP_INITIALIZED) r.requeue.queue(null, { .code = APP_REQUEST_EXIT });
-    return r.handles;
-}
-
-macro @with_registry(; @body(events::Registry* registry))
-{
-    events::Registry registry;
-    registry.init(mem);
-    defer registry.free();
-    @body(&registry);
-}
+// --- Tests ---
 
 fn void a_listener_hears_its_code() @test
 {
@@ -304,4 +283,34 @@ fn void events_queued_while_processing_are_delivered_too() @test
         test::eq(r.heard.len(), 2);
         test::eq(r.heard[1].code, events::Code.APP_REQUEST_EXIT);
     };
+}
+
+// --- Methods and internal helpers ---
+
+<* @param [&inout] self *>
+fn void Recorder.free(&self) => self.heard.free();
+
+<*
+ @param [&inout] listener : "a Recorder"
+ @param [in] sender
+ @param [&in] evt
+*>
+fn bool record(void* listener, void* sender, events::Event* evt)
+{
+    Recorder* r = listener;
+    r.heard.push(*evt);
+    if (r.order) r.order.push(r.name);
+    if (r.requeue && evt.code == APP_INITIALIZED)
+    {
+        r.requeue.queue(null, { .code = APP_REQUEST_EXIT });
+    }
+    return r.handles;
+}
+
+macro @with_registry(; @body(events::Registry* registry))
+{
+    events::Registry registry;
+    registry.init(mem);
+    defer registry.free();
+    @body(&registry);
 }

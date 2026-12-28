@@ -2,12 +2,16 @@
 module magic::cli::frame_rate_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "fps",
     .short_name = "f",
     .desc = "Log the frame rate, from the second frame on",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::frame_rate_cmd @private;
 import magic;

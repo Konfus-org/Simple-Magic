@@ -2,6 +2,8 @@
 module magic::tests::memory;
 import std::collections::list, magic;
 
+// --- Tests ---
+
 fn void an_allocation_is_booked_against_its_tag() @test
 {
     memory::Ledger ledger;
@@ -131,7 +133,7 @@ fn void a_container_given_a_tagged_allocator_is_booked() @test
     numbers.init(ledger.allocator(LIST));
     defer numbers.free();
 
-    for (int i = 0; i < 1000; i++) numbers.push(i);
+    for (int i; i < 1000; i++) numbers.push(i);
 
     test::ge(ledger.usage_for(LIST).live(), 1000 * int::size);
 }

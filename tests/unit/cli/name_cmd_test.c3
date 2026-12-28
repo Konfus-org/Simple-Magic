@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void the_name_option_names_the_app() @test
 {
     app::Application app;
