@@ -3,7 +3,7 @@ module magic::random;
 import std::math::random;
 
 <* A random number generator that gets its seed from the system on its first use. *>
-struct Random
+struct Generator
 {
     DefaultRandom generator;
     bool seeded;
@@ -13,20 +13,20 @@ struct Random
  @param [&inout] self
  @param [out] bytes
 *>
-fn void Random.fill_bytes(&self, char[] bytes) => source(self).next_bytes(bytes);
+fn void Generator.fill_bytes(&self, char[] bytes) => source(self).next_bytes(bytes);
 
 <* @param [&inout] self *>
-fn uint Random.next_uint(&self) => source(self).next_int();
+fn uint Generator.next_uint(&self) => source(self).next_int();
 
 <* @param [&inout] self *>
-fn ulong Random.next_ulong(&self) => source(self).next_long();
+fn ulong Generator.next_ulong(&self) => source(self).next_long();
 
 <*
  Makes a random id with the layout of a version 4 UUID.
 
  @param [&inout] self
 *>
-fn Id Random.new_id(&self)
+fn Id Generator.new_id(&self)
 {
     Id id = { self.next_ulong(), self.next_ulong() };
     id.high = (id.high & ~0xF000UL) | 0x4000;
@@ -42,7 +42,7 @@ import std::math::random;
 
  @param [&inout] self
 *>
-fn DefaultRandom* source(Random* self)
+fn DefaultRandom* source(Generator* self)
 {
     if (!self.seeded)
     {

@@ -4,7 +4,7 @@ import magic;
 
 fn void a_new_id_is_valid() @test
 {
-    Random rng;
+    Generator rng;
     Id id = rng.new_id();
 
     test::eq(id.is_valid(), true);
@@ -12,7 +12,7 @@ fn void a_new_id_is_valid() @test
 
 fn void two_new_ids_differ() @test
 {
-    Random rng;
+    Generator rng;
     Id a = rng.new_id();
 
     Id b = rng.new_id();
@@ -22,7 +22,7 @@ fn void two_new_ids_differ() @test
 
 fn void an_id_equals_a_copy_of_itself() @test
 {
-    Random rng;
+    Generator rng;
     Id id = rng.new_id();
     Id copy = id;
 
@@ -67,7 +67,7 @@ fn void an_id_with_only_its_low_half_set_is_valid() @test
 
 fn void a_new_id_is_laid_out_as_a_version_4_uuid() @test
 {
-    Random rng;
+    Generator rng;
 
     Id id = rng.new_id();
 
