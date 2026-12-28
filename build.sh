@@ -123,9 +123,13 @@ if [[ ${#named[@]} -gt 0 ]]; then
     gems=("${named[@]}") # Just the gems named: the way to rebuild one while the app runs.
 else
     check_layout
-    # A full build starts from an empty folder, so that no file of an older build stays in it.
-    rm -rf "$out"
+    # A full build starts from empty folders, so that no file of an older build stays in them.
+    rm -rf "$out" "$obj"
     mkdir -p "$out" "$obj"
+    # An older build.sh wrote to other places in build/. Delete all but the folders of a configuration.
+    find build -mindepth 1 -maxdepth 1 ! -name bin ! -name obj -exec rm -rf {} +
+    find build/bin build/obj -mindepth 1 -maxdepth 1 \
+        ! -name '*-clang-*-debug' ! -name '*-clang-*-optimized' ! -name '*-clang-*-release' -exec rm -rf {} +
     build_target magic-qa "$out" ${app_args[@]+"${app_args[@]}"}
     # The unit tests need nothing built and nothing on disk. They run with the checks of the compiler on.
     "$C3C" test magic-tests --output-dir "$obj" --build-dir "$obj"

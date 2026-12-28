@@ -31,7 +31,8 @@ makes its code with LLVM.
 | `build/obj/<platform>/` | Each other file: the unit tests, the object files, and the `.pdb` and `.lib` files of Windows. |
 
 - `build/bin/<platform>/` holds only what a person needs to run the app. To release it, put the folder in a zip.
-- A full build deletes `build/bin/<platform>/` first, so that no file of an older build stays in it.
+- A full build deletes the two folders of its `<platform>` first, so that no file of an older build stays in them.
+- A full build also deletes each other file in `build/`. It keeps the folders of the other configurations.
 - Do not make the build write a different file into `build/bin/<platform>/`. Put it in `build/obj/<platform>/`.
 - The `filelog` gem writes a `logs` folder where the app runs. Delete it before you make the zip.
 
