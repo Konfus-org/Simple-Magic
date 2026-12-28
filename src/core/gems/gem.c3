@@ -207,6 +207,8 @@ fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
 *>
 fn void? Gem.try_open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
 {
+    // The stamp comes before the copy and the open, so that a later build is a change.
+    self.watch = { .seen = self.owner.files.modified_time(self.path) };
     String opened = self.path;
     if (from_copy)
     {
@@ -215,8 +217,6 @@ fn void? Gem.try_open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
         self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
     }
 
-    // The stamp comes before the open, so that a later build is a change.
-    self.watch = { .seen = self.owner.files.modified_time(self.path) };
     self.lib = self.owner.libraries.try_open(opened)!;
     return self.try_read_desc();
 }

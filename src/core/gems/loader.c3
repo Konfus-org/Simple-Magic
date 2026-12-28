@@ -32,7 +32,12 @@ struct Loader
 fn void Loader.init(&self, app::Application* app)
 {
     *self = {
-        .watcher = { .enabled = HOT_RELOAD, .poll_interval = WATCH_POLL_INTERVAL, .settle_time = WATCH_SETTLE_TIME },
+        .watcher = {
+            .enabled = HOT_RELOAD,
+            .poll_interval = WATCH_POLL_INTERVAL,
+            .settle_time = WATCH_SETTLE_TIME,
+            .clock = app.files.api.modified_time,
+        },
     };
     self.loaded.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
     self.unused.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);

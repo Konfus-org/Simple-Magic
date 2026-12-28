@@ -36,7 +36,7 @@ fn void Watcher.update(&self, app::Application* app, chrono::Millis now)
     self.next_poll = now + self.poll_interval;
 
     // Stamps from two functions do not compare, because a platform gem can give finer stamps than the default.
-    // When the function changes, and on the first poll, the stamps of the files now are the baseline.
+    // When the function changes, the stamps of the files now are the baseline.
     platform::Files* files = &app.files;
     if (files.api.modified_time != self.clock)
     {
