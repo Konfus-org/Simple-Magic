@@ -39,9 +39,13 @@ fn void levels_a_build_leaves_out_log_nothing() @test
         log.register(&hear, heard);
 
         log.trace("t");
+        log.verbose("v");
         log.debug("d");
 
-        test::eq(heard.len(), (sz)debug::TRACE_ENABLED + (sz)debug::DEBUG_ENABLED);
+        test::eq(
+            heard.len(),
+            (sz)debug::TRACE_ENABLED + (sz)debug::VERBOSE_ENABLED + (sz)debug::DEBUG_ENABLED
+        );
     };
 }
 

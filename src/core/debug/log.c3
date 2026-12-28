@@ -121,6 +121,14 @@ macro void Log.trace(&self, String fmt, args...)
 }
 
 <* @param [&in] self *>
+macro void Log.verbose(&self, String fmt, args...)
+{
+    $if VERBOSE_ENABLED:
+        self.at(VERBOSE, $$FILE, $$LINE, fmt, ...args);
+    $endif
+}
+
+<* @param [&in] self *>
 macro void Log.debug(&self, String fmt, args...)
 {
     $if DEBUG_ENABLED:
