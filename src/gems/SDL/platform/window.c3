@@ -12,12 +12,12 @@ fn bool open(platform::Window* window)
     Sdl* sdl = window.backend;
     if (sdl.window)
     {
-        window.log.warn("The SDL window opened twice; ignoring the second time.");
+        sdl.log.warn("The SDL window opened twice; ignoring the second time.");
         return true;
     }
     if (!sdl3::was_init(sdl3::INIT_VIDEO))
     {
-        window.log.error("SDL video is not up, so no window can open: %s", sdl3::get_error());
+        sdl.log.error("SDL video is not up, so no window can open: %s", sdl3::get_error());
         return false;
     }
 
@@ -35,7 +35,7 @@ fn bool open(platform::Window* window)
     };
     if (!sdl.window)
     {
-        window.log.error("SDL_CreateWindow failed: %s", sdl3::get_error());
+        sdl.log.error("SDL_CreateWindow failed: %s", sdl3::get_error());
         return false;
     }
     window.native = (void*)sdl.window;

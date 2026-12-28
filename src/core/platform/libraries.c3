@@ -14,9 +14,9 @@ const platform::LibrariesApi LIBRARIES_DEFAULTS = {
 
 <*
  @param [&inout] libraries
- @return "the opened library; null if it did not open"
+ @return? platform::FILE_NOT_FOUND
 *>
-alias OpenLibraryFn = fn void*(platform::Libraries* libraries, String path);
+alias OpenLibraryFn = fn void*?(platform::Libraries* libraries, String path);
 
 <*
  @param [&inout] libraries
@@ -43,15 +43,14 @@ struct LibrariesApi
 struct Libraries
 {
     platform::LibrariesApi api;
-    debug::Log* log; // The implementation logs here. Not owned.
     void* backend; // The data of the implementation.
 }
 
 <*
  @param [&inout] self
- @return "the opened library; null if it did not open"
+ @return? platform::FILE_NOT_FOUND
 *>
-fn void* Libraries.open(&self, String path) => self.api.open(self, path);
+fn void*? Libraries.open(&self, String path) => self.api.open(self, path);
 
 <*
  @param [&inout] self
@@ -69,16 +68,13 @@ fn void* Libraries.find_symbol(&self, void* library, ZString name) => self.api.f
 module magic::platform @private;
 import std::os, magic;
 
-<* @param [&in] libraries *>
-fn void* std_open_library(platform::Libraries* libraries, String path) => @pool()
+<*
+ @param [&in] libraries
+ @return? platform::FILE_NOT_FOUND
+*>
+fn void*? std_open_library(platform::Libraries* libraries, String path) => @pool()
 {
-    DylibHandle? library = os::dlopen_try(path.zstr_tcopy(), { .resolve_now = true });
-    if (catch err = library)
-    {
-        if (libraries.log) libraries.log.error("'%s' did not open: %s", path, err);
-        return null;
-    }
-    return (void*)library;
+    return (void*)os::dlopen_try(path.zstr_tcopy(), { .resolve_now = true }) ?? platform::FILE_NOT_FOUND~;
 }
 
 <*

@@ -99,7 +99,7 @@ fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
 *>
 fn bool Gem.register_command(&self, cli::Command command)
 {
-    if (!self.owner.commands.registry.register(command)) return false;
+    if (!self.owner.commands.registry.register(command, &self.owner.log)) return false;
     self.commands.push(command);
     return true;
 }
@@ -177,15 +177,12 @@ fn void? open_lib(gems::Gem* self) => @pool()
         // The gem opens from a copy, so that a build can write the file while the gem is loaded.
         opened = string::tformat("%s.%d.tmp", self.path, self.owner.gems.copies++);
         if (!self.owner.files.copy_file(self.path, opened)) return platform::FILE_NOT_FOUND~;
+        self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
     $endif
 
     // The stamp comes before the open, so that a later build is a change.
     self.watch = { .seen = self.owner.files.modified_time(self.path) };
-    self.lib = self.owner.libraries.open(opened);
-    $if HOT_RELOAD:
-        self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
-    $endif
-    if (!self.lib) return platform::FILE_NOT_FOUND~;
+    self.lib = self.owner.libraries.open(opened)!;
 }
 
 <* @param [&inout] self *>

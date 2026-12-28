@@ -12,6 +12,7 @@ const FColor CLEAR_COLOR @private = { 0.05, 0.05, 0.08, 1.0 };
 <* The data of this gem, which `renderer.backend` points at. *>
 struct Gpu @private
 {
+    debug::Log* log; // The log of the app.
     GpuDevice device;
     sdl3::Window window;
     // The frame: the app draws and ends it only after a begin that returned true, which sets the two fields.
@@ -51,7 +52,7 @@ import magic, sdl3;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    gem.owner.renderer.backend = alloc::new(gem.owner.memory.allocator(RENDERING), Gpu);
+    gem.owner.renderer.backend = alloc::new(gem.owner.memory.allocator(RENDERING), Gpu, { .log = &gem.owner.log });
     if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
     {
         gem.owner.log.error("SDL video did not come up, so SDL_gpu has nothing to draw on: %s", sdl3::get_error());
@@ -76,26 +77,26 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
     Gpu* gpu = renderer.backend;
     if (gpu.device)
     {
-        renderer.log.warn("SDL gpu backend initialized twice; ignoring the second.");
+        gpu.log.warn("SDL gpu backend initialized twice; ignoring the second.");
         return true;
     }
     ZString? driver = driver_name(backend);
     if (catch driver)
     {
-        renderer.log.error("SDL_gpu does not speak renderer backend %s.", backend);
+        gpu.log.error("SDL_gpu does not speak renderer backend %s.", backend);
         return false;
     }
     sdl3::Window target = (sdl3::Window)window.native;
     if (!target)
     {
-        renderer.log.error("SDL_gpu has no window to draw to: the window has no handle.");
+        gpu.log.error("SDL_gpu has no window to draw to: the window has no handle.");
         return false;
     }
 
     gpu.device = sdl3::create_gpu_device(SHADER_FORMATS, $feat(MAGIC_GPU_DEBUG), driver);
     if (!gpu.device)
     {
-        renderer.log.error(
+        gpu.log.error(
             "SDL_gpu could not create a device for '%s': %s",
             driver ?: (ZString)"the default driver",
             sdl3::get_error()
@@ -104,13 +105,13 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
     }
     if (!sdl3::claim_window_for_gpu_device(gpu.device, target))
     {
-        renderer.log.error("SDL_gpu could not claim the window: %s", sdl3::get_error());
+        gpu.log.error("SDL_gpu could not claim the window: %s", sdl3::get_error());
         sdl3::destroy_gpu_device(gpu.device);
         gpu.device = {};
         return false;
     }
     gpu.window = target;
-    renderer.log.info("SDL_gpu is up on '%s'.", sdl3::get_gpu_device_driver(gpu.device));
+    gpu.log.info("SDL_gpu is up on '%s'.", sdl3::get_gpu_device_driver(gpu.device));
     return true;
 }
 
@@ -136,13 +137,13 @@ fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
     gpu.commands = sdl3::acquire_gpu_command_buffer(gpu.device);
     if (!gpu.commands)
     {
-        renderer.log.error("SDL_gpu could not acquire a command buffer: %s", sdl3::get_error());
+        gpu.log.error("SDL_gpu could not acquire a command buffer: %s", sdl3::get_error());
         return false;
     }
     uint width, height;
     if (!sdl3::wait_and_acquire_gpu_swapchain_texture(gpu.commands, gpu.window, &gpu.swapchain, &width, &height))
     {
-        renderer.log.error("SDL_gpu could not acquire a swapchain texture: %s", sdl3::get_error());
+        gpu.log.error("SDL_gpu could not acquire a swapchain texture: %s", sdl3::get_error());
         sdl3::cancel_gpu_command_buffer(gpu.commands);
         return false;
     }
@@ -172,7 +173,7 @@ fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
     GpuRenderPass pass = sdl3::begin_gpu_render_pass(gpu.commands, &target, 1, null);
     if (!pass)
     {
-        renderer.log.error("SDL_gpu could not begin a render pass: %s", sdl3::get_error());
+        gpu.log.error("SDL_gpu could not begin a render pass: %s", sdl3::get_error());
         return;
     }
     sdl3::end_gpu_render_pass(pass);
@@ -188,7 +189,7 @@ fn void end_frame(graphics::Renderer* renderer)
     Gpu* gpu = renderer.backend;
     if (!sdl3::submit_gpu_command_buffer(gpu.commands))
     {
-        renderer.log.error("SDL_gpu could not submit the frame: %s", sdl3::get_error());
+        gpu.log.error("SDL_gpu could not submit the frame: %s", sdl3::get_error());
     }
 }
 

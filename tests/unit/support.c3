@@ -424,13 +424,14 @@ fn char[]? read_file(platform::Files* files, Allocator allocator, String path)
 }
 
 <* @param [&in] libraries *>
-fn void* open_library(platform::Libraries* libraries, String path)
+fn void*? open_library(platform::Libraries* libraries, String path)
 {
     Machine* machine = libraries.backend;
     FakeLibrary*? library = library_at(machine, path);
-    if (catch library) return null;
+    if (catch library) return platform::FILE_NOT_FOUND~;
     machine.did("open_library %s", library.file);
-    return library.stamp ? library : null;
+    if (!library.stamp) return platform::FILE_NOT_FOUND~;
+    return library;
 }
 
 <*

@@ -69,18 +69,18 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .headless = config.headless,
         .dirs = config.dirs.root ? config.dirs : DEFAULT_DIRS,
         .config = config,
-        .window = { .api = platform.window, .backend = platform.backend, .log = &self.log },
+        .window = { .api = platform.window, .backend = platform.backend },
         .input = { .api = platform.input, .backend = platform.backend },
         .clock = { .api = platform.clock, .backend = platform.backend },
         .files = { .api = platform.files, .backend = platform.backend },
-        .libraries = { .api = platform.libraries, .backend = platform.backend, .log = &self.log },
-        .renderer = { .api = platform.renderer, .backend = platform.backend, .log = &self.log },
+        .libraries = { .api = platform.libraries, .backend = platform.backend },
+        .renderer = { .api = platform.renderer, .backend = platform.backend },
     };
 
     // On the heap and not in the ledger, so that the log can report the leaks after all else is free.
     self.log.init(mem);
     if (config.logger) self.log.register(config.logger, config.logger_context);
-    self.memory.init(config.backing, &self.log);
+    self.memory.init(config.backing);
     self.events.init(self.memory.allocator(EVENT));
     self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
 
@@ -123,7 +123,7 @@ fn void Application.close(&self)
     self.apis.free();
     self.events.free();
 
-    self.memory.free(); // Before the log, which gets the leak report.
+    self.memory.free(&self.log);
     self.log.free();
 
     *self = {};
@@ -183,7 +183,7 @@ fn bool? Application.update(&self)
     // gem that was loaded when the frame queued it.
     self.commands.update(self);
     // Last, so that a gem reloads between two frames.
-    self.gems.update(now);
+    self.gems.update(self, now);
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
     if (self.frame_cap)

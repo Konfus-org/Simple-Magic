@@ -8,33 +8,31 @@ struct Ledger
     // Each allocator that the ledger gives points at the ledger. Do not move it while a block is allocated.
     memory::Usage usage;
     Allocator backing; // The heap if it is empty. Set it before the first allocation: a block goes back to its source.
-    debug::Log* log; // The ledger logs here, if set. Not owned.
     memory::TaggedAllocator[memory::Tag::len] tags;
 }
 
 <*
  @param [&out] self
  @param backing : "gives all the memory; the heap if it is empty"
- @param [&in] log : "gets the leak report"
 *>
-fn void Ledger.init(&self, Allocator backing, debug::Log* log) => *self = { .backing = backing, .log = log };
+fn void Ledger.init(&self, Allocator backing) => *self = { .backing = backing };
 
 <*
  Warns about each tag that does not balance, and stops the app if there is a leak.
 
  @param [&inout] self
- @require self.log != null : "the ledger has no init"
+ @param [&in] log
 *>
-fn void Ledger.free(&self)
+fn void Ledger.free(&self, debug::Log* log)
 {
     memory::Stats total = self.usage.total;
-    self.log.debug("Memory allocated over lifetime: %d bytes", total.allocated);
-    self.log.debug("Memory deallocated over lifetime: %d bytes", total.deallocated);
+    log.debug("Memory allocated over lifetime: %d bytes", total.allocated);
+    log.debug("Memory deallocated over lifetime: %d bytes", total.deallocated);
     foreach (tag : memory::Tag::values)
     {
         memory::Stats stats = self.usage_for(tag);
         if (stats.live() == 0) continue;
-        self.log.warn(
+        log.warn(
             "  %s: %d bytes allocated, %d freed -- %d adrift",
             tag,
             stats.allocated,
@@ -42,7 +40,7 @@ fn void Ledger.free(&self)
             stats.live()
         );
     }
-    debug::@assert_true(self.log, total.live() == 0, "Memory leak! %d bytes were not freed.", total.live());
+    debug::@assert_true(log, total.live() == 0, "Memory leak! %d bytes were not freed.", total.live());
     *self = {};
 }
 
@@ -50,6 +48,7 @@ fn void Ledger.free(&self)
  Gives the allocator that records its blocks against `tag`.
 
  @param [&inout] self
+ @require tag != UNKNOWN : "each block has a tag"
 *>
 fn Allocator Ledger.allocator(&self, memory::Tag tag)
 {

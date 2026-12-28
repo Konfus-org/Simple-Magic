@@ -48,7 +48,6 @@ struct Window
     maths::Size size;
     platform::WindowMode mode;
     void* native; // The window handle of the platform. A render backend draws on it.
-    debug::Log* log; // The implementation logs here. Not owned.
     void* backend; // The data of the implementation.
 }
 

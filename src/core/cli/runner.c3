@@ -19,9 +19,9 @@ struct Runner
 *>
 fn void Runner.init(&self, app::Application* app, String[] argv)
 {
-    self.registry.init(app.memory.allocator(APPLICATION), &app.log);
+    self.registry.init(app.memory.allocator(APPLICATION));
     self.queue.init(app.memory.allocator(APPLICATION));
-    foreach (command : cli::COMMANDS) self.registry.register(command);
+    foreach (command : cli::COMMANDS) self.registry.register(command, &app.log);
 
     // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
     for (usz i = 1; i < argv.len && is_option(argv[i]);)
@@ -60,7 +60,7 @@ fn void Runner.update(&self, app::Application* app)
     for (sz left = self.queue.requests.len(); left > 0; left--)
     {
         cli::Request request = self.queue.pop();
-        defer request.free(self.queue.allocator);
+        defer request.free(self.queue.requests.allocator);
 
         cli::Command*? command = self.registry.find(request.name);
         if (catch command)

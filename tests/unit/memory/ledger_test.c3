@@ -24,17 +24,14 @@ fn void a_tags_allocator_books_nothing_against_another_tag() @test
 
 fn void allocations_come_from_the_backing_allocator() @test
 {
-    support::@with_heard_log(; debug::Log* log, Heard* heard)
-    {
-        Backing counting;
-        memory::Ledger ledger;
-        ledger.init(&counting, log);
+    Backing counting;
+    memory::Ledger ledger;
+    ledger.init(&counting);
 
-        char* block = @take(ledger.allocator(STRING), 8);
-        defer ledger.allocator(STRING).release(block, false);
+    char* block = @take(ledger.allocator(STRING), 8);
+    defer ledger.allocator(STRING).release(block, false);
 
-        test::eq(counting.acquired, 1);
-    };
+    test::eq(counting.acquired, 1);
 }
 
 fn void free_warns_about_nothing_when_the_books_balance() @test
@@ -42,10 +39,10 @@ fn void free_warns_about_nothing_when_the_books_balance() @test
     support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
         memory::Ledger ledger;
-        ledger.init({}, log);
+        ledger.init({});
         ledger.allocator(STRING).release(@take(ledger.allocator(STRING), 8), false);
 
-        ledger.free();
+        ledger.free(log);
 
         test::eq(heard.count("adrift"), 0);
     };
@@ -56,11 +53,11 @@ fn void free_names_the_tag_that_leaked() @test
     support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
         memory::Ledger ledger;
-        ledger.init({}, log);
+        ledger.init({});
         // One tag is adrift but the total balances, because a total that does not balance stops the test.
         ledger.usage.tagged[memory::Tag.STRING.ordinal].allocated += 8;
 
-        ledger.free();
+        ledger.free(log);
 
         test::eq(heard.count("STRING: 8 bytes allocated, 0 freed -- 8 adrift"), 1);
     };

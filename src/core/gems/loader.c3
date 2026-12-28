@@ -10,54 +10,53 @@ const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELO
 <* The gems of one app. *>
 struct Loader
 {
-    app::Application* owner;
     List{gems::Gem*} loaded; // In the order of the loads.
     gems::Watcher watcher;
     uint copies; // The number of the next hot reload copy, so that each copy has a different name.
 }
 
 <*
- Loads each gem of the gem folder of `owner`.
+ Loads each gem of the gem folder of `app`.
 
  @param [&inout] self
- @param [&inout] owner : "the app that the gems load into"
+ @param [&inout] app : "the app that the gems load into"
 *>
-fn void Loader.init(&self, app::Application* owner)
+fn void Loader.init(&self, app::Application* app)
 {
     *self = {
-        .owner = owner,
         .watcher = { .enabled = HOT_RELOAD, .poll_interval = WATCH_POLL_INTERVAL, .settle_time = WATCH_SETTLE_TIME },
     };
-    self.loaded.init(owner.memory.allocator(DYNAMIC_LIBRARY), 0);
+    self.loaded.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
 
-    self.load_all(owner.dirs.gem_folder);
+    self.load_all(app, app.dirs.gem_folder);
 }
 
 <*
  Loads each gem of `folder`, each one after the gems that it requires.
 
  @param [&inout] self
+ @param [&inout] app
 *>
-fn void Loader.load_all(&self, String folder)
+fn void Loader.load_all(&self, app::Application* app, String folder)
 {
     if (!folder.len) return; // An app can have no gem folder.
-    platform::Files* files = &self.owner.files;
+    platform::Files* files = &app.files;
     if (!files.has_dir(folder))
     {
-        self.owner.log.warn("No gems found in '%s': the folder did not open.", folder);
+        app.log.warn("No gems found in '%s': the folder did not open.", folder);
         return;
     }
 
     // Open each library first, because a gem can require a gem that comes later in the folder.
     List{gems::Gem*} pool;
-    pool.init(self.owner.memory.allocator(DYNAMIC_LIBRARY), 0);
+    pool.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
     defer pool.free();
     @pool()
     {
         foreach (name : files.read_dir(tmem, folder))
         {
             if (name.len <= platform::LIBRARY_EXT.len || !name.ends_with(platform::LIBRARY_EXT)) continue;
-            if (try gem = open_gem(self, string::tformat("%s/%s", folder, name))) pool.push(gem);
+            if (try gem = open_gem(app, string::tformat("%s/%s", folder, name))) pool.push(gem);
         }
     };
 
@@ -82,7 +81,7 @@ fn void Loader.load_all(&self, String folder)
         foreach (needed : gem.desc.requires())
         {
             if (self.find(needed)) continue;
-            self.owner.log.error(
+            app.log.error(
                 "Gem '%s' is not loaded: it requires '%s', which %s.",
                 gem.desc.name,
                 needed,
@@ -99,11 +98,12 @@ fn void Loader.load_all(&self, String folder)
  Loads one gem from `path`, and does not look at its requirements.
 
  @param [&inout] self
+ @param [&inout] app
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND
 *>
-fn gems::Gem*? Loader.load(&self, String path)
+fn gems::Gem*? Loader.load(&self, app::Application* app, String path)
 {
-    gems::Gem* gem = open_gem(self, path)!;
+    gems::Gem* gem = open_gem(app, path)!;
     activate(gem);
     self.loaded.push(gem);
     return gem;
@@ -152,27 +152,28 @@ fn gems::Gem* Loader.find(&self, String name)
  Lets the watcher look for a gem file that changed, one time each frame.
 
  @param [&inout] self
+ @param [&inout] app
 *>
-fn void Loader.update(&self, chrono::Millis now) => self.watcher.update(self, now);
+fn void Loader.update(&self, app::Application* app, chrono::Millis now) => self.watcher.update(app, now);
 
 module magic::gems @private;
 import std::collections::list, magic;
 
 <*
- @param [&inout] self
+ @param [&inout] app
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND
 *>
-fn gems::Gem*? open_gem(gems::Loader* self, String path)
+fn gems::Gem*? open_gem(app::Application* app, String path)
 {
-    Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
-    gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = self.owner, .path = path.copy(allocator) });
+    Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
+    gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
     gem.listenings.init(allocator, 0);
     gem.loggers.init(allocator, 0);
     gem.commands.init(allocator, 0);
 
     if (catch err = open_lib(gem))
     {
-        self.owner.log.error("Gem '%s' did not open: %s", path, err);
+        app.log.error("Gem '%s' did not open: %s", path, err);
         free_gem(gem);
         return err~;
     }

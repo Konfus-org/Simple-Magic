@@ -28,22 +28,22 @@ fn void record(void* context, app::Application* app, String[] args)
     r.first = (String)r.text[:len];
 }
 
-macro @with_registry(; @body(cli::Registry* registry, Heard* heard))
+macro @with_registry(; @body(cli::Registry* registry, debug::Log* log, Heard* heard))
 {
     support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
         cli::Registry registry;
-        registry.init(mem, log);
+        registry.init(mem);
         defer registry.free();
-        @body(&registry, heard);
+        @body(&registry, log, heard);
     };
 }
 
 fn void a_registered_command_is_found_by_its_short_name() @test
 {
-    @with_registry(; cli::Registry* registry, Heard* heard)
+    @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .short_name = "g", .run = &record });
+        registry.register({ .name = "greet", .short_name = "g", .run = &record }, log);
 
         bool found = @ok(registry.find("g"));
 
@@ -53,9 +53,9 @@ fn void a_registered_command_is_found_by_its_short_name() @test
 
 fn void a_registered_command_is_found_by_its_name() @test
 {
-    @with_registry(; cli::Registry* registry, Heard* heard)
+    @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .help = "Says hello", .run = &record });
+        registry.register({ .name = "greet", .help = "Says hello", .run = &record }, log);
 
         cli::Command*? found = registry.find("greet");
 
@@ -65,7 +65,7 @@ fn void a_registered_command_is_found_by_its_name() @test
 
 fn void a_command_that_is_not_registered_is_not_found() @test
 {
-    @with_registry(; cli::Registry* registry, Heard* heard)
+    @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
         cli::Command*? found = registry.find("greet");
 
@@ -75,11 +75,11 @@ fn void a_command_that_is_not_registered_is_not_found() @test
 
 fn void a_command_with_a_name_that_is_taken_is_refused() @test
 {
-    @with_registry(; cli::Registry* registry, Heard* heard)
+    @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .run = &record });
+        registry.register({ .name = "greet", .run = &record }, log);
 
-        bool registered = registry.register({ .name = "greet", .run = &record });
+        bool registered = registry.register({ .name = "greet", .run = &record }, log);
 
         test::eq(registered, false);
     };
@@ -87,11 +87,11 @@ fn void a_command_with_a_name_that_is_taken_is_refused() @test
 
 fn void a_command_with_a_short_name_that_is_taken_is_refused() @test
 {
-    @with_registry(; cli::Registry* registry, Heard* heard)
+    @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .short_name = "g", .run = &record });
+        registry.register({ .name = "greet", .short_name = "g", .run = &record }, log);
 
-        bool registered = registry.register({ .name = "grow", .short_name = "g", .run = &record });
+        bool registered = registry.register({ .name = "grow", .short_name = "g", .run = &record }, log);
 
         test::eq(registered, false);
     };
@@ -99,11 +99,11 @@ fn void a_command_with_a_short_name_that_is_taken_is_refused() @test
 
 fn void a_refused_command_is_warned_about() @test
 {
-    @with_registry(; cli::Registry* registry, Heard* heard)
+    @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .run = &record });
+        registry.register({ .name = "greet", .run = &record }, log);
 
-        registry.register({ .name = "greet", .run = &record });
+        registry.register({ .name = "greet", .run = &record }, log);
 
         test::eq(heard.count("Command 'greet' is not registered"), 1);
     };
@@ -111,12 +111,12 @@ fn void a_refused_command_is_warned_about() @test
 
 fn void a_refused_command_does_not_replace_the_first_one() @test
 {
-    @with_registry(; cli::Registry* registry, Heard* heard)
+    @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
         Recorder first;
         Recorder second;
-        registry.register({ .name = "greet", .run = &record, .context = &first });
-        registry.register({ .name = "greet", .run = &record, .context = &second });
+        registry.register({ .name = "greet", .run = &record, .context = &first }, log);
+        registry.register({ .name = "greet", .run = &record, .context = &second }, log);
 
         cli::Command*? found = registry.find("greet");
 
@@ -126,9 +126,9 @@ fn void a_refused_command_does_not_replace_the_first_one() @test
 
 fn void an_unregistered_command_is_not_found() @test
 {
-    @with_registry(; cli::Registry* registry, Heard* heard)
+    @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .run = &record });
+        registry.register({ .name = "greet", .run = &record }, log);
 
         registry.unregister("greet");
         bool found = @ok(registry.find("greet"));
@@ -139,10 +139,10 @@ fn void an_unregistered_command_is_not_found() @test
 
 fn void unregister_leaves_the_other_commands() @test
 {
-    @with_registry(; cli::Registry* registry, Heard* heard)
+    @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .run = &record });
-        registry.register({ .name = "grow", .run = &record });
+        registry.register({ .name = "greet", .run = &record }, log);
+        registry.register({ .name = "grow", .run = &record }, log);
 
         registry.unregister("grow");
         bool found = @ok(registry.find("greet"));

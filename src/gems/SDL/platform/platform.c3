@@ -7,6 +7,7 @@ const uint SUBSYSTEMS @private = sdl3::INIT_VIDEO | sdl3::INIT_EVENTS;
 <* The data of this gem, which `window.backend` and `input.backend` point at. *>
 struct Sdl @private
 {
+    debug::Log* log; // The log of the app.
     sdl3::Window window;
     bool running;
     float wheel_steps; // The vertical steps of the wheel since the last pump.
@@ -59,6 +60,7 @@ import magic, sdl3;
 fn void on_load(gems::Gem* gem)
 {
     Sdl* sdl = alloc::new(gem.owner.memory.allocator(PLATFORM), Sdl);
+    sdl.log = &gem.owner.log;
     sdl.map_keys();
     gem.owner.window.backend = sdl;
     gem.owner.input.backend = sdl;

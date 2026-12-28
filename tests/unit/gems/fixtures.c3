@@ -60,17 +60,14 @@ fn int gem_greet() => 2;
 
 fn TestApi defaults() => { &default_greet, &default_count };
 
-macro @with_apis(; @body(gems::Apis* registry, Heard* heard))
+macro @with_apis(; @body(gems::Apis* registry, debug::Log* log, Heard* heard))
 {
     support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
         app::Application app;
-        app.log.init(mem);
-        defer app.log.free();
-        app.log.register(&support::hear, heard);
         app.apis.init(&app);
         defer app.apis.free();
-        @body(&app.apis, heard);
+        @body(&app.apis, log, heard);
     };
 }
 
@@ -97,11 +94,7 @@ fn void hot_on_load(gems::Gem* gem)
 fn void hot_on_unload(gems::Gem* gem) => gem.owner.log.info("hot: unloaded after load %d", (uptr)gem.state);
 
 <* @param [&inout] window *>
-fn bool hot_apply(platform::Window* window)
-{
-    window.log.info("hot: applied");
-    return true;
-}
+fn bool hot_apply(platform::Window* window) => ((Machine*)window.backend).did("hot: applied");
 
 <* @param [&out] desc *>
 fn uint describe_hot(void* desc, uint abi)
@@ -270,5 +263,5 @@ fn gems::Gem* loaded(app::Application* app, String name)
 *>
 fn void watch_at(app::Application* app, chrono::Millis[] times)
 {
-    foreach (now : times) app.gems.update(now);
+    foreach (now : times) app.gems.update(app, now);
 }

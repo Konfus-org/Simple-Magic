@@ -54,6 +54,5 @@ struct Api
 struct Renderer
 {
     graphics::Api api;
-    debug::Log* log; // The backend logs here. Not owned.
     void* backend; // The data of the backend, such as the device of a graphics gem.
 }
