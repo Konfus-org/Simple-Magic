@@ -24,7 +24,7 @@ struct Dirs
     String asset_folder;
 }
 
-<* The engine instance, which owns each registry, the gem loader, the window, the input, the renderer and the world. *>
+<* The engine instance, which owns each registry, the gem loader, and each part that a program or a gem uses. *>
 struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
@@ -50,11 +50,12 @@ struct Application
     platform::Libraries libraries;
     graphics::Renderer renderer;
     ecs::World world;
+    assets::Registry assets;
     graphics::Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
 }
 
 <*
- Opens the app: log, events, the command line, gems, window, renderer and then the program, in that order.
+ Opens the app: log, events, the command line, assets, gems, window, renderer and then the program, in that order.
  The first `update` runs the commands of the gems that the command line names.
 
  @param [&inout] self
@@ -90,6 +91,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.commands.init(self, args);
     self.log.open_file(&self.files, &self.clock, self.dirs.root, self.name);
     self.apis.init(self);
+    // Before the gems, which can register a loader and load an asset.
+    self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
     self.gems.init(self);
 
     if (!self.headless)
@@ -121,6 +124,7 @@ fn void Application.close(&self)
     // The gems unload while the registries that they use are open.
     self.close_window();
     self.gems.unload_all();
+    self.assets.free();
     self.commands.free();
     self.apis.free();
     self.events.free();

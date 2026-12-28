@@ -183,6 +183,7 @@ fn gems::Gem*? open_gem(app::Application* app, String path)
     gem.listenings.init(allocator, 0);
     gem.loggers.init(allocator, 0);
     gem.commands.init(allocator, 0);
+    gem.asset_loaders.init(allocator, 0);
 
     if (catch err = open_lib(gem))
     {
