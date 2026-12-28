@@ -22,7 +22,7 @@ struct Header @private
     bool aligned; // A block goes back to the backing allocator in the same way that it came.
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @param [&inout] self *>
 fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
@@ -78,6 +78,8 @@ fn void TaggedAllocator.release(&self, void* ptr, bool aligned) @dynamic
     self.ledger.book(self.tag, 0, header.size);
     self.ledger.source().release((char*)ptr - header.offset, header.aligned);
 }
+
+// --- Private API ---
 
 module magic::memory @private;
 

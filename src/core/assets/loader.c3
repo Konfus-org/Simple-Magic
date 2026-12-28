@@ -103,8 +103,6 @@ fn assets::Loader json_loader() <Asset>
     return loader{Asset}({ Asset::name }, &try_load_json{Asset}, &free_json{Asset});
 }
 
-// --- Methods and internal helpers ---
-
 <*
  Says if the extension of `path` is one that the loader reads, in upper case or lower case.
 
@@ -123,6 +121,8 @@ fn bool Loader.can_read(&self, String path)
     }
     return false;
 }
+
+// --- Private API ---
 
 module magic::assets @private;
 import std::collections::object, std::encoding::json, magic;

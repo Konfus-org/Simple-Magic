@@ -58,7 +58,7 @@ fn void pump_answers_whether_the_window_is_still_there() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* Run the body with a window on a machine that holds `held`. *>
 macro @with_window(FakeLibrary[] held = {}; @body(platform::Window* window, Machine* machine))

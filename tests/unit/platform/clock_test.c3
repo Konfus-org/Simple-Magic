@@ -36,7 +36,7 @@ fn void datetime_is_the_tables_calendar() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* Run the body with a clock on a machine that holds `held`. *>
 macro @with_clock(FakeLibrary[] held = {}; @body(platform::Clock* clock, Machine* machine))

@@ -10,7 +10,7 @@ struct Registry
     List{cli::Command} commands;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @param [&inout] self *>
 fn void Registry.init(&self, Allocator allocator) => self.commands.init(allocator, 0);

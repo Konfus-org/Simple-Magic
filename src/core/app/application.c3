@@ -66,7 +66,7 @@ struct Application
     ecs::World world;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Opens the app: log, events, the command line, assets, gems, window, renderer and then the program, in that order.
@@ -284,6 +284,8 @@ fn void Application.warm_reload(&self)
     self.close();
     self.open(args, config);
 }
+
+// --- Private API ---
 
 module magic::app @private;
 import magic;

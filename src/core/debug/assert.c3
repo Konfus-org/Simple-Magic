@@ -36,7 +36,7 @@ macro void @assert_false(debug::Log* log, #condition, String fmt = "", args...)
     $endif
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 module magic::debug @private;
 import magic;

@@ -41,7 +41,7 @@ struct FakeWorld
     usz chunks_given;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* Runs the body with a world that `fake` answers for. *>
 macro @with_world(; @body(ecs::World* world, FakeWorld* fake))
@@ -53,6 +53,8 @@ macro @with_world(; @body(ecs::World* world, FakeWorld* fake))
         @body(&world, &fake);
     };
 }
+
+// --- Private API ---
 
 <* @param [&in] world *>
 fn Machine* calls_of(ecs::World* world) => ((FakeWorld*)world.backend).machine;

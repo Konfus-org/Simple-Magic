@@ -150,8 +150,6 @@ macro gems::Entries @implements(...)
     return entries;
 }
 
-// --- Methods and internal helpers ---
-
 <*
  Gives the names of the gems that this gem requires.
 

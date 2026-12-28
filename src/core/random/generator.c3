@@ -11,7 +11,7 @@ struct Generator
     bool seeded;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  @param [&inout] self
@@ -37,6 +37,8 @@ fn random::Id Generator.new_id(&self)
     id.low = (id.low & ~(0xC000UL << 48)) | (0x8000UL << 48);
     return id;
 }
+
+// --- Private API ---
 
 module magic::random @private;
 import std::math::random;

@@ -57,7 +57,7 @@ macro void? try_reload(assets::Registry* registry, handle)
 *>
 macro void unload(assets::Registry* registry, handle) => registry.remove_user(handle.id, handle.type_name());
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 module magic::assets @private;
 import magic;

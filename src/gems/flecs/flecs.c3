@@ -46,7 +46,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
     );
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 module flecs @private;
 import flecs_c, magic;

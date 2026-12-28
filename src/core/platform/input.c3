@@ -69,8 +69,6 @@ macro usz axis_index(usz controller, platform::AxisCode axis) => controller * pl
 *>
 fn float pack_mouse_pos(float x, float y, uint screen_width) => y * screen_width + x;
 
-// --- Methods and internal helpers ---
-
 <*
  Moves each frame back by one row and reads the input of this frame.
 
@@ -157,6 +155,8 @@ fn float[<2>] Input.mouse_delta(&self) => self.mouse_at(0) - self.mouse_at(1);
  @param [&in] self
 *>
 fn float Input.mouse_wheel(&self) => self.rows[0].analog[axis_index(0, MOUSE_WHEEL)];
+
+// --- Private API ---
 
 module magic::platform @private;
 import magic;

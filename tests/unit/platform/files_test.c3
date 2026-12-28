@@ -206,7 +206,7 @@ fn void read_dir_passes_on_a_request_for_subfolders() @test => @pool()
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* Run the body with the files on a machine that holds `held`. *>
 macro @with_files(FakeLibrary[] held = {}; @body(platform::Files* files, Machine* machine))

@@ -11,7 +11,7 @@ const cli::Command COMMAND = {
     .action = &run,
 };
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 module magic::cli::help_cmd @private;
 import magic;

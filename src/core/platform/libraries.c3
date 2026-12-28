@@ -53,7 +53,7 @@ alias CloseLibraryFn = fn void(platform::Libraries* libraries, void* library);
 *>
 alias FindSymbolFn = fn void*(platform::Libraries* libraries, void* library, ZString name);
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  @param [&inout] self
@@ -73,6 +73,8 @@ fn void Libraries.close(&self, void* library) => self.api.close(self, library);
  @return "where `name` is in the library; null if the library exports no such name"
 *>
 fn void* Libraries.find_symbol(&self, void* library, ZString name) => self.api.find_symbol(self, library, name);
+
+// --- Private API ---
 
 module magic::platform @private;
 import std::os, magic;

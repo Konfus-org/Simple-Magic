@@ -63,7 +63,7 @@ fn String text_of(assets::Registry* registry, assets::Handle{Note} handle)
     return note.text;
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <*
  @param [&in] source

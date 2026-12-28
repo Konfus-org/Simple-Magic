@@ -361,7 +361,7 @@ fn void watch_at(app::Application* app, chrono::Millis[] times)
     foreach (now : times) app.gems.update(app, now);
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* @param [&inout] self *>
 fn void HotState.free(&self) => self.log.info("hot: freed after load %d", self.loads);

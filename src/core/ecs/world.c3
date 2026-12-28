@@ -98,7 +98,7 @@ alias QueryFn = fn void(ecs::World* world, ecs::Query* query);
 *>
 alias QueryNextFn = fn bool(ecs::World* world, ecs::Query* query);
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Makes an entity with no components.

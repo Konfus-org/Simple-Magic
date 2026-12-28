@@ -43,7 +43,7 @@ struct Listening @private
     bool hears_each_event; // `code` has no meaning.
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Puts the functions of the gem in place, makes its state if there is none, and runs `on_load`.
@@ -189,6 +189,8 @@ fn bool Gem.register_asset_loader(&self, assets::Loader loader)
     self.asset_loaders.push(loader);
     return true;
 }
+
+// --- Private API ---
 
 module magic::gems @private;
 import std::collections::list, magic;

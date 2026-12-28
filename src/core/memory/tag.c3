@@ -38,7 +38,7 @@ struct Usage
     memory::Stats total;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Gives the bytes that are not freed.

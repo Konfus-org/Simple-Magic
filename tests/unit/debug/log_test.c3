@@ -149,7 +149,7 @@ fn void at_logs_at_the_level_it_is_given() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* @param [&inout] context : "a Heard" *>
 fn void hear(void* context, debug::Level level, String file, int line, String message)

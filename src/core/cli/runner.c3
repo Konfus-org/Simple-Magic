@@ -12,7 +12,7 @@ struct Runner
     List{String} kept; // Owned. What `keep` copied.
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Registers the commands of the engine and runs the options of the command line `argv`. An option that no command has
@@ -104,6 +104,8 @@ fn void Runner.process_queue(&self, app::Application* app)
         command.action(command.context, app, request.args);
     }
 }
+
+// --- Private API ---
 
 module magic::cli @private;
 

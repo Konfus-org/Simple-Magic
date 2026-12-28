@@ -2,7 +2,7 @@
 module sdl_platform @private;
 import sdl3, magic;
 
-// --- Public API ---
+// --- Private API ---
 
 <*
  Queues each SDL event that the engine has a code for.
@@ -23,8 +23,6 @@ fn void on_poll_events(gems::Gem* gem)
         }
     }
 }
-
-// --- Methods and internal helpers ---
 
 <*
  Makes the engine event of an SDL event, and stops the window on a quit.

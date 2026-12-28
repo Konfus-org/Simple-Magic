@@ -73,7 +73,7 @@ alias ReadDirFn = fn String[](platform::Files* files, Allocator allocator, Strin
 *>
 alias ReadFileFn = fn char[]?(platform::Files* files, Allocator allocator, String path);
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @param [&inout] self *>
 fn bool Files.copy_file(&self, String from, String to) => self.api.copy_file(self, from, to);
@@ -144,6 +144,8 @@ fn String? Files.try_read_text(
  @return "false if the file did not take the data"
 *>
 fn bool Files.write_file(&self, String path, char[] data) => self.api.write_file(self, path, data);
+
+// --- Private API ---
 
 module magic::platform @private;
 import std::io, std::time, libc, magic;

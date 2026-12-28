@@ -14,7 +14,7 @@ struct Handle <Asset>
     ulong id;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* Gives the name of the asset type with its module, such as `magic.assets.Material`. No other type has this name. *>
 macro String Handle.type_name(self) => Asset::cname;

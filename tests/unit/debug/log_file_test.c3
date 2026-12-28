@@ -145,7 +145,7 @@ fn void the_file_name_has_no_character_that_a_file_name_cannot_have() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* Run the body with a log that has a file of "app", on a machine that holds `held`. Its date is 2024-02-29. *>
 macro @with_log_file(FakeLibrary[] held = {}; @body(debug::Log* log, platform::Clock* clock, Machine* machine))

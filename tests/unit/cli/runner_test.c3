@@ -468,7 +468,7 @@ fn void a_kept_text_does_not_change_with_its_source() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* Runs the body with an app that has a log, its commands and the command line `args`. *>
 macro @with_commands(String[] args; @body(app::Application* app, Heard* heard))

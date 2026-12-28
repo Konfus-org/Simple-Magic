@@ -18,7 +18,7 @@ struct Apis
     List{gems::ApiFn} fns;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Registers each `Api` table of `app`, with its values as the fallbacks.
@@ -66,6 +66,8 @@ fn gems::ApiFn*? Apis.try_find(&self, String name)
 
 <* @param [&inout] self *>
 fn void Apis.free(&self) => self.fns.free();
+
+// --- Private API ---
 
 module magic::gems @private;
 import std::collections::list, magic;

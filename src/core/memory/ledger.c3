@@ -16,7 +16,7 @@ struct Ledger
     typeid allocator_type;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  @param [&out] self
@@ -75,6 +75,8 @@ fn Allocator Ledger.allocator(&self, memory::Tag tag)
 
 <* @param [&in] self *>
 fn memory::Stats Ledger.usage_for(&self, memory::Tag tag) => self.usage.tagged[tag.ordinal];
+
+// --- Private API ---
 
 module magic::memory @private;
 import magic::debug;

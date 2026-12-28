@@ -76,7 +76,7 @@ fn void a_json_file_that_is_cut_off_leaves_no_memory() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* Runs the body with a registry that has a note in JSON. *>
 macro @with_json(String text; @body(assets::Registry* registry, Machine* machine))

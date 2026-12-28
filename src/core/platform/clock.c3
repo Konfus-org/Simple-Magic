@@ -36,7 +36,7 @@ alias TimestampFn = fn chrono::Millis(platform::Clock* clock);
 <* @param [&inout] clock *>
 alias DateTimeFn = fn chrono::DateTime(platform::Clock* clock);
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @param [&inout] self *>
 fn void Clock.sleep(&self, chrono::Millis ms) => self.api.sleep(self, ms);
@@ -46,6 +46,8 @@ fn chrono::Millis Clock.timestamp(&self) => self.api.timestamp(self);
 
 <* @param [&inout] self *>
 fn chrono::DateTime Clock.datetime(&self) => self.api.datetime(self);
+
+// --- Private API ---
 
 module magic::platform @private;
 import std::thread, std::time, magic;

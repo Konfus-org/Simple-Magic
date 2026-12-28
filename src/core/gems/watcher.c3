@@ -28,7 +28,7 @@ struct FileWatch @private
     chrono::Millis changed_since; // The time of the first poll that gave `changed`.
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Reloads each gem whose file changed and settled, one time in each `poll_interval`.
@@ -65,6 +65,8 @@ fn void Watcher.update(&self, app::Application* app, chrono::Millis now)
         if (gem.reload() == WARM) return;
     }
 }
+
+// --- Private API ---
 
 module magic::gems @private;
 import magic;

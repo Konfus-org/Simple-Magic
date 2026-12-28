@@ -44,7 +44,7 @@ fn void a_hot_reload_of_a_gem_keeps_the_users_of_its_assets() @test
     };
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 <* @param [&inout] gem *>
 fn void archive_on_load(gems::Gem* gem) => (void)gem.register_asset_loader(tests::assets::meta_loader());
