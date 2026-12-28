@@ -34,7 +34,7 @@ module template @private;
 import magic;
 
 <*
- Keep the state of the gem in `gem.state`, allocated from `gem.owner.memory`, and free it in an `on_unload` hook.
+ Keep the state of the gem in `gem.state`, allocated from `gem.memory`, and free it in an `on_unload` hook.
 
  @param [&inout] gem
 *>

@@ -19,7 +19,5 @@ import magic;
 fn void run(void* context, app::Application* app, String[] args)
 {
     app.headless = true;
-    if (app.state != RUNNING) return;
-    app.renderer.api.shutdown(&app.renderer);
-    app.window.close();
+    if (app.state == RUNNING) app.close_window();
 }
