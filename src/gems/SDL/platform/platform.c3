@@ -73,11 +73,11 @@ fn void on_load(gems::Gem* gem)
 <* @param [&inout] gem *>
 fn void on_unload(gems::Gem* gem)
 {
+    ((Sdl*)gem.state).destroy_window();
     // A gem that took over the window or the input has its own data there.
     if (gem.owner.window.backend == gem.state)
     {
-        // A direct call, because the entry of the `WindowApi` can already have a different function.
-        close(&gem.owner.window);
+        gem.owner.window.native = null;
         gem.owner.window.backend = null;
     }
     if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;

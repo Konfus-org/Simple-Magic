@@ -63,12 +63,9 @@ fn void on_load(gems::Gem* gem)
 <* @param [&inout] gem *>
 fn void on_unload(gems::Gem* gem)
 {
+    ((Gpu*)gem.state).release();
     // A gem that took over the renderer has its own data there.
-    if (gem.owner.renderer.backend == gem.state)
-    {
-        shutdown(&gem.owner.renderer);
-        gem.owner.renderer.backend = null;
-    }
+    if (gem.owner.renderer.backend == gem.state) gem.owner.renderer.backend = null;
     sdl3::quit_sub_system(sdl3::INIT_VIDEO);
     alloc::free(gem.owner.memory.allocator(RENDERING), gem.state);
     gem.state = null;
@@ -122,14 +119,20 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
 }
 
 <* @param [&inout] renderer *>
-fn void shutdown(graphics::Renderer* renderer)
+fn void shutdown(graphics::Renderer* renderer) => ((Gpu*)renderer.backend).release();
+
+<*
+ Gives back the window and the device, if there is a device.
+
+ @param [&inout] self
+*>
+fn void Gpu.release(&self)
 {
-    Gpu* gpu = renderer.backend;
-    if (!gpu.device) return;
-    sdl3::release_window_from_gpu_device(gpu.device, gpu.window);
-    gpu.window = {};
-    sdl3::destroy_gpu_device(gpu.device);
-    gpu.device = {};
+    if (!self.device) return;
+    sdl3::release_window_from_gpu_device(self.device, self.window);
+    self.window = {};
+    sdl3::destroy_gpu_device(self.device);
+    self.device = {};
 }
 
 <*

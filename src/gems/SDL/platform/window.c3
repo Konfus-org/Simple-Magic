@@ -46,12 +46,20 @@ fn bool open(platform::Window* window)
 <* @param [&inout] window *>
 fn void close(platform::Window* window)
 {
-    Sdl* sdl = window.backend;
-    if (!sdl.window) return;
-    sdl3::destroy_window(sdl.window);
-    sdl.window = {};
+    ((Sdl*)window.backend).destroy_window();
     window.native = null;
-    // No SDL_Quit, because the SDL_base gem owns the library.
+}
+
+<*
+ Destroys the window, if it is open. There is no SDL_Quit, because the SDL_base gem owns the library.
+
+ @param [&inout] self
+*>
+fn void Sdl.destroy_window(&self)
+{
+    if (!self.window) return;
+    sdl3::destroy_window(self.window);
+    self.window = {};
 }
 
 <*
