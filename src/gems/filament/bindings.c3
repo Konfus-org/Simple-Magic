@@ -1,0 +1,68 @@
+<* The functions of `wrapper.cpp`, which has Filament in it. *>
+module filament_c;
+
+typedef State = void*;
+
+typedef Mesh = void*;
+
+typedef Texture = void*;
+
+typedef Material = void*;
+
+constset Backend : CInt
+{
+    DEFAULT = 0,
+    OPENGL = 1,
+    VULKAN = 2,
+    METAL = 3,
+}
+
+alias LogFn = fn void(void* context, CInt is_error, ZString message);
+
+extern fn State open(void* window, Backend backend, LogFn log, void* log_context) @cname("mg_filament_open");
+extern fn void close(State state) @cname("mg_filament_close");
+extern fn ZString backend_name(State state) @cname("mg_filament_backend_name");
+extern fn Mesh create_mesh(
+    State state,
+    void* vertices,
+    uint vertex_count,
+    uint* indices,
+    uint index_count
+) @cname("mg_filament_create_mesh");
+extern fn void destroy_mesh(State state, Mesh mesh) @cname("mg_filament_destroy_mesh");
+extern fn Texture create_texture(
+    State state,
+    char* pixels,
+    uint width,
+    uint height
+) @cname("mg_filament_create_texture");
+extern fn void destroy_texture(State state, Texture texture) @cname("mg_filament_destroy_texture");
+extern fn Material create_material(
+    State state,
+    float* color,
+    float metallic,
+    float roughness,
+    Texture color_map
+) @cname("mg_filament_create_material");
+extern fn void destroy_material(State state, Material material) @cname("mg_filament_destroy_material");
+extern fn bool begin_frame(State state, uint width, uint height) @cname("mg_filament_begin_frame");
+extern fn void set_camera(
+    State state,
+    float* position,
+    float* rotation,
+    float field_of_view,
+    float near,
+    float far
+) @cname("mg_filament_set_camera");
+extern fn void set_sun(State state, float* direction, float* color, float intensity) @cname("mg_filament_set_sun");
+extern fn void start_draws(State state) @cname("mg_filament_start_draws");
+extern fn void draw(
+    State state,
+    Mesh mesh,
+    Material material,
+    float* position,
+    float* rotation,
+    float* scale
+) @cname("mg_filament_draw");
+extern fn void end_draws(State state) @cname("mg_filament_end_draws");
+extern fn void end_frame(State state, bool has_camera) @cname("mg_filament_end_frame");

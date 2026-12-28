@@ -5,6 +5,7 @@
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
+#   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 830 MB
 #   ./build.sh template SDL_platform            # rebuild just those gems
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
@@ -76,15 +77,21 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
-# The arguments: a configuration, --no-sdl, or the names of gems.
+# The arguments: a configuration, --no-sdl, --no-filament, or the names of gems.
 config=debug
 sdl=yes
+filament=yes
 named=()
 for arg in "$@"; do
     case "$arg" in
         --debug | --optimized | --release) config="${arg#--}" ;;
         --no-sdl) sdl=no ;;
-        -*) echo "Unknown option '$arg'. The options are --debug, --optimized, --release and --no-sdl." >&2; exit 1 ;;
+        --no-filament) filament=no ;;
+        -*)
+            echo "Unknown option '$arg'." \
+                "The options are --debug, --optimized, --release, --no-sdl and --no-filament." >&2
+            exit 1
+            ;;
         *) named+=("$arg") ;;
     esac
 done
@@ -124,6 +131,7 @@ build_target() {
 
 gems=(template flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
+if [[ "$filament" == yes ]]; then gems+=(filament); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
     gems=("${named[@]}") # Just the gems named: the way to rebuild one while the app runs.
