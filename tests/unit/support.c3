@@ -45,12 +45,12 @@ const platform::FilesApi FILES = {
     .delete_dir = fn(f, path) => machine_of(f).did("delete_dir %s", path),
     .modified_time = &modified_time,
     .read_dir = &read_dir,
-    .read_file = &read_file,
+    .try_read_file = &try_read_file,
     .write_file = fn(f, path, data) => machine_of(f).did("write_file %s %s", path, (String)data),
 };
 
 const platform::LibrariesApi LIBRARIES = {
-    .open = &open_library,
+    .try_open = &try_open_library,
     .close = fn(l, library) => (void)machine_of(l).did("close_library %s", ((FakeLibrary*)library).file),
     .find_symbol = fn(l, library, name) => (void*)((FakeLibrary*)library).describe,
 };
@@ -295,7 +295,7 @@ macro @with_app(
 fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
 {
     machine.now = now;
-    if (catch err = app.update()) test::@check(false, "the frame failed: %s", err);
+    if (catch err = app.try_update()) test::@check(false, "the frame failed: %s", err);
 }
 
 <*
@@ -382,7 +382,7 @@ fn chrono::Millis timestamp(platform::Clock* clock)
 <* @param [&in] files *>
 fn chrono::Nanos modified_time(platform::Files* files, String path)
 {
-    if (try library = library_at(files.backend, path)) return library.stamp;
+    if (try library = try_library_at(files.backend, path)) return library.stamp;
     return 0;
 }
 
@@ -402,19 +402,19 @@ fn String[] read_dir(platform::Files* files, Allocator allocator, String path, b
 }
 
 <* @param [&in] files *>
-fn char[]? read_file(platform::Files* files, Allocator allocator, String path)
+fn char[]? try_read_file(platform::Files* files, Allocator allocator, String path)
 {
-    if (!machine_of(files).did("read_file %s", path)) return platform::FILE_NOT_FOUND~;
+    if (!machine_of(files).did("try_read_file %s", path)) return platform::FILE_NOT_FOUND~;
     return (char[])string::format(allocator, "the text of %s", path);
 }
 
 <* @param [&in] libraries *>
-fn void*? open_library(platform::Libraries* libraries, String path)
+fn void*? try_open_library(platform::Libraries* libraries, String path)
 {
     Machine* machine = libraries.backend;
-    FakeLibrary*? library = library_at(machine, path);
+    FakeLibrary*? library = try_library_at(machine, path);
     if (catch library) return platform::LIBRARY_NOT_OPENED~;
-    machine.did("open_library %s", library.file);
+    machine.did("try_open_library %s", library.file);
     if (!library.stamp) return platform::LIBRARY_NOT_OPENED~;
     return library;
 }
@@ -425,7 +425,7 @@ fn void*? open_library(platform::Libraries* libraries, String path)
  @param [&inout] machine
  @return? NOT_FOUND
 *>
-fn FakeLibrary*? library_at(Machine* machine, String path) => @pool()
+fn FakeLibrary*? try_library_at(Machine* machine, String path) => @pool()
 {
     foreach (&library : machine.libraries)
     {

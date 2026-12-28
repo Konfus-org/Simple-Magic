@@ -82,7 +82,7 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
         gpu.log.warn("SDL gpu backend initialized twice; ignoring the second.");
         return true;
     }
-    ZString? driver = driver_name(backend);
+    ZString? driver = try_driver_name(backend);
     if (catch driver)
     {
         gpu.log.error("SDL_gpu does not speak renderer backend %s.", backend);
@@ -202,7 +202,7 @@ fn void end_frame(graphics::Renderer* renderer)
 }
 
 <* Gives the SDL name of the driver of `backend`, or null to let SDL select the driver. *>
-fn ZString? driver_name(graphics::Backend backend)
+fn ZString? try_driver_name(graphics::Backend backend)
 {
     switch (backend)
     {

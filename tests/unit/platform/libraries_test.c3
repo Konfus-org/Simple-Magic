@@ -18,7 +18,7 @@ fn void open_opens_the_file_named() @test
 {
     @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
-        void*? library = libraries.open("Gems/one.so");
+        void*? library = libraries.try_open("Gems/one.so");
 
         test::eq(library ?? null, (void*)machine.library("one.so"));
     };
@@ -28,7 +28,7 @@ fn void a_library_that_is_not_there_does_not_open() @test
 {
     @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
-        void*? library = libraries.open("Gems/other.so");
+        void*? library = libraries.try_open("Gems/other.so");
 
         test::@error(library, platform::LIBRARY_NOT_OPENED);
     };

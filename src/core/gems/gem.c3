@@ -17,7 +17,7 @@ struct Listening @private
 <* One gem of an app. *>
 struct Gem
 {
-    void* lib; // From `Libraries.open`.
+    void* lib; // From `Libraries.try_open`.
     gems::Desc desc;
     String path; // The file of the gem. Owned.
     String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
@@ -111,7 +111,7 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
         app.request_warm_reload(string::tformat("gem '%s' is required by '%s'", self.desc.name, dependent.desc.name));
         return WARM;
     }
-    return self.reload();
+    return self.hot_reload();
 }
 
 <*
@@ -170,12 +170,12 @@ import std::collections::list, magic;
  @param [&inout] self
  @return "WARM if the old state does not fit the new library"
 *>
-fn gems::ReloadKind Gem.reload(&self) => @pool()
+fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
 {
     debug::Log* log = &self.owner.log;
     gems::Gem next = { .owner = self.owner, .path = self.path };
     // From a copy in each build, because a second open of the same file gives the library that is open.
-    if (catch err = next.open_lib(from_copy: true))
+    if (catch err = next.try_open_lib(from_copy: true))
     {
         next.close_lib(); // The copy of the file is there, also when the library did not open.
         log.error("Gem '%s' did not reload, so the old one stays: %s", self.path, err);
@@ -205,7 +205,7 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
  @param from_copy : "so that a build can write the file while the gem is loaded"
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn void? Gem.open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
+fn void? Gem.try_open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
 {
     String opened = self.path;
     if (from_copy)
@@ -217,8 +217,8 @@ fn void? Gem.open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
 
     // The stamp comes before the open, so that a later build is a change.
     self.watch = { .seen = self.owner.files.modified_time(self.path) };
-    self.lib = self.owner.libraries.open(opened)!;
-    return self.read_desc();
+    self.lib = self.owner.libraries.try_open(opened)!;
+    return self.try_read_desc();
 }
 
 <* @param [&inout] self *>
@@ -237,7 +237,7 @@ fn void Gem.close_lib(&self)
  @param [&inout] self
  @return? NOT_A_GEM, WRONG_ABI
 *>
-fn void? Gem.read_desc(&self)
+fn void? Gem.try_read_desc(&self)
 {
     void* describe_export = self.owner.libraries.find_symbol(self.lib, ENTRY_POINT);
     if (!describe_export)
@@ -272,7 +272,7 @@ fn void Gem.bind(&self)
 {
     foreach (entry : self.desc.implements())
     {
-        gems::ApiFn*? api_fn = self.owner.apis.find(entry.name);
+        gems::ApiFn*? api_fn = self.owner.apis.try_find(entry.name);
         if (catch api_fn)
         {
             self.owner.log.warn("Gem '%s' implements '%s', which no registered Api has.", self.desc.name, entry.name);
@@ -296,7 +296,7 @@ fn void Gem.unbind(&self)
 {
     foreach (entry : self.desc.implements())
     {
-        gems::ApiFn*? api_fn = self.owner.apis.find(entry.name);
+        gems::ApiFn*? api_fn = self.owner.apis.try_find(entry.name);
         if (try api_fn && *api_fn.address == entry.address) *api_fn.address = api_fn.fallback;
     }
 }
@@ -322,7 +322,7 @@ fn void Gem.unregister(&self)
     foreach (command : self.commands)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
-        cli::Command*? registered = app.commands.registry.find(command.name);
+        cli::Command*? registered = app.commands.registry.try_find(command.name);
         if (try registered && registered.action == command.action) app.commands.registry.unregister(command.name);
     }
     self.listenings.clear();

@@ -15,7 +15,7 @@ const platform::FilesApi FILES_DEFAULTS = {
     .delete_dir = fn(files, p) => path::rmdir(p) ?? false,
     .modified_time = &std_modified_time,
     .read_dir = &std_read_dir,
-    .read_file = &std_read_file,
+    .try_read_file = &std_try_read_file,
     .write_file = &std_write_file,
 };
 
@@ -58,7 +58,7 @@ struct FilesApi
     platform::PathFn delete_dir;
     platform::ModifiedTimeFn modified_time;
     platform::ReadDirFn read_dir;
-    platform::ReadFileFn read_file;
+    platform::ReadFileFn try_read_file;
     platform::WriteFileFn write_file; // At the end of the file. Makes the file if there is none.
 }
 
@@ -123,11 +123,11 @@ fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter
  @param [&inout] self
  @return? platform::FILE_NOT_FOUND
 *>
-fn String? Files.read_text(
+fn String? Files.try_read_text(
     &self,
     Allocator allocator,
     String path
-) => (String)self.api.read_file(self, allocator, path);
+) => (String)self.api.try_read_file(self, allocator, path);
 
 <*
  Writes `data` at the end of the file `path`, and makes the file if there is none.
@@ -178,7 +178,7 @@ fn String[] std_read_dir(platform::Files* files, Allocator allocator, String dir
  @param [&in] files
  @return? platform::FILE_NOT_FOUND
 *>
-fn char[]? std_read_file(platform::Files* files, Allocator allocator, String path)
+fn char[]? std_try_read_file(platform::Files* files, Allocator allocator, String path)
 {
     return file::load(allocator, path) ?? platform::FILE_NOT_FOUND~;
 }

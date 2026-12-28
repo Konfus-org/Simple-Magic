@@ -147,7 +147,7 @@ fn void Application.close_window(&self)
  @return "false when the app is done, or when a warm reload is due"
  @return? FAILED : "the app entered the ERROR state"
 *>
-fn bool? Application.update(&self)
+fn bool? Application.try_update(&self)
 {
     switch (self.state)
     {
@@ -218,7 +218,7 @@ fn int Application.run(&self, String[] args, app::Config config = {})
     defer self.close();
     while (true)
     {
-        bool? running = self.update();
+        bool? running = self.try_update();
         if (catch running) return 1;
         if (running) continue;
         if (self.state != RELOADING) return 0;

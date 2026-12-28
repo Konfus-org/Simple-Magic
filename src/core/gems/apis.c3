@@ -53,7 +53,7 @@ macro void Apis.register(&self, api, debug::Log* log)
  @param [&in] self
  @return? NOT_FOUND
 *>
-fn gems::ApiFn*? Apis.find(&self, String name)
+fn gems::ApiFn*? Apis.try_find(&self, String name)
 {
     foreach (&entry : self.fns)
     {

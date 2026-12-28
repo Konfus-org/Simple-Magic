@@ -44,6 +44,17 @@ fn void time_taken_from_the_accumulator_is_not_added_back() @test
     test::eq(frame.accumulator, 10.0);
 }
 
+fn void a_very_long_frame_adds_no_more_than_the_catch_up_limit() @test
+{
+    chrono::Frame frame;
+    frame.next(1000);
+
+    frame.next(61_000);
+
+    test::eq(frame.accumulator, chrono::MAX_CATCH_UP);
+    test::eq(frame.dt, 60_000.0);
+}
+
 fn void the_rate_is_the_number_of_frames_in_one_second() @test
 {
     chrono::Frame frame;

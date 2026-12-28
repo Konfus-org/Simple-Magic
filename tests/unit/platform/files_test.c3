@@ -134,7 +134,7 @@ fn void read_text_is_the_files_contents() @test => @pool()
 {
     @with_files(; platform::Files* files, Machine* machine)
     {
-        String? text = files.read_text(tmem, "notes.txt");
+        String? text = files.try_read_text(tmem, "notes.txt");
 
         test::eq(text ?? "", "the text of notes.txt");
     };
@@ -146,7 +146,7 @@ fn void read_text_of_a_file_that_does_not_read_fails() @test => @pool()
     {
         machine.refuses = true;
 
-        String? text = files.read_text(tmem, "notes.txt");
+        String? text = files.try_read_text(tmem, "notes.txt");
 
         test::@error(text, platform::FILE_NOT_FOUND);
     };
