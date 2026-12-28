@@ -7,7 +7,8 @@ struct Recorder
 {
     int runs;
     int arg_count; // Of the last run.
-    String first;  // The first argument of the last run, which the test owns.
+    String first;  // The first argument of the last run, which is in `text`.
+    char[32] text; // The queue of the commands frees the arguments after the run, so the Recorder keeps a copy.
 }
 
 <*
@@ -20,7 +21,11 @@ fn void record(void* context, Application* app, String[] args)
     Recorder* r = context;
     r.runs++;
     r.arg_count = (int)args.len;
-    r.first = args.len ? args[0] : "";
+    r.first = "";
+    if (!args.len) return;
+    sz len = min(args[0].len, r.text.len);
+    r.text[:len] = args[0][:len];
+    r.first = (String)r.text[:len];
 }
 
 <*

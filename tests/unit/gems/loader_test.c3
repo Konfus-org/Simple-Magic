@@ -386,7 +386,7 @@ fn void a_warm_reload_loads_every_gem_fresh_with_no_state_kept() @test
     };
 }
 
-fn void the_command_of_a_gem_runs_when_the_gem_loads_with_its_option_on_the_command_line() @test
+fn void the_command_of_a_gem_runs_after_the_gems_load_with_its_option_on_the_command_line() @test
 {
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; Application* app, Machine* machine)
     {
@@ -411,5 +411,16 @@ fn void unloading_a_gem_drops_the_command_that_it_left_registered() @test
         app.gems.unload(gem);
 
         test::@error(app.commands.registry.find("shout"), NOT_FOUND);
+    };
+}
+
+fn void a_reload_of_a_gem_does_not_run_its_option_again() @test
+{
+    support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; Application* app, Machine* machine)
+    {
+        loaded(app, "commander").reload();
+        (void)app.update();
+
+        test::eq(machine.heard.count("commander: shout hey"), 1);
     };
 }

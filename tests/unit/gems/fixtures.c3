@@ -160,7 +160,7 @@ fn void shout(void* context, Application* app, String[] args)
 *>
 fn void commander_on_load(Application* owner, void** state)
 {
-    owner.commands.register(owner, { .name = "shout", .run = &shout }); // Never unregistered.
+    owner.commands.register({ .name = "shout", .run = &shout }); // Never unregistered.
 }
 
 <* @param [&out] desc *>

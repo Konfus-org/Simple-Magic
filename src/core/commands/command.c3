@@ -9,7 +9,7 @@ import magic;
 *>
 alias Hook = fn void(void* context, Application* app, String[] args);
 
-<* A command that runs by its name: from the command line when it is registered, and at each later time. *>
+<* A command that runs by its name: from an option of the command line, and from each later request. *>
 struct Command
 {
     String name;       // With no dashes, such as `fps` for the option `--fps`.

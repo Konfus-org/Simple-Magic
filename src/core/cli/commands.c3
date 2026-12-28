@@ -1,10 +1,13 @@
 <* The commands that each app reads from its command line. *>
 module magic::cli;
-import magic;
+import std::collections::list, magic;
 
 const int FPS_DEFAULT_SECONDS @private = 30;
 
-<* The options of the engine, which `run_option` runs. A gem cannot register a command with one of their names. *>
+<*
+ The options of the engine. `run_option` runs each one, but not `help`, at once when the app opens.
+ A gem cannot register a command with one of their names.
+*>
 const Command[] CORE @private = {
     HELP,
     { .name = "name", .short_name = "n", .help = "Define name of application: --name <name>" },
@@ -22,15 +25,48 @@ const Command[] CORE @private = {
 
 const Command HELP @private = { .name = "help", .short_name = "h", .help = "Get info on available options" };
 
-<* The commands of the command line, and the state that they start. *>
+<* A run of a command that waits for the next update. *>
+struct Request @private
+{
+    String name;   // Owned.
+    String[] args; // Owned, and each string in it.
+}
+
+<* The commands of the command line, the runs that wait, and the state that the commands start. *>
 struct Commands
 {
     FrameRate frame_rate; // `--fps` starts it.
     commands::Registry registry; // The commands of the gems and the program.
+    List{Request} pending; // In the order of the calls of `queue`.
+    Allocator allocator; // Gives the copies that `pending` holds.
 }
 
 <*
- Runs each option of the engine that is on the command line `argv`, in order.
+ @param [&inout] self
+ @param [&in] log : "gets a warning for a registration that is refused"
+*>
+fn void Commands.init(&self, Allocator allocator, Log* log)
+{
+    self.allocator = allocator;
+    self.registry.init(allocator, log);
+    self.pending.init(allocator, 0);
+}
+
+<*
+ Frees the commands, and each run that waits.
+
+ @param [&inout] self
+*>
+fn void Commands.free(&self)
+{
+    foreach (request : self.pending) free_request(request, self.allocator);
+    self.pending.free();
+    self.registry.free();
+}
+
+<*
+ Reads the command line `argv`. An option of the engine runs at once, because it sets how the app opens.
+ Each other option goes into the queue, because the gems that have their commands load later.
 
  @param [&inout] self
  @param [&inout] app : "the options change it"
@@ -40,36 +76,34 @@ fn void Commands.run(&self, Application* app, String[] argv)
 {
     @each_option(argv; String name, String[] args)
     {
-        run_option(self, app, name, args);
+        if (is_core(name) && !HELP.is_named(name))
+        {
+            run_option(self, app, name, args);
+        }
+        else
+        {
+            self.queue(name, args);
+        }
     };
 }
 
 <*
- Registers `command`, and runs it one time for each of its options on the command line of the app.
+ Registers `command`. It runs nothing: `queue` asks for a run, and `update` does it.
 
  @param [&inout] self
- @param [&inout] app : "the command gets it"
  @return "true if the command is registered"
  @require command.name.len > 0 : "a command has a name"
  @require command.run != null
 *>
-fn bool Commands.register(&self, Application* app, Command command)
+fn bool Commands.register(&self, Command command)
 {
     if (is_core(command.name) || is_core(command.short_name))
     {
-        app.log.warn("Command '%s' is not registered: an option of the engine has one of its names.", command.name);
+        self.registry.log.warn("Command '%s' is not registered: an option of the engine has one of its names.",
+            command.name);
         return false;
     }
-    if (!self.registry.register(command)) return false;
-
-    // The engine read the command line before the gems loaded, so the command reads it now.
-    @each_option(app.args; String name, String[] args)
-    {
-        // `--help` ran before this command was registered.
-        if (HELP.is_named(name)) log_help(&app.log, command);
-        if (command.is_named(name)) command.run(command.context, app, args);
-    };
-    return true;
+    return self.registry.register(command);
 }
 
 <*
@@ -80,18 +114,44 @@ fn bool Commands.register(&self, Application* app, Command command)
 fn void Commands.unregister(&self, String name) => self.registry.unregister(name);
 
 <*
- Warns about each option of the command line `argv` that no command has.
+ Asks for one run of the command with the name `name`. The run occurs at the next `update`, so a caller can
+ ask at any time, and the command always runs at the same place in the frame.
 
- @param [&in] self
- @param [&in] log
- @param [in] argv : "the first entry is the program, which is not an option"
+ @param [&inout] self
+ @param [in] args : "the arguments of the run, which the queue copies"
+ @require name.len > 0
 *>
-fn void Commands.warn_unknown(&self, Log* log, String[] argv)
+fn void Commands.queue(&self, String name, String[] args)
 {
-    @each_option(argv; String name, String[] args)
+    String[] copy = alloc::new_array(self.allocator, String, args.len);
+    foreach (i, arg : args) copy[i] = arg.copy(self.allocator);
+    self.pending.push({ name.copy(self.allocator), copy });
+}
+
+<*
+ Runs each command that waits in the queue, in order. Warns about a name that no command has.
+ The app calls it after the gems load, and at the end of each frame.
+
+ @param [&inout] self
+ @param [&inout] app : "each command gets it"
+*>
+fn void Commands.update(&self, Application* app)
+{
+    // A command that queues a command adds to the end. That run waits for the next update, so a frame cannot hang.
+    for (sz left = self.pending.len(); left > 0; left--)
     {
-        if (!is_core(name) && !@ok(self.registry.find(name))) log.warn("unknown option: %s", name);
-    };
+        Request request = self.pending[0];
+        self.pending.remove_at(0);
+        defer free_request(request, self.allocator);
+
+        if (HELP.is_named(request.name))
+        {
+            foreach (command : CORE) log_help(&app.log, command);
+            foreach (command : self.registry.commands) log_help(&app.log, command);
+            continue;
+        }
+        if (!self.registry.run(app, request.name, request.args)) app.log.warn("unknown option: %s", request.name);
+    }
 }
 
 module magic::cli @private;
@@ -107,6 +167,14 @@ fn bool is_core(String name)
         if (command.is_named(name)) return true;
     }
     return false;
+}
+
+<* Frees the copies that `queue` made. *>
+fn void free_request(Request request, Allocator allocator)
+{
+    foreach (arg : request.args) arg.free(allocator);
+    alloc::free(allocator, request.args.ptr);
+    request.name.free(allocator);
 }
 
 <* @param [&in] log *>
@@ -146,9 +214,6 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
 {
     switch (name)
     {
-        case "h":
-        case "help":
-            foreach (command : CORE) log_help(&app.log, command);
         case "n":
         case "name":
             if (args.len < 1)
@@ -216,9 +281,6 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
                 return;
             }
             app.frame_limit = count;
-        default:
-            // A gem can have the option, so `warn_unknown` looks at it after the gems load.
-            break;
     }
 }
 

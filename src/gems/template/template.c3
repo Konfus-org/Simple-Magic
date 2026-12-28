@@ -5,7 +5,10 @@
 module template;
 import magic;
 
-<* A command of the gem, which `--hello` runs when the gem loads and which the app can run later by its name. *>
+<*
+ A command of the gem. `--hello` runs it after the gems load, and `owner.commands.queue("hello", ...)` runs it at
+ a later time.
+*>
 const Command HELLO @private = {
     .name = "hello",
     .help = "Log a line from the template gem: --hello [name]",
@@ -29,7 +32,7 @@ import magic;
 *>
 fn void on_load(Application* owner, void** state)
 {
-    owner.commands.register(owner, HELLO);
+    owner.commands.register(HELLO);
 }
 
 <*
