@@ -43,7 +43,7 @@ struct App
     Ledger memory;          // The record of each engine allocation.
     Log log;
     events::Registry events;
-    Cli cli;
+    Commands commands;
     Apis apis;
     gems::Loader gems;
     Platform platform;
@@ -81,7 +81,7 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
     // After on_init, which can install a backing allocator only while nothing is allocated.
     // The app owns the copy, because a warm reload reads it again.
     self.args = copy_args(args, self.memory.allocator(APPLICATION));
-    self.cli.run(self, self.args);
+    self.commands.run(self, self.args);
 
     if (self.hooks && &self.hooks.on_event) self.events.listen_any(self, &forward_event);
     self.events.listen(APP_REQUEST_EXIT, self, &on_request_exit);
@@ -157,7 +157,7 @@ fn bool? App.update(&self)
 
     Millis now = self.platform.timestamp();
     self.frame.next(now);
-    self.cli.update(&self.log, self.frame.dt);
+    self.commands.frame_rate.update(&self.log, self.frame.dt);
 
     // The events of the platform go into the queue, which fires at the end of the frame.
     Event evt;

@@ -1,19 +1,13 @@
-<* The options that each app reads from its command line. *>
+<* The commands that each app reads from its command line. *>
 module magic::cli;
 import magic;
 
 const double FPS_DEFAULT_SECONDS @private = 30;
 
-const double FPS_FLOOR @private = 30;
-
-<* The state of the frame rate report that `--fps` starts. *>
-struct Cli
+<* The commands of the command line, and the state that they start. *>
+struct Commands
 {
-    // The report gives the mean rate of a window of time, because one long frame is not a slow app.
-    bool fps_on;
-    Millis fps_interval; // The length of one window.
-    Millis fps_window;
-    usz fps_frames;
+    FrameRate frame_rate; // `--fps` starts it.
 }
 
 <*
@@ -23,7 +17,7 @@ struct Cli
  @param [&inout] app : "the options change it"
  @param [in] argv : "the first entry is the program, which is not an option"
 *>
-fn void Cli.run(&self, App* app, String[] argv)
+fn void Commands.run(&self, App* app, String[] argv)
 {
     // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
     for (usz i = 1; i < argv.len && is_option(argv[i]);)
@@ -33,25 +27,6 @@ fn void Cli.run(&self, App* app, String[] argv)
         while (i < argv.len && !is_option(argv[i])) i++;
         run_option(self, app, name, argv[first:i - first]);
     }
-}
-
-<*
- Counts one frame, and logs the frame rate when `--fps` is on and a window of time is complete.
-
- @param [&inout] self
- @param [&in] log
-*>
-fn void Cli.update(&self, Log* log, Millis dt)
-{
-    if (!self.fps_on) return;
-    self.fps_frames++;
-    self.fps_window += dt;
-    if (self.fps_window <= 0 || self.fps_window < self.fps_interval) return;
-    double rate = self.fps_frames / (self.fps_window / 1000.0);
-    log.info("FPS: %.1f", rate);
-    if (rate < FPS_FLOOR) log.warn("FPS dropped below %d: running at %.1f.", (int)FPS_FLOOR, rate);
-    self.fps_frames = 0;
-    self.fps_window = 0;
 }
 
 module magic::cli @private;
@@ -64,7 +39,7 @@ fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-';
  @param [&inout] app
  @param [in] args : "the arguments that came after the option"
 *>
-fn void run_option(Cli* self, App* app, String name, String[] args)
+fn void run_option(Commands* self, App* app, String name, String[] args)
 {
     switch (name)
     {
@@ -121,8 +96,7 @@ fn void run_option(Cli* self, App* app, String name, String[] args)
                 app.log.warn("--fps: '%s' is not a number of seconds", args[0]);
                 return;
             }
-            self.fps_on = true;
-            self.fps_interval = seconds * 1000;
+            self.frame_rate = { .is_on = true, .interval = seconds * 1000 };
         case "frame-cap":
             uint? cap = args.len ? args[0].to_uint() : NOT_FOUND~;
             if (catch cap)
