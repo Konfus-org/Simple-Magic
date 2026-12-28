@@ -5,9 +5,8 @@ import magic;
 const cli::Command COMMAND = {
     .name = "dirs",
     .short_name = "d",
-    .help = "Define directories: --dirs <root> <gems> <assets>",
-    .is_startup = true,
-    .run = &run,
+    .desc = "Define directories: --dirs <root> <gems> <assets>",
+    .action = &run,
 };
 
 module magic::cli::dirs_cmd @private;
@@ -25,5 +24,5 @@ fn void run(void* context, app::Application* app, String[] args)
         app.log.warn("--dirs needs 3 values");
         return;
     }
-    app.dirs = { args[0], args[1], args[2] };
+    app.dirs = { app.commands.keep(args[0]), app.commands.keep(args[1]), app.commands.keep(args[2]) };
 }

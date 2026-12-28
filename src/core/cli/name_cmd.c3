@@ -5,9 +5,8 @@ import magic;
 const cli::Command COMMAND = {
     .name = "name",
     .short_name = "n",
-    .help = "Define name of application: --name <name>",
-    .is_startup = true,
-    .run = &run,
+    .desc = "Define name of application: --name <name>",
+    .action = &run,
 };
 
 module magic::cli::name_cmd @private;
@@ -25,5 +24,8 @@ fn void run(void* context, app::Application* app, String[] args)
         app.log.warn("--name needs a value");
         return;
     }
-    app.name = args[0];
+    app.name = app.commands.keep(args[0]);
+    if (app.state != RUNNING) return; // The window is not open yet, and it opens with this name.
+    app.window.title = app.name;
+    app.window.apply();
 }

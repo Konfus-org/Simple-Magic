@@ -4,9 +4,8 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "frames",
-    .help = "Exit after a number of frames: --frames <count>",
-    .is_startup = true,
-    .run = &run,
+    .desc = "Exit after a number of frames: --frames <count>",
+    .action = &run,
 };
 
 module magic::cli::frame_limit_cmd @private;

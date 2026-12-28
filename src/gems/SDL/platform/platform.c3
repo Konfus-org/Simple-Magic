@@ -1,4 +1,4 @@
-<* A gem that implements the platform types with SDL: window, events, input, time and files. *>
+<* A gem that implements the platform types with SDL: window, events, input and sleep. *>
 module sdl_platform;
 import magic, sdl3;
 
@@ -23,7 +23,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         abi,
         "SDL_platform",
         "1.0",
-        "SDL platform backend: window, events, input, time and files",
+        "SDL platform backend: window, events, input and sleep",
         "Jeremy Hummel",
         requires: { "SDL_base" },
         hooks: { .on_load = &on_load, .on_unload = &on_unload, .on_poll_events = &on_poll_events },
@@ -35,17 +35,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
                 .apply = &apply,
             },
             (platform::InputApi){ .read = &read_input },
-            (platform::ClockApi){ .sleep = &sleep, .timestamp = &timestamp, .datetime = &datetime },
-            (platform::FilesApi){
-                .copy_file = &copy_file,
-                .delete_file = &delete_file,
-                .move_file = &move_file,
-                .has_file = &has_file,
-                .has_dir = &has_dir,
-                .modified_time = &modified_time,
-                .read_dir = &read_dir,
-                .read_file = &read_file,
-            }
+            (platform::ClockApi){ .sleep = &sleep }
         ),
         // The window is in SDL, where the engine cannot keep it across a hot reload.
         reload: WARM
@@ -78,6 +68,7 @@ fn void on_unload(gems::Gem* gem)
     if (gem.owner.window.backend == gem.state)
     {
         gem.owner.window.native = null;
+        gem.owner.window.title = {}; // SDL freed it with the window.
         gem.owner.window.backend = null;
     }
     if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;

@@ -46,7 +46,8 @@ makes its code with LLVM.
 
 - Release only `--release`. The debug C runtime is only on a machine that has Visual Studio.
 - A release app on Windows needs `VCRUNTIME140.dll`, which the Visual C++ Redistributable of Microsoft installs.
-- A release app has no console, so it shows no log. Use the `filelog` gem to read its log.
+- A release app has no console, so it shows no log. Read its log in the `logs` folder of the app.
+- The log file opens after the app reads the command line. Only the console gets a warning about an engine option.
 - The log has one file for each day, and the app keeps the last 10 files.
 - The compiler checks are the contracts, the bounds checks and the null checks. Hot reload is on with them, or
   with the `MAGIC_HOT_RELOAD_GEMS` flag.

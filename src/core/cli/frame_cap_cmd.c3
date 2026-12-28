@@ -4,9 +4,8 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "frame-cap",
-    .help = "Hold the loop to a frame rate: --frame-cap <frames per second>",
-    .is_startup = true,
-    .run = &run,
+    .desc = "Hold the loop to a frame rate: --frame-cap <frames per second>",
+    .action = &run,
 };
 
 module magic::cli::frame_cap_cmd @private;

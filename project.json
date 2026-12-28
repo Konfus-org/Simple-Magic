@@ -30,12 +30,6 @@
         "src/gems/template/**"
       ]
     },
-    "filelog": {
-      "type": "dynamic-lib",
-      "sources": [
-        "src/gems/filelog/**"
-      ]
-    },
     "SDL_base": {
       "type": "dynamic-lib",
       "sources": [

@@ -95,7 +95,7 @@ fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
  @param [&inout] self
  @return "true if the command is registered"
  @require command.name.len > 0 : "a command has a name"
- @require command.run != null
+ @require command.action != null
 *>
 fn bool Gem.register_command(&self, cli::Command command)
 {
@@ -317,7 +317,7 @@ fn void unregister(gems::Gem* self)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
         cli::Command*? registered = app.commands.registry.find(command.name);
-        if (try registered && registered.run == command.run) app.commands.registry.unregister(command.name);
+        if (try registered && registered.action == command.action) app.commands.registry.unregister(command.name);
     }
     self.listenings.clear();
     self.loggers.clear();

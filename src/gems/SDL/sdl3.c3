@@ -10,7 +10,6 @@ typedef GpuDevice = void*;
 typedef GpuCommandBuffer = void*;
 typedef GpuTexture = void*;
 typedef GpuRenderPass = void*;
-alias Time = long;
 
 const uint INIT_VIDEO = 0x20;
 const uint INIT_EVENTS = 0x4000;
@@ -158,30 +157,6 @@ macro uint button_mask(char button) => 1u << (button - 1);
 
 const uint SCANCODE_COUNT = 512;
 
-struct DateTime
-{
-    CInt year, month, day, hour, minute, second, nanosecond, day_of_week, utc_offset;
-}
-$assert DateTime::size == 36;
-
-constset PathType : CInt
-{
-    NONE,
-    FILE,
-    DIRECTORY,
-    OTHER,
-}
-
-struct PathInfo
-{
-    PathType type;
-    ulong size;
-    Time create_time;
-    Time modify_time;
-    Time access_time;
-}
-$assert PathInfo::size == 40;
-
 const uint GPU_SHADERFORMAT_SPIRV = 1 << 1;
 const uint GPU_SHADERFORMAT_DXIL = 1 << 3;
 const uint GPU_SHADERFORMAT_MSL = 1 << 4;
@@ -240,7 +215,6 @@ extern fn bool set_memory_functions(
     FreeFunc free
 ) @cname("SDL_SetMemoryFunctions");
 extern fn CInt get_num_allocations() @cname("SDL_GetNumAllocations");
-extern fn void free(void* mem) @cname("SDL_free");
 
 // Logging
 extern fn void set_log_priorities(LogPriority priority) @cname("SDL_SetLogPriorities");
@@ -264,17 +238,6 @@ extern fn uint get_mouse_state(float* x, float* y) @cname("SDL_GetMouseState");
 
 // Time
 extern fn void delay_ns(ulong ns) @cname("SDL_DelayNS");
-extern fn ulong get_ticks_ns() @cname("SDL_GetTicksNS");
-extern fn bool get_current_time(Time* ticks) @cname("SDL_GetCurrentTime");
-extern fn bool time_to_date_time(Time ticks, DateTime* dt, bool local_time) @cname("SDL_TimeToDateTime");
-
-// Files
-extern fn bool copy_file(ZString oldpath, ZString newpath) @cname("SDL_CopyFile");
-extern fn bool remove_path(ZString path) @cname("SDL_RemovePath");
-extern fn bool rename_path(ZString oldpath, ZString newpath) @cname("SDL_RenamePath");
-extern fn bool get_path_info(ZString path, PathInfo* info) @cname("SDL_GetPathInfo");
-extern fn ZString* glob_directory(ZString path, ZString pattern, uint flags, CInt* count) @cname("SDL_GlobDirectory");
-extern fn void* load_file(ZString file, usz* datasize) @cname("SDL_LoadFile");
 
 // GPU
 extern fn GpuDevice create_gpu_device(uint format_flags, bool debug_mode, ZString name) @cname("SDL_CreateGPUDevice");

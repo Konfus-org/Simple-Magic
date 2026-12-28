@@ -48,6 +48,7 @@ fn void close(platform::Window* window)
 {
     ((Sdl*)window.backend).destroy_window();
     window.native = null;
+    window.title = {}; // SDL owned the text, and freed it with the window.
 }
 
 <*

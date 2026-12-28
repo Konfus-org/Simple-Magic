@@ -40,7 +40,8 @@ fn void LogFile.init(
         .clock = clock,
         .allocator = allocator,
         .folder = string::format(allocator, "%s/%s", root, LOG_FOLDER),
-        .name = app_name.copy(allocator),
+        // Windows gives no error for a colon: it writes the lines where a person does not find them.
+        .name = utils::to_file_name(allocator, app_name),
     };
 }
 

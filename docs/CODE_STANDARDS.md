@@ -40,8 +40,6 @@ Write the engine as data that flows through functions.
   when the gem unloads. It does not know of a registration with `gem.owner.events`, `gem.owner.log` or
   `gem.owner.commands`, and a call to a function of a closed library is a crash.
 - `on_unload` gives back each other thing that `on_load` took.
-- Before you load a gem that takes over the renderer of an open app, call `app.renderer.api.shutdown(&app.renderer)`.
-  The old renderer can release its device only while the window is open.
 - An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.
 - If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`. Do the same if you change the fields of
   `Application` or of a struct in it, because a gem reads them at their place in memory.
@@ -82,7 +80,8 @@ All code runs on Linux, macOS and Windows.
   its methods has no module. A type that a gem, a test or the QA app keeps for itself needs no module.
 - Put the action first and the subject second: `read_dir`, `find_symbol`.
 - Use the words that the code already uses. One word means one thing in all the code.
-- Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name.
+- Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name. The one exception is
+  the module `utils`, for code that belongs to no other module.
 - A function that answers a question returns a bool, and its name starts with `is`, `has`, `can` or `was`.
   A function that does work can return a bool that says if the work was done, such as `copy_file`.
 - A number that is a time has its unit in its type or its name, such as `Millis`.

@@ -5,8 +5,8 @@ import magic;
 const cli::Command COMMAND = {
     .name = "help",
     .short_name = "h",
-    .help = "Get info on available options",
-    .run = &run,
+    .desc = "Get info on available options",
+    .action = &run,
 };
 
 module magic::cli::help_cmd @private;
@@ -19,13 +19,18 @@ import magic;
 *>
 fn void run(void* context, app::Application* app, String[] args)
 {
+    if (app.state == UNINITIALIZED)
+    {
+        app.commands.queue.push(COMMAND.name, {}); // The gems register their commands later, and the list needs them.
+        return;
+    }
     foreach (command : app.commands.registry.commands)
     {
         if (command.short_name.len)
         {
-            app.log.info("%s, %s, %s", command.short_name, command.name, command.help);
+            app.log.info("%s, %s, %s", command.short_name, command.name, command.desc);
             continue;
         }
-        app.log.info("%s, %s", command.name, command.help);
+        app.log.info("%s, %s", command.name, command.desc);
     }
 }

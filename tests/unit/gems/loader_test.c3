@@ -540,7 +540,7 @@ fn void unloading_a_gem_keeps_what_others_registered() @test
 {
     @with_gems({ HEARER, COMMANDER }; app::Application* app, Machine* machine)
     {
-        app.commands.registry.register({ .name = "whisper", .run = &shout }, &app.log);
+        app.commands.registry.register({ .name = "whisper", .action = &shout }, &app.log);
 
         app.gems.unload(loaded(app, "hearer"));
         app.gems.unload(loaded(app, "commander"));
@@ -558,7 +558,7 @@ fn void unloading_a_gem_keeps_a_command_that_took_its_name() @test
     @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
     {
         app.commands.registry.unregister("shout");
-        app.commands.registry.register({ .name = "shout", .run = &whisper }, &app.log);
+        app.commands.registry.register({ .name = "shout", .action = &whisper }, &app.log);
 
         app.gems.unload(loaded(app, "commander"));
 
@@ -570,7 +570,7 @@ fn void a_gem_is_told_that_its_command_is_refused() @test
 {
     @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
     {
-        bool registered = loaded(app, "commander").register_command({ .name = "shout", .run = &whisper });
+        bool registered = loaded(app, "commander").register_command({ .name = "shout", .action = &whisper });
 
         test::eq(registered, false);
     };

@@ -4,9 +4,8 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "headless",
-    .help = "Run with no window and no renderer",
-    .is_startup = true,
-    .run = &run,
+    .desc = "Run with no window and no renderer",
+    .action = &run,
 };
 
 module magic::cli::headless_cmd @private;
@@ -20,4 +19,7 @@ import magic;
 fn void run(void* context, app::Application* app, String[] args)
 {
     app.headless = true;
+    if (app.state != RUNNING) return;
+    app.renderer.api.shutdown(&app.renderer);
+    app.window.close();
 }

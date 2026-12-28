@@ -11,8 +11,8 @@ import magic;
 *>
 const cli::Command HELLO @private = {
     .name = "hello",
-    .help = "Log a line from the template gem: --hello [name]",
-    .run = &hello,
+    .desc = "Log a line from the template gem: --hello [name]",
+    .action = &hello,
 };
 
 <* @param [&out] desc *>

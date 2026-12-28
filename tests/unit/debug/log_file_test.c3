@@ -142,3 +142,16 @@ fn void a_logger_hears_each_line_that_goes_to_the_file() @test
         test::eq(machine.heard.at(0), "hi");
     };
 }
+
+fn void the_file_name_has_no_character_that_a_file_name_cannot_have() @test
+{
+    @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
+    {
+        platform::Files files = { .api = support::FILES, .backend = machine };
+        log.open_file(&files, clock, "root", "a/b: c");
+
+        log.at(INFO, "a.c3", 7, "hi");
+
+        test::eq(machine.calls.count("write_file root/logs/a_b_ c_2024-02-29.log"), 1);
+    };
+}

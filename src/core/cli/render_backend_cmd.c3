@@ -4,9 +4,8 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "render-backend",
-    .help = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>",
-    .is_startup = true,
-    .run = &run,
+    .desc = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>",
+    .action = &run,
 };
 
 module magic::cli::render_backend_cmd @private;
@@ -19,7 +18,7 @@ import magic;
 *>
 fn void run(void* context, app::Application* app, String[] args)
 {
-    graphics::Backend? backend = args.len ? cli::@named(graphics::Backend, args[0]) : NOT_FOUND~;
+    graphics::Backend? backend = args.len ? utils::@named(graphics::Backend, args[0]) : NOT_FOUND~;
     if (catch backend)
     {
         app.log.warn("--render-backend needs a render backend (vulkan, d3d12, metal, ...)");

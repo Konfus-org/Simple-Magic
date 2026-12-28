@@ -14,11 +14,9 @@ struct Command
 {
     String name; // With no dashes, such as `fps` for the option `--fps`.
     String short_name; // A second name, such as `f` for `-f`. Empty for none.
-    String help; // One line that says what the command does and what arguments it takes.
-    cli::Hook run; // It can get more than one call, and a call while the app runs.
+    String desc; // One line that says what the command does and what arguments it takes.
+    cli::Hook action; // It can get more than one call, and a call while the app runs.
     void* context; // Not owned.
-    // Only for the commands of the engine. It runs only while the app reads its command line, before the gems load.
-    bool is_startup;
 }
 
 <*

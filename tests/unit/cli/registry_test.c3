@@ -43,7 +43,7 @@ fn void a_registered_command_is_found_by_its_short_name() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .short_name = "g", .run = &record }, log);
+        registry.register({ .name = "greet", .short_name = "g", .action = &record }, log);
 
         bool found = @ok(registry.find("g"));
 
@@ -55,11 +55,11 @@ fn void a_registered_command_is_found_by_its_name() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .help = "Says hello", .run = &record }, log);
+        registry.register({ .name = "greet", .desc = "Says hello", .action = &record }, log);
 
         cli::Command*? found = registry.find("greet");
 
-        test::eq(found.help ?? "", "Says hello");
+        test::eq(found.desc ?? "", "Says hello");
     };
 }
 
@@ -77,9 +77,9 @@ fn void a_command_with_a_name_that_is_taken_is_refused() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .run = &record }, log);
+        registry.register({ .name = "greet", .action = &record }, log);
 
-        bool registered = registry.register({ .name = "greet", .run = &record }, log);
+        bool registered = registry.register({ .name = "greet", .action = &record }, log);
 
         test::eq(registered, false);
     };
@@ -89,9 +89,9 @@ fn void a_command_with_a_short_name_that_is_taken_is_refused() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .short_name = "g", .run = &record }, log);
+        registry.register({ .name = "greet", .short_name = "g", .action = &record }, log);
 
-        bool registered = registry.register({ .name = "grow", .short_name = "g", .run = &record }, log);
+        bool registered = registry.register({ .name = "grow", .short_name = "g", .action = &record }, log);
 
         test::eq(registered, false);
     };
@@ -101,9 +101,9 @@ fn void a_refused_command_is_warned_about() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .run = &record }, log);
+        registry.register({ .name = "greet", .action = &record }, log);
 
-        registry.register({ .name = "greet", .run = &record }, log);
+        registry.register({ .name = "greet", .action = &record }, log);
 
         test::eq(heard.count("Command 'greet' is not registered"), 1);
     };
@@ -115,8 +115,8 @@ fn void a_refused_command_does_not_replace_the_first_one() @test
     {
         Recorder first;
         Recorder second;
-        registry.register({ .name = "greet", .run = &record, .context = &first }, log);
-        registry.register({ .name = "greet", .run = &record, .context = &second }, log);
+        registry.register({ .name = "greet", .action = &record, .context = &first }, log);
+        registry.register({ .name = "greet", .action = &record, .context = &second }, log);
 
         cli::Command*? found = registry.find("greet");
 
@@ -128,7 +128,7 @@ fn void an_unregistered_command_is_not_found() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .run = &record }, log);
+        registry.register({ .name = "greet", .action = &record }, log);
 
         registry.unregister("greet");
         bool found = @ok(registry.find("greet"));
@@ -141,8 +141,8 @@ fn void unregister_leaves_the_other_commands() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .run = &record }, log);
-        registry.register({ .name = "grow", .run = &record }, log);
+        registry.register({ .name = "greet", .action = &record }, log);
+        registry.register({ .name = "grow", .action = &record }, log);
 
         registry.unregister("grow");
         bool found = @ok(registry.find("greet"));

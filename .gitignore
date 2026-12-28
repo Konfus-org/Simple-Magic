@@ -1,7 +1,7 @@
 # ==============================================================================
 # Build output (c3c) and runtime logs
 # ==============================================================================
-# Ignore build output, the file log gem's logs and what the build downloads
+# Ignore build output, the logs of the app and what the build downloads
 build/
 logs/
 deps/
