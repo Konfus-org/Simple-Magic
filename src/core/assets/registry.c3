@@ -13,6 +13,7 @@ struct File @private
 {
     String path; // Owned.
     String type; // Owned.
+    String cname; // The type of the handles of its users, with its module. Empty while it has no user. Owned.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
     usz users;
     bool is_loading;
@@ -86,6 +87,7 @@ fn void Registry.free(&self)
     {
         entry.value.path.free(self.allocator);
         entry.value.type.free(self.allocator);
+        entry.value.cname.free(self.allocator);
     };
     self.by_id.free();
     self.loaders.free();
@@ -127,6 +129,7 @@ fn bool Registry.register(&self, assets::Loader loader)
  Removes `loader`, and frees the assets that it loaded. The type gets back the loader that it had before.
 
  @param [&inout] self
+ @require !self.loads && !self.frees : "a loader must not remove a loader"
 *>
 fn void Registry.unregister(&self, assets::Loader loader)
 {
@@ -241,19 +244,15 @@ fn assets::Loader*? find_loader(assets::Registry* self, String type)
 }
 
 <*
- Says if a handle of the type `cname` can name `file`. The name alone is not enough, because two modules can have a
- type with one name, and a pointer of the wrong type reads memory that is not its own.
+ Says if a handle of the type `cname` can use `file`. The name alone is not enough, because two modules can have a type
+ with one name, and a pointer of the wrong type reads memory that is not its own.
 
- @param [&in] self
  @param [&in] file
  @param cname : "the name of the type of the handle, with its module"
 *>
-fn bool is_of_type(assets::Registry* self, assets::File* file, String type, String cname)
+fn bool is_of_type(assets::File* file, String type, String cname)
 {
-    if (file.type != type) return false;
-    assets::Loader*? loader = find_loader(self, type);
-    if (catch loader) return true; // The load says that there is no loader.
-    return loader.cname == cname;
+    return file.type == type && (!file.users || file.cname == cname);
 }
 
 <*
@@ -270,11 +269,15 @@ fn void*? load_asset(assets::Registry* self, ulong id, String type, String cname
         self.log.error("No asset has the id %d.", id);
         return NOT_LOADED~;
     }
-    if (!is_of_type(self, file, type, cname))
+    if (!is_of_type(file, type, cname))
     {
         self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.path, file.type, cname);
         return NOT_LOADED~;
     }
+    // The first user sets the type. A copy, because the text can be in the library of a gem.
+    bool is_first = !file.users && !file.is_loading;
+    if (is_first) file.cname = cname.copy(self.allocator);
+    defer catch if (is_first) forget_cname(self, file);
     if (!file.asset) load_file(self, file)!;
     file.users++;
     return file.asset;
@@ -289,7 +292,7 @@ fn void*? get_asset(assets::Registry* self, ulong id, String type, String cname)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
-    if (!file.users || !is_of_type(self, file, type, cname)) return NOT_LOADED~;
+    if (!file.users || !is_of_type(file, type, cname)) return NOT_LOADED~;
     if (!file.asset)
     {
         // A caller can ask in each frame, and the log needs the cause one time.
@@ -307,7 +310,7 @@ fn void release_asset(assets::Registry* self, ulong id, String type, String cnam
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return;
-    if (!is_of_type(self, file, type, cname))
+    if (!is_of_type(file, type, cname))
     {
         self.log.error("'%s' keeps its user: it is a '%s', and the handle is of a '%s'.", file.path, file.type, cname);
         return;
@@ -318,7 +321,19 @@ fn void release_asset(assets::Registry* self, ulong id, String type, String cnam
         return;
     }
     file.users--;
-    if (!file.users && file.asset) free_asset(self, file);
+    if (file.users) return;
+    if (file.asset) free_asset(self, file);
+    forget_cname(self, file);
+}
+
+<*
+ @param [&in] self
+ @param [&inout] file
+*>
+fn void forget_cname(assets::Registry* self, assets::File* file)
+{
+    file.cname.free(self.allocator);
+    file.cname = {};
 }
 
 <*
@@ -354,6 +369,11 @@ fn void? load_file(assets::Registry* self, assets::File* file) => @pool()
     if (catch loader)
     {
         self.log.error("'%s' did not load: the type '%s' has no loader.", file.path, file.type);
+        return NOT_LOADED~;
+    }
+    if (loader.cname != file.cname)
+    {
+        self.log.error("'%s' did not load: its loader makes a '%s', not a '%s'.", file.path, loader.cname, file.cname);
         return NOT_LOADED~;
     }
     if (!loader.can_read(file.path))

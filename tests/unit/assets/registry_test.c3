@@ -517,3 +517,46 @@ fn void register_refuses_a_loader_during_a_load() @test
         test::eq(machine.heard.count("during a load"), 1);
     };
 }
+
+fn void release_refuses_a_type_that_only_shares_the_name_when_there_is_no_loader() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)registry.load(FIRST);
+        registry.unregister(note_loader());
+
+        registry.release((assets::Handle{other::Note}){ 1 });
+
+        registry.register(note_loader());
+        test::eq(text_of(registry, FIRST), "one");
+    };
+}
+
+fn void release_works_when_a_type_that_shares_the_name_took_the_loader() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)registry.load(FIRST);
+        registry.unregister(note_loader());
+        registry.register(assets::loader{other::Note}({ "txt" }, &load_other));
+
+        registry.release(FIRST);
+
+        other::Note*? note = registry.load((assets::Handle{other::Note}){ 1 });
+        test::eq(@ok(note), true);
+    };
+}
+
+fn void get_does_not_give_what_the_loader_of_a_type_that_shares_the_name_makes() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)registry.load(FIRST);
+        registry.unregister(note_loader());
+        registry.register(assets::loader{other::Note}({ "txt" }, &load_other));
+
+        Note*? note = registry.get(FIRST);
+
+        test::eq(@catch(note), assets::NOT_LOADED);
+    };
+}
