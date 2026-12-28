@@ -11,7 +11,7 @@ alias Describe = fn uint(void* desc, uint abi);
 
 const String GEM_FOLDER = "Gems";
 
-const usz MAX_LIBRARIES = 4;
+const usz MAX_LIBRARIES = 12;
 
 <* A command line with no options. *>
 const String[] NO_OPTIONS = { "app" };

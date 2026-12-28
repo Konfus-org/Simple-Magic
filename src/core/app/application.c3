@@ -134,11 +134,22 @@ fn void Application.close(&self)
     self.commands.free();
     self.apis.free();
     self.events.free();
-    free_args(self.args, self.memory.allocator(APPLICATION)); // app.name may point into it.
+    // The names can point into the command line, so the file copies them before the command line is freed.
+    // The heap gives the memory, so that the ledger does not count it as a leak.
+    debug::LogFile leak_file;
+    leak_file.init(mem, &self.files, &self.clock, self.dirs.root, self.name);
+    defer leak_file.free();
+    free_args(self.args, self.memory.allocator(APPLICATION));
 
     // The log frees its list before the leak report, so that the ledger can balance.
-    // A log with no logger writes to stdout, so the report is not lost.
     self.log.free();
+    // The gem that writes the log file is unloaded, so the app writes a leak to the file.
+    bool has_leak = self.memory.usage.total.live() != 0;
+    if (has_leak)
+    {
+        self.log.init(mem);
+        self.log.register(&debug::write_to_file, &leak_file);
+    }
     // The report is not in the assertion, because a release build leaves the assertion out.
     bool balanced = self.memory.report_leaks(&self.log);
     debug::@assert_true(
@@ -146,6 +157,7 @@ fn void Application.close(&self)
         balanced,
         "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
     );
+    if (has_leak) self.log.free();
 
     *self = {};
 }
