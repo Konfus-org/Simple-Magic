@@ -1,6 +1,6 @@
 <* The log files of an app: one file for each day, in the folder `logs` of the app. *>
 module magic::debug;
-import std::io, std::sort, magic;
+import std::io, magic;
 
 const String LOG_FOLDER = "logs";
 
@@ -91,7 +91,7 @@ fn void write_to_file(void* context, debug::Level level, String file, int line, 
 }
 
 module magic::debug @private;
-import std::io, std::sort, magic;
+import std::sort, magic;
 
 <*
  Deletes the oldest log files of the app, and keeps `KEPT_LOG_FILES`.
