@@ -3,7 +3,7 @@
 Magic is a small game engine. You make a game from **gems**: plugins that the engine loads while the game runs.
 
 Magic is written in [C3](https://c3-lang.org). Its platform gem and its GPU gem use [SDL 3](https://libsdl.org),
-and its ECS gem uses [flecs](https://www.flecs.dev).
+its ECS gem uses [flecs](https://www.flecs.dev), and its model gem uses [Assimp](https://www.assimp.org).
 
 ## What
 
@@ -63,4 +63,4 @@ is the command that starts `magic-qa`, the QA app.
 ## License
 
 Magic has the [MIT License](LICENSE). The SDL gems link to SDL 3, which has the zlib License. The flecs gem
-links to flecs, which has the MIT License.
+links to flecs, which has the MIT License. The assimp gem links to Assimp, which has the BSD 3-Clause License.
