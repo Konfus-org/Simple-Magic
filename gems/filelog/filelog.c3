@@ -62,7 +62,7 @@ fn void on_unload(App* owner, void** state)
 }
 
 <* @param [&inout] context : "the LogFile" *>
-fn void write_line(void* context, log::Level level, String file, int line, String message)
+fn void write_line(void* context, debug::Level level, String file, int line, String message)
 {
     LogFile* log_file = context;
     @pool()

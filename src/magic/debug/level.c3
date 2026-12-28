@@ -1,5 +1,5 @@
 <* The levels of the log, and the levels that a build keeps. *>
-module magic::log;
+module magic::debug;
 
 $featdef MAGIC_LOG_TRACE;
 

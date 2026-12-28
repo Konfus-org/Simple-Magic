@@ -147,7 +147,10 @@ fn sz Heard.count(&self, String text)
 
  @param [&inout] context : "the Heard"
 *>
-fn void hear(void* context, log::Level level, String file, int line, String message) => ((Heard*)context).add(message);
+fn void hear(void* context, debug::Level level, String file, int line, String message)
+{
+    ((Heard*)context).add(message);
+}
 
 <* Run the body with a log of the test's own and `heard` keeping every message written to it. *>
 macro @with_heard_log(; @body(Log* log, Heard* heard))

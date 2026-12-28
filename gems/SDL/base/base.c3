@@ -95,7 +95,7 @@ fn void route_memory_to_magic(App* owner)
     sdl3::set_memory_functions(&sdl_malloc, &sdl_calloc, &sdl_realloc, &sdl_free);
 }
 
-fn log::Level level_from(LogPriority priority)
+fn debug::Level level_from(LogPriority priority)
 {
     switch (priority)
     {

@@ -1,9 +1,9 @@
 <* The log: where its level macros send their lines. *>
-module magic::tests::log;
+module magic::tests::debug;
 import magic;
 
 <* @param [&inout] context : "a Heard" *>
-fn void hear(void* context, log::Level level, String file, int line, String message)
+fn void hear(void* context, debug::Level level, String file, int line, String message)
 {
     @pool()
     {
@@ -12,7 +12,7 @@ fn void hear(void* context, log::Level level, String file, int line, String mess
 }
 
 <* @param [&inout] context : "a Heard" *>
-fn void hear_second(void* context, log::Level level, String file, int line, String message)
+fn void hear_second(void* context, debug::Level level, String file, int line, String message)
 {
     @pool()
     {
@@ -21,7 +21,7 @@ fn void hear_second(void* context, log::Level level, String file, int line, Stri
 }
 
 <* @param [&inout] context : "a Heard" *>
-fn void hear_third(void* context, log::Level level, String file, int line, String message)
+fn void hear_third(void* context, debug::Level level, String file, int line, String message)
 {
     @pool()
     {
@@ -30,7 +30,7 @@ fn void hear_third(void* context, log::Level level, String file, int line, Strin
 }
 
 <* @param [&inout] context : "a Heard" *>
-fn void hear_call_site(void* context, log::Level level, String file, int line, String message)
+fn void hear_call_site(void* context, debug::Level level, String file, int line, String message)
 {
     @pool()
     {
@@ -97,7 +97,7 @@ fn void levels_a_build_leaves_out_log_nothing() @test
         log.trace("t");
         log.debug("d");
 
-        test::eq(heard.len(), (sz)log::TRACE_ENABLED + (sz)log::DEBUG_ENABLED);
+        test::eq(heard.len(), (sz)debug::TRACE_ENABLED + (sz)debug::DEBUG_ENABLED);
     };
 }
 

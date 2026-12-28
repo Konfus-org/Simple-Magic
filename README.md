@@ -147,12 +147,12 @@ reloading on in release builds; it is always on in debug builds. `MAGIC_GPU_DEBU
 src/magic/          the engine core, one folder per module:
   app/              the app, its main loop and the hooks your program implements
   chrono/           time, dates and frames
-  cli/              the command line and its options
+  cli/              the commands of the command line and the frame rate report
+  debug/            the log
   events/           events and who listens to them
   gems/             describing, loading, reloading and watching gems
   graphics/         the render Api table
   input/            key, button and axis codes, and input history
-  log/              logging
   maths/            shared maths types
   memory/           tagged allocators and the books they keep
   platform/         the window, input, time, files and libraries, and their Api table

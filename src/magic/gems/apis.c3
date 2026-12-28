@@ -1,6 +1,6 @@
 <* The `Api` functions that a gem can replace, by name. *>
 module magic::gems;
-import std::collections::list, magic::log, magic::platform;
+import std::collections::list, magic::debug, magic::platform;
 
 <* One function of an `Api` table. *>
 struct ApiFn
@@ -79,7 +79,7 @@ fn sz Apis.reset_in_library(&self, Platform* platform, void* library)
 fn void Apis.free(&self) => self.fns.free();
 
 module magic::gems @private;
-import std::collections::list, magic::log, magic::platform;
+import std::collections::list, magic::debug, magic::platform;
 
 <*
  Registers one function, and refuses a different function with a name that is taken.
