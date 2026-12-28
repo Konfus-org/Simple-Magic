@@ -659,13 +659,30 @@ fn void close_frees_a_queued_command_that_did_not_run() @test
     };
 }
 
+fn void a_line_of_the_app_goes_to_the_log_file_with_its_name() @test
+{
+    support::@with_app({ "app", "--name", "Tested" }; app::Application* app, Machine* machine)
+    {
+        app.log.info("hello");
+
+        test::eq(machine.calls.count("write_file ./logs/Tested_2024-02-29.log"), 1);
+    };
+}
+
+fn void the_log_file_gets_the_lines_of_the_gems_that_load() @test
+{
+    support::@with_app(NO_OPTIONS, { gems::HOT }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.calls.count("hot: loaded, load 1"), 1); // Only a write to the file has the text.
+    };
+}
+
 fn void close_writes_the_leak_report_to_the_log_file() @test
 {
     support::@with_machine({}; Machine* machine)
     {
         app::Application app;
         app.open(NO_OPTIONS, machine.config());
-        app.log.open_file(&app.files, &app.clock, "root", "app");
         // One tag is adrift but the total balances, because a total that does not balance stops the test.
         app.memory.usage.tagged[memory::Tag.TEXTURE.ordinal].allocated += 7;
 

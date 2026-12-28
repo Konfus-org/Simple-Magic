@@ -86,6 +86,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
 
     // Each line uses what the lines before it set.
     self.commands.init(self, args);
+    self.log.open_file(&self.files, &self.clock, self.dirs.root, self.name);
     self.apis.init(self);
     self.gems.init(self);
 
@@ -162,6 +163,7 @@ fn bool? Application.update(&self)
     if (!self.window.pump() && !self.headless) self.state = EXITING;
 
     self.input.update(self.window.size);
+
     // The backend returns false to skip a frame, such as when the window is minimized.
     if (!self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window))
     {

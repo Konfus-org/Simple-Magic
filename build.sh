@@ -5,7 +5,7 @@
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
-#   ./build.sh template filelog                 # rebuild just those gems
+#   ./build.sh template SDL_gpu                 # rebuild just those gems
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -122,7 +122,7 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-gems=(template filelog)
+gems=(template)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
