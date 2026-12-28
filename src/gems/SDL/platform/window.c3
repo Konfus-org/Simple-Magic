@@ -93,11 +93,16 @@ fn bool apply(platform::Window* window)
             sdl3::set_window_title(target, window.title.zstr_tcopy());
         };
     }
-    // Before the size, because a window that is still fullscreen does not take it.
+    // The size after the mode, because a window that is still fullscreen does not take it. Only a size that the program
+    // changed, so that a return from fullscreen gives the window its old size and not the size of the screen.
+    CInt old_width, old_height;
+    sdl3::get_window_size(target, &old_width, &old_height);
     sdl3::set_window_fullscreen(target, window.mode == FULLSCREEN);
-    if (window.size.width > 0 && window.size.height > 0)
+    CInt width = (CInt)window.size.width;
+    CInt height = (CInt)window.size.height;
+    if (width > 0 && height > 0 && (width != old_width || height != old_height))
     {
-        sdl3::set_window_size(target, (CInt)window.size.width, (CInt)window.size.height);
+        sdl3::set_window_size(target, width, height);
     }
     return true;
 }
