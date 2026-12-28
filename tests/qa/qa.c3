@@ -6,6 +6,12 @@ import magic;
 
 const usz QA_ENTITIES = 100;
 
+<* The files that QA loads with the loaders of the gems. They are here, so that the build output has only the app. *>
+const QaFile[*] QA_FILES = {
+    { "QA/triangle.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n" },
+    { "QA/triangle.obj.meta", `{ "id": 1, "type": "Model", "origin": [0, 1, 0] }` },
+};
+
 // --- Types ---
 
 <* An allocator that is the heap with a tally on the side. *>
@@ -25,6 +31,13 @@ struct Counter
 struct Counted
 {
     Counter* counter; // Not owned.
+}
+
+<* A file that is only in memory. *>
+struct QaFile
+{
+    String path; // Not owned.
+    String data; // Not owned.
 }
 
 <* What QA keeps across frames, and across warm reloads. *>
@@ -90,6 +103,93 @@ fn void Qa.on_init(&self, app::Application* app) @dynamic
     }
     // One more, which the query of the first frame deletes.
     app.world.add(app.world.create(), Counter);
+    self.check_loaders(app);
+}
+
+<*
+ Loads the files of QA with the asset loaders of the app, which the gems registered.
+
+ @param [&in] self
+ @param [&inout] app
+*>
+fn void Qa.check_loaders(&self, app::Application* app)
+{
+    platform::FileSystem files = {
+        .api = {
+            .has_file = &has_qa_file,
+            .has_dir = fn(files, path) => true,
+            .read_dir = &read_qa_dir,
+            .try_read_file = &try_read_qa_file,
+        },
+    };
+    assets::Registry registry;
+    registry.init(app.memory.allocator(ASSET), &files, &app.log, "QA");
+    defer registry.free();
+    foreach (loader : app.assets.loaders) registry.register(loader);
+
+    if (app.gems.find("assimp"))
+    {
+        assets::Handle{assets::Model} triangle = { 1 };
+        assets::Model* model = assets::try_load(&registry, triangle) ?? null;
+        debug::@assert_true(&app.log, model && is_qa_triangle(model), "the assimp gem loaded a wrong triangle");
+    }
+}
+
+<*
+ Says if the triangle has the axes, the origin, the front and the UV of the engine, and not those of its file.
+
+ @param [&in] model
+*>
+fn bool is_qa_triangle(assets::Model* model)
+{
+    if (model.meshes.len != 1 || model.meshes[0].vertices.len != 3 || model.meshes[0].indices.len != 3) return false;
+    assets::Vertex[] vertices = model.meshes[0].vertices;
+    float[<3>][3] corners;
+    foreach (i, index : model.meshes[0].indices)
+    {
+        corners[i] = vertices[index].position;
+        if (vertices[index].normal != { 0, 0, 1 }) return false;
+        // The bottom left corner of the texture is on the corner at the origin of the file.
+        if (corners[i] == { 0, -1, 0 } && vertices[index].uv != { 0, 1 }) return false;
+    }
+    // Clockwise as seen from +Z. The place where the list starts has no meaning.
+    foreach (i, corner : corners)
+    {
+        if (corner != { 0, -1, 0 }) continue;
+        return corners[(i + 1) % 3] == { 0, 0, 0 } && corners[(i + 2) % 3] == { -1, -1, 0 };
+    }
+    return false;
+}
+
+<* @param [&in] files *>
+fn bool has_qa_file(platform::FileSystem* files, String path)
+{
+    foreach (file : QA_FILES)
+    {
+        if (file.path == path) return true;
+    }
+    return false;
+}
+
+<* @param [&in] files *>
+fn String[] read_qa_dir(platform::FileSystem* files, Allocator allocator, String path, bool recursive)
+{
+    String[] names = alloc::new_array(allocator, String, QA_FILES.len);
+    foreach (i, file : QA_FILES) names[i] = file.path[path.len + 1..].copy(allocator);
+    return names;
+}
+
+<*
+ @param [&in] files
+ @return? platform::FILE_NOT_FOUND
+*>
+fn char[]? try_read_qa_file(platform::FileSystem* files, Allocator allocator, String path)
+{
+    foreach (file : QA_FILES)
+    {
+        if (file.path == path) return (char[])file.data.copy(allocator);
+    }
+    return platform::FILE_NOT_FOUND~;
 }
 
 <*

@@ -42,13 +42,13 @@ jobs:
           path: deps
           key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh', 'src/gems/**/*.c', 'src/gems/**/CMakeLists.txt', '.github/workflows/ci.yml') }}
 
-      # A step of its own, so that the result shows if the build of SDL hangs.
-      - name: Get SDL
-        timeout-minutes: 15
+      # A step of its own, so that the result shows if the build of a library hangs.
+      - name: Get the libraries of the gems
+        timeout-minutes: 30
         env:
           # No window system on a Linux CI machine: the QA run is headless.
           SDL3_CMAKE_ARGS: ${{ runner.os == 'Linux' && '-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF' || '' }}
-        run: bash src/gems/SDL/deps.sh
+        run: for script in src/gems/*/deps.sh; do bash "$script"; done
 
       - name: Build and test
         timeout-minutes: 10

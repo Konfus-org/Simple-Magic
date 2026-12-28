@@ -39,6 +39,15 @@
         "flecs_c"
       ]
     },
+    "assimp": {
+      "type": "dynamic-lib",
+      "sources": [
+        "src/gems/assimp/**"
+      ],
+      "linked-libraries": [
+        "assimp_c"
+      ]
+    },
     "SDL_base": {
       "type": "dynamic-lib",
       "sources": [

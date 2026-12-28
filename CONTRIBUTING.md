@@ -2,11 +2,11 @@
 
 ## Build
 
-You need `bash`, `curl`, `git`, `cmake` and a C compiler. On Windows, use Git Bash, and get the C compiler with the
+You need `bash`, `curl`, `git`, `cmake` and a C++ compiler. On Windows, use Git Bash, and get the compiler with the
 C++ tools of Visual Studio.
 
-The flecs gem builds flecs from its source. On Linux and macOS, SDL also has no prebuilt library. On Linux,
-the build of SDL also needs the development packages of X11 or Wayland, which the
+The flecs gem and the assimp gem build their libraries from source. On Linux and macOS, SDL also has no
+prebuilt library. On Linux, the build of SDL also needs the development packages of X11 or Wayland, which the
 [SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
 `SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
 
