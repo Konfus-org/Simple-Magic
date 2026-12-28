@@ -6,7 +6,7 @@ import magic, flecs_c;
 struct Host @private
 {
     Allocator memory;
-    debug::Log* log;
+    debug::Log* log; // Not owned.
 }
 
 // The memory and log functions of flecs get no context, so the host cannot be in the state slot.
@@ -24,7 +24,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         "Jeremy Hummel",
         hooks: { .on_load = &on_load, .on_unload = &on_unload },
         implements: gems::@implements(
-            (ecs::Api){
+            (ecs::EntitiesApi){
                 .create = &create,
                 .delete = &delete,
                 .is_alive = &is_alive,
@@ -32,9 +32,9 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
                 .add = &add,
                 .get = &get,
                 .remove = &remove,
-                .open_query = &open_query,
-                .next_chunk = &next_chunk,
-                .close_query = &close_query,
+                .query_start = &query_start,
+                .query_next = &query_next,
+                .query_end = &query_end,
             }
         ),
         // The world holds pointers into the library of flecs.
@@ -100,29 +100,38 @@ fn void remove(ecs::World* world, ecs::Entity entity, ecs::ComponentId component
 
 <*
  @param [&inout] world
- @param [in] components
+ @param [&inout] query
 *>
-fn void* open_query(ecs::World* world, ecs::ComponentId[] components) =>
-    (void*)flecs_c::open_query(flecs_of(world), (ulong*)components.ptr, components.len);
+fn void query_start(ecs::World* world, ecs::Query* query)
+{
+    query.cursor = (void*)flecs_c::query_start(
+        flecs_of(world),
+        (ulong*)query.components.ptr,
+        query.components.len
+    );
+}
 
 <*
  @param [&inout] world
  @param [&inout] query
 *>
-fn bool next_chunk(ecs::World* world, ecs::Query* query)
+fn bool query_next(ecs::World* world, ecs::Query* query)
 {
     ulong* entities;
-    int count = flecs_c::next_chunk((flecs_c::Cursor)query.cursor, &entities, &query.columns);
+    int count = flecs_c::query_next((flecs_c::Cursor)query.cursor, &entities, &query.columns);
     query.entities = ((ecs::Entity*)entities)[:count];
     return count > 0;
 }
 
 <*
  @param [&inout] world
- @param [inout] cursor
+ @param [&inout] query
 *>
-fn void close_query(ecs::World* world, void* cursor) =>
-    flecs_c::close_query(flecs_of(world), (flecs_c::Cursor)cursor);
+fn void query_end(ecs::World* world, ecs::Query* query)
+{
+    flecs_c::query_end(flecs_of(world), (flecs_c::Cursor)query.cursor);
+    query.cursor = null;
+}
 
 fn void* flecs_malloc(int size) => host.memory.acquire(size, NO_ZERO) ?? null;
 

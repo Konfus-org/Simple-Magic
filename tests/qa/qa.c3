@@ -15,6 +15,12 @@ struct Counter
     usz frames;
 }
 
+<* What QA asks of the world. *>
+struct Counted
+{
+    Counter* counter; // Not owned.
+}
+
 const usz QA_ENTITIES = 100;
 
 <* What QA keeps across frames, and across warm reloads. *>
@@ -128,22 +134,18 @@ fn void Qa.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
 fn void Qa.count_entities(&self, app::Application* app)
 {
     self.entities_seen = 0;
-    ecs::Query query = app.world.query({ app.world.component(Counter) });
-    defer query.close();
-    while (query.next())
+    app.world.@each(Counted; ecs::Entity entity, Counted it)
     {
-        Counter[] counters = query.column(0, Counter);
-        foreach (i, entity : query.entities)
+        if (!it.counter.frames)
         {
-            if (!counters[i].frames)
-            {
-                app.world.delete(entity);
-                continue;
-            }
-            counters[i].frames++;
+            app.world.delete(entity);
+        }
+        else
+        {
+            it.counter.frames++;
             self.entities_seen++;
         }
-    }
+    };
 }
 
 <*

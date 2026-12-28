@@ -50,6 +50,9 @@ Write the engine as data that flows through functions.
 
 - Handle an optional or a fault where it comes back. Do not use `!!`.
 - Each pointer parameter has a contract: `@param [&in]`, `[&out]` or `[&inout]`. The `&` means that it is not null.
+- The comment of each pointer or slice in a struct says `Owned` or `Not owned`. The owner frees it.
+- Use a generic or a typed macro, not a `void*`. Use `void*` only where a gem or a C library gives the data, because a
+  function pointer cannot be generic. Give the caller a typed function around it, such as `World.@each`.
 - A pointer that can be null gets no `&`. The code handles the null.
 - Do not guard against a case that cannot occur.
 - A log line says what occurred and to what, one time. A line that repeats each frame is `debug` or `trace`.

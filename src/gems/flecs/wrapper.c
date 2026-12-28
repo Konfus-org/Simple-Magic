@@ -124,7 +124,7 @@ EXPORT void mg_flecs_remove(World *world, ecs_entity_t entity, ecs_entity_t comp
 }
 
 // Gives null if a component has no id.
-EXPORT Cursor *mg_flecs_open_query(World *world, const ecs_entity_t *components, size_t count)
+EXPORT Cursor *mg_flecs_query_start(World *world, const ecs_entity_t *components, size_t count)
 {
     ecs_query_desc_t desc = { 0 };
     for (size_t i = 0; i < count; i++) {
@@ -143,23 +143,25 @@ EXPORT Cursor *mg_flecs_open_query(World *world, const ecs_entity_t *components,
 }
 
 // Gives the number of entities in the next chunk, or 0 when no chunk is left.
-EXPORT int32_t mg_flecs_next_chunk(Cursor *cursor, const ecs_entity_t **entities, void **columns)
+EXPORT int32_t mg_flecs_query_next(Cursor *cursor, const ecs_entity_t **entities, void **columns)
 {
+    if (!cursor || !cursor->query) return 0;
     ecs_iter_t *iter = &cursor->iter;
-    while (cursor->query && ecs_query_next(iter)) {
+    while (ecs_query_next(iter)) {
         if (!iter->count) continue;
         *entities = iter->entities;
         for (int8_t i = 0; i < iter->field_count; i++) columns[i] = ecs_field_w_size(iter, ecs_field_size(iter, i), i);
         return iter->count;
     }
-    // flecs frees the iterator at its end, so the close must not free it again.
-    if (cursor->query) ecs_query_fini(cursor->query);
+    // flecs frees the iterator at its end, so mg_flecs_query_end must not free it again.
+    ecs_query_fini(cursor->query);
     cursor->query = NULL;
     return 0;
 }
 
-EXPORT void mg_flecs_close_query(World *world, Cursor *cursor)
+EXPORT void mg_flecs_query_end(World *world, Cursor *cursor)
 {
+    if (!cursor) return;
     if (cursor->query) {
         ecs_iter_fini(&cursor->iter);
         ecs_query_fini(cursor->query);

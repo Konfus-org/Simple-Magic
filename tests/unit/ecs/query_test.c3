@@ -1,57 +1,66 @@
-<* Tests of the query: it gives each chunk of the world, and it closes its cursor. *>
+<* Tests of the loop over a query: it gives each entity with its components, and it always ends the query. *>
 module magic::tests::ecs;
 import magic;
 
-fn void next_gives_each_chunk_of_the_world() @test
+fn void each_gives_the_components_of_each_entity() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
     {
-        ecs::Query query = world.query({ world.component(Position) });
-        defer query.close();
         float sum;
 
-        while (query.next()) foreach (position : query.column(0, Position)) sum += position.x;
+        world.@each(Placed; ecs::Entity entity, Placed it) { sum += it.position.x; };
 
         test::eq(sum, 4.0f);
     };
 }
 
-fn void close_gives_the_cursor_back() @test
+fn void each_gives_the_entity_of_the_components() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
     {
-        ecs::Query query = world.query({ world.component(Position) });
+        ulong sum;
 
-        query.close();
+        world.@each(Placed; ecs::Entity entity, Placed it) { sum += (ulong)entity; };
 
-        test::eq(fake.machine.calls.count("close_query"), 1);
+        test::eq(sum, 15UL);
     };
 }
 
-fn void a_query_with_no_cursor_gives_no_chunk() @test
+fn void a_return_from_the_loop_ends_the_query() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
     {
-        ecs::ComponentId component = world.component(Position);
-        fake.machine.refuses = true;
-        ecs::Query query = world.query({ component });
+        leave_early(world);
 
-        bool has_chunk = query.next();
-
-        test::eq(has_chunk, false);
+        test::eq(fake.machine.calls.count("query_end"), 1);
     };
 }
 
-fn void close_of_a_query_with_no_cursor_does_not_ask_the_table() @test
+fn void a_return_from_the_loop_reads_no_more_chunks() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
     {
-        ecs::ComponentId component = world.component(Position);
-        fake.machine.refuses = true;
-        ecs::Query query = world.query({ component });
+        leave_early(world);
 
-        query.close();
-
-        test::eq(fake.machine.calls.count("close_query"), 0);
+        test::eq((sz)fake.chunks_given, 1);
     };
+}
+
+fn void a_component_with_no_id_matches_no_entity() @test
+{
+    @with_world(; ecs::World* world, FakeWorld* fake)
+    {
+        fake.machine.refuses = true;
+        sz entities;
+
+        world.@each(Placed; ecs::Entity entity, Placed it) { entities++; };
+
+        test::eq(entities, 0);
+    };
+}
+
+<* @param [&inout] world *>
+fn void leave_early(ecs::World* world)
+{
+    world.@each(Placed; ecs::Entity entity, Placed it) { return; };
 }

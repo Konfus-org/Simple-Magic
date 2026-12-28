@@ -76,7 +76,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .files = { .api = platform.files, .backend = platform.backend },
         .libraries = { .api = platform.libraries, .backend = platform.backend },
         .renderer = { .api = platform.renderer, .backend = platform.backend },
-        .world = { .api = platform.world, .backend = platform.backend },
+        .world = { .entities = platform.entities, .backend = platform.backend },
     };
 
     // On the heap and not in the ledger, so that the log can report the leaks after all else is free.

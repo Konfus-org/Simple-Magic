@@ -3,7 +3,7 @@ module magic::ecs;
 import magic;
 
 // Each entry does nothing, so the world of an app with no ECS gem stays empty.
-const ecs::Api DEFAULTS = {
+const ecs::EntitiesApi DEFAULTS = {
     .create = fn(world) => NO_ENTITY,
     .delete = fn(world, entity) {},
     .is_alive = fn(world, entity) => false,
@@ -11,9 +11,9 @@ const ecs::Api DEFAULTS = {
     .add = fn(world, entity, component) => null,
     .get = fn(world, entity, component) => null,
     .remove = fn(world, entity, component) {},
-    .open_query = fn(world, components) => null,
-    .next_chunk = fn(world, query) => false,
-    .close_query = fn(world, cursor) {},
+    .query_start = fn(world, query) {},
+    .query_next = fn(world, query) => false,
+    .query_end = fn(world, query) {},
 };
 
 <* The largest alignment of a component, which each block of the heap has. *>
@@ -53,27 +53,27 @@ alias ComponentFn = fn void*(ecs::World* world, ecs::Entity entity, ecs::Compone
 alias RemoveFn = fn void(ecs::World* world, ecs::Entity entity, ecs::ComponentId component);
 
 <*
+ The type of the functions that start and end a query. A game uses `World.@each`, which calls the three functions:
+
+     ecs::Query query = { .components = components };
+     world.entities.query_start(world, &query);
+     defer world.entities.query_end(world, &query);
+     while (world.entities.query_next(world, &query)) read(query.entities, query.columns);
+
  @param [&inout] world
- @param [in] components
- @return "the cursor of the query, or null"
+ @param [&inout] query
 *>
-alias OpenQueryFn = fn void*(ecs::World* world, ecs::ComponentId[] components);
+alias QueryFn = fn void(ecs::World* world, ecs::Query* query);
 
 <*
  @param [&inout] world
  @param [&inout] query
  @return "false when no chunk is left"
 *>
-alias NextChunkFn = fn bool(ecs::World* world, ecs::Query* query);
+alias QueryNextFn = fn bool(ecs::World* world, ecs::Query* query);
 
-<*
- @param [&inout] world
- @param [inout] cursor
-*>
-alias CloseQueryFn = fn void(ecs::World* world, void* cursor);
-
-<* The functions of a world. *>
-struct Api
+<* The functions that work on the entities of a world. *>
+struct EntitiesApi
 {
     ecs::CreateFn create;
     ecs::DeleteFn delete;
@@ -82,16 +82,16 @@ struct Api
     ecs::ComponentFn add; // Give the component that the entity has, or a new one that is all zero.
     ecs::ComponentFn get;
     ecs::RemoveFn remove;
-    ecs::OpenQueryFn open_query;
-    ecs::NextChunkFn next_chunk; // Put the next entities and their components into the query.
-    ecs::CloseQueryFn close_query;
+    ecs::QueryFn query_start;
+    ecs::QueryNextFn query_next; // Put the next entities and their components into the query.
+    ecs::QueryFn query_end; // The caller can end a query that has chunks left.
 }
 
 <* The entities of an app. A warm reload empties it, so fill it in the `on_init` hook of the program. *>
 struct World
 {
-    ecs::Api api;
-    void* backend; // The data of the implementation.
+    ecs::EntitiesApi entities;
+    void* backend; // The data of the implementation. Not owned.
 }
 
 <*
@@ -100,20 +100,20 @@ struct World
  @param [&inout] self
  @return "NO_ENTITY if no ECS gem is loaded"
 *>
-fn ecs::Entity World.create(&self) => self.api.create(self);
+fn ecs::Entity World.create(&self) => self.entities.create(self);
 
 <*
  Deletes the entity and its components. An entity that is not alive stays so.
 
  @param [&inout] self
 *>
-fn void World.delete(&self, ecs::Entity entity) => self.api.delete(self, entity);
+fn void World.delete(&self, ecs::Entity entity) => self.entities.delete(self, entity);
 
 <* @param [&inout] self *>
-fn bool World.is_alive(&self, ecs::Entity entity) => self.api.is_alive(self, entity);
+fn bool World.is_alive(&self, ecs::Entity entity) => self.entities.is_alive(self, entity);
 
 <*
- Gives the id of the component type `$Type`, for a query.
+ Gives the id of the component type `$Type`, which must have its own name, such as a struct.
 
  The world moves and frees a component as plain bytes, so a component must not own memory.
 
@@ -121,18 +121,21 @@ fn bool World.is_alive(&self, ecs::Entity entity) => self.api.is_alive(self, ent
 *>
 macro ecs::ComponentId World.component(&self, $Type)
 {
+    // An array has no module in its name, so two array types can have one name.
+    $assert $Type::kind == STRUCT || $Type::kind == UNION || $Type::kind == BITSTRUCT || $Type::kind == ENUM
+        || $Type::kind == TYPEDEF : "A component is a type with its own name. Put this type in a struct.";
     $assert $Type::alignment <= MAX_ALIGNMENT : "The alignment of a component must be 16 or less.";
     // Not the qname, which is the same for `Handle{a::Mesh}` and `Handle{b::Mesh}`.
-    return self.api.register_component(self, $Type::cname, $Type::size, $Type::alignment);
+    return self.entities.register_component(self, $Type::cname, $Type::size, $Type::alignment);
 }
 
 <*
  Gives the `$Type` of the entity, or a new one that is all zero.
 
  @param [&inout] self
- @return "null if the entity is not alive; it is valid until a query closes, or an entity or a component changes"
+ @return "null if the entity is not alive; not owned, valid until a loop ends or an entity or a component changes"
 *>
-macro World.add(&self, ecs::Entity entity, $Type) => ($Type*)self.api.add(self, entity, self.component($Type));
+macro World.add(&self, ecs::Entity entity, $Type) => ($Type*)self.entities.add(self, entity, self.component($Type));
 
 <*
  Gives the entity the component `value`, in place of the one that it has.
@@ -152,24 +155,54 @@ macro bool World.set(&self, ecs::Entity entity, value)
  Gives the `$Type` of the entity, or null.
 
  @param [&inout] self
- @return "it is valid until a query closes, or an entity or a component changes"
+ @return "not owned, valid until a loop ends or an entity or a component changes"
 *>
-macro World.get(&self, ecs::Entity entity, $Type) => ($Type*)self.api.get(self, entity, self.component($Type));
+macro World.get(&self, ecs::Entity entity, $Type) => ($Type*)self.entities.get(self, entity, self.component($Type));
 
 <* @param [&inout] self *>
-macro void World.remove(&self, ecs::Entity entity, $Type) => self.api.remove(self, entity, self.component($Type));
+macro void World.remove(&self, ecs::Entity entity, $Type) => self.entities.remove(self, entity, self.component($Type));
 
 <*
- Starts a query for each entity that has all of `components`. Close it with a `defer` on the next line.
+ Runs the body for each entity that has all the components that the struct `$Row` points at.
 
- While a query is open, each change of an entity or of its set of components waits for the close.
- `get` thus does not find a component that `add` made in the query.
+     struct Moving { Position* position; Velocity* velocity; }
+
+     app.world.@each(Moving; ecs::Entity entity, Moving it)
+     {
+         it.position.x += it.velocity.x;
+     };
+
+ In the body, `return` leaves the function that has the loop. C3 does not permit `break` and `continue` there.
+ A change of an entity or of its set of components waits for the end of the loop. `get` thus does not find a
+ component that `add` made in the loop.
 
  @param [&inout] self
- @param [in] components
- @require components.len > 0 && components.len <= MAX_COLUMNS : "a query has 1 to 8 components"
 *>
-fn ecs::Query World.query(&self, ecs::ComponentId[] components) => {
-    .world = self,
-    .cursor = self.api.open_query(self, components),
-};
+macro World.@each(&self, $Row; @body(entity, it))
+{
+    const usz COUNT = $Row::members.len;
+    $assert COUNT > 0 && COUNT <= MAX_COLUMNS : "The struct of a query points at 1 to 8 components.";
+    $Row it;
+    ecs::ComponentId[COUNT] components;
+    var $i = 0;
+    $foreach $member : $Row::members:
+        components[$i] = self.component($Typeof(*it.$member));
+        $i++;
+    $endforeach
+
+    ecs::Query query = { .components = &components };
+    self.entities.query_start(self, &query);
+    defer self.entities.query_end(self, &query);
+    while (self.entities.query_next(self, &query))
+    {
+        foreach (row, entity : query.entities)
+        {
+            var $column = 0;
+            $foreach $member : $Row::members:
+                it.$member = ($Typeof(it.$member))query.columns[$column] + row;
+                $column++;
+            $endforeach
+            @body(entity, it);
+        }
+    }
+}

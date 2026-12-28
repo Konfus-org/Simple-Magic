@@ -8,7 +8,13 @@ struct Position
     float y;
 }
 
-const ecs::Api WORLD = {
+<* What a test asks of the world. *>
+struct Placed
+{
+    Position* position; // Not owned.
+}
+
+const ecs::EntitiesApi WORLD = {
     .create = fn(w) => calls_of(w).did("create") ? 7 : ecs::NO_ENTITY,
     .delete = fn(w, entity) => (void)calls_of(w).did("delete %d", (ulong)entity),
     .is_alive = fn(w, entity) => calls_of(w).did("is_alive %d", (ulong)entity),
@@ -17,15 +23,15 @@ const ecs::Api WORLD = {
     .add = fn(w, entity, component) => position_of(w, "add", entity, component),
     .get = fn(w, entity, component) => position_of(w, "get", entity, component),
     .remove = fn(w, entity, component) => (void)calls_of(w).did("remove %d %d", (ulong)entity, (ulong)component),
-    .open_query = fn(w, components) => calls_of(w).did("open_query %d", components.len) ? w.backend : null,
-    .next_chunk = &next_chunk,
-    .close_query = fn(w, cursor) => (void)calls_of(w).did("close_query"),
+    .query_start = fn(w, query) => (void)calls_of(w).did("query_start"),
+    .query_next = &query_next,
+    .query_end = fn(w, query) => (void)calls_of(w).did("query_end"),
 };
 
 <* The data of the fake: a world with two chunks of one entity. *>
 struct FakeWorld
 {
-    Machine* machine;
+    Machine* machine; // Not owned.
     Position[2] positions;
     ecs::Entity[2] entities;
     usz chunks_given;
@@ -37,7 +43,7 @@ macro @with_world(; @body(ecs::World* world, FakeWorld* fake))
     support::@with_machine(; Machine* machine)
     {
         FakeWorld fake = { .machine = machine, .positions = { { 1, 2 }, { 3, 4 } }, .entities = { 7, 8 } };
-        ecs::World world = { .api = WORLD, .backend = &fake };
+        ecs::World world = { .entities = WORLD, .backend = &fake };
         @body(&world, &fake);
     };
 }
@@ -57,10 +63,10 @@ fn void* position_of(ecs::World* world, String verb, ecs::Entity entity, ecs::Co
  @param [&inout] world
  @param [&inout] query
 *>
-fn bool next_chunk(ecs::World* world, ecs::Query* query)
+fn bool query_next(ecs::World* world, ecs::Query* query)
 {
     FakeWorld* fake = world.backend;
-    if (fake.chunks_given == fake.entities.len) return false;
+    if (fake.chunks_given == fake.entities.len || !query.components[0]) return false;
     usz at = fake.chunks_given++;
     query.entities = fake.entities[at:1];
     query.columns[0] = &fake.positions[at];
