@@ -17,11 +17,13 @@ struct Listening @private
 <* One gem of an app. *>
 struct Gem
 {
-    void* lib; // From `Libraries.open`. Null while the gem is not loaded.
+    void* lib; // From `Libraries.open`.
     gems::Desc desc;
     String path; // The file of the gem. Owned.
     String loaded_from; // With hot reload, the copy of the file that is open. Owned.
-    void* state; // The state slot, for the gem to use. It stays across a hot reload.
+    // The state that the gem describes with `gems::@state`, zero at the first `on_load`. It stays across a hot reload,
+    // so it must not hold a function or a constant text of the gem, which close with the library.
+    void* state;
     memory::Ledger memory; // What the gem allocates from. The gem must free all of it before it is gone.
     // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
     List{gems::Listening} listenings;
@@ -55,8 +57,7 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
         app.request_warm_reload(string::tformat("gem '%s' is required by '%s'", self.desc.name, dependent.desc.name));
         return WARM;
     }
-    hot_reload(self);
-    return HOT;
+    return hot_reload(self);
 }
 
 <*
@@ -108,37 +109,38 @@ fn bool Gem.register_command(&self, cli::Command command)
 module magic::gems @private;
 import std::collections::list, magic;
 
-<* @param [&in] self *>
-fn bool is_loaded(gems::Gem* self) => self.lib != null;
-
 <*
- Unloads the library of the gem and loads the new one while the app runs, and keeps the state slot.
+ Swaps the library of the gem for the new one while the app runs, and keeps the state. If the new library does not
+ open, the gem stays as it is.
 
  @param [&inout] self
+ @return "WARM if the old state does not fit the new library"
 *>
-fn void hot_reload(gems::Gem* self)
+fn gems::ReloadKind hot_reload(gems::Gem* self) => @pool()
 {
-    if (is_loaded(self)) deactivate(self);
+    debug::Log* log = &self.owner.log;
+    gems::Gem next = { .owner = self.owner, .path = self.path };
+    if (catch err = open_lib(&next))
+    {
+        close_lib(&next); // The copy of the file is there, also when the library did not open.
+        log.error("Gem '%s' did not reload, so the old one stays: %s", self.path, err);
+        return HOT;
+    }
+    if (next.desc.state.size != self.desc.state.size)
+    {
+        close_lib(&next);
+        self.owner.request_warm_reload(string::tformat("the state of gem '%s' has a new size", self.desc.name));
+        return WARM;
+    }
+
+    deactivate(self);
     close_lib(self);
-
-    if (catch err = open_lib(self))
-    {
-        close_lib(self); // The copy of the file is there, also when the library did not open.
-        self.owner.log.error(
-            "Gem '%s' did not reload and is now unloaded: %s. What it implemented is back to the defaults.",
-            self.path,
-            err
-        );
-        return;
-    }
-    if (catch read_desc(self))
-    {
-        close_lib(self);
-        self.owner.log.error("Gem '%s' reopened but did not attach, and is now unloaded.", self.path);
-        return;
-    }
-
+    self.lib = next.lib;
+    self.desc = next.desc;
+    self.loaded_from = next.loaded_from;
+    self.watch = next.watch;
     activate(self, "Hot reloaded");
+    return HOT;
 }
 
 <*
@@ -148,11 +150,10 @@ fn void hot_reload(gems::Gem* self)
 *>
 fn void unload_gem(gems::Gem* self)
 {
-    if (is_loaded(self))
-    {
-        self.owner.log.info("Unloading gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
-        deactivate(self);
-    }
+    self.owner.log.info("Unloading gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
+    deactivate(self);
+    if (self.desc.state.free) self.desc.state.free(self.state);
+    if (self.desc.state.size) alloc::free(self.memory.allocator(DYNAMIC_LIBRARY), self.state);
     free_gem(self);
 }
 
@@ -170,8 +171,10 @@ fn void free_gem(gems::Gem* self)
 }
 
 <*
+ Opens the library and reads its description.
+
  @param [&inout] self
- @return? platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
+ @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
 fn void? open_lib(gems::Gem* self) => @pool()
 {
@@ -186,12 +189,13 @@ fn void? open_lib(gems::Gem* self) => @pool()
     // The stamp comes before the open, so that a later build is a change.
     self.watch = { .seen = self.owner.files.modified_time(self.path) };
     self.lib = self.owner.libraries.open(opened)!;
+    return read_desc(self);
 }
 
 <* @param [&inout] self *>
 fn void close_lib(gems::Gem* self)
 {
-    if (is_loaded(self)) self.owner.libraries.close(self.lib);
+    if (self.lib) self.owner.libraries.close(self.lib);
     self.lib = null;
     self.desc = {};
     $if HOT_RELOAD:
@@ -243,6 +247,10 @@ fn void? read_desc(gems::Gem* self)
 fn void activate(gems::Gem* self, String verb = "Loaded")
 {
     bind(self);
+    if (self.desc.state.size && !self.state)
+    {
+        self.state = alloc::calloc(self.memory.allocator(DYNAMIC_LIBRARY), self.desc.state.size);
+    }
     if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
     self.owner.log.info("%s gem '%s' %s by %s.", verb, self.desc.name, self.desc.version, self.desc.author);
 }

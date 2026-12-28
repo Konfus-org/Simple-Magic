@@ -84,22 +84,50 @@ fn bool hear_resize(void* listener, void* sender, events::Event* evt)
     return false;
 }
 
-<* @param [&inout] gem : "its state is how many times it has been loaded" *>
+<* The state of the gem "hot". *>
+struct HotState
+{
+    debug::Log* log;
+    usz loads;
+}
+
+<* @param [&inout] self *>
+fn void HotState.free(&self) => self.log.info("hot: freed after load %d", self.loads);
+
+<* The state of a later build of the gem "hot". *>
+struct GrownHotState
+{
+    HotState old;
+    usz more;
+}
+
+<* @param [&inout] gem *>
 fn void hot_on_load(gems::Gem* gem)
 {
-    gem.state = (void*)((uptr)gem.state + 1);
-    gem.owner.log.info("hot: loaded, load %d", (uptr)gem.state);
+    HotState* state = gem.state;
+    state.log = &gem.owner.log;
+    state.loads++;
+    state.log.info("hot: loaded, load %d", state.loads);
     gem.listen(gem.owner, &hear_resize, WINDOW_RESIZED);
 }
 
 <* @param [&inout] gem *>
-fn void hot_on_unload(gems::Gem* gem) => gem.owner.log.info("hot: unloaded after load %d", (uptr)gem.state);
+fn void hot_on_unload(gems::Gem* gem)
+{
+    gem.owner.log.info("hot: unloaded after load %d", ((HotState*)gem.state).loads);
+}
 
 <* @param [&inout] window *>
 fn bool hot_apply(platform::Window* window) => ((Machine*)window.backend).did("hot: applied");
 
 <* @param [&out] desc *>
-fn uint describe_hot(void* desc, uint abi)
+fn uint describe_hot(void* desc, uint abi) => describe_hot_with(desc, abi, gems::@state(HotState));
+
+<* @param [&out] desc *>
+fn uint describe_grown_hot(void* desc, uint abi) => describe_hot_with(desc, abi, gems::@state(GrownHotState));
+
+<* @param [&out] desc *>
+fn uint describe_hot_with(void* desc, uint abi, gems::State state)
 {
     return gems::describe(
         desc,
@@ -109,7 +137,8 @@ fn uint describe_hot(void* desc, uint abi)
         "Reloads hot",
         "The tests",
         hooks: { .on_load = &hot_on_load, .on_unload = &hot_on_unload },
-        implements: gems::@implements((platform::WindowApi){ .apply = &hot_apply })
+        implements: gems::@implements((platform::WindowApi){ .apply = &hot_apply }),
+        state: state
     );
 }
 

@@ -36,11 +36,12 @@ Write the engine as data that flows through functions.
 - A gem has no module-level variable. It keeps its state in the state slot, `gem.state`.
   The one exception is the allocator of `src/gems/SDL/base`, because the memory functions of SDL get no context.
 - Allocate from `gem.memory`, not from `gem.owner.memory`. A gem that unloads and did not free all of it stops the app.
-- The state slot stays across a hot reload.
+- Describe the type of the state with `gems::@state`. The engine allocates the state, keeps it across a hot reload and
+  frees it. If the state holds more memory, give the type a method `free`.
 - Register a listener, a logger or a command with the `Gem`, such as `gem.register_command`. The engine then removes it
   when the gem unloads. It does not know of a registration with `gem.owner.events`, `gem.owner.log` or
   `gem.owner.commands`, and a call to a function of a closed library is a crash.
-- `on_unload` gives back each other thing that `on_load` took.
+- `on_unload` gives back each thing that `on_load` took, but not what the state keeps. Both run in each hot reload.
 - An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.
 - If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`. Do the same if you change the fields of
   `Application` or of a struct in it, because a gem reads them at their place in memory.
