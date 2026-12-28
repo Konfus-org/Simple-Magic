@@ -1,13 +1,19 @@
 # Continuous integration
 
-GitHub runs `.github/workflows/ci.yml` on each push, and on each pull request into `dev` or `main`. The macOS job
-can wait a long time for a runner.
+GitHub runs `.github/workflows/ci.yml` on each push. The macOS job can wait a long time for a runner.
 
 The workflow has one job for each of Linux, macOS and Windows. Each job does these steps:
 
 1. It gets SDL 3 with `src/gems/SDL/deps.sh`, in a step of its own.
 2. It runs `./build.sh`: it gets the pinned `c3c`, builds the QA app, runs the unit tests and builds each gem.
 3. It runs `magic-qa --headless --frames 600` in `build/bin/<platform>/`, with no library path set.
+
+GitHub runs `.github/workflows/branch.yml` on each pull request into `dev` or `main`. It has the Branch job, which
+checks the branch of the pull request.
+
+A pull request shows the jobs of the two workflows: the Linux, macOS and Windows jobs come from the push of its
+branch. Each job is in a workflow that runs it each time. A job that a workflow skips for one event shows as a
+skipped check, and a skipped job of a matrix shows no name.
 
 ## Branches
 
@@ -21,7 +27,7 @@ The workflow has one job for each of Linux, macOS and Windows. Each job does the
 
 ## What applies the rules
 
-- The Branch job of the workflow fails a pull request with a bad branch name, and one into `main` that is not from `dev`.
+- The Branch job fails a pull request with a bad branch name, and one into `main` that is not from `dev`.
 - The `commit-msg` hook refuses a bad branch name and a direct commit on `dev` or `main`, for an agent only.
 - The `commit-msg` hook also refuses a commit that names an agent as its author or co-author.
 - The `pre-push` hook refuses a push to `dev` or `main`, for each person. `FORCE=1 git push` goes past it.
@@ -44,10 +50,10 @@ The rulesets name their checks by the names of the jobs. If you rename a job, ch
 
 ## Versions
 
-`build.sh` sets the version of `c3c`. `src/gems/SDL/deps.sh` sets the version of SDL. The workflow uses the two
+`build.sh` sets the version of `c3c`. `src/gems/SDL/deps.sh` sets the version of SDL. `ci.yml` uses the two
 scripts, so it has no version of its own.
 
-The workflow keeps `deps/` in a cache. The key of the cache changes when a `deps.sh` changes.
+`ci.yml` keeps `deps/` in a cache. The key of the cache changes when a `deps.sh` changes.
 
 ## Time limit
 
@@ -60,7 +66,7 @@ The limit is on the step, so that the result names the step that hangs.
 
 GitHub sometimes has too few macOS runners. It cancels a job that gets no runner in 15 minutes, and the run fails.
 
-`.github/workflows/retry.yml` starts such a job again, up to 5 times for one run. It does not start a job again
-that failed in a step.
+`.github/workflows/retry.yml` starts such a job of `ci.yml` again, up to 5 times for one run. It does not start a
+job again that failed in a step. It does not watch `branch.yml`, which has no macOS job.
 
 GitHub runs this workflow only from the file on `main`. A change to it has no effect before a release.
