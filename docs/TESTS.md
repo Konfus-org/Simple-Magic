@@ -1,6 +1,6 @@
 # Tests
 
-The unit tests check one unit at a time. They are in `tests/unit`, in the same folders as `src/magic`.
+The unit tests check one unit at a time. They are in `tests/unit`, in the same folders as `src/core`.
 
 ## Run the tests
 
