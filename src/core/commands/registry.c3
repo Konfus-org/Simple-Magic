@@ -1,4 +1,4 @@
-<* The commands that the app and its gems registered, which run by name. *>
+<* The commands that the app and its gems registered, by name. *>
 module magic::commands;
 import std::collections::list, magic;
 
@@ -74,20 +74,4 @@ fn commands::Command*? Registry.find(&self, String name)
         if (command.is_named(name)) return command;
     }
     return NOT_FOUND~;
-}
-
-<*
- Runs the command that has `name` as its name or its short name, at any time of the life of the app.
-
- @param [&in] self
- @param [&inout] app
- @param [in] args : "the arguments of this run"
- @return "true if a command ran"
-*>
-fn bool Registry.run(&self, app::Application* app, String name, String[] args)
-{
-    commands::Command*? command = self.find(name);
-    if (catch command) return false;
-    command.run(command.context, app, args);
-    return true;
 }

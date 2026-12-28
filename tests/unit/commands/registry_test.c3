@@ -1,4 +1,4 @@
-<* Tests of the command registry: registration and a run by name. *>
+<* Tests of the command registry: registration and a search by name. *>
 module magic::tests::commands;
 import magic;
 
@@ -39,86 +39,15 @@ macro @with_registry(; @body(commands::Registry* registry, Heard* heard))
     };
 }
 
-fn void a_registered_command_runs_by_its_name() @test
+fn void a_registered_command_is_found_by_its_short_name() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        app::Application app;
-        Recorder r;
-        registry.register({ .name = "greet", .run = &record, .context = &r });
+        registry.register({ .name = "greet", .short_name = "g", .run = &record });
 
-        registry.run(&app, "greet", {});
+        bool found = @ok(registry.find("g"));
 
-        test::eq(r.runs, 1);
-    };
-}
-
-fn void a_registered_command_runs_by_its_short_name() @test
-{
-    @with_registry(; commands::Registry* registry, Heard* heard)
-    {
-        app::Application app;
-        Recorder r;
-        registry.register({ .name = "greet", .short_name = "g", .run = &record, .context = &r });
-
-        registry.run(&app, "g", {});
-
-        test::eq(r.runs, 1);
-    };
-}
-
-fn void a_command_gets_the_arguments_of_its_run() @test
-{
-    @with_registry(; commands::Registry* registry, Heard* heard)
-    {
-        app::Application app;
-        Recorder r;
-        registry.register({ .name = "greet", .run = &record, .context = &r });
-
-        registry.run(&app, "greet", { "Ada", "Grace" });
-
-        test::eq(r.arg_count, 2);
-    };
-}
-
-fn void a_command_runs_each_time_it_is_asked_for() @test
-{
-    @with_registry(; commands::Registry* registry, Heard* heard)
-    {
-        app::Application app;
-        Recorder r;
-        registry.register({ .name = "greet", .run = &record, .context = &r });
-
-        registry.run(&app, "greet", {});
-        registry.run(&app, "greet", {});
-
-        test::eq(r.runs, 2);
-    };
-}
-
-fn void run_answers_that_a_registered_command_ran() @test
-{
-    @with_registry(; commands::Registry* registry, Heard* heard)
-    {
-        app::Application app;
-        Recorder r;
-        registry.register({ .name = "greet", .run = &record, .context = &r });
-
-        bool ran = registry.run(&app, "greet", {});
-
-        test::eq(ran, true);
-    };
-}
-
-fn void run_answers_that_an_unknown_command_did_not_run() @test
-{
-    @with_registry(; commands::Registry* registry, Heard* heard)
-    {
-        app::Application app;
-
-        bool ran = registry.run(&app, "greet", {});
-
-        test::eq(ran, false);
+        test::eq(found, true);
     };
 }
 
@@ -184,30 +113,27 @@ fn void a_refused_command_does_not_replace_the_first_one() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        app::Application app;
         Recorder first;
         Recorder second;
         registry.register({ .name = "greet", .run = &record, .context = &first });
         registry.register({ .name = "greet", .run = &record, .context = &second });
 
-        registry.run(&app, "greet", {});
+        commands::Command*? found = registry.find("greet");
 
-        test::eq(first.runs, 1);
+        test::eq(found.context ?? null, (void*)&first);
     };
 }
 
-fn void an_unregistered_command_no_longer_runs() @test
+fn void an_unregistered_command_is_not_found() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        app::Application app;
-        Recorder r;
-        registry.register({ .name = "greet", .run = &record, .context = &r });
+        registry.register({ .name = "greet", .run = &record });
 
         registry.unregister("greet");
-        registry.run(&app, "greet", {});
+        bool found = @ok(registry.find("greet"));
 
-        test::eq(r.runs, 0);
+        test::eq(found, false);
     };
 }
 
@@ -215,14 +141,12 @@ fn void unregister_leaves_the_other_commands() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        app::Application app;
-        Recorder r;
-        registry.register({ .name = "greet", .run = &record, .context = &r });
-        registry.register({ .name = "grow", .run = &record, .context = &r });
+        registry.register({ .name = "greet", .run = &record });
+        registry.register({ .name = "grow", .run = &record });
 
         registry.unregister("grow");
-        registry.run(&app, "greet", {});
+        bool found = @ok(registry.find("greet"));
 
-        test::eq(r.runs, 1);
+        test::eq(found, true);
     };
 }

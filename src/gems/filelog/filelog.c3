@@ -12,7 +12,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         "1.0",
         "Console and file logging",
         "Jeremy Hummel",
-        hooks: { .on_load = &on_load, .on_unload = &on_unload }
+        hooks: { .on_load = &on_load }
     );
 }
 
@@ -22,8 +22,6 @@ import magic;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
+    // The log owns the file and closes it, so that the leak report, which comes after the gems unload, is in it.
     gem.owner.log.open_file(&gem.owner.files, &gem.owner.clock, gem.owner.dirs.root, gem.owner.name);
 }
-
-<* @param [&inout] gem *>
-fn void on_unload(gems::Gem* gem) => gem.owner.log.close_file();

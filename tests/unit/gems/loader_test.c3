@@ -76,7 +76,7 @@ fn void a_gem_folder_that_does_not_open_is_warned_about() @test
         machine.refuses = true;
         app::Application app;
 
-        app.open(support::NO_OPTIONS, machine);
+        app.open(support::NO_OPTIONS, machine.config());
         defer app.close();
 
         test::eq(machine.heard.count("No gems found in 'Gems'"), 1);
@@ -191,7 +191,7 @@ fn void closing_the_app_unloads_its_gems() @test
     support::@with_machine({ HOT }; Machine* machine)
     {
         app::Application app;
-        app.open(support::NO_OPTIONS, machine);
+        app.open(support::NO_OPTIONS, machine.config());
 
         app.close();
 
@@ -376,10 +376,12 @@ fn void a_warm_reload_loads_every_gem_fresh_with_no_state_kept() @test
     };
 }
 
-fn void the_command_of_a_gem_runs_after_the_gems_load_with_its_option_on_the_command_line() @test
+fn void the_option_of_a_gem_runs_its_command_in_the_first_frame() @test
 {
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; app::Application* app, Machine* machine)
     {
+        (void)app.update();
+
         test::eq(machine.heard.count("commander: shout hey"), 1);
     };
 }
@@ -388,6 +390,8 @@ fn void the_option_of_a_gem_is_not_warned_about() @test
 {
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; app::Application* app, Machine* machine)
     {
+        (void)app.update();
+
         test::eq(machine.heard.count("unknown option"), 0);
     };
 }
@@ -487,7 +491,7 @@ fn void unloading_a_gem_keeps_what_others_registered() @test
 {
     @with_gems({ HEARER, COMMANDER }; app::Application* app, Machine* machine)
     {
-        app.commands.register({ .name = "whisper", .run = &shout });
+        app.commands.registry.register({ .name = "whisper", .run = &shout });
 
         app.gems.unload(loaded(app, "hearer"));
         app.gems.unload(loaded(app, "commander"));
@@ -504,8 +508,8 @@ fn void unloading_a_gem_keeps_a_command_that_took_its_name() @test
 {
     @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
     {
-        app.commands.unregister("shout");
-        app.commands.register({ .name = "shout", .run = &whisper });
+        app.commands.registry.unregister("shout");
+        app.commands.registry.register({ .name = "shout", .run = &whisper });
 
         app.gems.unload(loaded(app, "commander"));
 
@@ -527,6 +531,9 @@ fn void a_reload_of_a_gem_does_not_run_its_option_again() @test
 {
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; app::Application* app, Machine* machine)
     {
+        machine.running = true;
+        (void)app.update();
+
         loaded(app, "commander").reload();
         (void)app.update();
 

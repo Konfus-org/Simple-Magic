@@ -10,7 +10,7 @@ fn void run_answers_zero_when_the_platform_stops() @test
     {
         app::Application app;
 
-        int code = app.run(NO_OPTIONS, machine);
+        int code = app.run(NO_OPTIONS, machine.config());
 
         test::eq(code, 0);
     };
@@ -20,24 +20,24 @@ fn void run_answers_one_when_the_app_fails() @test
 {
     support::@with_machine(; Machine* machine)
     {
-        machine.fails_on_start = true;
+        machine.fails_on_init = true;
         app::Application app;
 
-        int code = app.run(NO_OPTIONS, machine);
+        int code = app.run(NO_OPTIONS, machine.config());
 
         test::eq(code, 1);
     };
 }
 
-fn void run_starts_the_program_once() @test
+fn void run_initializes_the_program_once() @test
 {
     support::@with_machine(; Machine* machine)
     {
         app::Application app;
 
-        app.run(NO_OPTIONS, machine);
+        app.run(NO_OPTIONS, machine.config());
 
-        test::eq(machine.starts, (usz)1);
+        test::eq(machine.inits, (usz)1);
     };
 }
 
@@ -47,7 +47,7 @@ fn void run_exits_the_program_once() @test
     {
         app::Application app;
 
-        app.run(NO_OPTIONS, machine);
+        app.run(NO_OPTIONS, machine.config());
 
         test::eq(machine.exits, (usz)1);
     };
@@ -59,13 +59,13 @@ fn void run_leaves_the_app_closed() @test
     {
         app::Application app;
 
-        app.run(NO_OPTIONS, machine);
+        app.run(NO_OPTIONS, machine.config());
 
         test::eq(app.state, app::State.UNINITIALIZED);
     };
 }
 
-fn void open_allocates_from_the_backing_allocator_on_init_installed() @test
+fn void open_allocates_from_the_backing_allocator_of_the_config() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
@@ -78,7 +78,7 @@ fn void close_frees_everything_open_allocated() @test
     support::@with_machine({ gems::HOT }; Machine* machine)
     {
         app::Application app;
-        app.open(NO_OPTIONS, machine);
+        app.open(NO_OPTIONS, machine.config());
 
         app.close();
 
@@ -86,11 +86,26 @@ fn void close_frees_everything_open_allocated() @test
     };
 }
 
-fn void open_initializes_the_program_before_anything_is_loaded() @test
+fn void open_initializes_the_program_after_the_gems_load() @test
 {
     support::@with_app(NO_OPTIONS, { gems::HOT }; app::Application* app, Machine* machine)
     {
-        test::eq(machine.gems_at_init, 0);
+        test::eq(machine.gems_at_init, 1);
+    };
+}
+
+fn void the_program_hears_no_event_before_on_init() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        app::Application app;
+        machine.app = &app;
+        machine.fires_on_open = true;
+
+        app.open(NO_OPTIONS, machine.config());
+        defer app.close();
+
+        test::eq(machine.events_at_init, (usz)0);
     };
 }
 
@@ -116,7 +131,7 @@ fn void close_shuts_the_renderer_down_before_the_platform() @test
     support::@with_machine(; Machine* machine)
     {
         app::Application app;
-        app.open(NO_OPTIONS, machine);
+        app.open(NO_OPTIONS, machine.config());
 
         app.close();
 
@@ -224,14 +239,15 @@ fn void a_headless_app_still_updates_the_program() @test
     };
 }
 
-fn void the_program_can_ask_for_a_headless_app() @test
+fn void the_config_can_ask_for_a_headless_app() @test
 {
     support::@with_machine(; Machine* machine)
     {
-        machine.headless_on_init = true;
+        app::Config config = machine.config();
+        config.headless = true;
         app::Application app;
 
-        app.open(NO_OPTIONS, machine);
+        app.open(NO_OPTIONS, config);
         defer app.close();
 
         test::eq(machine.calls.count("open_window"), 0);
@@ -265,7 +281,7 @@ fn void run_runs_exactly_its_frame_limit() @test
     {
         app::Application app;
 
-        app.run({ "app", "--headless", "--frames", "5" }, machine);
+        app.run({ "app", "--headless", "--frames", "5" }, machine.config());
 
         test::eq(machine.updates, (usz)5);
     };
@@ -453,14 +469,31 @@ fn void events_queued_in_a_frame_are_delivered_by_its_end() @test
     };
 }
 
-fn void the_command_line_overrides_on_init() @test
+fn void a_warm_reload_keeps_the_config() @test
 {
     support::@with_machine(; Machine* machine)
     {
-        machine.name_on_init = "FromInit";
+        app::Config config = machine.config();
+        config.name = "FromConfig";
+        app::Application app;
+        app.open(NO_OPTIONS, config);
+        defer app.close();
+
+        app.warm_reload();
+
+        test::eq(app.name, "FromConfig");
+    };
+}
+
+fn void the_command_line_overrides_the_config() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        app::Config config = machine.config();
+        config.name = "FromConfig";
         app::Application app;
 
-        app.open({ "app", "--name", "FromCommandLine" }, machine);
+        app.open({ "app", "--name", "FromCommandLine" }, config);
         defer app.close();
 
         test::eq(app.name, "FromCommandLine");
@@ -532,13 +565,13 @@ fn void a_warm_reload_exits_the_program() @test
     };
 }
 
-fn void a_warm_reload_starts_the_program_again() @test
+fn void a_warm_reload_initializes_the_program_again() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
         app.warm_reload();
 
-        test::eq(machine.starts, (usz)2);
+        test::eq(machine.inits, (usz)2);
     };
 }
 
@@ -558,12 +591,12 @@ fn void run_carries_on_after_a_warm_reload() @test
 {
     support::@with_machine(; Machine* machine)
     {
-        machine.warm_reload_on_start = true;
+        machine.warm_reload_on_init = true;
         app::Application app;
 
-        app.run(NO_OPTIONS, machine);
+        app.run(NO_OPTIONS, machine.config());
 
-        test::eq(machine.starts, (usz)2);
+        test::eq(machine.inits, (usz)2);
     };
 }
 
@@ -571,19 +604,21 @@ fn void run_answers_zero_after_a_warm_reload() @test
 {
     support::@with_machine(; Machine* machine)
     {
-        machine.warm_reload_on_start = true;
+        machine.warm_reload_on_init = true;
         app::Application app;
 
-        int code = app.run(NO_OPTIONS, machine);
+        int code = app.run(NO_OPTIONS, machine.config());
 
         test::eq(code, 0);
     };
 }
 
-fn void open_warns_about_an_option_that_no_command_has() @test
+fn void the_first_frame_warns_about_an_option_that_no_command_has() @test
 {
     support::@with_app({ "app", "--bogus" }; app::Application* app, Machine* machine)
     {
+        (void)app.update();
+
         test::eq(machine.heard.count("unknown option: bogus"), 1);
     };
 }
@@ -593,8 +628,8 @@ fn void a_queued_command_runs_in_the_frame() @test
     support::@with_app(; app::Application* app, Machine* machine)
     {
         commands::Recorder r;
-        app.commands.register({ .name = "greet", .run = &commands::record, .context = &r });
-        app.commands.queue("greet", { "Ada" });
+        app.commands.registry.register({ .name = "greet", .run = &commands::record, .context = &r });
+        app.commands.queue.push("greet", { "Ada" });
 
         (void)app.update();
 
@@ -607,12 +642,28 @@ fn void close_frees_a_queued_command_that_did_not_run() @test
     support::@with_machine({}; Machine* machine)
     {
         app::Application app;
-        app.open({ "app" }, machine);
-        app.commands.queue("greet", { "Ada" });
+        app.open({ "app" }, machine.config());
+        app.commands.queue.push("greet", { "Ada" });
 
         app.close();
 
         test::eq(machine.heard.count("Memory leak"), 0);
+    };
+}
+
+fn void close_writes_the_leak_report_to_the_log_file() @test
+{
+    support::@with_machine({}; Machine* machine)
+    {
+        app::Application app;
+        app.open(NO_OPTIONS, machine.config());
+        app.log.open_file(&app.files, &app.clock, "root", "app");
+        // One tag is adrift but the total balances, because a total that does not balance stops the test.
+        app.memory.usage.tagged[memory::Tag.TEXTURE.ordinal].allocated += 7;
+
+        app.close();
+
+        test::eq(machine.calls.count("TEXTURE: 7 bytes allocated"), 1); // Only a write to the file has the text.
     };
 }
 
@@ -622,7 +673,7 @@ fn void close_does_not_read_the_name_after_on_exit() @test
     {
         machine.loses_name_on_exit = true;
         app::Application app;
-        app.open({ "app" }, machine);
+        app.open({ "app" }, machine.config());
 
         app.close();
 
@@ -635,7 +686,7 @@ fn void close_does_not_read_a_name_whose_gem_is_gone() @test
     support::@with_machine({}; Machine* machine)
     {
         app::Application app;
-        app.open({ "app" }, machine);
+        app.open({ "app" }, machine.config());
         // No memory is at this address, as when a gem gave the name and then unloaded.
         app.name = (String)((char*)(uptr)8)[:4];
 

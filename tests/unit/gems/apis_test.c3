@@ -83,14 +83,10 @@ fn void the_same_table_registered_again_is_not_warned_about() @test
     };
 }
 
-fn void the_window_table_registers_a_fn_per_entry() @test
+fn void init_registers_the_tables_of_the_app() @test
 {
     @with_apis(; gems::Apis* registry, Heard* heard)
     {
-        platform::WindowApi api = platform::WINDOW_DEFAULTS;
-
-        registry.register(&api);
-
         test::eq(@ok(registry.find("magic::platform::WindowApi.poll_event")), true);
     };
 }
@@ -100,10 +96,8 @@ fn void tables_of_two_modules_with_one_name_keep_apart() @test
     @with_apis(; gems::Apis* registry, Heard* heard)
     {
         tests::gems::Api test_api = { .init = &default_greet };
-        graphics::Api graphics_api = graphics::DEFAULTS;
-        registry.register(&test_api);
 
-        registry.register(&graphics_api);
+        registry.register(&test_api);
 
         test::eq(@ok(registry.find("magic::graphics::Api.init")), true);
         test::eq(@ok(registry.find("magic::tests::gems::Api.init")), true);

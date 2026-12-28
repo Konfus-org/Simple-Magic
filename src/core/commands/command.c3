@@ -17,6 +17,8 @@ struct Command
     String help; // One line that says what the command does and what arguments it takes.
     commands::Hook run; // It can get more than one call, and a call while the app runs.
     void* context; // Not owned.
+    // Only for the commands of the engine. It runs only while the app reads its command line, before the gems load.
+    bool is_startup;
 }
 
 <*

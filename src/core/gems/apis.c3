@@ -1,6 +1,6 @@
 <* The `Api` functions that a gem can replace, by name. *>
 module magic::gems;
-import std::collections::list, magic::debug, magic::platform;
+import std::collections::list, magic;
 
 <* One function of an `Api` table. *>
 struct ApiFn
@@ -18,13 +18,21 @@ struct Apis
 }
 
 <*
+ Registers each `Api` table of `app`, with its values as the fallbacks.
+
  @param [&inout] self
- @param [&in] log : "gets a warning for a registration that is refused"
+ @param [&inout] app
 *>
-fn void Apis.init(&self, Allocator allocator, debug::Log* log)
+fn void Apis.init(&self, app::Application* app)
 {
-    self.fns.init(allocator, 0);
-    self.log = log;
+    self.fns.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
+    self.log = &app.log;
+    self.register(&app.window.api);
+    self.register(&app.input.api);
+    self.register(&app.clock.api);
+    self.register(&app.files.api);
+    self.register(&app.libraries.api);
+    self.register(&app.renderer.api);
 }
 
 <*
@@ -59,7 +67,7 @@ fn gems::ApiFn*? Apis.find(&self, String name)
 fn void Apis.free(&self) => self.fns.free();
 
 module magic::gems @private;
-import std::collections::list, magic::debug, magic::platform;
+import std::collections::list, magic;
 
 <*
  Registers one function, and refuses a different function with a name that is taken.

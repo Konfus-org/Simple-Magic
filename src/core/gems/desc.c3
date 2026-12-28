@@ -3,7 +3,7 @@ module magic::gems;
 import std::collections::list;
 
 <* The version of what a gem and the engine share: `Desc`, `Hooks`, the `Api` tables and the layout of `Application`. *>
-const uint ABI_VERSION = 15;
+const uint ABI_VERSION = 16;
 
 <* The name of the function that each gem exports. *>
 const ZString ENTRY_POINT @private = "mg_gem_describe";

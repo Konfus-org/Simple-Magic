@@ -53,19 +53,8 @@ fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
 *>
 fn void Qa.on_init(&self, app::Application* app) @dynamic
 {
-    // Allowed only while nothing is allocated: before the first allocation, and
-    // again on a warm reload, which frees everything before it comes back here.
-    // Called outside the assertion: @assert_true compiles away entirely in release builds.
-    bool installed = app.memory.use_backing(&self.counting);
-    debug::@assert_true(&app.log, installed, "the QA allocator was refused");
     app.log.info("QA heard on_init.");
 }
-
-<*
- @param [&in] self
- @param [&in] app
-*>
-fn void Qa.on_start(&self, app::Application* app) @dynamic => app.log.info("QA heard on_start.");
 
 <*
  @param [&inout] self
@@ -148,7 +137,7 @@ fn void Qa.on_exit(&self, app::Application* app) @dynamic
     debug::@assert_true(
         &app.log,
         self.counting.allocs > 0,
-        "the engine never allocated through the allocator on_init installed"
+        "the engine never allocated through the allocator of the config"
     );
 }
 
@@ -156,5 +145,5 @@ fn int main(String[] args)
 {
     Qa qa;
     app::Application app;
-    return app.run(args, &qa);
+    return app.run(args, { .hooks = &qa, .backing = &qa.counting });
 }

@@ -99,7 +99,7 @@ fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
 *>
 fn bool Gem.register_command(&self, commands::Command command)
 {
-    if (!self.owner.commands.register(command)) return false;
+    if (!self.owner.commands.registry.register(command)) return false;
     self.commands.push(command);
     return true;
 }
@@ -312,7 +312,7 @@ fn void unregister(gems::Gem* self)
         // The gem can remove its command early, and then the name can belong to a different command.
         commands::Command*? registered = app.commands.registry.find(command.name);
         if (catch registered) continue;
-        if (registered.run == command.run) app.commands.unregister(command.name);
+        if (registered.run == command.run) app.commands.registry.unregister(command.name);
     }
     self.listenings.clear();
     self.loggers.clear();

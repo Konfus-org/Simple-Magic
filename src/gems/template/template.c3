@@ -6,7 +6,7 @@ module template;
 import magic;
 
 <*
- A command of the gem. `--hello` runs it after the gems load, and `owner.commands.queue("hello", ...)` runs it at
+ A command of the gem. `--hello` runs it in the first frame, and `owner.commands.queue.push("hello", ...)` runs it at
  a later time.
 *>
 const commands::Command HELLO @private = {

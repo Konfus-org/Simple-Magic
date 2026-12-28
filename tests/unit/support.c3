@@ -17,8 +17,7 @@ const usz MAX_LIBRARIES = 12;
 const String[] NO_OPTIONS = { "app" };
 
 const platform::WindowApi WINDOW = {
-    .open = fn(w) => machine_of(w)
-    .did("open_window"),
+    .open = &open_window,
         .close = fn(w) => (void)machine_of(w)
         .did("close_window"),
             .poll_event = &poll_event,
@@ -119,15 +118,16 @@ struct Machine (app::Hooks)
     chrono::Millis tick; // How far the clock moves on each time it is read.
     usz pending_events; // How many WINDOW_OPENED events poll_event still has to give.
 
-    String name_on_init; // If set, on_init names the app this.
-    bool warm_reload_on_start; // If set, the first on_start asks for a warm reload.
-    bool headless_on_init; // If set, on_init asks for a headless app.
+    app::Platform platform; // The fakes, which find the machine through their backend.
+    bool warm_reload_on_init; // If set, the first on_init asks for a warm reload.
     bool loses_name_on_exit; // If set, the memory of the app name is gone after on_exit.
-    bool fails_on_start; // If set, on_start puts the app in the ERROR state.
+    bool fails_on_init; // If set, on_init puts the app in the ERROR state.
     sz gems_at_init; // How many gems were loaded when on_init was heard.
     usz inits;
-    usz starts;
     usz events;
+    usz events_at_init; // How many events were heard when on_init was heard.
+    bool fires_on_open; // If set, the window fires an event while it opens.
+    app::Application* app; // The app that `fires_on_open` fires into.
     usz updates;
     usz fixed_updates;
     usz exits;
@@ -230,6 +230,15 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {})
     *self = {};
     self.heard.init();
     self.calls.init();
+    self.platform = {
+        .window = WINDOW,
+        .input = INPUT,
+        .clock = CLOCK,
+        .files = FILES,
+        .libraries = LIBRARIES,
+        .renderer = RENDERER,
+        .backend = self,
+    };
     foreach (i, library : libraries)
     {
         self.libraries[i] = library;
@@ -288,7 +297,7 @@ macro @with_app(
     @with_machine(libraries; Machine* machine)
     {
         app::Application app;
-        app.open(args, machine);
+        app.open(args, machine.config());
         defer app.close();
         @body(&app, machine);
     };
@@ -307,6 +316,20 @@ fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
 }
 
 <*
+ The config of an app that runs on the machine.
+
+ @param [&inout] self
+*>
+fn app::Config Machine.config(&self) => {
+    .hooks = self,
+    .dirs = { ".", self.libraries[0].file ? GEM_FOLDER : "", "Assets" },
+    .backing = &self.backing,
+    .logger = &hear,
+    .logger_context = &self.heard,
+    .platform = &self.platform,
+};
+
+<*
  @param [&inout] self
  @param [&inout] app
 *>
@@ -314,34 +337,9 @@ fn void Machine.on_init(&self, app::Application* app) @dynamic
 {
     self.inits++;
     self.gems_at_init = app.gems.loaded.len();
-    app.memory.use_backing(&self.backing);
-    app.log.register(&hear, &self.heard);
-    app.window.api = WINDOW;
-    app.window.backend = self;
-    app.input.api = INPUT;
-    app.input.backend = self;
-    app.clock.api = CLOCK;
-    app.clock.backend = self;
-    app.files.api = FILES;
-    app.files.backend = self;
-    app.libraries.api = LIBRARIES;
-    app.libraries.backend = self;
-    app.renderer.api = RENDERER;
-    app.renderer.backend = self;
-    app.dirs.gem_folder = self.libraries[0].file ? GEM_FOLDER : "";
-    if (self.name_on_init) app.name = self.name_on_init;
-    app.headless = self.headless_on_init;
-}
-
-<*
- @param [&inout] self
- @param [&inout] app
-*>
-fn void Machine.on_start(&self, app::Application* app) @dynamic
-{
-    self.starts++;
-    if (self.fails_on_start) app.state = ERROR;
-    if (self.warm_reload_on_start && self.starts == 1) app.request_warm_reload("the test asked for one");
+    self.events_at_init = self.events;
+    if (self.fails_on_init) app.state = ERROR;
+    if (self.warm_reload_on_init && self.inits == 1) app.request_warm_reload("the test asked for one");
 }
 
 <*
@@ -380,6 +378,14 @@ import std::collections::list, magic;
 
 <* Gives the machine that a part of the platform has as its backend. *>
 macro Machine* machine_of(part) => (Machine*)part.backend;
+
+<* @param [&inout] window *>
+fn bool open_window(platform::Window* window)
+{
+    Machine* machine = window.backend;
+    if (machine.fires_on_open) machine.app.events.fire(null, { .code = WINDOW_OPENED });
+    return machine.did("open_window");
+}
 
 <*
  @param [&in] window
