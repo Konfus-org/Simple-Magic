@@ -10,7 +10,7 @@
   "sources": [
     "src/core/**"
   ],
-  "output": "build",
+  "output": "build/obj",
   "targets": {
     "magic-qa": {
       "type": "executable",
@@ -26,21 +26,18 @@
     },
     "template": {
       "type": "dynamic-lib",
-      "output": "build/Gems",
       "sources": [
         "src/gems/template/**"
       ]
     },
     "filelog": {
       "type": "dynamic-lib",
-      "output": "build/Gems",
       "sources": [
         "src/gems/filelog/**"
       ]
     },
     "SDL_base": {
       "type": "dynamic-lib",
-      "output": "build/Gems",
       "sources": [
         "src/gems/SDL/sdl3.c3",
         "src/gems/SDL/base/**"
@@ -51,7 +48,6 @@
     },
     "SDL_platform": {
       "type": "dynamic-lib",
-      "output": "build/Gems",
       "sources": [
         "src/gems/SDL/sdl3.c3",
         "src/gems/SDL/platform/**"
@@ -62,7 +58,6 @@
     },
     "SDL_gpu": {
       "type": "dynamic-lib",
-      "output": "build/Gems",
       "sources": [
         "src/gems/SDL/sdl3.c3",
         "src/gems/SDL/gpu/**"

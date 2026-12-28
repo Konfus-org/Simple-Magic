@@ -14,5 +14,5 @@ A gem is a plugin: a dynamic library that the engine loads, reloads and unloads.
 4. **If the gem needs a third-party library,** add a `deps.sh` to its folder. Use `src/gems/SDL/deps.sh` as the model.
 5. **Write the gem** as the [Code Standards](../../../docs/CODE_STANDARDS.md#gems) say.
 6. **Build it:** `./build.sh <name>`.
-7. **Run it:** `cd build && ./magic-qa --headless --frames 600`. The log shows `Loaded gem '<name>'`.
+7. **Run it:** `cd build/bin/<platform> && ./magic-qa --headless --frames 600`. The log shows `Loaded gem '<name>'`.
 8. **Change the gem and build it again while the QA app runs.** The log shows `Hot reloaded gem '<name>'`.

@@ -103,11 +103,10 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 
 ```sh
 ./build.sh
-export PATH="$PWD/deps/SDL3/lib:$PATH"     # LD_LIBRARY_PATH on Linux, DYLD_LIBRARY_PATH on macOS
-cd build && ./magic-qa --name Demo --window 1280 720 windowed
+cd build/bin/win-clang-x64 && ./magic-qa --name Demo --window 1280 720 windowed   # or linux-clang-x64, macos-clang-arm64
 ```
 
-`magic-qa` is the test app. It runs with every gem in `build/Gems`, logs what
+`magic-qa` is the test app. It runs with every gem in its `Gems` folder, logs what
 it hears, and checks on exit that the loop ran and memory balanced. Rebuild a
 gem while it runs (`./build.sh template`) and watch it reload.
 
@@ -145,11 +144,12 @@ src/core/           the engine core, one folder per module:
   platform/         the window, the input, the clock, the files and the libraries, each with its Api table
   random/           random numbers and unique IDs
 src/gems/           SDL (base, platform, gpu), filelog, template
-tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/core
+tests/unit/         unit tests, in the same folders as src/core
 tests/qa/           the magic-qa app
 project.json        build targets
 build.sh            gets c3c, builds everything and runs the tests
 deps/               what the build downloads; Git ignores it
+build/bin/<platform>/  the app, its gems and the libraries that they load: ready to zip
 ```
 
 A module is a folder, and each file in it holds one type or one concern:

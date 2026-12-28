@@ -13,7 +13,7 @@ Do not run a command without a time limit.
    | Command | Limit |
    | --- | --- |
    | `./build.sh` | 10 minutes |
-   | `c3c test magic-tests` | 3 minutes |
+   | `deps/c3c/c3c test magic-tests` | 3 minutes |
    | `magic-qa --headless --frames 600` | 1 minute |
    | A different command | 10 minutes |
 

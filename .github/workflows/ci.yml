@@ -88,9 +88,6 @@ jobs:
         env:
           SDL_VIDEODRIVER: dummy
         run: |
-          lib="$PWD/deps/SDL3/lib"
-          export LD_LIBRARY_PATH="$lib:${LD_LIBRARY_PATH:-}"
-          export DYLD_LIBRARY_PATH="$lib:${DYLD_LIBRARY_PATH:-}"
-          export PATH="$lib:$PATH"
-          cd build
+          # The folder runs as it is, with no library path: it is what a release puts in a zip.
+          cd build/bin/*/
           ./magic-qa --headless --frames "$QA_FRAMES" --frame-cap 240
