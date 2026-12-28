@@ -5,7 +5,7 @@ import std::math::random;
 <* A random number generator that gets its seed from the system on its first use. *>
 struct Generator
 {
-    DefaultRandom generator;
+    DefaultRandom source;
     bool seeded;
 }
 
@@ -46,8 +46,8 @@ fn DefaultRandom* source(Generator* self)
 {
     if (!self.seeded)
     {
-        random::seed_entropy(&self.generator);
+        random::seed_entropy(&self.source);
         self.seeded = true;
     }
-    return &self.generator;
+    return &self.source;
 }
