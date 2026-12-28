@@ -522,16 +522,6 @@ fn void a_warm_reload_leaves_the_app_running() @test
     };
 }
 
-fn void a_warm_reload_is_counted() @test
-{
-    support::@with_app(; app::Application* app, Machine* machine)
-    {
-        app.warm_reload();
-
-        test::eq(app.warm_reloads, 1u);
-    };
-}
-
 fn void a_warm_reload_exits_the_program() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)

@@ -29,7 +29,6 @@ struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
     String name;
-    uint warm_reloads; // The number of warm reloads in this run.
     String[] args; // A copy of the command line, which a warm reload reads again.
     bool headless; // With no window and no renderer.
     uint frame_cap; // The largest number of frames in one second. 0 for no cap.
@@ -66,7 +65,6 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
 {
     *self = {
         .name = "Magic",
-        .warm_reloads = self.warm_reloads,
         .dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" },
         .hooks = hooks,
         .memory.log = &self.log,
@@ -266,15 +264,13 @@ fn void Application.request_warm_reload(&self, String reason)
 fn void Application.warm_reload(&self)
 {
     app::Hooks hooks = self.hooks;
-    uint reloads = self.warm_reloads + 1;
-    self.log.info("Warm reload %d: closing the app to open it again.", reloads);
+    self.log.info("Warm reload: closing the app to open it again.");
 
     @pool()
     {
         // The close frees the command line of the app, so a temporary copy goes to the open.
         String[] args = copy_args(self.args, tmem);
         self.close();
-        self.warm_reloads = reloads; // The close cleared the app, and the open keeps this field.
         self.open(args, hooks);
     };
 }

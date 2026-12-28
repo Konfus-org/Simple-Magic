@@ -341,7 +341,7 @@ fn void Machine.on_start(&self, app::Application* app) @dynamic
 {
     self.starts++;
     if (self.fails_on_start) app.state = ERROR;
-    if (self.warm_reload_on_start && app.warm_reloads == 0) app.request_warm_reload("the test asked for one");
+    if (self.warm_reload_on_start && self.starts == 1) app.request_warm_reload("the test asked for one");
 }
 
 <*
