@@ -1,6 +1,6 @@
 <* Tests of the world: each method calls its entry of the `Api` with the id of the component type. *>
 module magic::tests::ecs;
-import magic;
+import magic, magic::tests::ecs::holder, magic::tests::ecs::other;
 
 fn void create_gives_the_entity_of_the_table() @test
 {
@@ -40,7 +40,18 @@ fn void component_registers_the_name_and_the_layout_of_the_type() @test
     {
         world.component(Position);
 
-        test::eq(fake.machine.calls.at(0), "register magic::tests::ecs::Position 8 4");
+        test::eq(fake.machine.calls.at(0), "register magic.tests.ecs.Position 8 4");
+    };
+}
+
+fn void component_gives_two_generic_types_different_names() @test
+{
+    @with_world(; ecs::World* world, FakeWorld* fake)
+    {
+        world.component(Holder{Position});
+        world.component(Holder{other::Position});
+
+        test::ne(fake.machine.calls.at(0), fake.machine.calls.at(1));
     };
 }
 

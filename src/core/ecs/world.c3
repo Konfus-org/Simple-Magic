@@ -16,10 +16,13 @@ const ecs::Api DEFAULTS = {
     .close_query = fn(world, cursor) {},
 };
 
+<* The largest alignment of a component, which each block of the heap has. *>
+const usz MAX_ALIGNMENT = 16;
+
 <* The entity that a world does not make. *>
 const ecs::Entity NO_ENTITY = 0;
 
-<* One thing in the world. A world does not give the id of a deleted entity to a new entity. *>
+<* One thing in the world. The id of a deleted entity can come back, but only after very many new entities. *>
 typedef Entity @constinit = inline ulong;
 
 <* The id that a world gives a component type. A different world can give the type a different id. *>
@@ -116,14 +119,18 @@ fn bool World.is_alive(&self, ecs::Entity entity) => self.api.is_alive(self, ent
 
  @param [&inout] self
 *>
-macro ecs::ComponentId World.component(&self, $Type) =>
-    self.api.register_component(self, $Type::qname, $Type::size, $Type::alignment);
+macro ecs::ComponentId World.component(&self, $Type)
+{
+    $assert $Type::alignment <= MAX_ALIGNMENT : "The alignment of a component must be 16 or less.";
+    // Not the qname, which is the same for `Handle{a::Mesh}` and `Handle{b::Mesh}`.
+    return self.api.register_component(self, $Type::cname, $Type::size, $Type::alignment);
+}
 
 <*
  Gives the `$Type` of the entity, or a new one that is all zero.
 
  @param [&inout] self
- @return "null if the entity is not alive; it is valid until an entity or a component is added or removed"
+ @return "null if the entity is not alive; it is valid until a query closes, or an entity or a component changes"
 *>
 macro World.add(&self, ecs::Entity entity, $Type) => ($Type*)self.api.add(self, entity, self.component($Type));
 
@@ -145,7 +152,7 @@ macro bool World.set(&self, ecs::Entity entity, value)
  Gives the `$Type` of the entity, or null.
 
  @param [&inout] self
- @return "it is valid until an entity or a component is added or removed"
+ @return "it is valid until a query closes, or an entity or a component changes"
 *>
 macro World.get(&self, ecs::Entity entity, $Type) => ($Type*)self.api.get(self, entity, self.component($Type));
 
@@ -156,6 +163,7 @@ macro void World.remove(&self, ecs::Entity entity, $Type) => self.api.remove(sel
  Starts a query for each entity that has all of `components`. Close it with a `defer` on the next line.
 
  While a query is open, each change of an entity or of its set of components waits for the close.
+ `get` thus does not find a component that `add` made in the query.
 
  @param [&inout] self
  @param [in] components

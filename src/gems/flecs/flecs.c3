@@ -78,9 +78,12 @@ fn bool is_alive(ecs::World* world, ecs::Entity entity) => flecs_c::is_alive(fle
 <* @param [&inout] world *>
 fn ecs::ComponentId register_component(ecs::World* world, String name, sz size, sz alignment) => @pool()
 {
-    ulong id = flecs_c::register_component(flecs_of(world), name.zstr_tcopy(), (int)size, (int)alignment);
-    if (!id) host.log.error("Component '%s' has a different size in a different part of the app.", name);
-    return (ecs::ComponentId)id;
+    return (ecs::ComponentId)flecs_c::register_component(
+        flecs_of(world),
+        name.zstr_tcopy(),
+        (int)size,
+        (int)alignment
+    );
 }
 
 <* @param [&inout] world *>

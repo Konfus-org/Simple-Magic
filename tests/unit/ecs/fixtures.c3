@@ -66,3 +66,19 @@ fn bool next_chunk(ecs::World* world, ecs::Query* query)
     query.columns[0] = &fake.positions[at];
     return true;
 }
+
+<* A generic component. *>
+module magic::tests::ecs::holder <Type>;
+
+struct Holder
+{
+    int size;
+}
+
+<* A type that has the name of a type in a different module. *>
+module magic::tests::ecs::other;
+
+struct Position
+{
+    int size;
+}

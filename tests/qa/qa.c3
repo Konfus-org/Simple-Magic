@@ -135,7 +135,11 @@ fn void Qa.count_entities(&self, app::Application* app)
         Counter[] counters = query.column(0, Counter);
         foreach (i, entity : query.entities)
         {
-            if (!counters[i].frames) app.world.delete(entity);
+            if (!counters[i].frames)
+            {
+                app.world.delete(entity);
+                continue;
+            }
             counters[i].frames++;
             self.entities_seen++;
         }
@@ -171,7 +175,6 @@ fn void Qa.on_exit(&self, app::Application* app) @dynamic
         app.headless || self.events_heard > 0,
         "the platform's events never reached on_event"
     );
-    // The first frame after a load or a warm reload also sees the entity that it deletes.
     debug::@assert_true(
         &app.log,
         !app.gems.find("flecs") || self.entities_seen == QA_ENTITIES,

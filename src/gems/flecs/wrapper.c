@@ -2,21 +2,26 @@
 // each version, so C3 does not copy them. bindings.c3 has the declarations for C3.
 #include "flecs.h"
 
+#include <stdio.h>
+
 #ifdef _WIN32
 #define EXPORT __declspec(dllexport)
 #else
 #define EXPORT __attribute__((visibility("default")))
 #endif
 
+typedef struct Cursor {
+    ecs_query_t *query;
+    ecs_iter_t iter;
+    struct Cursor *next_free;
+} Cursor;
+
 typedef struct {
     ecs_world_t *flecs;
     int32_t open_queries;
+    Cursor *free_cursors; // A program opens the same queries in each frame, so a closed cursor stays for the next one.
+    ecs_entity_t mismatch; // The tag of a component whose layout is reported.
 } World;
-
-typedef struct {
-    ecs_query_t *query;
-    ecs_iter_t iter;
-} Cursor;
 
 // Sends the memory and the log of flecs to the engine. Call it before each other function.
 EXPORT void mg_flecs_set_host(
@@ -46,12 +51,18 @@ EXPORT World *mg_flecs_open_world(void)
 {
     World *world = ecs_os_malloc(sizeof(World));
     *world = (World){ .flecs = ecs_mini() };
+    world->mismatch = ecs_new(world->flecs);
     return world;
 }
 
 EXPORT void mg_flecs_close_world(World *world)
 {
     ecs_fini(world->flecs);
+    while (world->free_cursors) {
+        Cursor *cursor = world->free_cursors;
+        world->free_cursors = cursor->next_free;
+        ecs_os_free(cursor);
+    }
     ecs_os_free(world);
 }
 
@@ -73,10 +84,23 @@ EXPORT ecs_entity_t mg_flecs_register_component(World *world, const char *name, 
     ecs_entity_t known = ecs_lookup_child(world->flecs, 0, name);
     if (known) {
         const ecs_type_info_t *type = ecs_get_type_info(world->flecs, known);
-        return type && type->size == size && type->alignment == alignment ? known : 0;
+        if (type->size == size && type->alignment == alignment) return known;
+        // One time for each name, because a program can ask for the component in each frame.
+        if (!ecs_has_id(world->flecs, known, world->mismatch)) {
+            ecs_add_id(world->flecs, known, world->mismatch);
+            char message[512];
+            snprintf(message, sizeof(message),
+                "Component '%s' has the size %d and the alignment %d, but a part of the app uses %d and %d. "
+                "Start the app again.", name, type->size, type->alignment, size, alignment);
+            ecs_os_api.log_(-3, __FILE__, __LINE__, message);
+        }
+        return 0;
     }
+    // An empty separator, because the name of a C3 type has a "." and flecs makes a path of it.
+    ecs_entity_desc_t entity = { .name = name, .sep = "", .use_low_id = true };
     ecs_component_desc_t desc = {
-        .type = { .size = size, .alignment = alignment, .name = name, .hooks = { .ctor = flecs_default_ctor } },
+        .entity = ecs_entity_init(world->flecs, &entity),
+        .type = { .size = size, .alignment = alignment, .hooks = { .ctor = flecs_default_ctor } },
     };
     return ecs_component_init(world->flecs, &desc);
 }
@@ -109,7 +133,9 @@ EXPORT Cursor *mg_flecs_open_query(World *world, const ecs_entity_t *components,
     }
     ecs_query_t *query = ecs_query_init(world->flecs, &desc);
     if (!query) return NULL;
-    Cursor *cursor = ecs_os_malloc(sizeof(Cursor));
+    Cursor *cursor = world->free_cursors;
+    if (cursor) world->free_cursors = cursor->next_free;
+    else cursor = ecs_os_malloc(sizeof(Cursor));
     cursor->query = query;
     cursor->iter = ecs_query_iter(world->flecs, query);
     world->open_queries++;
@@ -138,6 +164,7 @@ EXPORT void mg_flecs_close_query(World *world, Cursor *cursor)
         ecs_iter_fini(&cursor->iter);
         ecs_query_fini(cursor->query);
     }
-    ecs_os_free(cursor);
+    cursor->next_free = world->free_cursors;
+    world->free_cursors = cursor;
     if (--world->open_queries == 0) ecs_merge(ecs_get_stage(world->flecs, 0));
 }
