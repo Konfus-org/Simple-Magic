@@ -17,7 +17,7 @@ const LibrariesApi LIBRARIES_DEFAULTS = {
  @param [&inout] libraries
  @return "the opened library; null if it did not open"
 *>
-alias OpenLibraryFn = fn void*(Libraries* libraries, String path);
+alias OpenLibraryFn = fn void* (Libraries* libraries, String path);
 
 <*
  @param [&inout] libraries
@@ -30,14 +30,14 @@ alias CloseLibraryFn = fn void(Libraries* libraries, void* library);
  @param [&in] library
  @return "where `name` is in the library; null if the library exports no such name"
 *>
-alias FindSymbolFn = fn void*(Libraries* libraries, void* library, ZString name);
+alias FindSymbolFn = fn void* (Libraries* libraries, void* library, ZString name);
 
 <*
  @param [&inout] libraries
  @param [&in] address
  @return "a value that only this library has; null if `address` is in no library, such as in the program"
 *>
-alias LibraryOfFn = fn void*(Libraries* libraries, void* address);
+alias LibraryOfFn = fn void* (Libraries* libraries, void* address);
 
 <* The functions of the dynamic libraries. *>
 struct LibrariesApi
@@ -52,7 +52,7 @@ struct LibrariesApi
 struct Libraries
 {
     LibrariesApi api;
-    Log* log;      // The implementation logs here. Not owned.
+    Log* log; // The implementation logs here. Not owned.
     void* backend; // The data of the implementation.
 }
 
@@ -89,8 +89,7 @@ fn void* Libraries.library_of(&self, void* address) => address ? self.api.librar
  @param [in] library : "null has no address"
  @param [in] address
 *>
-fn bool Libraries.has_address(&self, void* library, void* address)
-    => library && self.library_of(address) == library;
+fn bool Libraries.has_address(&self, void* library, void* address) => library && self.library_of(address) == library;
 
 module magic::platform @private;
 import std::os, magic;
@@ -117,8 +116,11 @@ fn void std_close_library(Libraries* libraries, void* library) => ((DylibHandle)
  @param [&in] libraries
  @param [&in] library
 *>
-fn void* std_find_symbol(Libraries* libraries, void* library, ZString name)
-    => os::dlsym_try((DylibHandle)library, name) ?? null;
+fn void* std_find_symbol(
+    Libraries* libraries,
+    void* library,
+    ZString name
+) => os::dlsym_try((DylibHandle)library, name) ?? null;
 
 <*
  Gives the address where the library of `address` is mapped.

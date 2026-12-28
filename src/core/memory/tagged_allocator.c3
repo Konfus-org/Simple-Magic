@@ -13,9 +13,9 @@ struct TaggedAllocator (Allocator)
 <* The data that each block has immediately before the memory of the caller. *>
 struct Header @private
 {
-    uint offset;  // From the start of the real block.
+    uint offset; // From the start of the real block.
     bool aligned; // A block goes back to the backing allocator in the same way that it came.
-    sz size;      // The `Allocator` interface does not give the size to `release`, and the ledger needs it.
+    sz size; // The `Allocator` interface does not give the size to `release`, and the ledger needs it.
 }
 
 <* @param [&inout] self *>

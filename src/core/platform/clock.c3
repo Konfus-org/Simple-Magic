@@ -47,7 +47,7 @@ import std::time, std::thread, magic;
 <* @param [&in] clock *>
 fn void std_sleep(Clock* clock, Millis ms)
 {
-    if (ms > 0) (void)thread::sleep(time::us((long)(ms * 1000)));
+    if (ms > 0)(void)thread::sleep(time::us((long)(ms * 1000)));
 }
 
 <* @param [&in] clock *>

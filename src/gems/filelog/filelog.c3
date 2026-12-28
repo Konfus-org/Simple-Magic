@@ -9,15 +9,22 @@ struct LogFile @private
 {
     Files* files; // Not owned.
     Clock* clock; // Not owned.
-    String path;        // Owned.
-    bool is_open;       // False when the file does not take lines. The console gets the lines in the two cases.
+    String path; // Owned.
+    bool is_open; // False when the file does not take lines. The console gets the lines in the two cases.
 }
 
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    return gems::describe(desc, abi, "filelog", "1.0", "Console and file logging", "Jeremy Hummel",
-        hooks: { .on_load = &on_load, .on_unload = &on_unload });
+    return gems::describe(
+        desc,
+        abi,
+        "filelog",
+        "1.0",
+        "Console and file logging",
+        "Jeremy Hummel",
+        hooks: { .on_load = &on_load, .on_unload = &on_unload }
+    );
 }
 
 module filelog @private;
@@ -69,8 +76,20 @@ fn void write_line(void* context, debug::Level level, String file, int line, Str
     @pool()
     {
         chrono::DateTime now = log_file.clock.datetime();
-        String text = string::tformat("[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] %s:%d: %s\n", now.year, now.month,
-            now.day, now.hour, now.minute, now.second, now.millisecond, level, file, line, message);
+        String text = string::tformat(
+            "[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] %s:%d: %s\n",
+            now.year,
+            now.month,
+            now.day,
+            now.hour,
+            now.minute,
+            now.second,
+            now.millisecond,
+            level,
+            file,
+            line,
+            message
+        );
         io::print(text);
         if (!log_file.is_open || log_file.files.write_file(log_file.path, text)) return;
         // One warning, then no more writes, so that a bad disk does not fail one write for each line.

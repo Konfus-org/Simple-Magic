@@ -465,7 +465,8 @@ fn void the_help_option_lists_a_registered_command() @test
     {
         app.commands.run(app, app.args);
         app.commands.register(
-            { .name = "greet", .short_name = "g", .help = "Say hello: --greet [name]", .run = &commands::record });
+            { .name = "greet", .short_name = "g", .help = "Say hello: --greet [name]", .run = &commands::record }
+        );
 
         app.commands.update(app);
 
@@ -605,9 +606,20 @@ fn void the_help_option_lists_every_option_of_the_engine() @test
 
         app.commands.update(app);
 
-        test::eq(heard.count("--name") + heard.count("--window") + heard.count("--dirs") + heard.count("--fps")
-            + heard.count("--frame-cap") + heard.count("--render-backend")
-            + heard.count("headless,") + heard.count("--frames"), 8);
+        test::eq(
+            heard.count(
+                "--name"
+            ) + heard.count(
+                "--window"
+            ) + heard.count(
+                "--dirs"
+            ) + heard.count(
+                "--fps"
+            ) + heard.count(
+                "--frame-cap"
+            ) + heard.count("--render-backend") + heard.count("headless,") + heard.count("--frames"),
+            8
+        );
     };
 }
 

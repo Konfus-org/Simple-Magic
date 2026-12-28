@@ -11,14 +11,20 @@ const int FPS_DEFAULT_SECONDS @private = 30;
 const Command[] CORE @private = {
     HELP,
     { .name = "name", .short_name = "n", .help = "Define name of application: --name <name>" },
-    { .name = "window", .short_name = "w",
-        .help = "Define window properties: --window <width> <height> <windowed|fullscreen>" },
+    {
+        .name = "window", .short_name = "w",
+        .help = "Define window properties: --window <width> <height> <windowed|fullscreen>"
+    },
     { .name = "dirs", .short_name = "d", .help = "Define directories: --dirs <root> <gems> <assets>" },
-    { .name = "fps", .short_name = "f",
-        .help = @sprintf("Log the frame rate: --fps [seconds between reports, default %s]", FPS_DEFAULT_SECONDS) },
+    {
+        .name = "fps", .short_name = "f",
+        .help = @sprintf("Log the frame rate: --fps [seconds between reports, default %s]", FPS_DEFAULT_SECONDS)
+    },
     { .name = "frame-cap", .help = "Hold the loop to a frame rate: --frame-cap <frames per second>" },
-    { .name = "render-backend",
-        .help = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>" },
+    {
+        .name = "render-backend",
+        .help = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>"
+    },
     { .name = "headless", .help = "Run with no window and no renderer" },
     { .name = "frames", .help = "Exit after a number of frames: --frames <count>" },
 };
@@ -28,7 +34,7 @@ const Command HELP @private = { .name = "help", .short_name = "h", .help = "Get 
 <* A run of a command that waits for the next update. *>
 struct Request @private
 {
-    String name;   // Owned.
+    String name; // Owned.
     String[] args; // Owned, and each string in it.
 }
 
@@ -99,8 +105,10 @@ fn bool Commands.register(&self, Command command)
 {
     if (is_core(command.name) || is_core(command.short_name))
     {
-        self.registry.log.warn("Command '%s' is not registered: an option of the engine has one of its names.",
-            command.name);
+        self.registry.log.warn(
+            "Command '%s' is not registered: an option of the engine has one of its names.",
+            command.name
+        );
         return false;
     }
     return self.registry.register(command);

@@ -17,8 +17,13 @@ struct Sdl @private
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    return gems::describe(desc, abi, "SDL_platform", "1.0",
-        "SDL platform backend: window, events, input, time and files", "Jeremy Hummel",
+    return gems::describe(
+        desc,
+        abi,
+        "SDL_platform",
+        "1.0",
+        "SDL platform backend: window, events, input, time and files",
+        "Jeremy Hummel",
         requires: { "SDL_base" },
         hooks: { .on_load = &on_load, .on_unload = &on_unload },
         implements: gems::@implements(
@@ -40,9 +45,11 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
                 .modified_time = &modified_time,
                 .read_dir = &read_dir,
                 .read_file = &read_file,
-            }),
+            }
+        ),
         // The window is in SDL, where the engine cannot keep it across a hot reload.
-        reload: WARM);
+        reload: WARM
+    );
 }
 
 module sdl_platform @private;

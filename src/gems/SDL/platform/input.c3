@@ -16,12 +16,12 @@ fn ButtonCode button_from_mouse(char button)
 {
     switch (button)
     {
-        case sdl3::BUTTON_LEFT: return MOUSE_LEFT;
+        case sdl3::BUTTON_LEFT:   return MOUSE_LEFT;
         case sdl3::BUTTON_MIDDLE: return MOUSE_MIDDLE;
-        case sdl3::BUTTON_RIGHT: return MOUSE_RIGHT;
-        case sdl3::BUTTON_X1: return MOUSE_X1;
-        case sdl3::BUTTON_X2: return MOUSE_X2;
-        default: return NONE;
+        case sdl3::BUTTON_RIGHT:  return MOUSE_RIGHT;
+        case sdl3::BUTTON_X1:     return MOUSE_X1;
+        case sdl3::BUTTON_X2:     return MOUSE_X2;
+        default:                  return NONE;
     }
 }
 
@@ -49,7 +49,11 @@ fn void read_input(Input* input, InputState* out)
     float x, y;
     uint buttons = sdl3::get_mouse_state(&x, &y);
     char[] sdl_buttons = {
-        sdl3::BUTTON_LEFT, sdl3::BUTTON_MIDDLE, sdl3::BUTTON_RIGHT, sdl3::BUTTON_X1, sdl3::BUTTON_X2,
+        sdl3::BUTTON_LEFT,
+        sdl3::BUTTON_MIDDLE,
+        sdl3::BUTTON_RIGHT,
+        sdl3::BUTTON_X1,
+        sdl3::BUTTON_X2,
     };
     foreach (sdl_button : sdl_buttons)
     {

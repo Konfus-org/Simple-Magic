@@ -22,11 +22,11 @@ alias BeginFrameFn = fn bool(Renderer* renderer, Window* window);
 alias DrawFrameFn = fn void(Renderer* renderer, Millis dt);
 
 const Api DEFAULTS = {
-    .init = fn (renderer, backend, window) => false,
-    .shutdown = fn (renderer) {},
-    .begin_frame = fn (renderer, window) => false,
-    .draw_frame = fn (renderer, dt) {},
-    .end_frame = fn (renderer) {},
+    .init = fn(renderer, backend, window) => false,
+    .shutdown = fn(renderer) {},
+    .begin_frame = fn(renderer, window) => false,
+    .draw_frame = fn(renderer, dt) {},
+    .end_frame = fn(renderer) {},
 };
 
 <* The graphics library that a renderer draws with. *>
@@ -54,6 +54,6 @@ struct Api
 struct Renderer
 {
     Api api;
-    Log* log;      // The backend logs here. Not owned.
+    Log* log; // The backend logs here. Not owned.
     void* backend; // The data of the backend, such as the device of a graphics gem.
 }

@@ -4,15 +4,15 @@ import std::io, libc, magic;
 
 const FilesApi FILES_DEFAULTS = {
     .copy_file = &std_copy_file,
-    .delete_file = fn (files, p) => @ok(file::delete(p)),
+    .delete_file = fn(files, p) => @ok(file::delete(p)),
     .move_file = &std_move_file,
-    .has_file = fn (files, p) => file::is_file(p),
-    .has_dir = fn (files, p) => file::is_dir(p),
-    .create_dir = fn (files, p) => path::mkdir(p, true) ?? false,
-    .delete_dir = fn (files, p) => path::rmdir(p) ?? false,
+    .has_file = fn(files, p) => file::is_file(p),
+    .has_dir = fn(files, p) => file::is_dir(p),
+    .create_dir = fn(files, p) => path::mkdir(p, true) ?? false,
+    .delete_dir = fn(files, p) => path::rmdir(p) ?? false,
     .modified_time = &std_modified_time,
     .read_dir = &std_read_dir,
-    .read_file = fn (files, allocator, p) => file::load(allocator, p),
+    .read_file = fn(files, allocator, p) => file::load(allocator, p),
     .write_file = &std_write_file,
 };
 
@@ -51,12 +51,12 @@ struct FilesApi
     TwoPathFn move_file;
     PathFn has_file;
     PathFn has_dir;
-    PathFn create_dir;       // With each folder above it.
+    PathFn create_dir; // With each folder above it.
     PathFn delete_dir;
     ModifiedTimeFn modified_time;
     ReadDirFn read_dir;
     ReadFileFn read_file;
-    WriteFileFn write_file;  // At the end of the file. Makes the file if there is none.
+    WriteFileFn write_file; // At the end of the file. Makes the file if there is none.
 }
 
 <* The files and the folders of the disk. *>
@@ -120,8 +120,11 @@ fn String[] Files.read_dir(&self, Allocator allocator, String dir, String filter
  @param [&inout] self
  @return? io::FILE_NOT_FOUND, file::load! : "the file did not read"
 *>
-fn String? Files.read_text(&self, Allocator allocator, String path)
-    => (String)self.api.read_file(self, allocator, path);
+fn String? Files.read_text(
+    &self,
+    Allocator allocator,
+    String path
+) => (String)self.api.read_file(self, allocator, path);
 
 <*
  Writes `data` at the end of the file `path`, and makes the file if there is none.

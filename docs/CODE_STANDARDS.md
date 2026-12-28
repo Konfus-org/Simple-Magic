@@ -111,7 +111,9 @@ A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the lib
 - A line ends with a Unix line ending (LF). `.gitattributes` makes git commit and check out LF.
 - A file ends with one line ending. A line has no space at its end.
 - One blank line separates two declarations. Do not write two blank lines together.
-- `.editorconfig` sets these rules for an editor.
+- `.editorconfig` sets these rules for an editor, and `.c3fmt` sets them for the formatter of `c3ls`.
+- To keep a block as it is, put it between `// c3fmt off` and `// c3fmt on`. Use this only when the layout has a
+  meaning.
 
 ### Case
 
@@ -127,7 +129,7 @@ A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the lib
 - A brace goes on a line of its own. An initializer is the exception: `Api api = {`.
 - A short `if` with one statement stays on one line. If it is too long, give it braces.
 - A function of one expression uses `=>`. If the line is too long, start the next line with `=>`.
-- When a call is too long, break it after an argument. Indent the rest by 4 spaces.
+- When a call is too long, put its arguments on lines of their own, 4 spaces in. The `)` goes on its own line.
 
 ## Functions
 

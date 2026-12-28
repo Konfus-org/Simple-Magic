@@ -6,9 +6,9 @@ import std::collections::list, magic;
 struct Recorder
 {
     List{Event} heard;
-    bool handles;            // Answer: handled.
-    events::Registry* requeue;  // If set, queue APP_REQUEST_EXIT on hearing APP_INITIALIZED.
-    List{String}* order;     // If set, note `name` there on hearing anything.
+    bool handles; // Answer: handled.
+    events::Registry* requeue; // If set, queue APP_REQUEST_EXIT on hearing APP_INITIALIZED.
+    List{String}* order; // If set, note `name` there on hearing anything.
     String name;
 }
 

@@ -8,7 +8,7 @@ const Millis FIXED_DT = 1000.0 / 60.0;
 struct Frame
 {
     Millis dt;
-    Millis last_poll;   // 0 before the first frame, so that the first frame has a delta of 0.
+    Millis last_poll; // 0 before the first frame, so that the first frame has a delta of 0.
     Millis accumulator;
 }
 

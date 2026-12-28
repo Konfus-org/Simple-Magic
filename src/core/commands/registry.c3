@@ -35,8 +35,11 @@ fn bool Registry.register(&self, Command command)
     foreach (&other : self.commands)
     {
         if (!other.is_named(command.name) && !other.is_named(command.short_name)) continue;
-        self.log.warn("Command '%s' is not registered: the command '%s' has one of its names.",
-            command.name, other.name);
+        self.log.warn(
+            "Command '%s' is not registered: the command '%s' has one of its names.",
+            command.name,
+            other.name
+        );
         return false;
     }
     self.commands.push(command);

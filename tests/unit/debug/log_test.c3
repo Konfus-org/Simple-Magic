@@ -174,7 +174,8 @@ fn void the_level_macros_report_their_call_site() @test
     {
         log.register(&hear_call_site, heard);
 
-        log.error("here"); int line = $$LINE;
+        int line = $$LINE + 1;
+        log.error("here");
 
         test::eq(heard.at(0), string::tformat("log_test.c3:%d", line));
     };

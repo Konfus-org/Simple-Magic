@@ -88,31 +88,45 @@ fn void Log.write(&self, Level level, String file, int line, String fmt, any[] a
 
  @param [&in] self
 *>
-macro void Log.at(&self, Level level, String file, int line, String fmt, args...)
-    => self.write(level, file, line, fmt, args);
+macro void Log.at(
+    &self,
+    Level level,
+    String file,
+    int line,
+    String fmt,
+    args...
+) => self.write(level, file, line, fmt, args);
 
 <* @param [&in] self *>
 macro void Log.trace(&self, String fmt, args...)
 {
-    $if TRACE_ENABLED: self.write(TRACE, $$FILE, $$LINE, fmt, args); $endif
+    $if TRACE_ENABLED:
+        self.write(TRACE, $$FILE, $$LINE, fmt, args);
+    $endif
 }
 
 <* @param [&in] self *>
 macro void Log.debug(&self, String fmt, args...)
 {
-    $if DEBUG_ENABLED: self.write(DEBUG, $$FILE, $$LINE, fmt, args); $endif
+    $if DEBUG_ENABLED:
+        self.write(DEBUG, $$FILE, $$LINE, fmt, args);
+    $endif
 }
 
 <* @param [&in] self *>
 macro void Log.info(&self, String fmt, args...)
 {
-    $if INFO_ENABLED: self.write(INFO, $$FILE, $$LINE, fmt, args); $endif
+    $if INFO_ENABLED:
+        self.write(INFO, $$FILE, $$LINE, fmt, args);
+    $endif
 }
 
 <* @param [&in] self *>
 macro void Log.warn(&self, String fmt, args...)
 {
-    $if WARN_ENABLED: self.write(WARN, $$FILE, $$LINE, fmt, args); $endif
+    $if WARN_ENABLED:
+        self.write(WARN, $$FILE, $$LINE, fmt, args);
+    $endif
 }
 
 <* @param [&in] self *>

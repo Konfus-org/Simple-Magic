@@ -35,7 +35,7 @@ const FakeLibrary COMMANDER = {
     .code = &shout,
 };
 
-const FakeLibrary NOT_A_GEM ={ .file = "not_a_gem" +++ platform::LIBRARY_EXT };
+const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
 const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
 
@@ -108,9 +108,16 @@ fn bool hot_apply(Window* window)
 <* @param [&out] desc *>
 fn uint describe_hot(void* desc, uint abi)
 {
-    return gems::describe(desc, abi, "hot", "1.0", "Reloads hot", "The tests",
+    return gems::describe(
+        desc,
+        abi,
+        "hot",
+        "1.0",
+        "Reloads hot",
+        "The tests",
         hooks: { .on_load = &hot_on_load, .on_unload = &hot_on_unload },
-        implements: gems::@implements((WindowApi){ .apply = &hot_apply }));
+        implements: gems::@implements((WindowApi){ .apply = &hot_apply })
+    );
 }
 
 <* @param [&inout] owner *>
@@ -122,9 +129,16 @@ fn void warm_on_unload(Application* owner, void** state) => owner.log.info("warm
 <* @param [&out] desc *>
 fn uint describe_warm(void* desc, uint abi)
 {
-    return gems::describe(desc, abi, "warm", "1.0", "Reloads warm", "The tests",
+    return gems::describe(
+        desc,
+        abi,
+        "warm",
+        "1.0",
+        "Reloads warm",
+        "The tests",
         hooks: { .on_load = &warm_on_load, .on_unload = &warm_on_unload },
-        reload: WARM);
+        reload: WARM
+    );
 }
 
 <*
@@ -139,9 +153,16 @@ fn void dependent_on_load(Application* owner, void** state)
 <* @param [&out] desc *>
 fn uint describe_dependent(void* desc, uint abi)
 {
-    return gems::describe(desc, abi, "dependent", "1.0", "Requires hot", "The tests",
+    return gems::describe(
+        desc,
+        abi,
+        "dependent",
+        "1.0",
+        "Requires hot",
+        "The tests",
         requires: { "hot" },
-        hooks: { .on_load = &dependent_on_load });
+        hooks: { .on_load = &dependent_on_load }
+    );
 }
 
 <*
@@ -166,8 +187,15 @@ fn void commander_on_load(Application* owner, void** state)
 <* @param [&out] desc *>
 fn uint describe_commander(void* desc, uint abi)
 {
-    return gems::describe(desc, abi, "commander", "1.0", "Registers a command", "The tests",
-        hooks: { .on_load = &commander_on_load });
+    return gems::describe(
+        desc,
+        abi,
+        "commander",
+        "1.0",
+        "Registers a command",
+        "The tests",
+        hooks: { .on_load = &commander_on_load }
+    );
 }
 
 <*

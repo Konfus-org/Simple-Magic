@@ -17,51 +17,68 @@ const usz MAX_LIBRARIES = 4;
 const String[] NO_OPTIONS = { "app" };
 
 const WindowApi WINDOW = {
-    .open = fn (w) => machine_of(w).did("open_window"),
-    .close = fn (w) => (void)machine_of(w).did("close_window"),
-    .poll_event = &poll_event,
-    .pump = fn (w) => machine_of(w).running,
-    .apply = fn (w) => machine_of(w).did("apply_window"),
-};
+    .open = fn(w) => machine_of(w)
+    .did("open_window"),
+        .close = fn(w) => (void)machine_of(w)
+        .did("close_window"),
+            .poll_event = &poll_event,
+            .pump = fn(w) => machine_of(w).running,
+            .apply = fn(w) => machine_of(w)
+            .did("apply_window"),
+            };
 
 const InputApi INPUT = {
-    .read = fn (i, out) { *out = machine_of(i).input; },
+    .read = fn(i, out)
+{
+    *out = machine_of(i).input;
+},
 };
 
 const ClockApi CLOCK = {
-    .sleep = fn (c, ms) => (void)machine_of(c).did("sleep %s", ms),
-    .timestamp = &timestamp,
-    .datetime = fn (c) => { .year = 2024, .month = 2, .day = 29, .hour = 13,
-        .minute = 14, .second = 15, .millisecond = 16 },
-};
+    .sleep = fn(c, ms) => (void)machine_of(c)
+    .did("sleep %s", ms),
+        .timestamp = &timestamp,
+        .datetime = fn(c) => {
+            .year = 2024, .month = 2, .day = 29, .hour = 13, .minute = 14, .second = 15, .millisecond = 16
+        },
+    };
 
 const FilesApi FILES = {
-    .copy_file = fn (f, from, to) => machine_of(f).did("copy_file %s %s", from, to),
-    .delete_file = fn (f, path) => machine_of(f).did("delete_file %s", path),
-    .move_file = fn (f, from, to) => machine_of(f).did("move_file %s %s", from, to),
-    .has_file = fn (f, path) => machine_of(f).did("has_file %s", path),
-    .has_dir = fn (f, path) => machine_of(f).did("has_dir %s", path),
-    .create_dir = fn (f, path) => machine_of(f).did("create_dir %s", path),
-    .delete_dir = fn (f, path) => machine_of(f).did("delete_dir %s", path),
-    .modified_time = &modified_time,
-    .read_dir = &read_dir,
-    .read_file = &read_file,
-    .write_file = fn (f, path, data) => machine_of(f).did("write_file %s %s", path, (String)data),
-};
+    .copy_file = fn(f, from, to) => machine_of(f)
+    .did("copy_file %s %s", from, to),
+        .delete_file = fn(f, path) => machine_of(f)
+        .did("delete_file %s", path),
+            .move_file = fn(f, from, to) => machine_of(f)
+            .did("move_file %s %s", from, to),
+                .has_file = fn(f, path) => machine_of(f)
+                .did("has_file %s", path),
+                    .has_dir = fn(f, path) => machine_of(f)
+                    .did("has_dir %s", path),
+                        .create_dir = fn(f, path) => machine_of(f)
+                        .did("create_dir %s", path),
+                            .delete_dir = fn(f, path) => machine_of(f)
+                            .did("delete_dir %s", path),
+                                .modified_time = &modified_time,
+                                .read_dir = &read_dir,
+                                .read_file = &read_file,
+                                .write_file = fn(f, path, data) => machine_of(f)
+                                .did("write_file %s %s", path, (String)data),
+                                };
 
 const LibrariesApi LIBRARIES = {
     .open = &open_library,
-    .close = fn (l, library) => (void)machine_of(l).did("close_library %s", ((FakeLibrary*)library).file),
-    .find_symbol = fn (l, library, name) => (void*)((FakeLibrary*)library).describe,
-    .library_of = &library_of,
-};
+    .close = fn(l, library) => (void)machine_of(l)
+    .did("close_library %s", ((FakeLibrary*)library).file),
+        .find_symbol = fn(l, library, name) => (void*)((FakeLibrary*)library).describe,
+        .library_of = &library_of,
+    };
 
 const graphics::Api RENDERER = {
-    .init = fn (r, backend, window) => ((Machine*)r.backend).did("init %s", backend),
-    .shutdown = fn (r) => (void)((Machine*)r.backend).did("shutdown"),
-    .begin_frame = fn (r, window) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
-    .draw_frame = fn (r, dt) => (void)((Machine*)r.backend).did("draw_frame %s", dt),
-    .end_frame = fn (r) => (void)((Machine*)r.backend).did("end_frame"),
+    .init = fn(r, backend, window) => ((Machine*)r.backend).did("init %s", backend),
+    .shutdown = fn(r) => (void)((Machine*)r.backend).did("shutdown"),
+    .begin_frame = fn(r, window) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
+    .draw_frame = fn(r, dt) => (void)((Machine*)r.backend).did("draw_frame %s", dt),
+    .end_frame = fn(r) => (void)((Machine*)r.backend).did("end_frame"),
 };
 
 <* Lines kept for a test to look at: what a log heard, or what a `Machine` was asked to do. *>
@@ -81,10 +98,10 @@ struct Backing (Allocator)
 <* A library in the gem folder of a `Machine`, which is not on a disk. *>
 struct FakeLibrary
 {
-    String file;       // Its name in the gem folder.
+    String file; // Its name in the gem folder.
     Describe describe; // Its `mg_gem_describe`; null for a library that is no gem.
-    void* code;        // Other code of its own: a callback it registers, say.
-    Nanos stamp;       // Its file's modification stamp; 0 for a file that is gone.
+    void* code; // Other code of its own: a callback it registers, say.
+    Nanos stamp; // Its file's modification stamp; 0 for a file that is gone.
 }
 
 <* The fake platform, renderer and gem folder of one test, which is also the program that the app runs. *>
@@ -96,19 +113,19 @@ struct Machine (app::Hooks)
     FakeLibrary[MAX_LIBRARIES] libraries;
     Backing backing; // Everything the app allocates comes from here.
 
-    bool refuses;       // If set, the platform answers false to everything it can.
-    bool running;       // What pump answers: unset, the app exits on its first frame.
-    bool skips_frames;  // If set, the renderer begins no frame.
-    InputState input;   // What the platform reads as the input of a frame.
+    bool refuses; // If set, the platform answers false to everything it can.
+    bool running; // What pump answers: unset, the app exits on its first frame.
+    bool skips_frames; // If set, the renderer begins no frame.
+    InputState input; // What the platform reads as the input of a frame.
     Millis now;
-    Millis tick;        // How far the clock moves on each time it is read.
+    Millis tick; // How far the clock moves on each time it is read.
     usz pending_events; // How many WINDOW_OPENED events poll_event still has to give.
 
-    String name_on_init;       // If set, on_init names the app this.
+    String name_on_init; // If set, on_init names the app this.
     bool warm_reload_on_start; // If set, the first on_start asks for a warm reload.
-    bool headless_on_init;     // If set, on_init asks for a headless app.
-    bool fails_on_start;       // If set, on_start puts the app in the ERROR state.
-    sz gems_at_init;           // How many gems were loaded when on_init was heard.
+    bool headless_on_init; // If set, on_init asks for a headless app.
+    bool fails_on_start; // If set, on_start puts the app in the ERROR state.
+    sz gems_at_init; // How many gems were loaded when on_init was heard.
     usz inits;
     usz starts;
     usz events;

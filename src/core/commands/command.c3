@@ -12,11 +12,11 @@ alias Hook = fn void(void* context, Application* app, String[] args);
 <* A command that runs by its name: from an option of the command line, and from each later request. *>
 struct Command
 {
-    String name;       // With no dashes, such as `fps` for the option `--fps`.
+    String name; // With no dashes, such as `fps` for the option `--fps`.
     String short_name; // A second name, such as `f` for `-f`. Empty for none.
-    String help;       // One line that says what the command does and what arguments it takes.
-    Hook run;          // It can get more than one call, and a call while the app runs.
-    void* context;     // Not owned.
+    String help; // One line that says what the command does and what arguments it takes.
+    Hook run; // It can get more than one call, and a call while the app runs.
+    void* context; // Not owned.
 }
 
 <*

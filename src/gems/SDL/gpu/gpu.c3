@@ -22,18 +22,27 @@ struct Gpu @private
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    return gems::describe(desc, abi, "SDL_gpu", "1.0", "SDL_GPU render backend", "Jeremy Hummel",
+    return gems::describe(
+        desc,
+        abi,
+        "SDL_gpu",
+        "1.0",
+        "SDL_GPU render backend",
+        "Jeremy Hummel",
         requires: { "SDL_base" },
         hooks: { .on_load = &on_load, .on_unload = &on_unload },
-        implements: gems::@implements((graphics::Api){
-            .init = &init,
-            .shutdown = &shutdown,
-            .begin_frame = &begin_frame,
-            .draw_frame = &draw_frame,
-            .end_frame = &end_frame,
-        }),
+        implements: gems::@implements(
+            (graphics::Api){
+                .init = &init,
+                .shutdown = &shutdown,
+                .begin_frame = &begin_frame,
+                .draw_frame = &draw_frame,
+                .end_frame = &end_frame,
+            }
+        ),
         // The GPU device is in SDL, where the engine cannot keep it across a hot reload.
-        reload: WARM);
+        reload: WARM
+    );
 }
 
 module sdl_gpu @private;
@@ -92,8 +101,11 @@ fn bool init(Renderer* renderer, graphics::Backend backend, platform::Window* wi
     gpu.device = sdl3::create_gpu_device(SHADER_FORMATS, $feat(MAGIC_GPU_DEBUG), driver);
     if (!gpu.device)
     {
-        renderer.log.error("SDL_gpu could not create a device for '%s': %s",
-            driver ?: (ZString)"the default driver", sdl3::get_error());
+        renderer.log.error(
+            "SDL_gpu could not create a device for '%s': %s",
+            driver ?: (ZString)"the default driver",
+            sdl3::get_error()
+        );
         return false;
     }
     if (!sdl3::claim_window_for_gpu_device(gpu.device, target))
@@ -195,11 +207,11 @@ fn ZString? driver_name(graphics::Backend backend)
 {
     switch (backend)
     {
-        case NONE: return null;
+        case NONE:   return null;
         case VULKAN: return "vulkan";
-        case D3D12: return "direct3d12";
-        case METAL: return "metal";
-        default: return NOT_FOUND~;
+        case D3D12:  return "direct3d12";
+        case METAL:  return "metal";
+        default:     return NOT_FOUND~;
     }
 }
 

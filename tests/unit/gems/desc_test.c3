@@ -37,8 +37,15 @@ fn void describe_keeps_what_the_gem_implements() @test
 {
     gems::Desc desc;
 
-    gems::describe(&desc, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody",
-        implements: gems::@implements((TestApi){ .greet = &gem_greet }));
+    gems::describe(
+        &desc,
+        gems::ABI_VERSION,
+        "test",
+        "1.0",
+        "a test gem",
+        "nobody",
+        implements: gems::@implements((TestApi){ .greet = &gem_greet })
+    );
 
     test::eq(desc.implements().len, 1);
 }

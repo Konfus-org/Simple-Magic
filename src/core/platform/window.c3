@@ -4,11 +4,11 @@ import magic;
 
 // Each entry does nothing, so an app with no platform gem stops on its first pump.
 const WindowApi WINDOW_DEFAULTS = {
-    .open = fn (window) => false,
-    .close = fn (window) {},
-    .poll_event = fn (window, out) => false,
-    .pump = fn (window) => false,
-    .apply = fn (window) => false,
+    .open = fn(window) => false,
+    .close = fn(window) {},
+    .poll_event = fn(window, out) => false,
+    .pump = fn(window) => false,
+    .apply = fn(window) => false,
 };
 
 <* @param [&inout] window *>
@@ -33,11 +33,11 @@ enum WindowMode : char
 <* The functions of a window. *>
 struct WindowApi
 {
-    WindowFn open;          // Open the window that the fields ask for.
+    WindowFn open; // Open the window that the fields ask for.
     CloseWindowFn close;
     PollEventFn poll_event;
-    WindowFn pump;          // Copy the real window into the fields. False when the window is gone.
-    WindowFn apply;         // Make the real window what the fields say.
+    WindowFn pump; // Copy the real window into the fields. False when the window is gone.
+    WindowFn apply; // Make the real window what the fields say.
 }
 
 <* The window, as the app wants it and as the platform reports it. *>
@@ -47,8 +47,8 @@ struct Window
     String title;
     Size size;
     WindowMode mode;
-    void* native;  // The window handle of the platform. A render backend draws on it.
-    Log* log;      // The implementation logs here. Not owned.
+    void* native; // The window handle of the platform. A render backend draws on it.
+    Log* log; // The implementation logs here. Not owned.
     void* backend; // The data of the implementation.
 }
 

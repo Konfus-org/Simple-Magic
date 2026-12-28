@@ -8,12 +8,12 @@ excuse NOT_A_GEM, WRONG_ABI @private;
 <* One gem of an app. *>
 struct Gem
 {
-    void* lib;          // From `Libraries.open`. Null while the gem is not loaded.
+    void* lib; // From `Libraries.open`. Null while the gem is not loaded.
     Desc desc;
-    String path;        // The file of the gem. Owned.
+    String path; // The file of the gem. Owned.
     String loaded_from; // With hot reload, the copy of the file that is open. Owned.
-    void* state;        // The state slot that the hooks of the gem get.
-    void* base;         // From `Libraries.library_of`, for the sweep before the library closes.
+    void* state; // The state slot that the hooks of the gem get.
+    void* base; // From `Libraries.library_of`, for the sweep before the library closes.
     FileWatch watch;
     Application* owner;
 }
@@ -70,7 +70,9 @@ fn void hot_reload(Gem* self)
     if (catch open_lib(self))
     {
         self.owner.log.error(
-            "Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.", self.path);
+            "Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.",
+            self.path
+        );
         return;
     }
     if (catch read_desc(self))
@@ -167,8 +169,12 @@ fn void? read_desc(Gem* self)
     uint abi = ((DescribeFn)describe_export)(&self.desc, ABI_VERSION);
     if (abi != ABI_VERSION)
     {
-        self.owner.log.error("Gem '%s' was built against gem ABI %d, this engine speaks %d.",
-            self.path, abi, ABI_VERSION);
+        self.owner.log.error(
+            "Gem '%s' was built against gem ABI %d, this engine speaks %d.",
+            self.path,
+            abi,
+            ABI_VERSION
+        );
         return WRONG_ABI~;
     }
     if (!self.desc.name)
@@ -235,14 +241,22 @@ fn void sweep(Gem* self)
     // A call to a function of a closed library is a crash.
     if (!self.base) return;
     Application* app = self.owner;
-    sz dropped = app.log.forget_library(&app.libraries, self.base)
-        + app.events.forget_library(&app.libraries, self.base)
-        + app.commands.registry.forget_library(&app.libraries, self.base)
-        + app.apis.reset_in_library(&app.libraries, self.base);
+    sz dropped = app.log.forget_library(
+        &app.libraries,
+        self.base
+    ) + app.events.forget_library(
+        &app.libraries,
+        self.base
+    ) + app.commands.registry.forget_library(
+        &app.libraries,
+        self.base
+    ) + app.apis.reset_in_library(&app.libraries, self.base);
     if (dropped)
     {
         self.owner.log.warn(
             "Gem '%s' left %d callback(s) registered after on_unload; they were dropped before it was unmapped.",
-            self.desc.name, dropped);
+            self.desc.name,
+            dropped
+        );
     }
 }

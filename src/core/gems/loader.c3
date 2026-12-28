@@ -13,7 +13,7 @@ struct Loader
     Application* owner;
     List{Gem*} loaded; // In the order of the loads.
     Watcher watcher;
-    uint copies;       // The number of the next hot reload copy, so that each copy has a different name.
+    uint copies; // The number of the next hot reload copy, so that each copy has a different name.
 }
 
 <*
@@ -78,10 +78,14 @@ fn void Loader.load_all(&self, String folder)
         foreach (needed : gem.desc.requires())
         {
             if (self.find(needed)) continue;
-            self.owner.log.error("Gem '%s' is not loaded: it requires '%s', which %s.", gem.desc.name, needed,
+            self.owner.log.error(
+                "Gem '%s' is not loaded: it requires '%s', which %s.",
+                gem.desc.name,
+                needed,
                 is_waiting(pool.array_view(), needed)
                     ? "is itself waiting on a dependency cycle"
-                    : "no gem in the folder provides");
+                    : "no gem in the folder provides"
+            );
         }
         free_gem(gem); // The gem did not get on_load, so it gets no on_unload.
     }

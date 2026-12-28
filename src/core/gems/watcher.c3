@@ -11,7 +11,7 @@ struct Watcher
 {
     bool enabled;
     Millis poll_interval;
-    Millis settle_time;   // A file must stay the same for this time, so that a build can complete its write.
+    Millis settle_time; // A file must stay the same for this time, so that a build can complete its write.
     Millis next_poll;
     ModifiedTimeFn clock; // The function that gave the stamps that the gems hold.
 }
@@ -19,8 +19,8 @@ struct Watcher
 <* The stamps of one gem file. *>
 struct FileWatch @private
 {
-    Nanos seen;           // The stamp of the file that the gem loaded from.
-    Nanos changed;        // A newer stamp that has not settled. 0 if there is none.
+    Nanos seen; // The stamp of the file that the gem loaded from.
+    Nanos changed; // A newer stamp that has not settled. 0 if there is none.
     Millis changed_since; // The time of the first poll that gave `changed`.
 }
 

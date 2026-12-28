@@ -6,7 +6,10 @@ const usz HISTORY = 3;
 
 // The default reads no key, so an app with no platform gem has no input.
 const InputApi INPUT_DEFAULTS = {
-    .read = fn (input, out) { *out = {}; },
+    .read = fn(input, out)
+{
+    *out = {};
+},
 };
 
 <*
@@ -20,8 +23,8 @@ struct InputState
 {
     // Fixed arrays, so that a copy of a state owns nothing.
     float[KeyCode::len] keyboard;
-    float[MAX_CONTROLLERS * ButtonCode::len] buttons;
-    float[MAX_CONTROLLERS * AxisCode::len] analog;
+    float[MAX_CONTROLLERS* ButtonCode::len] buttons;
+    float[MAX_CONTROLLERS* AxisCode::len] analog;
 }
 
 <* The functions of the input. *>
@@ -36,7 +39,7 @@ struct Input
     InputApi api;
     InputState[HISTORY] rows; // Row 0 is this frame, row 1 is the last frame.
     Size screen;
-    void* backend;            // The data of the implementation.
+    void* backend; // The data of the implementation.
 }
 
 <*
@@ -78,38 +81,62 @@ fn bool Input.is_key_released(&self, KeyCode key) => key_at(self, 0, key) <= 0 &
 fn bool Input.was_key_released(&self, KeyCode key) => key_at(self, 1, key) <= 0 && key_at(self, 2, key) > 0;
 
 <* @param [&in] self *>
-fn bool Input.is_button_pressed(&self, ButtonCode button, usz controller = 0)
-    => controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) > 0;
+fn bool Input.is_button_pressed(
+    &self,
+    ButtonCode button,
+    usz controller = 0
+) => controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) > 0;
 
 <* @param [&in] self *>
-fn bool Input.was_button_pressed(&self, ButtonCode button, usz controller = 0)
-    => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) > 0;
+fn bool Input.was_button_pressed(
+    &self,
+    ButtonCode button,
+    usz controller = 0
+) => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) > 0;
 
 <* @param [&in] self *>
-fn bool Input.is_button_released(&self, ButtonCode button, usz controller = 0)
-    => controller < MAX_CONTROLLERS && button_at(self, 0, controller, button) <= 0
-    && button_at(self, 1, controller, button) > 0;
+fn bool Input.is_button_released(
+    &self,
+    ButtonCode button,
+    usz controller = 0
+) => controller < MAX_CONTROLLERS && button_at(
+    self,
+    0,
+    controller,
+    button
+) <= 0 && button_at(self, 1, controller, button) > 0;
 
 <* @param [&in] self *>
-fn bool Input.was_button_released(&self, ButtonCode button, usz controller = 0)
-    => controller < MAX_CONTROLLERS && button_at(self, 1, controller, button) <= 0
-    && button_at(self, 2, controller, button) > 0;
+fn bool Input.was_button_released(
+    &self,
+    ButtonCode button,
+    usz controller = 0
+) => controller < MAX_CONTROLLERS && button_at(
+    self,
+    1,
+    controller,
+    button
+) <= 0 && button_at(self, 2, controller, button) > 0;
 
 <*
  Gives the tilt of `axis` in this frame.
 
  @param [&in] self
 *>
-fn float Input.tilt(&self, AxisCode axis, usz controller = 0)
-    => controller < MAX_CONTROLLERS ? self.rows[0].analog[axis_index(controller, axis)] : 0;
+fn float Input.tilt(
+    &self,
+    AxisCode axis,
+    usz controller = 0
+) => controller < MAX_CONTROLLERS ? self.rows[0].analog[axis_index(controller, axis)] : 0;
 
 <*
  Gives the position of the mouse in this frame, in window pixels.
 
  @param [&in] self
 *>
-fn float[<2>] Input.mouse_position(&self)
-    => unpack_mouse_pos(self.rows[0].analog[axis_index(0, MOUSE)], self.screen.width);
+fn float[<2>] Input.mouse_position(
+    &self
+) => unpack_mouse_pos(self.rows[0].analog[axis_index(0, MOUSE)], self.screen.width);
 
 <*
  Gives the movement of the mouse since the last frame.
@@ -119,8 +146,10 @@ fn float[<2>] Input.mouse_position(&self)
 fn float[<2>] Input.mouse_delta(&self)
 {
     usz slot = axis_index(0, MOUSE);
-    return unpack_mouse_pos(self.rows[0].analog[slot], self.screen.width)
-        - unpack_mouse_pos(self.rows[1].analog[slot], self.screen.width);
+    return unpack_mouse_pos(
+        self.rows[0].analog[slot],
+        self.screen.width
+    ) - unpack_mouse_pos(self.rows[1].analog[slot], self.screen.width);
 }
 
 <*
@@ -156,5 +185,9 @@ fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
 fn float key_at(Input* self, usz row, KeyCode key) => self.rows[row].keyboard[key.ordinal];
 
 <* @param [&in] self *>
-fn float button_at(Input* self, usz row, usz controller, ButtonCode button)
-    => self.rows[row].buttons[button_index(controller, button)];
+fn float button_at(
+    Input* self,
+    usz row,
+    usz controller,
+    ButtonCode button
+) => self.rows[row].buttons[button_index(controller, button)];

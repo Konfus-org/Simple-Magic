@@ -13,11 +13,17 @@ Allocator sdl_memory @private;
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    return gems::describe(desc, abi, "SDL_base", "1.0",
-        "SDL brought up, allocating and logging through the engine", "Jeremy Hummel",
+    return gems::describe(
+        desc,
+        abi,
+        "SDL_base",
+        "1.0",
+        "SDL brought up, allocating and logging through the engine",
+        "Jeremy Hummel",
         hooks: { .on_load = &on_load, .on_unload = &on_unload },
         // SDL holds pointers into this library, and a quit of SDL closes the window.
-        reload: WARM);
+        reload: WARM
+    );
 }
 
 module sdl_base @private;
@@ -100,12 +106,12 @@ fn debug::Level level_from(LogPriority priority)
     switch (priority)
     {
         case TRACE:
-        case VERBOSE: return TRACE;
-        case DEBUG: return DEBUG;
-        case WARN: return WARN;
-        case ERROR: return ERROR;
+        case VERBOSE:  return TRACE;
+        case DEBUG:    return DEBUG;
+        case WARN:     return WARN;
+        case ERROR:    return ERROR;
         case CRITICAL: return FATAL;
-        default: return INFO;
+        default:       return INFO;
     }
 }
 
@@ -114,14 +120,14 @@ fn String category_name(LogCategory category)
     switch (category)
     {
         case APPLICATION: return "SDL/application";
-        case ERROR: return "SDL/error";
-        case SYSTEM: return "SDL/system";
-        case AUDIO: return "SDL/audio";
-        case VIDEO: return "SDL/video";
-        case RENDER: return "SDL/render";
-        case INPUT: return "SDL/input";
-        case GPU: return "SDL/gpu";
-        default: return "SDL";
+        case ERROR:       return "SDL/error";
+        case SYSTEM:      return "SDL/system";
+        case AUDIO:       return "SDL/audio";
+        case VIDEO:       return "SDL/video";
+        case RENDER:      return "SDL/render";
+        case INPUT:       return "SDL/input";
+        case GPU:         return "SDL/gpu";
+        default:          return "SDL";
     }
 }
 

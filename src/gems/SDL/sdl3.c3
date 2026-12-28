@@ -144,9 +144,9 @@ constset LogCategory : CInt
 
 <* SDL passes any int as the category: LogCategory names the ones it defines. *>
 alias LogOutputFunction = fn void(void* userdata, LogCategory category, LogPriority priority, ZString message);
-alias MallocFunc = fn void*(usz size);
-alias CallocFunc = fn void*(usz nmemb, usz size);
-alias ReallocFunc = fn void*(void* mem, usz size);
+alias MallocFunc = fn void* (usz size);
+alias CallocFunc = fn void* (usz nmemb, usz size);
+alias ReallocFunc = fn void* (void* mem, usz size);
 alias FreeFunc = fn void(void* mem);
 
 const char BUTTON_LEFT = 1;
@@ -186,8 +186,19 @@ const uint GPU_SHADERFORMAT_SPIRV = 1 << 1;
 const uint GPU_SHADERFORMAT_DXIL = 1 << 3;
 const uint GPU_SHADERFORMAT_MSL = 1 << 4;
 
-constset GpuLoadOp : CInt { LOAD, CLEAR, DONT_CARE }
-constset GpuStoreOp : CInt { STORE, DONT_CARE, RESOLVE, RESOLVE_AND_STORE }
+constset GpuLoadOp : CInt
+{
+    LOAD,
+    CLEAR,
+    DONT_CARE
+}
+constset GpuStoreOp : CInt
+{
+    STORE,
+    DONT_CARE,
+    RESOLVE,
+    RESOLVE_AND_STORE
+}
 
 struct FColor
 {
@@ -222,8 +233,12 @@ extern fn uint was_init(uint flags) @cname("SDL_WasInit");
 extern fn ZString get_error() @cname("SDL_GetError");
 
 // Memory
-extern fn bool set_memory_functions(MallocFunc malloc, CallocFunc calloc, ReallocFunc realloc, FreeFunc free)
-    @cname("SDL_SetMemoryFunctions");
+extern fn bool set_memory_functions(
+    MallocFunc malloc,
+    CallocFunc calloc,
+    ReallocFunc realloc,
+    FreeFunc free
+) @cname("SDL_SetMemoryFunctions");
 extern fn CInt get_num_allocations() @cname("SDL_GetNumAllocations");
 extern fn void free(void* mem) @cname("SDL_free");
 
@@ -269,11 +284,18 @@ extern fn bool claim_window_for_gpu_device(GpuDevice device, Window window) @cna
 extern fn void release_window_from_gpu_device(GpuDevice device, Window window) @cname("SDL_ReleaseWindowFromGPUDevice");
 extern fn GpuCommandBuffer acquire_gpu_command_buffer(GpuDevice device) @cname("SDL_AcquireGPUCommandBuffer");
 extern fn bool wait_and_acquire_gpu_swapchain_texture(
-    GpuCommandBuffer cmd, Window window, GpuTexture* texture, uint* w, uint* h)
-    @cname("SDL_WaitAndAcquireGPUSwapchainTexture");
+    GpuCommandBuffer cmd,
+    Window window,
+    GpuTexture* texture,
+    uint* w,
+    uint* h
+) @cname("SDL_WaitAndAcquireGPUSwapchainTexture");
 extern fn bool cancel_gpu_command_buffer(GpuCommandBuffer cmd) @cname("SDL_CancelGPUCommandBuffer");
 extern fn bool submit_gpu_command_buffer(GpuCommandBuffer cmd) @cname("SDL_SubmitGPUCommandBuffer");
 extern fn GpuRenderPass begin_gpu_render_pass(
-    GpuCommandBuffer cmd, GpuColorTargetInfo* color_targets, uint count, void* depth_stencil)
-    @cname("SDL_BeginGPURenderPass");
+    GpuCommandBuffer cmd,
+    GpuColorTargetInfo* color_targets,
+    uint count,
+    void* depth_stencil
+) @cname("SDL_BeginGPURenderPass");
 extern fn void end_gpu_render_pass(GpuRenderPass pass) @cname("SDL_EndGPURenderPass");

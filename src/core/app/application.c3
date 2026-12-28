@@ -30,17 +30,17 @@ struct Application
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
     String name;
     State state;
-    uint warm_reloads;      // The number of warm reloads in this run.
-    String[] args;          // A copy of the command line, which a warm reload reads again.
+    uint warm_reloads; // The number of warm reloads in this run.
+    String[] args; // A copy of the command line, which a warm reload reads again.
     Dirs dirs;
-    bool headless;          // With no window and no renderer.
-    uint frame_cap;         // The largest number of frames in one second. 0 for no cap.
-    ulong frame_limit;      // The app exits after this number of frames. 0 for no limit.
-    ulong frames;           // The number of frames that ran.
+    bool headless; // With no window and no renderer.
+    uint frame_cap; // The largest number of frames in one second. 0 for no cap.
+    ulong frame_limit; // The app exits after this number of frames. 0 for no limit.
+    ulong frames; // The number of frames that ran.
     Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
-    Hooks hooks;            // The program that the app runs, if there is one. Not owned.
+    Hooks hooks; // The program that the app runs, if there is one. Not owned.
     Frame frame;
-    Ledger memory;          // The record of each engine allocation.
+    Ledger memory; // The record of each engine allocation.
     Log log;
     events::Registry events;
     Commands commands;
@@ -140,8 +140,10 @@ fn void Application.close(&self)
     // A log with no logger writes to stdout, so the report is not lost.
     self.log.free();
     $if env::COMPILER_SAFE_MODE:
-        self.log.@check(self.memory.report_leaks(&self.log),
-            "Memory leak! The total allocated bytes does not equal the total de-allocated bytes.");
+        self.log.@check(
+            self.memory.report_leaks(&self.log),
+            "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
+        );
     $endif
 
     *self = {};

@@ -61,8 +61,13 @@ fn bool Ledger.report_leaks(&self, Log* log)
     {
         Stats stats = self.usage.tagged[tag.ordinal];
         if (stats.allocated == stats.deallocated) continue;
-        log.warn("  %s: %d bytes allocated, %d freed -- %d adrift",
-            tag, stats.allocated, stats.deallocated, stats.live());
+        log.warn(
+            "  %s: %d bytes allocated, %d freed -- %d adrift",
+            tag,
+            stats.allocated,
+            stats.deallocated,
+            stats.live()
+        );
     }
     return self.usage.total.allocated == self.usage.total.deallocated;
 }

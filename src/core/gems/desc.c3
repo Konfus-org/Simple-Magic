@@ -27,7 +27,7 @@ const usz MAX_ENTRIES = 32;
 <* The hooks of a gem. *>
 struct Hooks
 {
-    Hook on_load;   // Runs when each gem that this gem requires is loaded.
+    Hook on_load; // Runs when each gem that this gem requires is loaded.
     Hook on_unload; // Runs while each gem that this gem requires is loaded.
 }
 
@@ -88,14 +88,26 @@ fn Entry[] Desc.implements(&self) => self.entries.fns[:self.entries.count];
  @return "the ABI version of the gem; the macro fills in nothing if `abi` is different"
  @require requires.len <= MAX_DEPENDENCIES : "too many dependencies"
 *>
-macro uint describe(void* desc, uint abi, String name, String version, String description, String author,
-    String[] requires = {}, Hooks hooks = {}, Entries implements = {}, ReloadKind reload = HOT)
+macro uint describe(
+    void* desc,
+    uint abi,
+    String name,
+    String version,
+    String description,
+    String author,
+    String[] requires = {},
+    Hooks hooks = {},
+    Entries implements = {},
+    ReloadKind reload = HOT
+)
 {
     if (abi == ABI_VERSION)
     {
         Desc* out = desc;
-        *out = { .name = name, .version = version, .description = description, .author = author,
-            .dependency_count = requires.len, .hooks = hooks, .entries = implements, .reload = reload };
+        *out = {
+            .name = name, .version = version, .description = description, .author = author,
+            .dependency_count = requires.len, .hooks = hooks, .entries = implements, .reload = reload
+        };
         out.dependencies[:requires.len] = requires[..];
     }
     return ABI_VERSION;
@@ -106,16 +118,16 @@ macro Entries @implements(...)
 {
     Entries entries;
     $for var $i = 0; $i < $vaarg.len; $i++:
-    {
-        var api = $vaarg[$i];
-        var $Type = $Typeof(api);
-        $foreach $member : $Type::members:
-            if (api.$member)
-            {
-                entries.fns[entries.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
-            }
-        $endforeach
-    }
+        {
+            var api = $vaarg[$i];
+            var $Type = $Typeof(api);
+            $foreach $member : $Type::members:
+                if (api.$member)
+                {
+                    entries.fns[entries.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
+                }
+            $endforeach
+        }
     $endfor
     return entries;
 }
