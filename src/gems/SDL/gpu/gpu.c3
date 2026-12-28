@@ -149,13 +149,13 @@ fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
     if (!sdl3::wait_and_acquire_gpu_swapchain_texture(gpu.commands, gpu.window, &gpu.swapchain, &width, &height))
     {
         renderer.log.error("SDL_gpu could not acquire a swapchain texture: %s", sdl3::get_error());
-        abandon_frame(gpu);
+        gpu.abandon_frame();
         return false;
     }
     // No texture and no error: the driver skips this frame, such as when the window is minimized.
     if (!gpu.swapchain)
     {
-        abandon_frame(gpu);
+        gpu.abandon_frame();
         return false;
     }
     return true;
@@ -215,10 +215,10 @@ fn ZString? driver_name(graphics::Backend backend)
     }
 }
 
-<* @param [&inout] gpu *>
-fn void abandon_frame(Gpu* gpu)
+<* @param [&inout] self *>
+fn void Gpu.abandon_frame(&self)
 {
-    if (gpu.commands) sdl3::cancel_gpu_command_buffer(gpu.commands);
-    gpu.commands = {};
-    gpu.swapchain = {};
+    if (self.commands) sdl3::cancel_gpu_command_buffer(self.commands);
+    self.commands = {};
+    self.swapchain = {};
 }

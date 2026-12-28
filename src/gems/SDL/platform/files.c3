@@ -1,9 +1,9 @@
 <* Files and folders through SDL. *>
 module sdl_platform;
-import std::io, magic, sdl3;
+import magic, sdl3;
 
 module sdl_platform @private;
-import std::io, magic, sdl3;
+import magic, sdl3;
 
 <* @param [&in] files *>
 fn bool copy_file(platform::Files* files, String from, String to) => @pool()
@@ -56,7 +56,7 @@ fn String[] read_dir(platform::Files* files, Allocator allocator, String path, b
 
 <*
  @param [&in] files
- @return? io::FILE_NOT_FOUND
+ @return? platform::FILE_NOT_FOUND
 *>
 fn char[]? read_file(platform::Files* files, Allocator allocator, String path)
 {
@@ -66,7 +66,7 @@ fn char[]? read_file(platform::Files* files, Allocator allocator, String path)
     {
         data = sdl3::load_file(path.zstr_tcopy(), &size);
     };
-    if (!data) return io::FILE_NOT_FOUND~;
+    if (!data) return platform::FILE_NOT_FOUND~;
     defer sdl3::free(data);
     return alloc::clone_slice(allocator, ((char*)data)[:size]);
 }

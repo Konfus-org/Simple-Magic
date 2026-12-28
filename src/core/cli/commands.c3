@@ -65,7 +65,7 @@ fn void Commands.init(&self, Allocator allocator, debug::Log* log)
 *>
 fn void Commands.free(&self)
 {
-    foreach (request : self.pending) free_request(request, self.allocator);
+    foreach (request : self.pending) request.free(self.allocator);
     self.pending.free();
     self.registry.free();
 }
@@ -150,7 +150,7 @@ fn void Commands.update(&self, app::Application* app)
     {
         cli::Request request = self.pending[0];
         self.pending.remove_at(0);
-        defer free_request(request, self.allocator);
+        defer request.free(self.allocator);
 
         if (HELP.is_named(request.name))
         {
@@ -177,12 +177,16 @@ fn bool is_core(String name)
     return false;
 }
 
-<* Frees the copies that `queue` made. *>
-fn void free_request(cli::Request request, Allocator allocator)
+<*
+ Frees the copies that `queue` made.
+
+ @param [&in] self
+*>
+fn void Request.free(&self, Allocator allocator)
 {
-    foreach (arg : request.args) arg.free(allocator);
-    alloc::free(allocator, request.args.ptr);
-    request.name.free(allocator);
+    foreach (arg : self.args) arg.free(allocator);
+    alloc::free(allocator, self.args.ptr);
+    self.name.free(allocator);
 }
 
 <* @param [&in] log *>

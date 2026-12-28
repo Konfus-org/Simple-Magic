@@ -19,7 +19,7 @@ fn bool poll_event(platform::Window* window, events::Event* out)
     {
         if (event.type == MOUSE_WHEEL) sdl.wheel_steps += event.wheel.y;
         events::Event translated;
-        if (!translate(sdl, &event, &translated)) continue;
+        if (!sdl.translate(&event, &translated)) continue;
         if (translated.code == APP_QUITING) sdl.running = false;
         *out = translated;
         return true;
@@ -30,12 +30,12 @@ fn bool poll_event(platform::Window* window, events::Event* out)
 <*
  Makes the engine event of an SDL event.
 
- @param [&in] sdl
+ @param [&in] self
  @param [&in] event
  @param [&out] out
  @return "false if the engine has no code for the event"
 *>
-fn bool translate(Sdl* sdl, sdl3::Event* event, events::Event* out)
+fn bool Sdl.translate(&self, sdl3::Event* event, events::Event* out)
 {
     switch (event.type)
     {
@@ -67,7 +67,7 @@ fn bool translate(Sdl* sdl, sdl3::Event* event, events::Event* out)
         case KEY_UP:
             *out = {
                 .code = event.type == KEY_DOWN ? INPUT_PRESSED : INPUT_RELEASED,
-                .data.press = { .key = key_from_scancode(sdl, event.key.scancode), .button = NONE },
+                .data.press = { .key = self.key_from_scancode(event.key.scancode), .button = NONE },
             };
         case MOUSE_BUTTON_DOWN:
         case MOUSE_BUTTON_UP:

@@ -6,7 +6,7 @@ module sdl_platform @private;
 import magic, sdl3;
 
 <* @param [&in] self *>
-fn platform::KeyCode key_from_scancode(Sdl* self, uint scancode)
+fn platform::KeyCode Sdl.key_from_scancode(&self, uint scancode)
 {
     return scancode > 0 && scancode < sdl3::SCANCODE_COUNT ? self.key_for_scancode[scancode] : NONE;
 }
@@ -73,64 +73,64 @@ fn void read_input(platform::Input* input, platform::InputState* out)
 
  @param [&inout] self
 *>
-fn void map_keys(Sdl* self)
+fn void Sdl.map_keys(&self)
 {
     // The scancodes are from the USB HID usage table, which SDL uses (SDL_scancode.h).
-    map_run(self, platform::KeyCode.A, platform::KeyCode.Z, 4);
-    map_run(self, platform::KeyCode.NUM_1, platform::KeyCode.NUM_9, 30);
-    map(self, NUM_0, 39);
-    map_run(self, platform::KeyCode.F1, platform::KeyCode.F12, 58);
-    map(self, ENTER, 40);
-    map(self, ESCAPE, 41);
-    map(self, BACKSPACE, 42);
-    map(self, TAB, 43);
-    map(self, SPACE, 44);
-    map(self, MINUS, 45);
-    map(self, EQUALS, 46);
-    map(self, LEFT_BRACKET, 47);
-    map(self, RIGHT_BRACKET, 48);
-    map(self, BACKSLASH, 49);
-    map(self, SEMICOLON, 51);
-    map(self, APOSTROPHE, 52);
-    map(self, GRAVE, 53);
-    map(self, COMMA, 54);
-    map(self, PERIOD, 55);
-    map(self, SLASH, 56);
-    map(self, CAPS_LOCK, 57);
-    map(self, PRINT_SCREEN, 70);
-    map(self, SCROLL_LOCK, 71);
-    map(self, PAUSE, 72);
-    map(self, INSERT, 73);
-    map(self, HOME, 74);
-    map(self, PAGE_UP, 75);
-    map(self, DELETE, 76);
-    map(self, END, 77);
-    map(self, PAGE_DOWN, 78);
-    map(self, RIGHT, 79);
-    map(self, LEFT, 80);
-    map(self, DOWN, 81);
-    map(self, UP, 82);
-    map(self, NUM_LOCK, 83);
-    map(self, NUMPAD_DIVIDE, 84);
-    map(self, NUMPAD_MULTIPLY, 85);
-    map(self, NUMPAD_MINUS, 86);
-    map(self, NUMPAD_PLUS, 87);
-    map(self, NUMPAD_ENTER, 88);
-    map_run(self, platform::KeyCode.NUMPAD_1, platform::KeyCode.NUMPAD_9, 89);
-    map(self, NUMPAD_0, 98);
-    map(self, NUMPAD_PERIOD, 99);
-    map(self, LEFT_CONTROL, 224);
-    map(self, LEFT_SHIFT, 225);
-    map(self, LEFT_ALT, 226);
-    map(self, LEFT_SUPER, 227);
-    map(self, RIGHT_CONTROL, 228);
-    map(self, RIGHT_SHIFT, 229);
-    map(self, RIGHT_ALT, 230);
-    map(self, RIGHT_SUPER, 231);
+    self.map_run(platform::KeyCode.A, platform::KeyCode.Z, 4);
+    self.map_run(platform::KeyCode.NUM_1, platform::KeyCode.NUM_9, 30);
+    self.map(NUM_0, 39);
+    self.map_run(platform::KeyCode.F1, platform::KeyCode.F12, 58);
+    self.map(ENTER, 40);
+    self.map(ESCAPE, 41);
+    self.map(BACKSPACE, 42);
+    self.map(TAB, 43);
+    self.map(SPACE, 44);
+    self.map(MINUS, 45);
+    self.map(EQUALS, 46);
+    self.map(LEFT_BRACKET, 47);
+    self.map(RIGHT_BRACKET, 48);
+    self.map(BACKSLASH, 49);
+    self.map(SEMICOLON, 51);
+    self.map(APOSTROPHE, 52);
+    self.map(GRAVE, 53);
+    self.map(COMMA, 54);
+    self.map(PERIOD, 55);
+    self.map(SLASH, 56);
+    self.map(CAPS_LOCK, 57);
+    self.map(PRINT_SCREEN, 70);
+    self.map(SCROLL_LOCK, 71);
+    self.map(PAUSE, 72);
+    self.map(INSERT, 73);
+    self.map(HOME, 74);
+    self.map(PAGE_UP, 75);
+    self.map(DELETE, 76);
+    self.map(END, 77);
+    self.map(PAGE_DOWN, 78);
+    self.map(RIGHT, 79);
+    self.map(LEFT, 80);
+    self.map(DOWN, 81);
+    self.map(UP, 82);
+    self.map(NUM_LOCK, 83);
+    self.map(NUMPAD_DIVIDE, 84);
+    self.map(NUMPAD_MULTIPLY, 85);
+    self.map(NUMPAD_MINUS, 86);
+    self.map(NUMPAD_PLUS, 87);
+    self.map(NUMPAD_ENTER, 88);
+    self.map_run(platform::KeyCode.NUMPAD_1, platform::KeyCode.NUMPAD_9, 89);
+    self.map(NUMPAD_0, 98);
+    self.map(NUMPAD_PERIOD, 99);
+    self.map(LEFT_CONTROL, 224);
+    self.map(LEFT_SHIFT, 225);
+    self.map(LEFT_ALT, 226);
+    self.map(LEFT_SUPER, 227);
+    self.map(RIGHT_CONTROL, 228);
+    self.map(RIGHT_SHIFT, 229);
+    self.map(RIGHT_ALT, 230);
+    self.map(RIGHT_SUPER, 231);
 }
 
 <* @param [&inout] self *>
-fn void map(Sdl* self, platform::KeyCode key, uint scancode)
+fn void Sdl.map(&self, platform::KeyCode key, uint scancode)
 {
     self.scancode_for_key[key.ordinal] = scancode;
     self.key_for_scancode[scancode] = key;
@@ -141,10 +141,10 @@ fn void map(Sdl* self, platform::KeyCode key, uint scancode)
 
  @param [&inout] self
 *>
-fn void map_run(Sdl* self, platform::KeyCode first, platform::KeyCode last, uint first_scancode)
+fn void Sdl.map_run(&self, platform::KeyCode first, platform::KeyCode last, uint first_scancode)
 {
     for (usz i = first.ordinal; i <= last.ordinal; i++)
     {
-        map(self, platform::KeyCode::from_ordinal(i), first_scancode + (uint)(i - first.ordinal));
+        self.map(platform::KeyCode::from_ordinal(i), first_scancode + (uint)(i - first.ordinal));
     }
 }

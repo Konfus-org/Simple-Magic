@@ -49,7 +49,8 @@ fi
 gem_args=()
 if [[ "$(uname -s)" == Linux ]]; then gem_args=(-z -Bsymbolic); fi
 
-# The rules of "Text" in docs/CODE_STANDARDS.md, Layout. Prints each file that breaks a rule.
+# The rules of "Text" and the ban on the I/O of the standard library, from docs/CODE_STANDARDS.md.
+# Prints each file that breaks a rule.
 check_layout() {
     local bad=0 tab cr
     tab="$(printf '\t')"; cr="$(printf '\r')"
@@ -67,6 +68,11 @@ check_layout() {
         "$(git ls-files '*.c3' | while read -r f; do awk '/^$/{if(++b==2){print FILENAME;exit}} !/^$/{b=0}' "$f"; done || true)"
     report "No doc comment on the first line" \
         "$(git ls-files 'src/*.c3' | while read -r f; do [[ "$(head -c2 "$f")" != "<*" ]] && echo "$f"; done || true)"
+    # Not \b, because the git of macOS reads it as the letter b.
+    local start='(^|[^[:alnum:]_])' end='([^[:alnum:]_]|$)'
+    report "I/O, time or OS calls of the standard library (use the platform module and the log)" \
+        "$(git grep -InE "$start((io|libc|file|path|thread|datetime)::|std::(io|os|time|thread)$end|libc *[,;])" \
+            -- '*.c3' ':!src/core/platform/' | cut -d: -f1,2 || true)"
     [[ $bad -eq 0 ]] || exit 1
 }
 

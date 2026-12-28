@@ -1,6 +1,6 @@
 <* The QA app: it runs the engine with the gems of the gem folder, and checks the run when the app exits. *>
 module qa;
-import std::io, magic;
+import magic;
 
 <* An allocator that is the heap with a tally on the side. *>
 struct CountingAllocator (Allocator)
