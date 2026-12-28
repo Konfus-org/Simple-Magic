@@ -2,6 +2,8 @@
 module magic::platform;
 import magic;
 
+// --- Constants and faults ---
+
 // Each entry does nothing, so an app with no platform gem stops on its first pump.
 const platform::WindowApi WINDOW_DEFAULTS = {
     .open = fn(window) => false,
@@ -10,11 +12,7 @@ const platform::WindowApi WINDOW_DEFAULTS = {
     .apply = fn(window) => false,
 };
 
-<* @param [&inout] window *>
-alias WindowFn = fn bool(platform::Window* window);
-
-<* @param [&inout] window *>
-alias CloseWindowFn = fn void(platform::Window* window);
+// --- Types ---
 
 <* How the window takes the screen. *>
 enum WindowMode : char
@@ -37,11 +35,19 @@ struct Window
 {
     platform::WindowApi api;
     String title;
-    maths::Size size;
-    platform::WindowMode mode;
     void* native; // The window handle of the platform. A render backend draws on it.
     void* backend; // The data of the implementation.
+    maths::Size size;
+    platform::WindowMode mode;
 }
+
+<* @param [&inout] window *>
+alias WindowFn = fn bool(platform::Window* window);
+
+<* @param [&inout] window *>
+alias CloseWindowFn = fn void(platform::Window* window);
+
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn bool Window.open(&self) => self.api.open(self);

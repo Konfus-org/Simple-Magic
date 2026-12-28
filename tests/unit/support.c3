@@ -2,12 +2,7 @@
 module magic::tests::support;
 import std::collections::list, magic;
 
-<*
- The type of the entry point of a gem.
-
- @param [&out] desc
-*>
-alias Describe = fn uint(void* desc, uint abi);
+// --- Constants and faults ---
 
 const String GEM_FOLDER = "Gems";
 
@@ -63,6 +58,8 @@ const graphics::Api RENDERER = {
     .end_frame = fn(r) => (void)((Machine*)r.backend).did("end_frame"),
 };
 
+// --- Types ---
+
 <* Lines kept for a test to look at: what a log heard, or what a `Machine` was asked to do. *>
 struct Heard
 {
@@ -94,27 +91,99 @@ struct Machine (app::Hooks)
     FakeLibrary[MAX_LIBRARIES] libraries;
     Backing backing; // Everything the app allocates comes from here.
 
+    chrono::Millis now;
+    chrono::Millis tick; // How far the clock moves on each time it is read.
+    platform::InputState input; // What the platform reads as the input of a frame.
     bool refuses; // If set, the platform answers false to everything it can.
     bool running; // What pump answers: unset, the app exits on its first frame.
     bool skips_frames; // If set, the renderer begins no frame.
-    platform::InputState input; // What the platform reads as the input of a frame.
-    chrono::Millis now;
-    chrono::Millis tick; // How far the clock moves on each time it is read.
 
     app::Platform platform; // The fakes, which find the machine through their backend.
-    bool warm_reload_on_init; // If set, the first on_init asks for a warm reload.
-    bool loses_name_on_exit; // If set, the memory of the app name is gone after on_exit.
-    bool fails_on_init; // If set, on_init puts the app in the ERROR state.
+    app::Application* app; // The app that `fires_on_open` fires into.
     sz gems_at_init; // How many gems were loaded when on_init was heard.
     usz inits;
     usz events;
     usz events_at_init; // How many events were heard when on_init was heard.
-    bool fires_on_open; // If set, the window fires an event while it opens.
-    app::Application* app; // The app that `fires_on_open` fires into.
     usz updates;
     usz fixed_updates;
     usz exits;
+    bool warm_reload_on_init; // If set, the first on_init asks for a warm reload.
+    bool loses_name_on_exit; // If set, the memory of the app name is gone after on_exit.
+    bool fails_on_init; // If set, on_init puts the app in the ERROR state.
+    bool fires_on_open; // If set, the window fires an event while it opens.
 }
+
+<*
+ The type of the entry point of a gem.
+
+ @param [&out] desc
+*>
+alias Describe = fn uint(void* desc, uint abi);
+
+// --- Public API ---
+
+<*
+ A logger that keeps every message in the `Heard` it was registered with.
+
+ @param [&inout] context : "the Heard"
+*>
+fn void hear(void* context, debug::Level level, String file, int line, String message)
+{
+    ((Heard*)context).add(message);
+}
+
+<* Run the body with a log of the test's own and `heard` keeping every message written to it. *>
+macro @with_heard_log(; @body(debug::Log* log, Heard* heard))
+{
+    Heard heard;
+    heard.init();
+    defer heard.free();
+    debug::Log log;
+    log.init(mem);
+    defer log.free();
+    log.register(&hear, &heard);
+    @body(&log, &heard);
+}
+
+<* Run the body with a machine holding `libraries`. *>
+macro @with_machine(FakeLibrary[] libraries = {}; @body(Machine* machine))
+{
+    Machine machine;
+    machine.init(libraries);
+    defer machine.free();
+    @body(&machine);
+}
+
+<* Run the body with an app open on a machine holding `libraries`; the app is closed after. *>
+macro @with_app(
+    String[] args = NO_OPTIONS,
+    FakeLibrary[] libraries = {}; @body(app::Application* app, Machine* machine))
+{
+    @with_machine(libraries; Machine* machine)
+    {
+        app::Application app;
+        app.open(args, machine.config());
+        defer app.close();
+        @body(&app, machine);
+    };
+}
+
+<*
+ Run one frame at `now`, failing the test if the frame fails.
+
+ @param [&inout] app
+ @param [&inout] machine
+*>
+fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
+{
+    machine.now = now;
+    if (catch err = app.try_update())
+    {
+        test::@check(false, "the frame failed: %s", err);
+    }
+}
+
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn void Heard.init(&self) => self.messages.init(mem);
@@ -153,29 +222,6 @@ fn sz Heard.count(&self, String text)
     sz count;
     foreach (message : self.messages) if (message.contains(text)) count++;
     return count;
-}
-
-<*
- A logger that keeps every message in the `Heard` it was registered with.
-
- @param [&inout] context : "the Heard"
-*>
-fn void hear(void* context, debug::Level level, String file, int line, String message)
-{
-    ((Heard*)context).add(message);
-}
-
-<* Run the body with a log of the test's own and `heard` keeping every message written to it. *>
-macro @with_heard_log(; @body(debug::Log* log, Heard* heard))
-{
-    Heard heard;
-    heard.init();
-    defer heard.free();
-    debug::Log log;
-    log.init(mem);
-    defer log.free();
-    log.register(&hear, &heard);
-    @body(&log, &heard);
 }
 
 <* @param [&inout] self *>
@@ -243,7 +289,10 @@ fn void Machine.free(&self)
 *>
 fn FakeLibrary* Machine.library(&self, String file)
 {
-    foreach (&library : self.libraries) if (library.file == file) return library;
+    foreach (&library : self.libraries)
+    {
+        if (library.file == file) return library;
+    }
     test::@check(false, "the machine has no library '%s'", file);
     return &self.libraries[0];
 }
@@ -261,41 +310,6 @@ macro bool Machine.did(&self, String fmt, args...)
         self.calls.add(string::tformat(fmt, ...args));
     };
     return !self.refuses;
-}
-
-<* Run the body with a machine holding `libraries`. *>
-macro @with_machine(FakeLibrary[] libraries = {}; @body(Machine* machine))
-{
-    Machine machine;
-    machine.init(libraries);
-    defer machine.free();
-    @body(&machine);
-}
-
-<* Run the body with an app open on a machine holding `libraries`; the app is closed after. *>
-macro @with_app(
-    String[] args = NO_OPTIONS,
-    FakeLibrary[] libraries = {}; @body(app::Application* app, Machine* machine))
-{
-    @with_machine(libraries; Machine* machine)
-    {
-        app::Application app;
-        app.open(args, machine.config());
-        defer app.close();
-        @body(&app, machine);
-    };
-}
-
-<*
- Run one frame at `now`, failing the test if the frame fails.
-
- @param [&inout] app
- @param [&inout] machine
-*>
-fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
-{
-    machine.now = now;
-    if (catch err = app.try_update()) test::@check(false, "the frame failed: %s", err);
 }
 
 <*
@@ -322,7 +336,10 @@ fn void Machine.on_init(&self, app::Application* app) @dynamic
     self.gems_at_init = app.gems.loaded.len();
     self.events_at_init = self.events;
     if (self.fails_on_init) app.state = ERROR;
-    if (self.warm_reload_on_init && self.inits == 1) app.request_warm_reload("the test asked for one");
+    if (self.warm_reload_on_init && self.inits == 1)
+    {
+        app.request_warm_reload("the test asked for one");
+    }
 }
 
 <*
@@ -366,7 +383,10 @@ macro Machine* machine_of(part) => (Machine*)part.backend;
 fn bool open_window(platform::Window* window)
 {
     Machine* machine = window.backend;
-    if (machine.fires_on_open) machine.app.events.fire(null, { .code = WINDOW_OPENED });
+    if (machine.fires_on_open)
+    {
+        machine.app.events.fire(null, { .code = WINDOW_OPENED });
+    }
     return machine.did("open_window");
 }
 
@@ -394,17 +414,26 @@ fn chrono::Nanos modified_time(platform::Files* files, String path)
 fn String[] read_dir(platform::Files* files, Allocator allocator, String path, bool recursive)
 {
     Machine* machine = files.backend;
-    if (!machine.did("read_dir %s%s", path, recursive ? " and below" : "")) return {};
+    if (!machine.did("read_dir %s%s", path, recursive ? " and below" : ""))
+    {
+        return {};
+    }
     String[] names = alloc::new_array(allocator, String, MAX_LIBRARIES);
     usz count;
-    foreach (library : machine.libraries) if (library.file) names[count++] = library.file.copy(allocator);
+    foreach (library : machine.libraries)
+    {
+        if (library.file) names[count++] = library.file.copy(allocator);
+    }
     return names[:count];
 }
 
 <* @param [&in] files *>
 fn char[]? try_read_file(platform::Files* files, Allocator allocator, String path)
 {
-    if (!machine_of(files).did("try_read_file %s", path)) return platform::FILE_NOT_FOUND~;
+    if (!machine_of(files).did("try_read_file %s", path))
+    {
+        return platform::FILE_NOT_FOUND~;
+    }
     return (char[])string::format(allocator, "the text of %s", path);
 }
 
@@ -429,7 +458,10 @@ fn FakeLibrary*? try_library_at(Machine* machine, String path) => @pool()
 {
     foreach (&library : machine.libraries)
     {
-        if (library.file && path.starts_with(string::tformat("%s/%s", GEM_FOLDER, library.file))) return library;
+        if (library.file && path.starts_with(string::tformat("%s/%s", GEM_FOLDER, library.file)))
+        {
+            return library;
+        }
     }
     return NOT_FOUND~;
 }

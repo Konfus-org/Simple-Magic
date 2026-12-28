@@ -2,6 +2,8 @@
 module magic::tests::gems;
 import magic;
 
+// --- Tests ---
+
 fn void implements_names_entries_as_apis_register_them() @test
 {
     gems::Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });

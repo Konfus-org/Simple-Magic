@@ -2,8 +2,12 @@
 module magic::app;
 import magic;
 
+// --- Constants and faults ---
+
 <* The app is in the ERROR state. *>
 excuse FAILED;
+
+// --- Types ---
 
 <* The step of the lifecycle that the app is in. *>
 enum State : char
@@ -28,29 +32,39 @@ struct Dirs
 struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
+
+    // What the program and the command line ask for.
     String name;
     String[] args; // The command line, which a warm reload reads again. Not owned.
-    bool headless; // With no window and no renderer.
-    uint frame_cap; // The largest number of frames in one second. 0 for no cap.
-    ulong frame_limit; // The number of frames that are left before the app exits. 0 for no limit.
-    app::State state;
     app::Dirs dirs;
     app::Config config; // What the program gave, which a warm reload reads again.
+    ulong frame_limit; // The number of frames that are left before the app exits. 0 for no limit.
+    uint frame_cap; // The largest number of frames in one second. 0 for no cap.
+    graphics::Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
+    bool headless; // With no window and no renderer.
+
+    // Where the app is in its run.
     chrono::Frame frame;
+    app::State state;
+
+    // The parts of the engine.
     memory::Ledger memory; // The record of each engine allocation.
     debug::Log log;
     events::Registry events;
     cli::Runner commands;
     gems::Apis apis;
     gems::Loader gems;
+
+    // The parts that a gem can replace.
     platform::Window window;
     platform::Input input;
     platform::Clock clock;
     platform::Files files;
     platform::Libraries libraries;
     graphics::Renderer renderer;
-    graphics::Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
 }
+
+// --- Methods and internal helpers ---
 
 <*
  Opens the app: log, events, the command line, gems, window, renderer and then the program, in that order.
@@ -100,7 +114,10 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.state = RUNNING;
 
     // Last, so that the program gets no event before it is ready for one.
-    if (config.hooks && &config.hooks.on_event) self.events.listen(self, &forward_event);
+    if (config.hooks && &config.hooks.on_event)
+    {
+        self.events.listen(self, &forward_event);
+    }
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
 }
 
@@ -113,7 +130,10 @@ fn void Application.open(&self, String[] args, app::Config config = {})
 fn void Application.close(&self)
 {
     // Before the app closes anything, so that the hook can use each part.
-    if (self.config.hooks && &self.config.hooks.on_exit) self.config.hooks.on_exit(self);
+    if (self.config.hooks && &self.config.hooks.on_exit)
+    {
+        self.config.hooks.on_exit(self);
+    }
 
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
@@ -186,7 +206,10 @@ fn bool? Application.try_update(&self)
 
     for (; self.frame.accumulator >= chrono::FIXED_DT; self.frame.accumulator -= chrono::FIXED_DT)
     {
-        if (hooks && &hooks.on_fixed_update) hooks.on_fixed_update(self, chrono::FIXED_DT);
+        if (hooks && &hooks.on_fixed_update)
+        {
+            hooks.on_fixed_update(self, chrono::FIXED_DT);
+        }
     }
 
     self.events.process_queue();

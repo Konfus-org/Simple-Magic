@@ -2,6 +2,8 @@
 module magic::memory;
 import magic::debug;
 
+// --- Types ---
+
 <* The record of the bytes that each tag holds, and the allocator that gives all the memory. *>
 struct Ledger
 {
@@ -13,6 +15,8 @@ struct Ledger
     // with that copy could not stay across a hot reload.
     typeid allocator_type;
 }
+
+// --- Methods and internal helpers ---
 
 <*
  @param [&out] self
@@ -47,6 +51,7 @@ fn void Ledger.free(&self, debug::Log* log, String owner)
             stats.live()
         );
     }
+
     debug::@assert_true(log, total.live() == 0, "Memory leak! %s did not free %d bytes.", owner, total.live());
     *self = {};
 }
@@ -61,7 +66,10 @@ fn Allocator Ledger.allocator(&self, memory::Tag tag)
 {
     memory::TaggedAllocator* tagged = &self.tags[tag.ordinal];
     if (!tagged.ledger) *tagged = { .ledger = self, .tag = tag };
-    if (!self.allocator_type) self.allocator_type = memory::TaggedAllocator::typeid;
+    if (!self.allocator_type)
+    {
+        self.allocator_type = memory::TaggedAllocator::typeid;
+    }
     return (Allocator)any_make(tagged, self.allocator_type);
 }
 

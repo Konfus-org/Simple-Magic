@@ -1,6 +1,8 @@
 <* SDL events as engine events. *>
 module sdl_platform @private;
-import magic, sdl3;
+import sdl3, magic;
+
+// --- Public API ---
 
 <*
  Queues each SDL event that the engine has a code for.
@@ -15,9 +17,14 @@ fn void on_poll_events(gems::Gem* gem)
     {
         if (event.type == MOUSE_WHEEL) sdl.wheel_steps += event.wheel.y;
         events::Event translated;
-        if (sdl.translate(&event, &translated)) gem.owner.events.queue(null, translated);
+        if (sdl.translate(&event, &translated))
+        {
+            gem.owner.events.queue(null, translated);
+        }
     }
 }
+
+// --- Methods and internal helpers ---
 
 <*
  Makes the engine event of an SDL event, and stops the window on a quit.
@@ -76,5 +83,6 @@ fn bool Sdl.translate(&self, sdl3::Event* event, events::Event* out)
         default:
             return false;
     }
+
     return true;
 }

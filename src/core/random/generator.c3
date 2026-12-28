@@ -2,12 +2,16 @@
 module magic::random;
 import std::math::random;
 
+// --- Types ---
+
 <* A random number generator that gets its seed from the system on its first use. *>
 struct Generator
 {
     DefaultRandom source;
     bool seeded;
 }
+
+// --- Methods and internal helpers ---
 
 <*
  @param [&inout] self

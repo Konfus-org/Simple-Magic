@@ -2,6 +2,8 @@
 module magic::platform;
 import std::io;
 
+// --- Public API ---
+
 <* Shows `text` at once, because an abort loses what stdout still holds. *>
 fn void write_console(String text)
 {

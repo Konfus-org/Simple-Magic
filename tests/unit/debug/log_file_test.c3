@@ -2,6 +2,8 @@
 module magic::tests::debug;
 import magic;
 
+// --- Constants and faults ---
+
 <* Eleven log files of "app", which is one more than the app keeps. The folder does not give them in order. *>
 const FakeLibrary[] ELEVEN_LOGS = {
     { .file = "app_2024-02-29.log" },
@@ -17,20 +19,7 @@ const FakeLibrary[] ELEVEN_LOGS = {
     { .file = "app_2024-02-08.log" },
 };
 
-<* Run the body with a log that has a file of "app", on a machine that holds `held`. Its date is 2024-02-29. *>
-macro @with_log_file(FakeLibrary[] held = {}; @body(debug::Log* log, platform::Clock* clock, Machine* machine))
-{
-    support::@with_machine(held; Machine* machine)
-    {
-        platform::Files files = { .api = support::FILES, .backend = machine };
-        platform::Clock clock = { .api = support::CLOCK, .backend = machine };
-        debug::Log log;
-        log.init(mem);
-        defer log.free();
-        log.open_file(&files, &clock, "root", "app");
-        @body(&log, &clock, machine);
-    };
-}
+// --- Tests ---
 
 fn void a_line_goes_to_the_file_of_its_date() @test
 {
@@ -153,5 +142,22 @@ fn void the_file_name_has_no_character_that_a_file_name_cannot_have() @test
         log.at(INFO, "a.c3", 7, "hi");
 
         test::eq(machine.calls.count("write_file root/logs/a_b_ c_2024-02-29.log"), 1);
+    };
+}
+
+// --- Methods and internal helpers ---
+
+<* Run the body with a log that has a file of "app", on a machine that holds `held`. Its date is 2024-02-29. *>
+macro @with_log_file(FakeLibrary[] held = {}; @body(debug::Log* log, platform::Clock* clock, Machine* machine))
+{
+    support::@with_machine(held; Machine* machine)
+    {
+        platform::Files files = { .api = support::FILES, .backend = machine };
+        platform::Clock clock = { .api = support::CLOCK, .backend = machine };
+        debug::Log log;
+        log.init(mem);
+        defer log.free();
+        log.open_file(&files, &clock, "root", "app");
+        @body(&log, &clock, machine);
     };
 }

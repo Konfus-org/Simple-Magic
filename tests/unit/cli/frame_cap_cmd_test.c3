@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void the_frame_cap_option_sets_the_frames_per_second() @test
 {
     app::Application app;

@@ -2,6 +2,8 @@
 module magic::app;
 import magic;
 
+// --- Types ---
+
 <* The hooks that a program can implement on a type of its own, which stays across a warm reload. *>
 interface Hooks
 {

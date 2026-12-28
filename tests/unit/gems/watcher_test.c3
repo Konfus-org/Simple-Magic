@@ -2,6 +2,8 @@
 module magic::tests::gems;
 import magic;
 
+// --- Tests ---
+
 fn void the_watcher_leaves_an_unchanged_gem_alone() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
@@ -177,17 +179,6 @@ fn void a_change_before_the_first_poll_is_a_change() @test
     };
 }
 
-<*
- A copy during which a build writes the file again.
-
- @param [&in] files
-*>
-fn bool copy_during_a_build(platform::Files* files, String from, String to)
-{
-    ((Machine*)files.backend).library(HOT_FILE).stamp++;
-    return true;
-}
-
 fn void a_change_while_the_gem_opens_is_a_change() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
@@ -202,13 +193,6 @@ fn void a_change_while_the_gem_opens_is_a_change() @test
     };
 }
 
-<*
- Gives a stamp that the first function does not give.
-
- @param [&in] files
-*>
-fn chrono::Nanos another_clock(platform::Files* files, String path) => 99;
-
 fn void a_new_platform_clock_is_not_a_change() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
@@ -221,3 +205,23 @@ fn void a_new_platform_clock_is_not_a_change() @test
         test::eq(machine.heard.count("hot: unloaded"), 0);
     };
 }
+
+// --- Methods and internal helpers ---
+
+<*
+ A copy during which a build writes the file again.
+
+ @param [&in] files
+*>
+fn bool copy_during_a_build(platform::Files* files, String from, String to)
+{
+    ((Machine*)files.backend).library(HOT_FILE).stamp++;
+    return true;
+}
+
+<*
+ Gives a stamp that the first function does not give.
+
+ @param [&in] files
+*>
+fn chrono::Nanos another_clock(platform::Files* files, String path) => 99;

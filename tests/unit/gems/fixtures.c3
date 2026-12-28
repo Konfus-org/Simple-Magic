@@ -2,9 +2,7 @@
 module magic::tests::gems;
 import magic;
 
-alias GreetFn = fn int();
-
-alias CountFn = fn int(int);
+// --- Constants and faults ---
 
 const String GREET = "magic::tests::gems::TestApi.greet";
 
@@ -46,6 +44,8 @@ const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
 const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
 
+// --- Types ---
+
 <* A table that has the name and an entry of `graphics::Api`, in a different module. *>
 struct Api
 {
@@ -57,6 +57,26 @@ struct TestApi
     GreetFn greet;
     CountFn count;
 }
+
+<* The state of the gem "hot". *>
+struct HotState
+{
+    debug::Log* log;
+    usz loads;
+}
+
+<* The state of a later build of the gem "hot". *>
+struct GrownHotState
+{
+    HotState old;
+    usz more;
+}
+
+alias GreetFn = fn int();
+
+alias CountFn = fn int(int);
+
+// --- Public API ---
 
 fn int default_greet() => 1;
 
@@ -86,23 +106,6 @@ fn bool hear_resize(void* listener, void* sender, events::Event* evt)
 {
     ((app::Application*)listener).log.info("hot: heard %s", evt.code);
     return false;
-}
-
-<* The state of the gem "hot". *>
-struct HotState
-{
-    debug::Log* log;
-    usz loads;
-}
-
-<* @param [&inout] self *>
-fn void HotState.free(&self) => self.log.info("hot: freed after load %d", self.loads);
-
-<* The state of a later build of the gem "hot". *>
-struct GrownHotState
-{
-    HotState old;
-    usz more;
 }
 
 <* @param [&inout] gem *>
@@ -357,3 +360,8 @@ fn void watch_at(app::Application* app, chrono::Millis[] times)
 {
     foreach (now : times) app.gems.update(app, now);
 }
+
+// --- Methods and internal helpers ---
+
+<* @param [&inout] self *>
+fn void HotState.free(&self) => self.log.info("hot: freed after load %d", self.loads);

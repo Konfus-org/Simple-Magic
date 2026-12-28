@@ -2,6 +2,8 @@
 module magic::cli;
 import std::collections::list, magic;
 
+// --- Types ---
+
 <* One run of a command that waits. *>
 struct Request
 {
@@ -14,6 +16,8 @@ struct Queue
 {
     List{cli::Request} requests; // Its allocator also gives the copies that the requests hold.
 }
+
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn void Queue.init(&self, Allocator allocator) => self.requests.init(allocator, 0);

@@ -2,6 +2,8 @@
 module magic::tests::random;
 import magic;
 
+// --- Tests ---
+
 fn void a_new_id_is_valid() @test
 {
     random::Generator rng;

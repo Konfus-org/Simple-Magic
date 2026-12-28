@@ -1,7 +1,11 @@
 <* An allocator that books what it hands out against a tag. *>
 module magic::memory;
 
+// --- Constants and faults ---
+
 const sz HEADER @private = memory::Header::size;
+
+// --- Types ---
 
 <* An allocator that records each block against one tag of a ledger, and gets the memory from the ledger. *>
 struct TaggedAllocator (Allocator)
@@ -13,10 +17,12 @@ struct TaggedAllocator (Allocator)
 <* The data that each block has immediately before the memory of the caller. *>
 struct Header @private
 {
+    sz size; // The `Allocator` interface does not give the size to `release`, and the ledger needs it.
     uint offset; // From the start of the real block.
     bool aligned; // A block goes back to the backing allocator in the same way that it came.
-    sz size; // The `Allocator` interface does not give the size to `release`, and the ledger needs it.
 }
+
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz alignment) @dynamic
@@ -24,7 +30,7 @@ fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz al
     sz header = header_size(alignment);
     char* block = self.ledger.source().acquire(size + header, init_type, alignment)!;
     char* ptr = block + header;
-    *header_of(ptr) = { (uint)header, alignment > 0, size };
+    *header_of(ptr) = { .size = size, .offset = (uint)header, .aligned = alignment > 0 };
     self.ledger.book(self.tag, size, 0);
     return ptr;
 }
@@ -50,8 +56,13 @@ fn void*? TaggedAllocator.resize(&self, void* old_ptr, sz new_size, sz alignment
         // On Windows, an aligned block and an unaligned block have different release functions.
         self.ledger.source().release((char*)old_ptr - old.offset, old.aligned);
     }
+
     char* ptr = block + header;
-    *header_of(ptr) = { (uint)header, header == old.offset ? old.aligned : alignment > 0, new_size };
+    *header_of(ptr) = {
+        .size = new_size,
+        .offset = (uint)header,
+        .aligned = header == old.offset ? old.aligned : alignment > 0,
+    };
     self.ledger.book(self.tag, new_size, old.size);
     return ptr;
 }

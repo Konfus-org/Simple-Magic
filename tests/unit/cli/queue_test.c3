@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void push_copies_the_name_and_the_arguments() @test
 {
     cli::Queue queue;

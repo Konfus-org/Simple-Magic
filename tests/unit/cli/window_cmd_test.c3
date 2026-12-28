@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void the_window_option_sets_the_height() @test
 {
     app::Application app;

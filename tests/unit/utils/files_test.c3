@@ -2,6 +2,8 @@
 module magic::tests::utils;
 import magic;
 
+// --- Tests ---
+
 fn void a_file_name_has_no_character_that_an_os_refuses() @test
 {
     String name = utils::to_file_name(mem, "a/b\\c: \"d\"?\t");

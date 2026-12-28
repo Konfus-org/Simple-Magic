@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void a_command_is_named_by_its_name() @test
 {
     cli::Command command = { .name = "greet", .short_name = "g" };

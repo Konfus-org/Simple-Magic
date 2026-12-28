@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void the_headless_option_makes_the_app_headless() @test
 {
     app::Application app;

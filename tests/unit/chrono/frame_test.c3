@@ -2,6 +2,8 @@
 module magic::tests::chrono;
 import magic;
 
+// --- Tests ---
+
 fn void the_first_frame_has_no_delta() @test
 {
     chrono::Frame frame;

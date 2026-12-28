@@ -2,15 +2,7 @@
 module magic::tests::platform;
 import magic;
 
-<* Run the body with a window on a machine that holds `held`. *>
-macro @with_window(FakeLibrary[] held = {}; @body(platform::Window* window, Machine* machine))
-{
-    support::@with_machine(held; Machine* machine)
-    {
-        platform::Window window = { .api = support::WINDOW, .backend = machine };
-        @body(&window, machine);
-    };
-}
+// --- Tests ---
 
 fn void open_asks_the_table() @test
 {
@@ -63,5 +55,17 @@ fn void pump_answers_whether_the_window_is_still_there() @test
         bool running = window.pump();
 
         test::eq(running, true);
+    };
+}
+
+// --- Methods and internal helpers ---
+
+<* Run the body with a window on a machine that holds `held`. *>
+macro @with_window(FakeLibrary[] held = {}; @body(platform::Window* window, Machine* machine))
+{
+    support::@with_machine(held; Machine* machine)
+    {
+        platform::Window window = { .api = support::WINDOW, .backend = machine };
+        @body(&window, machine);
     };
 }

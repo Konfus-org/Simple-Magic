@@ -57,7 +57,9 @@ Write the engine as data that flows through functions.
 - A pointer that can be null gets no `&`. The code handles the null.
 - Do not guard against a case that cannot occur.
 - A log line says what occurred and to what, one time. A line that repeats each frame is `debug` or `trace`.
-- Clean up with `defer`, next to the thing that needs the cleanup.
+- Clean up with `defer`, immediately after the line that takes the thing. Use `defer catch` for what only a failure
+  must undo.
+- Pass a fault on with `!`, on the line that gets it.
 
 ## Memory
 
@@ -117,15 +119,22 @@ All code runs on Linux, macOS and Windows.
 
 ### The order in a file
 
-1. A doc comment that says what the file is for.
-2. The `module` line.
-3. The `import` line.
-4. Constants, aliases and faults.
-5. Types.
-6. Public functions and methods. The methods of a type stay together.
-7. `module <name> @private;`, then the private functions and the internal methods.
+A file has these sections, in this order. Each section after the first starts with its banner and a blank line.
+Leave out a section that has nothing in it.
 
-A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the library that it binds.
+| Section | Banner | Order in the section |
+| --- | --- | --- |
+| Module and imports | none | A doc comment that says what the file is for, `module`, `import` |
+| Constants and faults | `// --- Constants and faults ---` | `const`, then faults |
+| Types | `// --- Types ---` | `enum`, `struct` and `union`, `alias`. Public types come before private types. |
+| Public API | `// --- Public API ---` | Public functions that are not methods, from the entry points to the small ones |
+| Tests, in a test file | `// --- Tests ---` | The `@test` functions |
+| Methods and helpers | `// --- Methods and internal helpers ---` | Methods, one type after the other. Then `module <name> @private;` with the internal methods and the private functions. |
+
+- `import` names the standard library first, then third-party modules, then our modules. Each group is in the order of
+  the alphabet: `import std::collections::list, sdl3, magic;`.
+- In a test file, the helpers of the tests go in the last section. They need no private module.
+- A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the library that it binds. It has no banners.
 
 ### Text
 
@@ -134,6 +143,9 @@ A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the lib
 - A line ends with a Unix line ending (LF). `.gitattributes` makes git commit and check out LF.
 - A file ends with one line ending. A line has no space at its end.
 - One blank line separates two declarations. Do not write two blank lines together.
+- One blank line separates two stages of a function, such as the checks, the work and the result.
+- Put one space after `if`, `for`, `foreach` and `while`, and around an operator. Put no space inside parentheses.
+- Put `*` and `[]` against the type: `Window* window`, `char[] data`.
 - `.editorconfig` sets these rules for an editor, and `.c3fmt` sets them for the formatter of `c3ls`.
 - To keep a block as it is, put it between `// c3fmt off` and `// c3fmt on`. Use this only when the layout has a
   meaning.
@@ -145,15 +157,31 @@ A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the lib
 | Module, function, variable, field, file | `snake_case` | `read_dir` |
 | Type, alias of a type | `PascalCase` | `TaggedAllocator` |
 | Constant, enum value, fault | `UPPER_SNAKE_CASE` | `ABI_VERSION` |
-| Macro that takes a body or an expression | `@snake_case` | `@with_machine` |
+| Macro that takes a body, an expression or a type | `@snake_case` | `@with_machine` |
+| Macro that a caller uses as a function | `snake_case` | `log.info` |
 
 ### Braces and long lines
 
 - A brace goes on a line of its own. An initializer is the exception: `Api api = {`.
-- A short `if` with one statement stays on one line. If it is too long, give it braces.
+- An `if`, `for`, `foreach` or `while` with one statement has no braces, and stays on one line of 80 characters or
+  fewer. If the line is longer, or the statement has more than one line, give it braces. C3 does not permit the
+  statement on the next line without braces.
+- An `if` with an `else` always has braces, because C3 needs them.
 - A function of one expression uses `=>`. If the line is too long, put its parameters on lines of their own, and
   write `) =>` before the expression.
 - When a call is too long, put its arguments on lines of their own, 4 spaces in. The `)` goes on its own line.
+
+## Structs and variables
+
+- Put the fields that belong together in one group. In a large struct, a blank line and a `//` comment start a group.
+- In a group, order the fields from the largest alignment to the smallest, so that the struct has less padding:
+  pointers, slices and 64-bit numbers, then 32-bit numbers and enums, then `bool`. A struct that a library
+  defines keeps the order of the library.
+- Name the fields in an initializer if two of them can change places with no error from the compiler.
+- Declare one variable or field on each line.
+- Do not write `= 0`, `= null` or `= {}` in a declaration, because C3 sets each variable to zero. Use `@noinit` only
+  where a measurement shows that it helps.
+- To clear a struct, write `*self = {};`.
 
 ## Functions
 

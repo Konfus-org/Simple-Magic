@@ -2,6 +2,8 @@
 module magic::tests::utils;
 import magic;
 
+// --- Types ---
+
 enum Fruit
 {
     APPLE,
@@ -13,6 +15,8 @@ constdef Price : int
     LOW = 5,
     HIGH = 9,
 }
+
+// --- Tests ---
 
 fn void a_value_is_found_in_any_letter_case() @test
 {

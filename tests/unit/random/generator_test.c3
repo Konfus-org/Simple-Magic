@@ -2,6 +2,8 @@
 module magic::tests::random;
 import magic;
 
+// --- Tests ---
+
 fn void fill_bytes_fills_the_buffer() @test
 {
     random::Generator rng;

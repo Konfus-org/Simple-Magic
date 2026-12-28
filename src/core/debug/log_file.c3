@@ -2,10 +2,14 @@
 module magic::debug @private;
 import std::sort, magic;
 
+// --- Constants and faults ---
+
 const String LOG_FOLDER = "logs";
 
 <* The number of log files that an app keeps, with the file of today. *>
 const usz KEPT_LOG_FILES = 10;
+
+// --- Types ---
 
 <* The part of a `Log` that writes to the console and to `<root>/logs/<app name>_<date>.log`. *>
 struct LogFile
@@ -18,6 +22,27 @@ struct LogFile
     char day; // The day of the last line. 0 before the first line.
     bool has_failed; // The file did not take a line. The console still gets the lines.
 }
+
+// --- Public API ---
+
+<* Answers if `name` is `<app_name>_<date>.log`, so that the app deletes no other file. *>
+fn bool is_log_name(String name, String app_name)
+{
+    const String PATTERN = "_0000-00-00.log";
+    if (name.len != app_name.len + PATTERN.len || !name.starts_with(app_name))
+    {
+        return false;
+    }
+
+    foreach (i, c : name[app_name.len..])
+    {
+        if (PATTERN[i] == '0' ? !c.is_digit() : c != PATTERN[i]) return false;
+    }
+
+    return true;
+}
+
+// --- Methods and internal helpers ---
 
 <*
  Copies the names. The first line makes the file.
@@ -98,8 +123,11 @@ fn void LogFile.write(&self, debug::Level level, String file, int line, String m
 fn void LogFile.delete_old_files(&self) => @pool()
 {
     String[] names = self.files.read_dir(tmem, self.folder, self.name);
-    usz count = 0;
-    foreach (name : names) if (is_log_name(name, self.name)) names[count++] = name;
+    usz count;
+    foreach (name : names)
+    {
+        if (is_log_name(name, self.name)) names[count++] = name;
+    }
     if (count <= KEPT_LOG_FILES) return;
 
     // The date is in the order year, month, day, so the order of the names is the order of the dates.
@@ -109,16 +137,4 @@ fn void LogFile.delete_old_files(&self) => @pool()
     {
         self.files.delete_file(string::tformat("%s/%s", self.folder, name));
     }
-}
-
-<* Answers if `name` is `<app_name>_<date>.log`, so that the app deletes no other file. *>
-fn bool is_log_name(String name, String app_name)
-{
-    const String PATTERN = "_0000-00-00.log";
-    if (name.len != app_name.len + PATTERN.len || !name.starts_with(app_name)) return false;
-    foreach (i, c : name[app_name.len..])
-    {
-        if (PATTERN[i] == '0' ? !c.is_digit() : c != PATTERN[i]) return false;
-    }
-    return true;
 }

@@ -2,6 +2,8 @@
 module magic::tests::memory;
 import std::collections::list, magic;
 
+// --- Tests ---
+
 fn void an_allocation_is_booked_against_its_tag() @test
 {
     memory::Ledger ledger;

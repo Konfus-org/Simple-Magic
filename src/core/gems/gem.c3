@@ -2,8 +2,36 @@
 module magic::gems;
 import std::collections::list, magic;
 
+// --- Constants and faults ---
+
 <* The library has no entry point or describes nothing, or it has a different ABI version. *>
 excuse NOT_A_GEM, WRONG_ABI @private;
+
+// --- Types ---
+
+<* One gem of an app. *>
+struct Gem
+{
+    app::Application* owner;
+
+    // The library.
+    void* lib; // From `Libraries.try_open`.
+    gems::Desc desc;
+    String path; // The file of the gem. Owned.
+    String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
+    gems::FileWatch watch;
+
+    // The state that the gem describes with `gems::@state`, zero at the first `on_load`. It stays across a hot reload,
+    // so it must not hold what closes with the library: a function, a constant text or type data of the gem. An `any`,
+    // a `typeid` and an allocator that the gem makes have type data. The allocators of `memory` can stay.
+    void* state;
+    memory::Ledger memory; // What the gem allocates from. The gem must free all of it before it is gone.
+
+    // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
+    List{gems::Listening} listenings;
+    List{debug::Logger} loggers;
+    List{cli::Command} commands;
+}
 
 <* One registration for events. *>
 struct Listening @private
@@ -14,25 +42,7 @@ struct Listening @private
     bool hears_each_event; // `code` has no meaning.
 }
 
-<* One gem of an app. *>
-struct Gem
-{
-    void* lib; // From `Libraries.try_open`.
-    gems::Desc desc;
-    String path; // The file of the gem. Owned.
-    String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
-    // The state that the gem describes with `gems::@state`, zero at the first `on_load`. It stays across a hot reload,
-    // so it must not hold what closes with the library: a function, a constant text or type data of the gem. An `any`,
-    // a `typeid` and an allocator that the gem makes have type data. The allocators of `memory` can stay.
-    void* state;
-    memory::Ledger memory; // What the gem allocates from. The gem must free all of it before it is gone.
-    // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
-    List{gems::Listening} listenings;
-    List{debug::Logger} loggers;
-    List{cli::Command} commands;
-    gems::FileWatch watch;
-    app::Application* owner;
-}
+// --- Methods and internal helpers ---
 
 <*
  Puts the functions of the gem in place, makes its state if there is none, and runs `on_load`.
@@ -77,6 +87,7 @@ fn void Gem.free(&self)
         if (self.desc.state.free) self.desc.state.free(self.state);
         alloc::free(self.memory.allocator(DYNAMIC_LIBRARY), self.state);
     }
+
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
     self.release_lib();
     self.memory.free(&self.owner.log, self.path);
@@ -155,7 +166,10 @@ fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
 *>
 fn bool Gem.register_command(&self, cli::Command command)
 {
-    if (!self.owner.commands.registry.register(command, &self.owner.log)) return false;
+    if (!self.owner.commands.registry.register(command, &self.owner.log))
+    {
+        return false;
+    }
     self.commands.push(command);
     return true;
 }
@@ -213,7 +227,10 @@ fn void? Gem.try_open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
     if (from_copy)
     {
         opened = string::tformat("%s.%d.tmp", self.path, self.owner.gems.copies++);
-        if (!self.owner.files.copy_file(self.path, opened)) return platform::FILE_NOT_FOUND~;
+        if (!self.owner.files.copy_file(self.path, opened))
+        {
+            return platform::FILE_NOT_FOUND~;
+        }
         self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
     }
 
@@ -246,6 +263,7 @@ fn void? Gem.try_read_desc(&self)
         self.owner.log.error("'%s' is not a gem: no %s export.", self.path, ENTRY_POINT);
         return NOT_A_GEM~;
     }
+
     uint abi = ((gems::DescribeFn)describe_export)(&self.desc, ABI_VERSION);
     if (abi != ABI_VERSION)
     {
@@ -257,6 +275,7 @@ fn void? Gem.try_read_desc(&self)
         );
         return WRONG_ABI~;
     }
+
     if (!self.desc.name)
     {
         self.owner.log.error("'%s' is not a gem: %s described nothing.", self.path, ENTRY_POINT);
@@ -298,7 +317,10 @@ fn void Gem.unbind(&self)
     foreach (entry : self.desc.implements())
     {
         gems::ApiFn*? api_fn = self.owner.apis.try_find(entry.name);
-        if (try api_fn && *api_fn.address == entry.address) *api_fn.address = api_fn.fallback;
+        if (try api_fn && *api_fn.address == entry.address)
+        {
+            *api_fn.address = api_fn.fallback;
+        }
     }
 }
 
@@ -319,13 +341,18 @@ fn void Gem.unregister(&self)
         }
         app.events.stop_listening(listening.listener, listening.hook, listening.code);
     }
+
     foreach (logger : self.loggers) app.log.unregister(logger);
     foreach (command : self.commands)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
         cli::Command*? registered = app.commands.registry.try_find(command.name);
-        if (try registered && registered.action == command.action) app.commands.registry.unregister(command.name);
+        if (try registered && registered.action == command.action)
+        {
+            app.commands.registry.unregister(command.name);
+        }
     }
+
     self.listenings.clear();
     self.loggers.clear();
     self.commands.clear();

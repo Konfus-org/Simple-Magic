@@ -2,11 +2,15 @@
 module magic::cli;
 import std::collections::list, magic;
 
+// --- Types ---
+
 <* Each command that can run by its name. *>
 struct Registry
 {
     List{cli::Command} commands;
 }
+
+// --- Methods and internal helpers ---
 
 <* @param [&inout] self *>
 fn void Registry.init(&self, Allocator allocator) => self.commands.init(allocator, 0);
@@ -27,10 +31,14 @@ fn bool Registry.register(&self, cli::Command command, debug::Log* log)
 {
     foreach (&other : self.commands)
     {
-        if (!other.is_named(command.name) && !other.is_named(command.short_name)) continue;
+        if (!other.is_named(command.name) && !other.is_named(command.short_name))
+        {
+            continue;
+        }
         log.warn("Command '%s' is not registered: the command '%s' has one of its names.", command.name, other.name);
         return false;
     }
+
     self.commands.push(command);
     return true;
 }
