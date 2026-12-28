@@ -10,7 +10,7 @@ const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELO
 <* The gems of one app. *>
 struct Loader
 {
-    App* owner;
+    Application* owner;
     List{Gem*} loaded; // In the order of the loads.
     Watcher watcher;
     uint copies;       // The number of the next hot reload copy, so that each copy has a different name.
@@ -20,7 +20,7 @@ struct Loader
  @param [&out] self
  @param [&inout] owner : "the app that the gems load into"
 *>
-fn void Loader.init(&self, App* owner)
+fn void Loader.init(&self, Application* owner)
 {
     *self = {
         .owner = owner,

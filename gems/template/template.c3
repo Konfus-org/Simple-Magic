@@ -17,7 +17,7 @@ import magic;
  @param [&inout] owner
  @param [&inout] state : "keep the state of the gem here, allocated from `owner.memory`"
 *>
-fn void on_load(App* owner, void** state)
+fn void on_load(Application* owner, void** state)
 {
 }
 
@@ -25,6 +25,6 @@ fn void on_load(App* owner, void** state)
  @param [&inout] owner : "remove each thing that `on_load` registered, because a hot reload runs the two hooks"
  @param [&inout] state
 *>
-fn void on_unload(App* owner, void** state)
+fn void on_unload(Application* owner, void** state)
 {
 }

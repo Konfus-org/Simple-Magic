@@ -65,7 +65,7 @@ macro @with_apis(; @body(Apis* registry, Heard* heard))
 *>
 fn bool forgotten_listener(void* listener, void* sender, Event* evt)
 {
-    ((App*)listener).log.info("hot: heard %s", evt.code);
+    ((Application*)listener).log.info("hot: heard %s", evt.code);
     return false;
 }
 
@@ -73,7 +73,7 @@ fn bool forgotten_listener(void* listener, void* sender, Event* evt)
  @param [&inout] owner
  @param [&inout] state : "how many times the gem has been loaded"
 *>
-fn void hot_on_load(App* owner, void** state)
+fn void hot_on_load(Application* owner, void** state)
 {
     *state = (void*)((uptr)*state + 1);
     owner.log.info("hot: loaded, load %d", (uptr)*state);
@@ -84,7 +84,7 @@ fn void hot_on_load(App* owner, void** state)
  @param [&inout] owner
  @param [&in] state
 *>
-fn void hot_on_unload(App* owner, void** state) => owner.log.info("hot: unloaded after load %d", (uptr)*state);
+fn void hot_on_unload(Application* owner, void** state) => owner.log.info("hot: unloaded after load %d", (uptr)*state);
 
 <* @param [&inout] platform *>
 fn void hot_sleep(Platform* platform, Millis ms) => platform.log.info("hot: slept");
@@ -98,10 +98,10 @@ fn uint describe_hot(void* desc, uint abi)
 }
 
 <* @param [&inout] owner *>
-fn void warm_on_load(App* owner, void** state) => owner.log.info("warm: loaded");
+fn void warm_on_load(Application* owner, void** state) => owner.log.info("warm: loaded");
 
 <* @param [&inout] owner *>
-fn void warm_on_unload(App* owner, void** state) => owner.log.info("warm: unloaded");
+fn void warm_on_unload(Application* owner, void** state) => owner.log.info("warm: unloaded");
 
 <* @param [&out] desc *>
 fn uint describe_warm(void* desc, uint abi)
@@ -115,7 +115,7 @@ fn uint describe_warm(void* desc, uint abi)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void dependent_on_load(App* owner, void** state)
+fn void dependent_on_load(Application* owner, void** state)
 {
     owner.log.info("dependent: loaded, hot is %s", owner.gems.find("hot") ? "up" : "missing");
 }
@@ -136,9 +136,9 @@ fn uint describe_dependent(void* desc, uint abi)
 fn uint describe_another_abi(void* desc, uint abi) => gems::ABI_VERSION + 1;
 
 <* Runs the body with an open app, on a machine that has `libraries` in its gem folder. *>
-macro @with_gems(FakeLibrary[] libraries; @body(App* app, Machine* machine))
+macro @with_gems(FakeLibrary[] libraries; @body(Application* app, Machine* machine))
 {
-    support::@with_app(support::NO_OPTIONS, libraries; App* app, Machine* machine)
+    support::@with_app(support::NO_OPTIONS, libraries; Application* app, Machine* machine)
     {
         // The watcher is on in each build, because the tests that change a file update it directly.
         app.gems.watcher.enabled = true;
@@ -151,7 +151,7 @@ macro @with_gems(FakeLibrary[] libraries; @body(App* app, Machine* machine))
 
  @param [&in] app
 *>
-fn Gem* loaded(App* app, String name)
+fn Gem* loaded(Application* app, String name)
 {
     Gem* gem = app.gems.find(name);
     if (!gem) test::@check(false, "'%s' is not loaded", name);
@@ -164,7 +164,7 @@ fn Gem* loaded(App* app, String name)
  @param [&inout] app
  @param [in] times
 *>
-fn void watch_at(App* app, Millis[] times)
+fn void watch_at(Application* app, Millis[] times)
 {
     foreach (now : times) app.gems.update(now);
 }

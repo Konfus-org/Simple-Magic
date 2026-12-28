@@ -61,7 +61,6 @@ All code runs on Linux, macOS and Windows.
 ## Names
 
 - A name does not repeat its module: `events::Registry`, not `EventRegistry`.
-  The main type of a module can have the name of the module, such as `log::Log`.
 - Put the action first and the subject second: `read_dir`, `open_library`.
 - Use the words that the code already uses. One word means one thing in all the code.
 - Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name.

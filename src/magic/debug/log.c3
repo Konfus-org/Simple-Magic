@@ -1,5 +1,5 @@
 <* The log of the engine. *>
-module magic::log;
+module magic::debug;
 import std::io, std::collections::list, magic;
 
 <* @param [in] context : "the value that the logger was registered with" *>

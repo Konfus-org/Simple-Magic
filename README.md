@@ -26,7 +26,7 @@ for its platform and GPU gems.
 ## How it works
 
 ```
- ┌───────────── App ──────────────┐
+ ┌───────── Application ──────────┐
  │ log · events · command line    │    your program (app::Hooks)
  │ platform · renderer · input    │◀── on_start, on_update, on_event, ...
  │ gem loader ── file watcher     │
@@ -36,7 +36,7 @@ for its platform and GPU gems.
  SDL_base  SDL_platform  SDL_gpu    filelog  ...
 ```
 
-- **The App** owns everything: the memory books, the log, the event registry,
+- **The Application** owns everything: the memory books, the log, the event registry,
   the command line, the platform, the renderer, the input history and the gem
   loader. Your program implements the hooks it needs, and the app calls them
   each frame.
@@ -67,7 +67,7 @@ struct Game (app::Hooks)
     int jumps;
 }
 
-fn void Game.on_update(&self, App* app, Millis dt) @dynamic
+fn void Game.on_update(&self, Application* app, Millis dt) @dynamic
 {
     if (app.input.is_key_pressed(SPACE)) self.jumps++;
 }
@@ -75,7 +75,7 @@ fn void Game.on_update(&self, App* app, Millis dt) @dynamic
 fn int main(String[] args)
 {
     Game game;
-    App app;
+    Application app;
     return app.run(args, &game);
 }
 ```
@@ -86,7 +86,7 @@ A gem:
 module my_gem;
 import magic;
 
-fn void on_load(App* owner, void** state) => owner.log.info("Hello from my gem!");
+fn void on_load(Application* owner, void** state) => owner.log.info("Hello from my gem!");
 
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
@@ -147,12 +147,12 @@ reloading on in release builds; it is always on in debug builds. `MAGIC_GPU_DEBU
 src/magic/          the engine core, one folder per module:
   app/              the app, its main loop and the hooks your program implements
   chrono/           time, dates and frames
-  cli/              the command line and its options
+  cli/              the commands of the command line and the frame rate report
+  debug/            the log
   events/           events and who listens to them
   gems/             describing, loading, reloading and watching gems
   graphics/         the render Api table
   input/            key, button and axis codes, and input history
-  log/              logging
   maths/            shared maths types
   memory/           tagged allocators and the books they keep
   platform/         the window, input, time, files and libraries, and their Api table

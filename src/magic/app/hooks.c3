@@ -10,13 +10,13 @@ interface Hooks
 
      @param [&inout] app
     *>
-    fn void on_init(App* app) @optional;
+    fn void on_init(Application* app) @optional;
     <*
      Runs when the app is open, before the first frame.
 
      @param [&inout] app
     *>
-    fn void on_start(App* app) @optional;
+    fn void on_start(Application* app) @optional;
     <*
      Runs for each event, before the other listeners.
 
@@ -24,23 +24,23 @@ interface Hooks
      @param [in] sender
      @param [&in] evt
     *>
-    fn void on_event(App* app, void* sender, Event* evt) @optional;
+    fn void on_event(Application* app, void* sender, Event* evt) @optional;
     <*
      Runs one time each frame.
 
      @param [&inout] app
     *>
-    fn void on_update(App* app, Millis dt) @optional;
+    fn void on_update(Application* app, Millis dt) @optional;
     <*
      Runs one time for each `chrono::FIXED_DT` of time.
 
      @param [&inout] app
     *>
-    fn void on_fixed_update(App* app, Millis dt) @optional;
+    fn void on_fixed_update(Application* app, Millis dt) @optional;
     <*
      Runs before the app closes anything.
 
      @param [&inout] app
     *>
-    fn void on_exit(App* app) @optional;
+    fn void on_exit(Application* app) @optional;
 }

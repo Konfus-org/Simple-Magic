@@ -1,10 +1,10 @@
 <* A unique identity. *>
 module magic::random;
 
-<* The id that `Random.new_id` does not make. *>
+<* The id that `Generator.new_id` does not make. *>
 const Id NIL_ID = {};
 
-<* A 128-bit identity that `Random.new_id` makes. *>
+<* A 128-bit identity that `Generator.new_id` makes. *>
 struct Id
 {
     ulong high;
