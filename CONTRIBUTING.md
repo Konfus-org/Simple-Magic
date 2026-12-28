@@ -24,9 +24,11 @@ The filament gem uses the prebuilt libraries of Filament:
 ./build.sh --no-sdl                        # skip the SDL gems
 ./build.sh --no-filament                   # skip the renderer
 ./build.sh template                        # rebuild just that gem
+./build.sh cubes                           # rebuild just that sample
 ```
 
-`build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app, runs the unit tests and builds each gem.
+`build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app,
+runs the unit tests, and builds each sample and each gem.
 It must show no warning and no failed test.
 
 ### The build output
@@ -37,7 +39,7 @@ makes its code with LLVM.
 
 | Folder | Holds |
 | --- | --- |
-| `build/bin/<platform>/` | The app, the `Gems` folder and the libraries that the gems load, such as `SDL3.dll`. |
+| `build/bin/<platform>/` | The QA app, the samples, the `Gems` folder, the `Assets` folder and the libraries that the gems load, such as `SDL3.dll`. |
 | `build/obj/<platform>/` | Each other file: the unit tests, the object files, and the `.pdb` and `.lib` files of Windows. |
 
 - `build/bin/<platform>/` holds only what a person needs to run the app. To release it, put the folder in a zip.

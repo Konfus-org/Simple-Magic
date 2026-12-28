@@ -68,3 +68,4 @@ jobs:
           # The folder runs as it is, with no library path: it is what a release puts in a zip.
           cd build/bin/*/
           ./magic-qa --headless --frames "$QA_FRAMES" --frame-cap 240
+          ./cubes --headless --frames "$QA_FRAMES" --frame-cap 240
