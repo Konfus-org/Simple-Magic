@@ -1,5 +1,5 @@
 <* The codes of the keys, the buttons and the axes. *>
-module magic::input;
+module magic::platform;
 
 const usz MAX_CONTROLLERS = 8;
 

@@ -8,12 +8,12 @@ excuse NOT_A_GEM, WRONG_ABI @private;
 <* One gem of an app. *>
 struct Gem
 {
-    void* lib;          // From `Platform.open_library`. Null while the gem is not loaded.
+    void* lib;          // From `Libraries.open`. Null while the gem is not loaded.
     Desc desc;
     String path;        // The file of the gem. Owned.
     String loaded_from; // With hot reload, the copy of the file that is open. Owned.
     void* state;        // The state slot that the hooks of the gem get.
-    void* base;         // From `Platform.library_of`, for the sweep before the library closes.
+    void* base;         // From `Libraries.library_of`, for the sweep before the library closes.
     FileWatch watch;
     Application* owner;
 }
@@ -121,12 +121,12 @@ fn void? open_lib(Gem* self) => @pool()
     $if HOT_RELOAD:
         // The gem opens from a copy, so that a build can write the file while the gem is loaded.
         opened = string::tformat("%s.%d.tmp", self.path, self.owner.gems.copies++);
-        if (!self.owner.platform.copy_file(self.path, opened)) return io::FILE_NOT_FOUND~;
+        if (!self.owner.files.copy_file(self.path, opened)) return io::FILE_NOT_FOUND~;
     $endif
 
     // The stamp comes before the open, so that a later build is a change.
-    self.watch = { .seen = self.owner.platform.modified_time(self.path) };
-    self.lib = self.owner.platform.open_library(opened);
+    self.watch = { .seen = self.owner.files.modified_time(self.path) };
+    self.lib = self.owner.libraries.open(opened);
     $if HOT_RELOAD:
         self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
     $endif
@@ -136,14 +136,14 @@ fn void? open_lib(Gem* self) => @pool()
 <* @param [&inout] self *>
 fn void close_lib(Gem* self)
 {
-    if (is_loaded(self)) self.owner.platform.close_library(self.lib);
+    if (is_loaded(self)) self.owner.libraries.close(self.lib);
     self.lib = null;
     self.desc = {};
     self.base = null;
     $if HOT_RELOAD:
         if (self.loaded_from)
         {
-            self.owner.platform.delete_file(self.loaded_from);
+            self.owner.files.delete_file(self.loaded_from);
             self.loaded_from.free(self.owner.memory.allocator(DYNAMIC_LIBRARY));
             self.loaded_from = {};
         }
@@ -156,14 +156,14 @@ fn void close_lib(Gem* self)
 *>
 fn void? read_desc(Gem* self)
 {
-    Platform* platform = &self.owner.platform;
-    void* describe_export = platform.find_symbol(self.lib, ENTRY_POINT);
+    Libraries* libraries = &self.owner.libraries;
+    void* describe_export = libraries.find_symbol(self.lib, ENTRY_POINT);
     if (!describe_export)
     {
         self.owner.log.error("'%s' is not a gem: no %s export.", self.path, ENTRY_POINT);
         return NOT_A_GEM~;
     }
-    self.base = platform.library_of(describe_export);
+    self.base = libraries.library_of(describe_export);
     uint abi = ((DescribeFn)describe_export)(&self.desc, ABI_VERSION);
     if (abi != ABI_VERSION)
     {
@@ -235,9 +235,9 @@ fn void sweep(Gem* self)
     // A call to a function of a closed library is a crash.
     if (!self.base) return;
     Application* app = self.owner;
-    sz dropped = app.log.forget_library(&app.platform, self.base)
-        + app.events.forget_library(&app.platform, self.base)
-        + app.apis.reset_in_library(&app.platform, self.base);
+    sz dropped = app.log.forget_library(&app.libraries, self.base)
+        + app.events.forget_library(&app.libraries, self.base)
+        + app.apis.reset_in_library(&app.libraries, self.base);
     if (dropped)
     {
         self.owner.log.warn(

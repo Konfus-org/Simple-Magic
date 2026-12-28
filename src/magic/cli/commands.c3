@@ -64,7 +64,7 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
                 return;
             }
             app.name = args[0];
-            app.platform.state.name = app.name;
+            app.window.title = app.name;
         case "w":
         case "window":
             if (args.len < 3)
@@ -78,8 +78,8 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
                 app.log.warn("--window: '%s' is not a window mode (windowed or fullscreen)", args[2]);
                 return;
             }
-            app.platform.state.window.size = { args[0].to_uint() ?? 0, args[1].to_uint() ?? 0 };
-            app.platform.state.window.mode = mode;
+            app.window.size = { args[0].to_uint() ?? 0, args[1].to_uint() ?? 0 };
+            app.window.mode = mode;
         case "d":
         case "dirs":
             if (args.len < 3)

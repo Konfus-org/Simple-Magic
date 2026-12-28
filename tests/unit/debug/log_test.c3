@@ -50,13 +50,13 @@ macro @with_log(; @body(Log* log, Heard* heard))
     @body(&log, &heard);
 }
 
-<* Run the body with a platform that tells `hear` as lying in a gem's library, and `hear_second` in none. *>
-macro @with_gem_holding_hear(; @body(Platform* platform, void* library))
+<* Run the body with libraries that tell `hear` as lying in a gem's library, and `hear_second` in none. *>
+macro @with_gem_holding_hear(; @body(Libraries* libraries, void* library))
 {
     support::@with_machine({ { .file = "gem.so", .code = &hear }, { .file = "other.so" } }; Machine* machine)
     {
-        Platform platform = { .api = support::PLATFORM, .backend = machine };
-        @body(&platform, machine.library("gem.so"));
+        Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
+        @body(&libraries, machine.library("gem.so"));
     };
 }
 
@@ -220,11 +220,11 @@ fn void forgetting_its_library_silences_a_logger() @test
 {
     @with_log(; Log* log, Heard* heard)
     {
-        @with_gem_holding_hear(; Platform* platform, void* library)
+        @with_gem_holding_hear(; Libraries* libraries, void* library)
         {
             log.register(&hear, heard);
 
-            log.forget_library(platform, library);
+            log.forget_library(libraries, library);
             log.error("x");
 
             test::eq(heard.len(), 0);
@@ -236,12 +236,12 @@ fn void forgetting_a_library_keeps_the_loggers_outside_it() @test
 {
     @with_log(; Log* log, Heard* heard)
     {
-        @with_gem_holding_hear(; Platform* platform, void* library)
+        @with_gem_holding_hear(; Libraries* libraries, void* library)
         {
             log.register(&hear, heard);
             log.register(&hear_second, heard);
 
-            log.forget_library(platform, library);
+            log.forget_library(libraries, library);
             log.error("x");
 
             test::eq(heard.at(0), "second x");
@@ -253,13 +253,13 @@ fn void forget_library_answers_how_many_loggers_it_dropped() @test
 {
     @with_log(; Log* log, Heard* heard)
     {
-        @with_gem_holding_hear(; Platform* platform, void* library)
+        @with_gem_holding_hear(; Libraries* libraries, void* library)
         {
             log.register(&hear, heard);
             log.register(&hear_second, heard);
             log.register(&hear, heard);
 
-            sz dropped = log.forget_library(platform, library);
+            sz dropped = log.forget_library(libraries, library);
 
             test::eq(dropped, 2);
         };

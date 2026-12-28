@@ -1,41 +1,51 @@
-<* The input history the app keeps: what is down now, and what was. *>
-module magic::tests::input;
+<* Tests of the input: what is down in this frame, and what was down. *>
+module magic::tests::platform;
 import magic;
 
 const Size SCREEN = { 640, 480 };
 
-<* The history after one frame per state, oldest first. *>
-fn input::History after_frames(input::State[] frames)
+<*
+ @param [&in] input
+ @param [&out] out
+*>
+fn void read_frame(Input* input, InputState* out) => *out = *(InputState*)input.backend;
+
+<* Gives the input after one frame for each state, the oldest first. *>
+fn Input after_frames(InputState[] frames, Size screen = SCREEN)
 {
-    input::History history;
-    foreach (&frame : frames) history.update(frame, SCREEN);
-    return history;
+    Input input = { .api.read = &read_frame };
+    foreach (&frame : frames)
+    {
+        input.backend = frame;
+        input.update(screen);
+    }
+    return input;
 }
 
-fn input::State key_down(KeyCode key)
+fn InputState key_down(KeyCode key)
 {
-    input::State state;
+    InputState state;
     state.keyboard[key.ordinal] = 1;
     return state;
 }
 
-fn input::State button_down(usz controller, ButtonCode button)
+fn InputState button_down(usz controller, ButtonCode button)
 {
-    input::State state;
-    state.buttons[input::button_index(controller, button)] = 1;
+    InputState state;
+    state.buttons[platform::button_index(controller, button)] = 1;
     return state;
 }
 
-fn input::State mouse_at(float x, float y)
+fn InputState mouse_at(float x, float y)
 {
-    input::State state;
-    state.analog[input::axis_index(0, MOUSE)] = input::pack_mouse_pos(x, y, SCREEN.width);
+    InputState state;
+    state.analog[platform::axis_index(0, MOUSE)] = platform::pack_mouse_pos(x, y, SCREEN.width);
     return state;
 }
 
 fn void a_key_down_this_frame_is_pressed() @test
 {
-    input::History history = after_frames({ key_down(SPACE) });
+    Input history = after_frames({ key_down(SPACE) });
 
     bool pressed = history.is_key_pressed(SPACE);
 
@@ -44,7 +54,7 @@ fn void a_key_down_this_frame_is_pressed() @test
 
 fn void a_key_up_this_frame_is_not_pressed() @test
 {
-    input::History history = after_frames({ key_down(SPACE), {} });
+    Input history = after_frames({ key_down(SPACE), {} });
 
     bool pressed = history.is_key_pressed(SPACE);
 
@@ -53,7 +63,7 @@ fn void a_key_up_this_frame_is_not_pressed() @test
 
 fn void another_key_down_is_not_this_key_pressed() @test
 {
-    input::History history = after_frames({ key_down(A) });
+    Input history = after_frames({ key_down(A) });
 
     bool pressed = history.is_key_pressed(SPACE);
 
@@ -62,7 +72,7 @@ fn void another_key_down_is_not_this_key_pressed() @test
 
 fn void a_key_down_last_frame_was_pressed() @test
 {
-    input::History history = after_frames({ key_down(SPACE), {} });
+    Input history = after_frames({ key_down(SPACE), {} });
 
     bool was_pressed = history.was_key_pressed(SPACE);
 
@@ -71,7 +81,7 @@ fn void a_key_down_last_frame_was_pressed() @test
 
 fn void a_key_let_go_this_frame_is_released() @test
 {
-    input::History history = after_frames({ key_down(SPACE), {} });
+    Input history = after_frames({ key_down(SPACE), {} });
 
     bool released = history.is_key_released(SPACE);
 
@@ -80,7 +90,7 @@ fn void a_key_let_go_this_frame_is_released() @test
 
 fn void a_key_never_pressed_is_not_released() @test
 {
-    input::History history = after_frames({ {}, {} });
+    Input history = after_frames({ {}, {} });
 
     bool released = history.is_key_released(SPACE);
 
@@ -89,7 +99,7 @@ fn void a_key_never_pressed_is_not_released() @test
 
 fn void a_key_held_down_is_not_released() @test
 {
-    input::History history = after_frames({ key_down(SPACE), key_down(SPACE) });
+    Input history = after_frames({ key_down(SPACE), key_down(SPACE) });
 
     bool released = history.is_key_released(SPACE);
 
@@ -98,7 +108,7 @@ fn void a_key_held_down_is_not_released() @test
 
 fn void a_key_let_go_last_frame_was_released() @test
 {
-    input::History history = after_frames({ key_down(SPACE), {}, {} });
+    Input history = after_frames({ key_down(SPACE), {}, {} });
 
     bool was_released = history.was_key_released(SPACE);
 
@@ -107,7 +117,7 @@ fn void a_key_let_go_last_frame_was_released() @test
 
 fn void a_button_is_pressed_on_its_own_controller() @test
 {
-    input::History history = after_frames({ button_down(3, GAMEPAD_SOUTH) });
+    Input history = after_frames({ button_down(3, GAMEPAD_SOUTH) });
 
     bool pressed = history.is_button_pressed(GAMEPAD_SOUTH, 3);
 
@@ -116,7 +126,7 @@ fn void a_button_is_pressed_on_its_own_controller() @test
 
 fn void a_button_is_not_pressed_on_other_controllers() @test
 {
-    input::History history = after_frames({ button_down(3, GAMEPAD_SOUTH) });
+    Input history = after_frames({ button_down(3, GAMEPAD_SOUTH) });
 
     bool pressed = history.is_button_pressed(GAMEPAD_SOUTH, 0);
 
@@ -125,16 +135,16 @@ fn void a_button_is_not_pressed_on_other_controllers() @test
 
 fn void a_controller_past_the_last_has_nothing_pressed() @test
 {
-    input::History history = after_frames({ button_down(input::MAX_CONTROLLERS - 1, GAMEPAD_SOUTH) });
+    Input history = after_frames({ button_down(platform::MAX_CONTROLLERS - 1, GAMEPAD_SOUTH) });
 
-    bool pressed = history.is_button_pressed(GAMEPAD_SOUTH, input::MAX_CONTROLLERS);
+    bool pressed = history.is_button_pressed(GAMEPAD_SOUTH, platform::MAX_CONTROLLERS);
 
     test::eq(pressed, false);
 }
 
 fn void a_button_let_go_this_frame_is_released() @test
 {
-    input::History history = after_frames({ button_down(0, MOUSE_LEFT), {} });
+    Input history = after_frames({ button_down(0, MOUSE_LEFT), {} });
 
     bool released = history.is_button_released(MOUSE_LEFT);
 
@@ -143,9 +153,9 @@ fn void a_button_let_go_this_frame_is_released() @test
 
 fn void tilt_reads_the_axis_this_frame() @test
 {
-    input::State state;
-    state.analog[input::axis_index(1, LEFT_TRIGGER)] = 0.5;
-    input::History history = after_frames({ state });
+    InputState state;
+    state.analog[platform::axis_index(1, LEFT_TRIGGER)] = 0.5;
+    Input history = after_frames({ state });
 
     float tilt = history.tilt(LEFT_TRIGGER, 1);
 
@@ -154,7 +164,7 @@ fn void tilt_reads_the_axis_this_frame() @test
 
 fn void the_mouse_position_is_in_window_pixels() @test
 {
-    input::History history = after_frames({ mouse_at(30, 12) });
+    Input history = after_frames({ mouse_at(30, 12) });
 
     float[<2>] position = history.mouse_position();
 
@@ -163,7 +173,7 @@ fn void the_mouse_position_is_in_window_pixels() @test
 
 fn void the_mouse_delta_is_the_move_since_last_frame() @test
 {
-    input::History history = after_frames({ mouse_at(10, 10), mouse_at(15, 8) });
+    Input history = after_frames({ mouse_at(10, 10), mouse_at(15, 8) });
 
     float[<2>] delta = history.mouse_delta();
 
@@ -172,9 +182,7 @@ fn void the_mouse_delta_is_the_move_since_last_frame() @test
 
 fn void a_window_with_no_width_puts_the_mouse_at_the_origin() @test
 {
-    input::History history;
-    input::State state = mouse_at(30, 12);
-    history.update(&state, {});
+    Input history = after_frames({ mouse_at(30, 12) }, {});
 
     float[<2>] position = history.mouse_position();
 
@@ -183,9 +191,9 @@ fn void a_window_with_no_width_puts_the_mouse_at_the_origin() @test
 
 fn void the_mouse_wheel_reads_its_axis_this_frame() @test
 {
-    input::State state;
-    state.analog[input::axis_index(0, MOUSE_WHEEL)] = -2;
-    input::History history = after_frames({ state });
+    InputState state;
+    state.analog[platform::axis_index(0, MOUSE_WHEEL)] = -2;
+    Input history = after_frames({ state });
 
     float wheel = history.mouse_wheel();
 
@@ -194,7 +202,7 @@ fn void the_mouse_wheel_reads_its_axis_this_frame() @test
 
 fn void a_button_down_last_frame_was_pressed() @test
 {
-    input::History history = after_frames({ button_down(0, MOUSE_LEFT), {} });
+    Input history = after_frames({ button_down(0, MOUSE_LEFT), {} });
 
     bool pressed = history.was_button_pressed(MOUSE_LEFT);
 
@@ -203,7 +211,7 @@ fn void a_button_down_last_frame_was_pressed() @test
 
 fn void a_button_down_only_this_frame_was_not_pressed() @test
 {
-    input::History history = after_frames({ {}, button_down(0, MOUSE_LEFT) });
+    Input history = after_frames({ {}, button_down(0, MOUSE_LEFT) });
 
     bool pressed = history.was_button_pressed(MOUSE_LEFT);
 
@@ -212,7 +220,7 @@ fn void a_button_down_only_this_frame_was_not_pressed() @test
 
 fn void a_button_let_go_last_frame_was_released() @test
 {
-    input::History history = after_frames({ button_down(0, MOUSE_LEFT), {}, {} });
+    Input history = after_frames({ button_down(0, MOUSE_LEFT), {}, {} });
 
     bool released = history.was_button_released(MOUSE_LEFT);
 
@@ -221,9 +229,29 @@ fn void a_button_let_go_last_frame_was_released() @test
 
 fn void a_button_let_go_this_frame_was_not_released() @test
 {
-    input::History history = after_frames({ button_down(0, MOUSE_LEFT), {} });
+    Input history = after_frames({ button_down(0, MOUSE_LEFT), {} });
 
     bool released = history.was_button_released(MOUSE_LEFT);
 
     test::eq(released, false);
+}
+
+fn void an_input_with_the_default_table_reads_no_key() @test
+{
+    Input input = { .api = platform::INPUT_DEFAULTS };
+    input.rows[0] = key_down(SPACE);
+
+    input.update(SCREEN);
+
+    test::eq(input.is_key_pressed(SPACE), false);
+}
+
+fn void an_update_keeps_the_last_frame() @test
+{
+    Input input = { .api = platform::INPUT_DEFAULTS };
+    input.rows[0] = key_down(SPACE);
+
+    input.update(SCREEN);
+
+    test::eq(input.was_key_pressed(SPACE), true);
 }

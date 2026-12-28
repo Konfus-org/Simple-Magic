@@ -66,9 +66,9 @@ fn void on_unload(Application* owner, void** state)
 
 <*
  @param [&inout] renderer
- @param [&in] platform
+ @param [&in] window
 *>
-fn bool init(Renderer* renderer, graphics::Backend backend, platform::State* platform)
+fn bool init(Renderer* renderer, graphics::Backend backend, platform::Window* window)
 {
     Gpu* gpu = renderer.backend;
     if (gpu.device)
@@ -82,10 +82,10 @@ fn bool init(Renderer* renderer, graphics::Backend backend, platform::State* pla
         renderer.log.error("SDL_gpu does not speak renderer backend %s.", backend);
         return false;
     }
-    sdl3::Window target = (sdl3::Window)platform.native_window;
+    sdl3::Window target = (sdl3::Window)window.native;
     if (!target)
     {
-        renderer.log.error("SDL_gpu has no window to draw to: the platform state carries none.");
+        renderer.log.error("SDL_gpu has no window to draw to: the window has no handle.");
         return false;
     }
 
@@ -121,9 +121,9 @@ fn void shutdown(Renderer* renderer)
 
 <*
  @param [&inout] renderer
- @param [&in] platform
+ @param [&in] window
 *>
-fn bool begin_frame(Renderer* renderer, platform::State* platform)
+fn bool begin_frame(Renderer* renderer, platform::Window* window)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.device || !gpu.window) return false;

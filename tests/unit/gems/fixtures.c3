@@ -33,6 +33,12 @@ const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
 const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
 
+<* A table that has the name and an entry of `graphics::Api`, in a different module. *>
+struct Api
+{
+    GreetFn init;
+}
+
 struct TestApi
 {
     GreetFn greet;
@@ -86,15 +92,19 @@ fn void hot_on_load(Application* owner, void** state)
 *>
 fn void hot_on_unload(Application* owner, void** state) => owner.log.info("hot: unloaded after load %d", (uptr)*state);
 
-<* @param [&inout] platform *>
-fn void hot_sleep(Platform* platform, Millis ms) => platform.log.info("hot: slept");
+<* @param [&inout] window *>
+fn bool hot_apply(Window* window)
+{
+    window.log.info("hot: applied");
+    return true;
+}
 
 <* @param [&out] desc *>
 fn uint describe_hot(void* desc, uint abi)
 {
     return gems::describe(desc, abi, "hot", "1.0", "Reloads hot", "The tests",
         hooks: { .on_load = &hot_on_load, .on_unload = &hot_on_unload },
-        implements: gems::@implements((platform::Api){ .sleep = &hot_sleep }));
+        implements: gems::@implements((WindowApi){ .apply = &hot_apply }));
 }
 
 <* @param [&inout] owner *>

@@ -31,7 +31,7 @@ Write the engine as data that flows through functions.
   The one exception is the allocator of `gems/SDL/base`, because the memory functions of SDL get no context.
 - Allocate the state from `owner.memory`. The slot stays across a hot reload.
 - `on_unload` removes each thing that `on_load` registered.
-- An `Api` function gets the `Platform` or the `Renderer` as its first parameter.
+- An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.
 - If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`.
 
 ## Failures and null
@@ -53,7 +53,7 @@ Write the engine as data that flows through functions.
 
 All code runs on Linux, macOS and Windows.
 
-- Use the disk, the clock and dynamic libraries only through `Platform`.
+- Use the disk, the clock and dynamic libraries only through `Files`, `Clock` and `Libraries`.
 - Do not write an OS name, a path separator or a library extension outside the platform module.
   Use `platform::LIBRARY_EXT` for the extension.
 - Code that only one OS needs goes behind `env::LINUX`, `env::DARWIN` or `env::WIN32`.
@@ -61,7 +61,7 @@ All code runs on Linux, macOS and Windows.
 ## Names
 
 - A name does not repeat its module: `events::Registry`, not `EventRegistry`.
-- Put the action first and the subject second: `read_dir`, `open_library`.
+- Put the action first and the subject second: `read_dir`, `find_symbol`.
 - Use the words that the code already uses. One word means one thing in all the code.
 - Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name.
 - A function that answers a question returns a bool, and its name starts with `is`, `has`, `can` or `was`.

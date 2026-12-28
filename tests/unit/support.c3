@@ -16,37 +16,50 @@ const usz MAX_LIBRARIES = 4;
 <* A command line with no options. *>
 const String[] NO_OPTIONS = { "app" };
 
-const platform::Api PLATFORM = {
-    .setup = fn (p) => machine_of(p).did("setup"),
-    .cleanup = fn (p) => (void)machine_of(p).did("cleanup"),
+const WindowApi WINDOW = {
+    .open = fn (w) => machine_of(w).did("open_window"),
+    .close = fn (w) => (void)machine_of(w).did("close_window"),
     .poll_event = &poll_event,
-    .pump = fn (p) => machine_of(p).running,
-    .set_window = fn (p) => machine_of(p).did("set_window"),
-    .sleep = fn (p, ms) => (void)machine_of(p).did("sleep %s", ms),
+    .pump = fn (w) => machine_of(w).running,
+    .apply = fn (w) => machine_of(w).did("apply_window"),
+};
+
+const InputApi INPUT = {
+    .read = fn (i, out) { *out = machine_of(i).input; },
+};
+
+const ClockApi CLOCK = {
+    .sleep = fn (c, ms) => (void)machine_of(c).did("sleep %s", ms),
     .timestamp = &timestamp,
-    .datetime = fn (p) => { .year = 2024, .month = 2, .day = 29, .hour = 13,
+    .datetime = fn (c) => { .year = 2024, .month = 2, .day = 29, .hour = 13,
         .minute = 14, .second = 15, .millisecond = 16 },
-    .copy_file = fn (p, from, to) => machine_of(p).did("copy_file %s %s", from, to),
-    .delete_file = fn (p, path) => machine_of(p).did("delete_file %s", path),
-    .move_file = fn (p, from, to) => machine_of(p).did("move_file %s %s", from, to),
-    .has_file = fn (p, path) => machine_of(p).did("has_file %s", path),
-    .has_dir = fn (p, path) => machine_of(p).did("has_dir %s", path),
-    .create_dir = fn (p, path) => machine_of(p).did("create_dir %s", path),
-    .delete_dir = fn (p, path) => machine_of(p).did("delete_dir %s", path),
+};
+
+const FilesApi FILES = {
+    .copy_file = fn (f, from, to) => machine_of(f).did("copy_file %s %s", from, to),
+    .delete_file = fn (f, path) => machine_of(f).did("delete_file %s", path),
+    .move_file = fn (f, from, to) => machine_of(f).did("move_file %s %s", from, to),
+    .has_file = fn (f, path) => machine_of(f).did("has_file %s", path),
+    .has_dir = fn (f, path) => machine_of(f).did("has_dir %s", path),
+    .create_dir = fn (f, path) => machine_of(f).did("create_dir %s", path),
+    .delete_dir = fn (f, path) => machine_of(f).did("delete_dir %s", path),
     .modified_time = &modified_time,
     .read_dir = &read_dir,
     .read_file = &read_file,
-    .write_file = fn (p, path, data) => machine_of(p).did("write_file %s %s", path, (String)data),
-    .open_library = &open_library,
-    .close_library = fn (p, library) => (void)machine_of(p).did("close_library %s", ((FakeLibrary*)library).file),
-    .find_symbol = fn (p, library, name) => (void*)((FakeLibrary*)library).describe,
+    .write_file = fn (f, path, data) => machine_of(f).did("write_file %s %s", path, (String)data),
+};
+
+const LibrariesApi LIBRARIES = {
+    .open = &open_library,
+    .close = fn (l, library) => (void)machine_of(l).did("close_library %s", ((FakeLibrary*)library).file),
+    .find_symbol = fn (l, library, name) => (void*)((FakeLibrary*)library).describe,
     .library_of = &library_of,
 };
 
 const graphics::Api RENDERER = {
-    .init = fn (r, backend, platform) => ((Machine*)r.backend).did("init %s", backend),
+    .init = fn (r, backend, window) => ((Machine*)r.backend).did("init %s", backend),
     .shutdown = fn (r) => (void)((Machine*)r.backend).did("shutdown"),
-    .begin_frame = fn (r, platform) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
+    .begin_frame = fn (r, window) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
     .draw_frame = fn (r, dt) => (void)((Machine*)r.backend).did("draw_frame %s", dt),
     .end_frame = fn (r) => (void)((Machine*)r.backend).did("end_frame"),
 };
@@ -86,6 +99,7 @@ struct Machine (app::Hooks)
     bool refuses;       // If set, the platform answers false to everything it can.
     bool running;       // What pump answers: unset, the app exits on its first frame.
     bool skips_frames;  // If set, the renderer begins no frame.
+    InputState input;   // What the platform reads as the input of a frame.
     Millis now;
     Millis tick;        // How far the clock moves on each time it is read.
     usz pending_events; // How many WINDOW_OPENED events poll_event still has to give.
@@ -284,8 +298,16 @@ fn void Machine.on_init(&self, Application* app) @dynamic
     self.gems_at_init = app.gems.loaded.len();
     app.memory.use_backing(&self.backing);
     app.log.register(&hear, &self.heard);
-    app.platform.api = PLATFORM;
-    app.platform.backend = self;
+    app.window.api = WINDOW;
+    app.window.backend = self;
+    app.input.api = INPUT;
+    app.input.backend = self;
+    app.clock.api = CLOCK;
+    app.clock.backend = self;
+    app.files.api = FILES;
+    app.files.backend = self;
+    app.libraries.api = LIBRARIES;
+    app.libraries.backend = self;
     app.renderer.api = RENDERER;
     app.renderer.backend = self;
     app.dirs.gem_folder = self.libraries[0].file ? GEM_FOLDER : "";
@@ -333,46 +355,46 @@ fn void Machine.on_exit(&self, Application* app) @dynamic => self.exits++;
 module magic::tests::support @private;
 import std::collections::list, std::io, magic;
 
-<* @param [&in] platform *>
-fn Machine* machine_of(Platform* platform) => platform.backend;
+<* Gives the machine that a part of the platform has as its backend. *>
+macro Machine* machine_of(part) => (Machine*)part.backend;
 
 <*
- @param [&in] platform
+ @param [&in] window
  @param [&out] out
 *>
-fn bool poll_event(Platform* platform, Event* out)
+fn bool poll_event(Window* window, Event* out)
 {
-    Machine* machine = platform.backend;
+    Machine* machine = window.backend;
     if (!machine.pending_events) return false;
     machine.pending_events--;
     *out = { .code = WINDOW_OPENED };
     return true;
 }
 
-<* @param [&in] platform *>
-fn Millis timestamp(Platform* platform)
+<* @param [&in] clock *>
+fn Millis timestamp(Clock* clock)
 {
-    Machine* machine = platform.backend;
+    Machine* machine = clock.backend;
     Millis now = machine.now;
     machine.now += machine.tick;
     return now;
 }
 
-<* @param [&in] platform *>
-fn Nanos modified_time(Platform* platform, String path)
+<* @param [&in] files *>
+fn Nanos modified_time(Files* files, String path)
 {
-    if (try library = library_at(platform.backend, path)) return library.stamp;
+    if (try library = library_at(files.backend, path)) return library.stamp;
     return 0;
 }
 
 <*
  The gem folder's files.
 
- @param [&in] platform
+ @param [&in] files
 *>
-fn String[] read_dir(Platform* platform, Allocator allocator, String path, bool recursive)
+fn String[] read_dir(Files* files, Allocator allocator, String path, bool recursive)
 {
-    Machine* machine = platform.backend;
+    Machine* machine = files.backend;
     if (!machine.did("read_dir %s%s", path, recursive ? " and below" : "")) return {};
     String[] names = alloc::new_array(allocator, String, MAX_LIBRARIES);
     usz count;
@@ -380,17 +402,17 @@ fn String[] read_dir(Platform* platform, Allocator allocator, String path, bool 
     return names[:count];
 }
 
-<* @param [&in] platform *>
-fn char[]? read_file(Platform* platform, Allocator allocator, String path)
+<* @param [&in] files *>
+fn char[]? read_file(Files* files, Allocator allocator, String path)
 {
-    if (!machine_of(platform).did("read_file %s", path)) return io::FILE_NOT_FOUND~;
+    if (!machine_of(files).did("read_file %s", path)) return io::FILE_NOT_FOUND~;
     return (char[])string::format(allocator, "the text of %s", path);
 }
 
-<* @param [&in] platform *>
-fn void* open_library(Platform* platform, String path)
+<* @param [&in] libraries *>
+fn void* open_library(Libraries* libraries, String path)
 {
-    Machine* machine = platform.backend;
+    Machine* machine = libraries.backend;
     FakeLibrary*? library = library_at(machine, path);
     if (catch library) return null;
     machine.did("open_library %s", library.file);
@@ -398,12 +420,12 @@ fn void* open_library(Platform* platform, String path)
 }
 
 <*
- @param [&in] platform
+ @param [&in] libraries
  @param [in] address
 *>
-fn void* library_of(Platform* platform, void* address)
+fn void* library_of(Libraries* libraries, void* address)
 {
-    foreach (&library : machine_of(platform).libraries)
+    foreach (&library : machine_of(libraries).libraries)
     {
         if (address == (void*)library.describe || address == library.code) return library;
     }

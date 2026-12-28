@@ -299,13 +299,13 @@ fn void events_queued_while_processing_are_delivered_too() @test
 *>
 fn bool record_outside(void* listener, void* sender, Event* evt) => record(listener, sender, evt);
 
-<* Run the body with a platform that tells `record` as lying in a gem's library, and `record_outside` in none. *>
-macro @with_gem_holding_record(; @body(Platform* platform, void* library))
+<* Run the body with libraries that tell `record` as lying in a gem's library, and `record_outside` in none. *>
+macro @with_gem_holding_record(; @body(Libraries* libraries, void* library))
 {
     support::@with_machine({ { .file = "gem.so", .code = &record } }; Machine* machine)
     {
-        Platform platform = { .api = support::PLATFORM, .backend = machine };
-        @body(&platform, machine.library("gem.so"));
+        Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
+        @body(&libraries, machine.library("gem.so"));
     };
 }
 
@@ -313,13 +313,13 @@ fn void forgetting_its_library_unhooks_a_listener() @test
 {
     @with_registry(; events::Registry* registry)
     {
-        @with_gem_holding_record(; Platform* platform, void* library)
+        @with_gem_holding_record(; Libraries* libraries, void* library)
         {
             Recorder r;
             defer r.free();
             registry.listen(WINDOW_OPENED, &r, &record);
 
-            registry.forget_library(platform, library);
+            registry.forget_library(libraries, library);
             registry.fire(null, { .code = WINDOW_OPENED });
 
             test::eq(r.heard.len(), 0);
@@ -331,13 +331,13 @@ fn void forgetting_its_library_unhooks_a_catch_all_listener() @test
 {
     @with_registry(; events::Registry* registry)
     {
-        @with_gem_holding_record(; Platform* platform, void* library)
+        @with_gem_holding_record(; Libraries* libraries, void* library)
         {
             Recorder r;
             defer r.free();
             registry.listen_any(&r, &record);
 
-            registry.forget_library(platform, library);
+            registry.forget_library(libraries, library);
             registry.fire(null, { .code = WINDOW_OPENED });
 
             test::eq(r.heard.len(), 0);
@@ -349,13 +349,13 @@ fn void forgetting_a_library_keeps_the_listeners_outside_it() @test
 {
     @with_registry(; events::Registry* registry)
     {
-        @with_gem_holding_record(; Platform* platform, void* library)
+        @with_gem_holding_record(; Libraries* libraries, void* library)
         {
             Recorder r;
             defer r.free();
             registry.listen(WINDOW_OPENED, &r, &record_outside);
 
-            registry.forget_library(platform, library);
+            registry.forget_library(libraries, library);
             registry.fire(null, { .code = WINDOW_OPENED });
 
             test::eq(r.heard.len(), 1);
@@ -367,7 +367,7 @@ fn void forget_library_answers_how_many_listeners_it_dropped() @test
 {
     @with_registry(; events::Registry* registry)
     {
-        @with_gem_holding_record(; Platform* platform, void* library)
+        @with_gem_holding_record(; Libraries* libraries, void* library)
         {
             Recorder r;
             defer r.free();
@@ -375,7 +375,7 @@ fn void forget_library_answers_how_many_listeners_it_dropped() @test
             registry.listen(WINDOW_CLOSED, &r, &record_outside);
             registry.listen_any(&r, &record);
 
-            sz dropped = registry.forget_library(platform, library);
+            sz dropped = registry.forget_library(libraries, library);
 
             test::eq(dropped, 2);
         };

@@ -8,12 +8,12 @@ import magic, sdl3;
 <*
  Gives the next SDL event that the engine has a code for, as an engine event.
 
- @param [&inout] platform
+ @param [&inout] window
  @param [&out] out
 *>
-fn bool poll_event(Platform* platform, events::Event* out)
+fn bool poll_event(platform::Window* window, events::Event* out)
 {
-    Sdl* sdl = platform.backend;
+    Sdl* sdl = window.backend;
     sdl3::Event event;
     while (sdl3::poll_event(&event))
     {

@@ -5,17 +5,17 @@ import magic, sdl3;
 module sdl_platform @private;
 import magic, sdl3;
 
-<* @param [&in] platform *>
-fn void sleep(Platform* platform, Millis ms)
+<* @param [&in] clock *>
+fn void sleep(Clock* clock, Millis ms)
 {
     if (ms > 0) sdl3::delay_ns((ulong)(ms * 1e6));
 }
 
-<* @param [&in] platform *>
-fn Millis timestamp(Platform* platform) => sdl3::get_ticks_ns() / 1e6;
+<* @param [&in] clock *>
+fn Millis timestamp(Clock* clock) => sdl3::get_ticks_ns() / 1e6;
 
-<* @param [&in] platform *>
-fn chrono::DateTime datetime(Platform* platform)
+<* @param [&in] clock *>
+fn chrono::DateTime datetime(Clock* clock)
 {
     sdl3::Time time;
     sdl3::DateTime date;

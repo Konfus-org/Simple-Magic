@@ -24,7 +24,7 @@ struct Dirs
     String asset_folder;
 }
 
-<* The engine instance, which owns each registry, the gem loader, the platform and the renderer. *>
+<* The engine instance, which owns each registry, the gem loader, the window, the input and the renderer. *>
 struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
@@ -46,13 +46,16 @@ struct Application
     Commands commands;
     Apis apis;
     gems::Loader gems;
-    Platform platform;
+    Window window;
+    Input input;
+    Clock clock;
+    Files files;
+    Libraries libraries;
     Renderer renderer;
-    input::History input;
 }
 
 <*
- Opens the app: memory, log, events, the command line, gems, platform and renderer, in that order.
+ Opens the app: memory, log, events, the command line, gems, window and renderer, in that order.
 
  @param [&inout] self
  @param [in] args : "the app keeps a copy"
@@ -66,7 +69,11 @@ fn void Application.open(&self, String[] args, Hooks hooks = null)
         .dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets" },
         .hooks = hooks,
         .memory.log = &self.log,
-        .platform = { .api = platform::DEFAULTS, .log = &self.log },
+        .window = { .api = platform::WINDOW_DEFAULTS, .log = &self.log },
+        .input = { .api = platform::INPUT_DEFAULTS },
+        .clock = { .api = platform::CLOCK_DEFAULTS },
+        .files = { .api = platform::FILES_DEFAULTS },
+        .libraries = { .api = platform::LIBRARIES_DEFAULTS, .log = &self.log },
         .renderer = { .api = graphics::DEFAULTS, .log = &self.log },
     };
 
@@ -86,15 +93,19 @@ fn void Application.open(&self, String[] args, Hooks hooks = null)
     if (self.hooks && &self.hooks.on_event) self.events.listen_any(self, &forward_event);
     self.events.listen(APP_REQUEST_EXIT, self, &on_request_exit);
 
-    self.apis.register(&self.platform.api);
+    self.apis.register(&self.window.api);
+    self.apis.register(&self.input.api);
+    self.apis.register(&self.clock.api);
+    self.apis.register(&self.files.api);
+    self.apis.register(&self.libraries.api);
     self.apis.register(&self.renderer.api);
     self.gems.init(self);
     self.gems.load_all(self.dirs.gem_folder);
 
     if (!self.headless)
     {
-        self.platform.setup();
-        self.renderer.api.init(&self.renderer, self.render_backend, &self.platform.state);
+        self.window.open();
+        self.renderer.api.init(&self.renderer, self.render_backend, &self.window);
     }
 
     self.state = RUNNING;
@@ -112,10 +123,10 @@ fn void Application.close(&self)
     // Before the app closes anything, so that the hook can use each part.
     if (self.hooks && &self.hooks.on_exit) self.hooks.on_exit(self);
 
-    // The renderer and the platform run gem code, so they close before the gems unload.
+    // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
     self.renderer.api.shutdown(&self.renderer);
-    self.platform.cleanup();
+    self.window.close();
     self.gems.unload_all();
     self.apis.free();
     self.events.free();
@@ -155,20 +166,20 @@ fn bool? Application.update(&self)
             return FAILED~;
     }
 
-    Millis now = self.platform.timestamp();
+    Millis now = self.clock.timestamp();
     self.frame.next(now);
     self.commands.frame_rate.update(&self.log, self.frame.dt);
 
-    // The events of the platform go into the queue, which fires at the end of the frame.
+    // The events of the window go into the queue, which fires at the end of the frame.
     Event evt;
-    while (self.platform.poll_event(&evt)) self.events.queue(null, evt);
+    while (self.window.poll_event(&evt)) self.events.queue(null, evt);
 
     // A headless app has no window that can close.
-    if (!self.platform.pump() && !self.headless) self.state = EXITING;
+    if (!self.window.pump() && !self.headless) self.state = EXITING;
 
-    self.input.update(&self.platform.state.input, self.platform.state.window.size);
+    self.input.update(self.window.size);
     // The backend returns false to skip a frame, such as when the window is minimized.
-    if (!self.headless && self.renderer.api.begin_frame(&self.renderer, &self.platform.state))
+    if (!self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window))
     {
         self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
         self.renderer.api.end_frame(&self.renderer);
@@ -188,8 +199,8 @@ fn bool? Application.update(&self)
     if (self.frame_limit && ++self.frames >= self.frame_limit) self.state = EXITING;
     if (self.frame_cap)
     {
-        Millis left = 1000.0 / self.frame_cap - (self.platform.timestamp() - now);
-        if (left > 0) self.platform.sleep(left);
+        Millis left = 1000.0 / self.frame_cap - (self.clock.timestamp() - now);
+        if (left > 0) self.clock.sleep(left);
     }
     return true;
 }

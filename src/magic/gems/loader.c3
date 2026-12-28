@@ -37,8 +37,8 @@ fn void Loader.init(&self, Application* owner)
 fn void Loader.load_all(&self, String folder)
 {
     if (!folder.len) return; // An app can have no gem folder.
-    Platform* platform = &self.owner.platform;
-    if (!platform.has_dir(folder))
+    Files* files = &self.owner.files;
+    if (!files.has_dir(folder))
     {
         self.owner.log.warn("No gems found in '%s': the folder did not open.", folder);
         return;
@@ -50,7 +50,7 @@ fn void Loader.load_all(&self, String folder)
     defer pool.free();
     @pool()
     {
-        foreach (name : platform.read_dir(tmem, folder))
+        foreach (name : files.read_dir(tmem, folder))
         {
             if (name.len <= platform::LIBRARY_EXT.len || !name.ends_with(platform::LIBRARY_EXT)) continue;
             if (try gem = open_gem(self, string::tformat("%s/%s", folder, name))) pool.push(gem);

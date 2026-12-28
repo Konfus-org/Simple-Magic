@@ -5,40 +5,40 @@ import std::io, magic, sdl3;
 module sdl_platform @private;
 import std::io, magic, sdl3;
 
-<* @param [&in] platform *>
-fn bool copy_file(Platform* platform, String from, String to) => @pool()
+<* @param [&in] files *>
+fn bool copy_file(Files* files, String from, String to) => @pool()
 {
     return sdl3::copy_file(from.zstr_tcopy(), to.zstr_tcopy());
 }
 
-<* @param [&in] platform *>
-fn bool delete_file(Platform* platform, String path) => @pool()
+<* @param [&in] files *>
+fn bool delete_file(Files* files, String path) => @pool()
 {
     return sdl3::remove_path(path.zstr_tcopy());
 }
 
-<* @param [&in] platform *>
-fn bool move_file(Platform* platform, String from, String to) => @pool()
+<* @param [&in] files *>
+fn bool move_file(Files* files, String from, String to) => @pool()
 {
     return sdl3::rename_path(from.zstr_tcopy(), to.zstr_tcopy());
 }
 
-<* @param [&in] platform *>
-fn bool has_file(Platform* platform, String path) => is_path_type(path, FILE);
+<* @param [&in] files *>
+fn bool has_file(Files* files, String path) => is_path_type(path, FILE);
 
-<* @param [&in] platform *>
-fn bool has_dir(Platform* platform, String path) => is_path_type(path, DIRECTORY);
+<* @param [&in] files *>
+fn bool has_dir(Files* files, String path) => is_path_type(path, DIRECTORY);
 
-<* @param [&in] platform *>
-fn Nanos modified_time(Platform* platform, String path) => @pool()
+<* @param [&in] files *>
+fn Nanos modified_time(Files* files, String path) => @pool()
 {
     sdl3::PathInfo info;
     if (!sdl3::get_path_info(path.zstr_tcopy(), &info)) return 0;
     return info.modify_time;
 }
 
-<* @param [&in] platform *>
-fn String[] read_dir(Platform* platform, Allocator allocator, String path, bool recursive)
+<* @param [&in] files *>
+fn String[] read_dir(Files* files, Allocator allocator, String path, bool recursive)
 {
     CInt count;
     ZString* entries;
@@ -55,10 +55,10 @@ fn String[] read_dir(Platform* platform, Allocator allocator, String path, bool 
 }
 
 <*
- @param [&in] platform
+ @param [&in] files
  @return? io::FILE_NOT_FOUND
 *>
-fn char[]? read_file(Platform* platform, Allocator allocator, String path)
+fn char[]? read_file(Files* files, Allocator allocator, String path)
 {
     usz size;
     void* data;

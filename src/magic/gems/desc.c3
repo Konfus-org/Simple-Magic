@@ -3,7 +3,7 @@ module magic::gems;
 import std::collections::list, magic::app;
 
 <* The version of `Desc`, `Hooks` and the `Api` tables, which a gem and the engine must share. *>
-const uint ABI_VERSION = 9;
+const uint ABI_VERSION = 10;
 
 <* The name of the function that each gem exports. *>
 const ZString ENTRY_POINT @private = "mg_gem_describe";
@@ -101,16 +101,21 @@ macro uint describe(void* desc, uint abi, String name, String version, String de
     return ABI_VERSION;
 }
 
-<* Gives the entries that the `Api` table `api` sets, with the names that `Apis.register` gives them. *>
-macro Entries @implements(api)
+<* Gives the entries that the given `Api` tables set, with the names that `Apis.register` gives them. *>
+macro Entries @implements(...)
 {
-    var $Type = $Typeof(api);
     Entries entries;
-    $foreach $member : $Type::members:
-        if (api.$member)
-        {
-            entries.fns[entries.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
-        }
-    $endforeach
+    $for var $i = 0; $i < $vaarg.len; $i++:
+    {
+        var api = $vaarg[$i];
+        var $Type = $Typeof(api);
+        $foreach $member : $Type::members:
+            if (api.$member)
+            {
+                entries.fns[entries.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
+            }
+        $endforeach
+    }
+    $endfor
     return entries;
 }

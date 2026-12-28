@@ -4,27 +4,27 @@ import magic;
 
 <*
  @param [&inout] renderer
- @param [&in] platform
+ @param [&in] window
 *>
-alias InitFn = fn bool(Renderer* renderer, Backend backend, platform::State* platform);
+alias InitFn = fn bool(Renderer* renderer, Backend backend, Window* window);
 
 <* @param [&inout] renderer *>
 alias ShutdownFn = fn void(Renderer* renderer);
 
 <*
  @param [&inout] renderer
- @param [&in] platform
+ @param [&in] window
  @return "false to skip this frame, such as when the window is minimized"
 *>
-alias BeginFrameFn = fn bool(Renderer* renderer, platform::State* platform);
+alias BeginFrameFn = fn bool(Renderer* renderer, Window* window);
 
 <* @param [&inout] renderer *>
 alias DrawFrameFn = fn void(Renderer* renderer, Millis dt);
 
 const Api DEFAULTS = {
-    .init = fn (renderer, backend, platform) => false,
+    .init = fn (renderer, backend, window) => false,
     .shutdown = fn (renderer) {},
-    .begin_frame = fn (renderer, platform) => false,
+    .begin_frame = fn (renderer, window) => false,
     .draw_frame = fn (renderer, dt) {},
     .end_frame = fn (renderer) {},
 };
