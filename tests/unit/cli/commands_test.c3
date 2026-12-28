@@ -2,6 +2,22 @@
 module magic::tests::cli;
 import magic;
 
+<* Runs the body with an app that has a log, a command registry and the command line `args`. *>
+macro @with_commands(String[] args; @body(Application* app, Heard* heard))
+{
+    support::@with_heard_log(; Log* log, Heard* heard)
+    {
+        Application app;
+        app.log.init(mem);
+        defer app.log.free();
+        app.log.register(&support::hear, heard);
+        app.commands.registry.init(mem, &app.log);
+        defer app.commands.registry.free();
+        app.args = args;
+        @body(&app, heard);
+    };
+}
+
 fn void an_option_runs_by_its_long_name() @test
 {
     Application app;
@@ -94,16 +110,196 @@ fn void an_unknown_option_is_skipped() @test
 
 fn void an_unknown_option_is_warned_about() @test
 {
-    support::@with_heard_log(; Log* log, Heard* heard)
+    @with_commands({ "app", "--bogus" }; Application* app, Heard* heard)
     {
-        Application app;
-        app.log.init(mem);
-        defer app.log.free();
-        app.log.register(&support::hear, heard);
-
-        app.commands.run(&app, { "app", "--bogus" });
+        app.commands.warn_unknown(&app.log, app.args);
 
         test::eq(heard.count("unknown option: bogus"), 1);
+    };
+}
+
+fn void a_core_option_is_not_warned_about() @test
+{
+    @with_commands({ "app", "--name", "Tested", "-f" }; Application* app, Heard* heard)
+    {
+        app.commands.warn_unknown(&app.log, app.args);
+
+        test::eq(heard.count("unknown option"), 0);
+    };
+}
+
+fn void the_option_of_a_registered_command_is_not_warned_about() @test
+{
+    @with_commands({ "app", "--greet" }; Application* app, Heard* heard)
+    {
+        commands::Recorder r;
+        app.commands.register(app, { .name = "greet", .run = &commands::record, .context = &r });
+
+        app.commands.warn_unknown(&app.log, app.args);
+
+        test::eq(heard.count("unknown option"), 0);
+    };
+}
+
+fn void a_command_runs_at_registration_when_its_option_is_on_the_command_line() @test
+{
+    @with_commands({ "app", "--greet" }; Application* app, Heard* heard)
+    {
+        commands::Recorder r;
+
+        app.commands.register(app, { .name = "greet", .run = &commands::record, .context = &r });
+
+        test::eq(r.runs, 1);
+    };
+}
+
+fn void a_command_runs_at_registration_by_its_short_name() @test
+{
+    @with_commands({ "app", "-g" }; Application* app, Heard* heard)
+    {
+        commands::Recorder r;
+
+        app.commands.register(app,
+            { .name = "greet", .short_name = "g", .run = &commands::record, .context = &r });
+
+        test::eq(r.runs, 1);
+    };
+}
+
+fn void a_command_gets_the_arguments_of_its_option() @test
+{
+    @with_commands({ "app", "--greet", "Ada", "--name", "Tested" }; Application* app, Heard* heard)
+    {
+        commands::Recorder r;
+
+        app.commands.register(app, { .name = "greet", .run = &commands::record, .context = &r });
+
+        test::eq(r.first, "Ada");
+    };
+}
+
+fn void a_command_takes_no_arguments_past_the_next_option() @test
+{
+    @with_commands({ "app", "--greet", "Ada", "--name", "Tested" }; Application* app, Heard* heard)
+    {
+        commands::Recorder r;
+
+        app.commands.register(app, { .name = "greet", .run = &commands::record, .context = &r });
+
+        test::eq(r.arg_count, 1);
+    };
+}
+
+fn void a_command_runs_one_time_for_each_of_its_options() @test
+{
+    @with_commands({ "app", "--greet", "Ada", "--greet", "Grace" }; Application* app, Heard* heard)
+    {
+        commands::Recorder r;
+
+        app.commands.register(app, { .name = "greet", .run = &commands::record, .context = &r });
+
+        test::eq(r.runs, 2);
+    };
+}
+
+fn void a_command_does_not_run_at_registration_when_its_option_is_absent() @test
+{
+    @with_commands({ "app", "--name", "Tested" }; Application* app, Heard* heard)
+    {
+        commands::Recorder r;
+
+        app.commands.register(app, { .name = "greet", .run = &commands::record, .context = &r });
+
+        test::eq(r.runs, 0);
+    };
+}
+
+fn void a_registered_command_runs_later_by_its_name() @test
+{
+    @with_commands({ "app" }; Application* app, Heard* heard)
+    {
+        commands::Recorder r;
+        app.commands.register(app, { .name = "greet", .run = &commands::record, .context = &r });
+
+        app.commands.registry.run(app, "greet", { "Ada" });
+
+        test::eq(r.first, "Ada");
+    };
+}
+
+fn void a_command_with_the_name_of_a_core_option_is_refused() @test
+{
+    @with_commands({ "app" }; Application* app, Heard* heard)
+    {
+        bool registered = app.commands.register(app, { .name = "name", .run = &commands::record });
+
+        test::eq(registered, false);
+    };
+}
+
+fn void a_command_with_the_short_name_of_a_core_option_is_refused() @test
+{
+    @with_commands({ "app" }; Application* app, Heard* heard)
+    {
+        bool registered = app.commands.register(app,
+            { .name = "nickname", .short_name = "n", .run = &commands::record });
+
+        test::eq(registered, false);
+    };
+}
+
+fn void a_command_with_the_name_of_a_core_option_is_warned_about() @test
+{
+    @with_commands({ "app" }; Application* app, Heard* heard)
+    {
+        app.commands.register(app, { .name = "name", .run = &commands::record });
+
+        test::eq(heard.count("Command 'name' is not registered"), 1);
+    };
+}
+
+fn void a_command_that_is_refused_does_not_run() @test
+{
+    @with_commands({ "app", "--name", "Tested" }; Application* app, Heard* heard)
+    {
+        commands::Recorder r;
+
+        app.commands.register(app, { .name = "name", .run = &commands::record, .context = &r });
+
+        test::eq(r.runs, 0);
+    };
+}
+
+fn void a_command_registered_while_help_is_on_the_command_line_is_listed() @test
+{
+    @with_commands({ "app", "--help" }; Application* app, Heard* heard)
+    {
+        app.commands.register(app,
+            { .name = "greet", .short_name = "g", .help = "Say hello: --greet [name]", .run = &commands::record });
+
+        test::eq(heard.count("g, greet, Say hello: --greet [name]"), 1);
+    };
+}
+
+fn void a_command_registered_with_no_help_on_the_command_line_is_not_listed() @test
+{
+    @with_commands({ "app" }; Application* app, Heard* heard)
+    {
+        app.commands.register(app, { .name = "greet", .help = "Say hello", .run = &commands::record });
+
+        test::eq(heard.count("Say hello"), 0);
+    };
+}
+
+fn void an_unregistered_command_is_no_longer_found() @test
+{
+    @with_commands({ "app" }; Application* app, Heard* heard)
+    {
+        app.commands.register(app, { .name = "greet", .run = &commands::record });
+
+        app.commands.unregister("greet");
+
+        test::@error(app.commands.registry.find("greet"), NOT_FOUND);
     };
 }
 

@@ -2,16 +2,35 @@
 module magic::cli;
 import magic;
 
-const double FPS_DEFAULT_SECONDS @private = 30;
+const int FPS_DEFAULT_SECONDS @private = 30;
+
+<* The options of the engine, which `run_option` runs. A gem cannot register a command with one of their names. *>
+const Command[] CORE @private = {
+    HELP,
+    { .name = "name", .short_name = "n", .help = "Define name of application: --name <name>" },
+    { .name = "window", .short_name = "w",
+        .help = "Define window properties: --window <width> <height> <windowed|fullscreen>" },
+    { .name = "dirs", .short_name = "d", .help = "Define directories: --dirs <root> <gems> <assets>" },
+    { .name = "fps", .short_name = "f",
+        .help = @sprintf("Log the frame rate: --fps [seconds between reports, default %s]", FPS_DEFAULT_SECONDS) },
+    { .name = "frame-cap", .help = "Hold the loop to a frame rate: --frame-cap <frames per second>" },
+    { .name = "render-backend",
+        .help = "Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>" },
+    { .name = "headless", .help = "Run with no window and no renderer" },
+    { .name = "frames", .help = "Exit after a number of frames: --frames <count>" },
+};
+
+const Command HELP @private = { .name = "help", .short_name = "h", .help = "Get info on available options" };
 
 <* The commands of the command line, and the state that they start. *>
 struct Commands
 {
     FrameRate frame_rate; // `--fps` starts it.
+    commands::Registry registry; // The commands of the gems and the program.
 }
 
 <*
- Runs each option of the command line `argv` in order, and warns about an option that it does not know.
+ Runs each option of the engine that is on the command line `argv`, in order.
 
  @param [&inout] self
  @param [&inout] app : "the options change it"
@@ -19,20 +38,104 @@ struct Commands
 *>
 fn void Commands.run(&self, Application* app, String[] argv)
 {
-    // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
-    for (usz i = 1; i < argv.len && is_option(argv[i]);)
+    @each_option(argv; String name, String[] args)
     {
-        String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
-        usz first = ++i;
-        while (i < argv.len && !is_option(argv[i])) i++;
-        run_option(self, app, name, argv[first:i - first]);
+        run_option(self, app, name, args);
+    };
+}
+
+<*
+ Registers `command`, and runs it one time for each of its options on the command line of the app.
+
+ @param [&inout] self
+ @param [&inout] app : "the command gets it"
+ @return "true if the command is registered"
+ @require command.name.len > 0 : "a command has a name"
+ @require command.run != null
+*>
+fn bool Commands.register(&self, Application* app, Command command)
+{
+    if (is_core(command.name) || is_core(command.short_name))
+    {
+        app.log.warn("Command '%s' is not registered: an option of the engine has one of its names.", command.name);
+        return false;
     }
+    if (!self.registry.register(command)) return false;
+
+    // The engine read the command line before the gems loaded, so the command reads it now.
+    @each_option(app.args; String name, String[] args)
+    {
+        // `--help` ran before this command was registered.
+        if (HELP.is_named(name)) log_help(&app.log, command);
+        if (command.is_named(name)) command.run(command.context, app, args);
+    };
+    return true;
+}
+
+<*
+ Removes the command with the name `name`.
+
+ @param [&inout] self
+*>
+fn void Commands.unregister(&self, String name) => self.registry.unregister(name);
+
+<*
+ Warns about each option of the command line `argv` that no command has.
+
+ @param [&in] self
+ @param [&in] log
+ @param [in] argv : "the first entry is the program, which is not an option"
+*>
+fn void Commands.warn_unknown(&self, Log* log, String[] argv)
+{
+    @each_option(argv; String name, String[] args)
+    {
+        if (!is_core(name) && !@ok(self.registry.find(name))) log.warn("unknown option: %s", name);
+    };
 }
 
 module magic::cli @private;
 import magic;
 
 fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-';
+
+<* Says if an option of the engine has `name` as its name or its short name. *>
+fn bool is_core(String name)
+{
+    foreach (command : CORE)
+    {
+        if (command.is_named(name)) return true;
+    }
+    return false;
+}
+
+<* @param [&in] log *>
+fn void log_help(Log* log, Command command)
+{
+    if (command.short_name.len)
+    {
+        log.info("%s, %s, %s", command.short_name, command.name, command.help);
+        return;
+    }
+    log.info("%s, %s", command.name, command.help);
+}
+
+<*
+ Runs the body for each option of the command line `argv`, with the name of the option and its arguments.
+
+ @param [in] argv : "the first entry is the program, which is not an option"
+*>
+macro @each_option(String[] argv; @body(String name, String[] args))
+{
+    // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
+    for (usz i = 1; i < argv.len && is_option(argv[i]);)
+    {
+        String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
+        usz first = ++i;
+        while (i < argv.len && !is_option(argv[i])) i++;
+        @body(name, argv[first:i - first]);
+    }
+}
 
 <*
  @param [&inout] self
@@ -45,17 +148,7 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
     {
         case "h":
         case "help":
-            app.log.info("h, help, Get info on available options");
-            app.log.info("n, name, Define name of application: --name <name>");
-            app.log.info("w, window, Define window properties: --window <width> <height> <windowed|fullscreen>");
-            app.log.info("d, dirs, Define directories: --dirs <root> <gems> <assets>");
-            app.log.info("f, fps, Log the frame rate: --fps [seconds between reports, default %d]",
-                (int)FPS_DEFAULT_SECONDS);
-            app.log.info("frame-cap, Hold the loop to a frame rate: --frame-cap <frames per second>");
-            app.log.info(
-                "render-backend, Choose what the renderer draws with: --render-backend <vulkan|d3d12|metal|...>");
-            app.log.info("headless, Run with no window and no renderer");
-            app.log.info("frames, Exit after a number of frames: --frames <count>");
+            foreach (command : CORE) log_help(&app.log, command);
         case "n":
         case "name":
             if (args.len < 1)
@@ -124,7 +217,8 @@ fn void run_option(Commands* self, Application* app, String name, String[] args)
             }
             app.frame_limit = count;
         default:
-            app.log.warn("unknown option: %s", name);
+            // A gem can have the option, so `warn_unknown` looks at it after the gems load.
+            break;
     }
 }
 

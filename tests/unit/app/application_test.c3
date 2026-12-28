@@ -589,3 +589,11 @@ fn void run_answers_zero_after_a_warm_reload() @test
         test::eq(code, 0);
     };
 }
+
+fn void open_warns_about_an_option_that_no_command_has() @test
+{
+    support::@with_app({ "app", "--bogus" }; Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("unknown option: bogus"), 1);
+    };
+}

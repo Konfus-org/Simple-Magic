@@ -81,6 +81,7 @@ fn void Application.open(&self, String[] args, Hooks hooks = null)
     self.log.init(self.memory.allocator(LOGGING));
     self.events.init(self.memory.allocator(EVENT));
     self.apis.init(self.memory.allocator(DYNAMIC_LIBRARY), &self.log);
+    self.commands.registry.init(self.memory.allocator(APPLICATION), &self.log);
 
     // After the defaults, so that the program can change them. Before the command line, so that it wins.
     if (self.hooks && &self.hooks.on_init) self.hooks.on_init(self);
@@ -101,6 +102,8 @@ fn void Application.open(&self, String[] args, Hooks hooks = null)
     self.apis.register(&self.renderer.api);
     self.gems.init(self);
     self.gems.load_all(self.dirs.gem_folder);
+    // After the gems, because a gem registers the commands of its options in on_load.
+    self.commands.warn_unknown(&self.log, self.args);
 
     if (!self.headless)
     {
@@ -128,6 +131,7 @@ fn void Application.close(&self)
     self.renderer.api.shutdown(&self.renderer);
     self.window.close();
     self.gems.unload_all();
+    self.commands.registry.free();
     self.apis.free();
     self.events.free();
     free_args(self.args, self.memory.allocator(APPLICATION)); // app.name may point into it.

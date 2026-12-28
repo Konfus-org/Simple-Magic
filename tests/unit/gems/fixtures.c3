@@ -29,7 +29,13 @@ const FakeLibrary ANOTHER_ABI = {
     .describe = &describe_another_abi,
 };
 
-const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
+const FakeLibrary COMMANDER = {
+    .file = "commander" +++ platform::LIBRARY_EXT,
+    .describe = &describe_commander,
+    .code = &shout,
+};
+
+const FakeLibrary NOT_A_GEM ={ .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
 const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
 
@@ -136,6 +142,32 @@ fn uint describe_dependent(void* desc, uint abi)
     return gems::describe(desc, abi, "dependent", "1.0", "Requires hot", "The tests",
         requires: { "hot" },
         hooks: { .on_load = &dependent_on_load });
+}
+
+<*
+ @param [in] context
+ @param [&inout] app
+ @param [in] args
+*>
+fn void shout(void* context, Application* app, String[] args)
+{
+    app.log.info("commander: shout %s", args.len ? args[0] : "nothing");
+}
+
+<*
+ @param [&inout] owner
+ @param [&inout] state
+*>
+fn void commander_on_load(Application* owner, void** state)
+{
+    owner.commands.register(owner, { .name = "shout", .run = &shout }); // Never unregistered.
+}
+
+<* @param [&out] desc *>
+fn uint describe_commander(void* desc, uint abi)
+{
+    return gems::describe(desc, abi, "commander", "1.0", "Registers a command", "The tests",
+        hooks: { .on_load = &commander_on_load });
 }
 
 <*
