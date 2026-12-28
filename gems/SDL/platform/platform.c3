@@ -50,7 +50,7 @@ import magic, sdl3;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(App* owner, void** state)
+fn void on_load(Application* owner, void** state)
 {
     Sdl* sdl = alloc::new(owner.memory.allocator(PLATFORM), Sdl);
     map_keys(sdl);
@@ -65,7 +65,7 @@ fn void on_load(App* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(App* owner, void** state)
+fn void on_unload(Application* owner, void** state)
 {
     // A direct call, because the entry of the platform `Api` can already have a different function.
     cleanup(&owner.platform);

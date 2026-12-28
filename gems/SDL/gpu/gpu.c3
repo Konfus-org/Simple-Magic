@@ -43,7 +43,7 @@ import magic, sdl3;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(App* owner, void** state)
+fn void on_load(Application* owner, void** state)
 {
     owner.renderer.backend = alloc::new(owner.memory.allocator(RENDERING), Gpu);
     if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
@@ -56,7 +56,7 @@ fn void on_load(App* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(App* owner, void** state)
+fn void on_unload(Application* owner, void** state)
 {
     shutdown(&owner.renderer);
     sdl3::quit_sub_system(sdl3::INIT_VIDEO);

@@ -15,7 +15,7 @@ struct Gem
     void* state;        // The state slot that the hooks of the gem get.
     void* base;         // From `Platform.library_of`, for the sweep before the library closes.
     FileWatch watch;
-    App* owner;
+    Application* owner;
 }
 
 <*
@@ -26,7 +26,7 @@ struct Gem
 *>
 fn ReloadKind Gem.reload(&self) => @pool()
 {
-    App* app = self.owner;
+    Application* app = self.owner;
     // A warm reload that is already due reloads this gem too.
     if (app.state == RELOADING) return WARM;
 
@@ -234,7 +234,7 @@ fn void sweep(Gem* self)
 {
     // A call to a function of a closed library is a crash.
     if (!self.base) return;
-    App* app = self.owner;
+    Application* app = self.owner;
     sz dropped = app.log.forget_library(&app.platform, self.base)
         + app.events.forget_library(&app.platform, self.base)
         + app.apis.reset_in_library(&app.platform, self.base);

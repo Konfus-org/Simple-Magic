@@ -25,7 +25,7 @@ struct Dirs
 }
 
 <* The engine instance, which owns each registry, the gem loader, the platform and the renderer. *>
-struct App
+struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
     String name;
@@ -58,7 +58,7 @@ struct App
  @param [in] args : "the app keeps a copy"
  @require self.state == UNINITIALIZED : "the app is already open"
 *>
-fn void App.open(&self, String[] args, Hooks hooks = null)
+fn void Application.open(&self, String[] args, Hooks hooks = null)
 {
     *self = {
         .name = "Magic",
@@ -107,7 +107,7 @@ fn void App.open(&self, String[] args, Hooks hooks = null)
  @param [&inout] self
  @require self.state != UNINITIALIZED : "the app is not open"
 *>
-fn void App.close(&self)
+fn void Application.close(&self)
 {
     // Before the app closes anything, so that the hook can use each part.
     if (self.hooks && &self.hooks.on_exit) self.hooks.on_exit(self);
@@ -139,7 +139,7 @@ fn void App.close(&self)
  @return "false when the app is done, or when a warm reload is due"
  @return? FAILED : "the app entered the ERROR state"
 *>
-fn bool? App.update(&self)
+fn bool? Application.update(&self)
 {
     switch (self.state)
     {
@@ -201,7 +201,7 @@ fn bool? App.update(&self)
  @param [in] args
  @return "the exit code of the process: 1 if the app failed"
 *>
-fn int App.run(&self, String[] args, Hooks hooks = null)
+fn int Application.run(&self, String[] args, Hooks hooks = null)
 {
     self.open(args, hooks);
     defer self.close();
@@ -221,7 +221,7 @@ fn int App.run(&self, String[] args, Hooks hooks = null)
  @param [&inout] self
  @param reason : "the cause, for the log"
 *>
-fn void App.request_warm_reload(&self, String reason)
+fn void Application.request_warm_reload(&self, String reason)
 {
     if (self.state != RUNNING && self.state != SUSPENDED) return;
     self.log.info("Warm reload requested: %s. The app restarts at the end of this frame.", reason);
@@ -234,7 +234,7 @@ fn void App.request_warm_reload(&self, String reason)
  @param [&inout] self
  @require self.state != UNINITIALIZED : "the app is not open"
 *>
-fn void App.warm_reload(&self)
+fn void Application.warm_reload(&self)
 {
     Hooks hooks = self.hooks;
     uint reloads = self.warm_reloads + 1;
@@ -279,7 +279,7 @@ fn void free_args(String[] args, Allocator allocator)
 *>
 fn bool forward_event(void* listener, void* sender, Event* evt)
 {
-    App* app = listener;
+    Application* app = listener;
     app.hooks.on_event(app, sender, evt);
     return false; // The program hears the event, and the other listeners get it too.
 }
@@ -291,6 +291,6 @@ fn bool forward_event(void* listener, void* sender, Event* evt)
 *>
 fn bool on_request_exit(void* listener, void* sender, Event* evt)
 {
-    ((App*)listener).state = EXITING;
+    ((Application*)listener).state = EXITING;
     return true;
 }

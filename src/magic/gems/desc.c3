@@ -12,7 +12,7 @@ const ZString ENTRY_POINT @private = "mg_gem_describe";
  @param [&inout] owner : "the app the gem is loaded into"
  @param [&inout] state : "the state slot of the gem, which is null until the gem sets it"
 *>
-alias Hook = fn void(App* owner, void** state);
+alias Hook = fn void(Application* owner, void** state);
 
 <*
  @param [&out] desc : "a `Desc`, as `void*` because c3c cannot write a C header for an engine type"

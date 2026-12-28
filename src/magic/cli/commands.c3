@@ -17,7 +17,7 @@ struct Commands
  @param [&inout] app : "the options change it"
  @param [in] argv : "the first entry is the program, which is not an option"
 *>
-fn void Commands.run(&self, App* app, String[] argv)
+fn void Commands.run(&self, Application* app, String[] argv)
 {
     // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
     for (usz i = 1; i < argv.len && is_option(argv[i]);)
@@ -39,7 +39,7 @@ fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-';
  @param [&inout] app
  @param [in] args : "the arguments that came after the option"
 *>
-fn void run_option(Commands* self, App* app, String name, String[] args)
+fn void run_option(Commands* self, Application* app, String name, String[] args)
 {
     switch (name)
     {

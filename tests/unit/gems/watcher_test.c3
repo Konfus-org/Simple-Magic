@@ -4,7 +4,7 @@ import magic;
 
 fn void the_watcher_leaves_an_unchanged_gem_alone() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         watch_at(app, { 0, 250, 500, 750, 1000 });
 
@@ -14,7 +14,7 @@ fn void the_watcher_leaves_an_unchanged_gem_alone() @test
 
 fn void the_watcher_reloads_a_changed_gem_once_it_settles() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         watch_at(app, { 0 });
         machine.library(HOT_FILE).stamp = 2;
@@ -27,7 +27,7 @@ fn void the_watcher_reloads_a_changed_gem_once_it_settles() @test
 
 fn void the_watcher_waits_for_a_change_to_settle() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         app.gems.watcher.settle_time = 1000; // Longer than a poll, so polling alone would not wait.
         watch_at(app, { 0 });
@@ -41,7 +41,7 @@ fn void the_watcher_waits_for_a_change_to_settle() @test
 
 fn void the_watcher_waits_while_a_file_keeps_changing() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         watch_at(app, { 0 });
         machine.library(HOT_FILE).stamp = 2;
@@ -56,7 +56,7 @@ fn void the_watcher_waits_while_a_file_keeps_changing() @test
 
 fn void the_watcher_waits_out_a_file_gone_mid_build() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         watch_at(app, { 0 });
         machine.library(HOT_FILE).stamp = 0;
@@ -69,7 +69,7 @@ fn void the_watcher_waits_out_a_file_gone_mid_build() @test
 
 fn void a_file_back_as_it_was_is_not_a_change() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         watch_at(app, { 0 });
         machine.library(HOT_FILE).stamp = 2;
@@ -84,7 +84,7 @@ fn void a_file_back_as_it_was_is_not_a_change() @test
 
 fn void the_watcher_reloads_a_changed_gem_only_once() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         watch_at(app, { 0 });
         machine.library(HOT_FILE).stamp = 2;
@@ -97,7 +97,7 @@ fn void the_watcher_reloads_a_changed_gem_only_once() @test
 
 fn void the_watcher_polls_no_sooner_than_its_interval() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         app.gems.watcher.settle_time = 0;
         watch_at(app, { 0 });
@@ -111,7 +111,7 @@ fn void the_watcher_polls_no_sooner_than_its_interval() @test
 
 fn void the_watcher_asks_for_a_warm_reload_for_a_gem_that_needs_one() @test
 {
-    @with_gems({ WARM }; App* app, Machine* machine)
+    @with_gems({ WARM }; Application* app, Machine* machine)
     {
         watch_at(app, { 0 });
         machine.library(WARM_FILE).stamp = 2;
@@ -124,7 +124,7 @@ fn void the_watcher_asks_for_a_warm_reload_for_a_gem_that_needs_one() @test
 
 fn void the_app_watches_its_gems_every_frame() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         machine.running = true;
         support::frame_at(app, machine, 1);
@@ -139,7 +139,7 @@ fn void the_app_watches_its_gems_every_frame() @test
 
 fn void a_disabled_watcher_reloads_nothing() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         app.gems.watcher.enabled = false;
         watch_at(app, { 0 });
@@ -160,7 +160,7 @@ fn Nanos another_clock(Platform* platform, String path) => 99;
 
 fn void a_new_platform_clock_is_not_a_change() @test
 {
-    @with_gems({ HOT }; App* app, Machine* machine)
+    @with_gems({ HOT }; Application* app, Machine* machine)
     {
         watch_at(app, { 0 });
         app.platform.api.modified_time = &another_clock; // As a platform gem coming up would.

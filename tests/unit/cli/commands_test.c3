@@ -4,7 +4,7 @@ import magic;
 
 fn void an_option_runs_by_its_long_name() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--name", "Tested" });
 
@@ -13,7 +13,7 @@ fn void an_option_runs_by_its_long_name() @test
 
 fn void an_option_runs_by_its_first_letter() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "-n", "Tested" });
 
@@ -22,7 +22,7 @@ fn void an_option_runs_by_its_first_letter() @test
 
 fn void every_option_on_the_line_runs() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--name", "Tested", "--window", "800", "600", "fullscreen" });
 
@@ -31,7 +31,7 @@ fn void every_option_on_the_line_runs() @test
 
 fn void an_option_takes_no_arguments_past_the_next_option() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--window", "800", "600", "--name", "Tested" });
 
@@ -40,7 +40,7 @@ fn void an_option_takes_no_arguments_past_the_next_option() @test
 
 fn void option_names_are_lower_case() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--NAME", "Tested" });
 
@@ -49,7 +49,7 @@ fn void option_names_are_lower_case() @test
 
 fn void part_of_a_name_is_not_an_option() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--nam", "Tested" });
 
@@ -58,7 +58,7 @@ fn void part_of_a_name_is_not_an_option() @test
 
 fn void the_program_name_is_not_an_option() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "--name", "Tested" });
 
@@ -67,7 +67,7 @@ fn void the_program_name_is_not_an_option() @test
 
 fn void a_stray_argument_ends_the_command_line() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "stray", "--name", "Tested" });
 
@@ -76,7 +76,7 @@ fn void a_stray_argument_ends_the_command_line() @test
 
 fn void a_lone_dash_ends_the_command_line() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "-", "--name", "Tested" });
 
@@ -85,7 +85,7 @@ fn void a_lone_dash_ends_the_command_line() @test
 
 fn void an_unknown_option_is_skipped() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--bogus", "--name", "Tested" });
 
@@ -96,7 +96,7 @@ fn void an_unknown_option_is_warned_about() @test
 {
     support::@with_heard_log(; Log* log, Heard* heard)
     {
-        App app;
+        Application app;
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
@@ -109,7 +109,7 @@ fn void an_unknown_option_is_warned_about() @test
 
 fn void the_name_option_names_the_window() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--name", "Tested" });
 
@@ -118,7 +118,7 @@ fn void the_name_option_names_the_window() @test
 
 fn void the_window_option_sets_the_height() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--window", "800", "600", "windowed" });
 
@@ -127,7 +127,7 @@ fn void the_window_option_sets_the_height() @test
 
 fn void the_window_option_sets_the_window_mode() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--window", "800", "600", "fullscreen" });
 
@@ -136,7 +136,7 @@ fn void the_window_option_sets_the_window_mode() @test
 
 fn void the_window_option_reads_the_mode_in_any_letter_case() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--window", "800", "600", "FullScreen" });
 
@@ -145,7 +145,7 @@ fn void the_window_option_reads_the_mode_in_any_letter_case() @test
 
 fn void the_window_option_with_an_unknown_mode_leaves_the_size_alone() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--window", "800", "600", "sideways" });
 
@@ -154,7 +154,7 @@ fn void the_window_option_with_an_unknown_mode_leaves_the_size_alone() @test
 
 fn void the_window_option_with_part_of_a_modes_name_leaves_the_size_alone() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--window", "800", "600", "full" });
 
@@ -163,7 +163,7 @@ fn void the_window_option_with_part_of_a_modes_name_leaves_the_size_alone() @tes
 
 fn void the_window_option_with_too_few_values_leaves_the_size_alone() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--window", "800", "600" });
 
@@ -172,7 +172,7 @@ fn void the_window_option_with_too_few_values_leaves_the_size_alone() @test
 
 fn void the_dirs_option_sets_the_root() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--dirs", "root", "gems", "assets" });
 
@@ -181,7 +181,7 @@ fn void the_dirs_option_sets_the_root() @test
 
 fn void the_dirs_option_sets_the_gem_folder() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--dirs", "root", "gems", "assets" });
 
@@ -190,7 +190,7 @@ fn void the_dirs_option_sets_the_gem_folder() @test
 
 fn void the_dirs_option_sets_the_asset_folder() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--dirs", "root", "gems", "assets" });
 
@@ -199,7 +199,7 @@ fn void the_dirs_option_sets_the_asset_folder() @test
 
 fn void the_dirs_option_with_too_few_values_leaves_the_folders_alone() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--dirs", "root", "gems" });
 
@@ -210,7 +210,7 @@ fn void the_help_option_lists_every_option() @test
 {
     support::@with_heard_log(; Log* log, Heard* heard)
     {
-        App app;
+        Application app;
         app.log.init(mem);
         defer app.log.free();
         app.log.register(&support::hear, heard);
@@ -225,7 +225,7 @@ fn void the_help_option_lists_every_option() @test
 
 fn void the_frame_cap_option_sets_the_frames_per_second() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--frame-cap", "60" });
 
@@ -234,7 +234,7 @@ fn void the_frame_cap_option_sets_the_frames_per_second() @test
 
 fn void the_frame_cap_option_with_no_number_leaves_the_loop_uncapped() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--frame-cap", "fast" });
 
@@ -243,7 +243,7 @@ fn void the_frame_cap_option_with_no_number_leaves_the_loop_uncapped() @test
 
 fn void the_render_backend_option_sets_the_backend() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--render-backend", "vulkan" });
 
@@ -252,7 +252,7 @@ fn void the_render_backend_option_sets_the_backend() @test
 
 fn void the_render_backend_option_reads_the_name_in_any_letter_case() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--render-backend", "Metal" });
 
@@ -261,7 +261,7 @@ fn void the_render_backend_option_reads_the_name_in_any_letter_case() @test
 
 fn void the_render_backend_option_with_an_unknown_name_leaves_the_backend_alone() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--render-backend", "crayons" });
 
@@ -270,7 +270,7 @@ fn void the_render_backend_option_with_an_unknown_name_leaves_the_backend_alone(
 
 fn void the_headless_option_makes_the_app_headless() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--headless" });
 
@@ -279,7 +279,7 @@ fn void the_headless_option_makes_the_app_headless() @test
 
 fn void the_frames_option_sets_the_frame_limit() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--frames", "600" });
 
@@ -288,7 +288,7 @@ fn void the_frames_option_sets_the_frame_limit() @test
 
 fn void the_frames_option_with_no_number_sets_no_limit() @test
 {
-    App app;
+    Application app;
 
     app.commands.run(&app, { "app", "--frames" });
 

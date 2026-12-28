@@ -26,7 +26,7 @@ import std::io, magic;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(App* owner, void** state)
+fn void on_load(Application* owner, void** state)
 {
     Allocator allocator = owner.memory.allocator(LOGGING);
     LogFile* log_file = alloc::new(allocator, LogFile, { .platform = &owner.platform });
@@ -50,7 +50,7 @@ fn void on_load(App* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(App* owner, void** state)
+fn void on_unload(Application* owner, void** state)
 {
     // The logger goes before its data is freed and before the engine closes this library.
     owner.log.unregister(&write_line);

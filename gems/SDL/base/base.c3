@@ -27,7 +27,7 @@ import magic, sdl3;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(App* owner, void** state)
+fn void on_load(Application* owner, void** state)
 {
     route_memory_to_magic(owner);
     sdl3::set_log_priorities(TRACE);
@@ -40,7 +40,7 @@ fn void on_load(App* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(App* owner, void** state)
+fn void on_unload(Application* owner, void** state)
 {
     sdl3::quit();
     // After the quit, so that the log gets the lines that SDL writes during the quit.
@@ -83,7 +83,7 @@ fn void sdl_free(void* ptr) => sdl_memory.release(ptr, false);
 
  @param [&inout] owner
 *>
-fn void route_memory_to_magic(App* owner)
+fn void route_memory_to_magic(Application* owner)
 {
     // A block that SDL already has must go back to the allocator that gave it.
     if (sdl3::get_num_allocations() > 0)

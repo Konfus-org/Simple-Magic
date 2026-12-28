@@ -251,11 +251,11 @@ macro @with_machine(FakeLibrary[] libraries = {}; @body(Machine* machine))
 }
 
 <* Run the body with an app open on a machine holding `libraries`; the app is closed after. *>
-macro @with_app(String[] args = NO_OPTIONS, FakeLibrary[] libraries = {}; @body(App* app, Machine* machine))
+macro @with_app(String[] args = NO_OPTIONS, FakeLibrary[] libraries = {}; @body(Application* app, Machine* machine))
 {
     @with_machine(libraries; Machine* machine)
     {
-        App app;
+        Application app;
         app.open(args, machine);
         defer app.close();
         @body(&app, machine);
@@ -268,7 +268,7 @@ macro @with_app(String[] args = NO_OPTIONS, FakeLibrary[] libraries = {}; @body(
  @param [&inout] app
  @param [&inout] machine
 *>
-fn void frame_at(App* app, Machine* machine, Millis now)
+fn void frame_at(Application* app, Machine* machine, Millis now)
 {
     machine.now = now;
     if (catch err = app.update()) test::@check(false, "the frame failed: %s", err);
@@ -278,7 +278,7 @@ fn void frame_at(App* app, Machine* machine, Millis now)
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Machine.on_init(&self, App* app) @dynamic
+fn void Machine.on_init(&self, Application* app) @dynamic
 {
     self.inits++;
     self.gems_at_init = app.gems.loaded.len();
@@ -297,7 +297,7 @@ fn void Machine.on_init(&self, App* app) @dynamic
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Machine.on_start(&self, App* app) @dynamic
+fn void Machine.on_start(&self, Application* app) @dynamic
 {
     self.starts++;
     if (self.fails_on_start) app.state = ERROR;
@@ -310,25 +310,25 @@ fn void Machine.on_start(&self, App* app) @dynamic
  @param [in] sender
  @param [&in] evt
 *>
-fn void Machine.on_event(&self, App* app, void* sender, Event* evt) @dynamic => self.events++;
+fn void Machine.on_event(&self, Application* app, void* sender, Event* evt) @dynamic => self.events++;
 
 <*
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Machine.on_update(&self, App* app, Millis dt) @dynamic => self.updates++;
+fn void Machine.on_update(&self, Application* app, Millis dt) @dynamic => self.updates++;
 
 <*
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Machine.on_fixed_update(&self, App* app, Millis dt) @dynamic => self.fixed_updates++;
+fn void Machine.on_fixed_update(&self, Application* app, Millis dt) @dynamic => self.fixed_updates++;
 
 <*
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Machine.on_exit(&self, App* app) @dynamic => self.exits++;
+fn void Machine.on_exit(&self, Application* app) @dynamic => self.exits++;
 
 module magic::tests::support @private;
 import std::collections::list, std::io, magic;
