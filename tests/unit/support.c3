@@ -124,6 +124,7 @@ struct Machine (app::Hooks)
     String name_on_init; // If set, on_init names the app this.
     bool warm_reload_on_start; // If set, the first on_start asks for a warm reload.
     bool headless_on_init; // If set, on_init asks for a headless app.
+    bool loses_name_on_exit; // If set, the memory of the app name is gone after on_exit.
     bool fails_on_start; // If set, on_start puts the app in the ERROR state.
     sz gems_at_init; // How many gems were loaded when on_init was heard.
     usz inits;
@@ -369,7 +370,12 @@ fn void Machine.on_fixed_update(&self, app::Application* app, chrono::Millis dt)
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Machine.on_exit(&self, app::Application* app) @dynamic => self.exits++;
+fn void Machine.on_exit(&self, app::Application* app) @dynamic
+{
+    self.exits++;
+    // No memory is at this address, so a read of the name stops the test.
+    if (self.loses_name_on_exit) app.name = (String)((char*)(uptr)8)[:4];
+}
 
 module magic::tests::support @private;
 import std::collections::list, std::io, magic;

@@ -123,6 +123,12 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
 *>
 fn void Application.close(&self)
 {
+    // The program, a gem or the command line can own the names, so the file copies them before one of those is gone.
+    // The heap gives the memory, so that the ledger does not count it as a leak.
+    debug::LogFile leak_file;
+    leak_file.init(mem, &self.files, &self.clock, self.dirs.root, self.name);
+    defer leak_file.free();
+
     // Before the app closes anything, so that the hook can use each part.
     if (self.hooks && &self.hooks.on_exit) self.hooks.on_exit(self);
 
@@ -134,11 +140,6 @@ fn void Application.close(&self)
     self.commands.free();
     self.apis.free();
     self.events.free();
-    // The names can point into the command line, so the file copies them before the command line is freed.
-    // The heap gives the memory, so that the ledger does not count it as a leak.
-    debug::LogFile leak_file;
-    leak_file.init(mem, &self.files, &self.clock, self.dirs.root, self.name);
-    defer leak_file.free();
     free_args(self.args, self.memory.allocator(APPLICATION));
 
     // The log frees its list before the leak report, so that the ledger can balance.
