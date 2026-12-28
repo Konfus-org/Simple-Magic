@@ -1,0 +1,39 @@
+# Checks the branch of a pull request into dev or main (docs/CI.md).
+# It is not a job of ci.yml: a job that its workflow skips for one event shows as a skipped check.
+name: Branch
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+concurrency:
+  group: branch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # dev takes a branch with a name of the form <type>/<feature>, and main takes only dev (docs/CI.md).
+  # .githooks/commit-msg applies the same name rule: change the two together.
+  branch:
+    name: Branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the branch of the pull request
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          types="$(tr -d '\r\n' < .githooks/types)"
+          if [ "$BASE_REF" = main ]; then
+            [ "$HEAD_REF" = dev ] && exit 0
+            echo "::error::main takes only the merge of dev, and this pull request comes from $HEAD_REF."
+            exit 1
+          fi
+          suffix="${HEAD_REF##*-}"
+          if ! printf '%s\n' "$HEAD_REF" | grep -Eq "^($types)/[a-z0-9]+(-[a-z0-9]+)*\$" ||
+            { printf '%s\n' "$suffix" | grep -Eq '^[a-z0-9]{6}$' && printf '%s\n' "$suffix" | grep -q '[0-9]' &&
+              printf '%s\n' "$suffix" | grep -q '[a-z]'; }; then
+            echo "::error::'$HEAD_REF' is not a branch name of the form <type>/<feature>, with a type of $types and no random suffix."
+            exit 1
+          fi
