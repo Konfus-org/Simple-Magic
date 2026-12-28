@@ -41,6 +41,7 @@ struct Application
     chrono::Frame frame;
     memory::Ledger memory; // The record of each engine allocation.
     debug::Log log;
+    debug::Log leak_log; // Writes a leak to the log file when the gems are gone.
     events::Registry events;
     cli::Commands commands;
     gems::Apis apis;
@@ -113,6 +114,11 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
 
     self.state = RUNNING;
     if (self.hooks && &self.hooks.on_start) self.hooks.on_start(self);
+
+    // The program, a gem or the command line can own the names, and can free them before `close`. So the log copies
+    // them now. The heap gives the memory, so that the ledger does not count it as a leak.
+    self.leak_log.init(mem);
+    self.leak_log.open_file(&self.files, &self.clock, self.dirs.root, self.name);
 }
 
 <*
@@ -123,13 +129,6 @@ fn void Application.open(&self, String[] args, app::Hooks hooks = null)
 *>
 fn void Application.close(&self)
 {
-    // The program, a gem or the command line can own the names, so the log copies them before one of those is gone.
-    // The heap gives the memory, so that the ledger does not count it as a leak.
-    debug::Log leak_log;
-    leak_log.init(mem);
-    leak_log.open_file(&self.files, &self.clock, self.dirs.root, self.name);
-    defer leak_log.free();
-
     // Before the app closes anything, so that the hook can use each part.
     if (self.hooks && &self.hooks.on_exit) self.hooks.on_exit(self);
 
@@ -146,7 +145,7 @@ fn void Application.close(&self)
     // The log frees its list before the leak report, so that the ledger can balance.
     self.log.free();
     // The gem that opens the log file is unloaded, so the app writes a leak to the file.
-    debug::Log* report_log = self.memory.usage.total.live() ? &leak_log : &self.log;
+    debug::Log* report_log = self.memory.usage.total.live() ? &self.leak_log : &self.log;
     // The report is not in the assertion, because a release build leaves the assertion out.
     bool balanced = self.memory.report_leaks(report_log);
     debug::@assert_true(
@@ -154,6 +153,7 @@ fn void Application.close(&self)
         balanced,
         "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
     );
+    self.leak_log.free();
 
     *self = {};
 }
