@@ -2,23 +2,17 @@
 module magic::tests::platform;
 import magic;
 
+// --- Constants and faults ---
+
 const FakeLibrary[] ONE_LIBRARY = { { .file = "one.so" } };
 
-<* Run the body with the libraries on a machine that holds `held`. *>
-macro @with_libraries(FakeLibrary[] held = {}; @body(platform::Libraries* libraries, Machine* machine))
-{
-    support::@with_machine(held; Machine* machine)
-    {
-        platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
-        @body(&libraries, machine);
-    };
-}
+// --- Tests ---
 
 fn void open_opens_the_file_named() @test
 {
     @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
-        void*? library = libraries.open("Gems/one.so");
+        void*? library = libraries.try_open("Gems/one.so");
 
         test::eq(library ?? null, (void*)machine.library("one.so"));
     };
@@ -28,7 +22,7 @@ fn void a_library_that_is_not_there_does_not_open() @test
 {
     @with_libraries(ONE_LIBRARY; platform::Libraries* libraries, Machine* machine)
     {
-        void*? library = libraries.open("Gems/other.so");
+        void*? library = libraries.try_open("Gems/other.so");
 
         test::@error(library, platform::LIBRARY_NOT_OPENED);
     };
@@ -52,6 +46,18 @@ fn void find_symbol_looks_in_the_library_handed_in() @test
         void* found = libraries.find_symbol(machine.library("gem.so"), "mg_gem_describe");
 
         test::eq(found, (void*)&describes_nothing);
+    };
+}
+
+// --- Methods and internal helpers ---
+
+<* Run the body with the libraries on a machine that holds `held`. *>
+macro @with_libraries(FakeLibrary[] held = {}; @body(platform::Libraries* libraries, Machine* machine))
+{
+    support::@with_machine(held; Machine* machine)
+    {
+        platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
+        @body(&libraries, machine);
     };
 }
 

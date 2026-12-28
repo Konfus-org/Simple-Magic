@@ -2,6 +2,8 @@
 module magic::tests::gems;
 import magic;
 
+// --- Tests ---
+
 fn void every_entry_of_a_table_is_registered() @test
 {
     @with_apis(; gems::Apis* registry, debug::Log* log, Heard* heard)
@@ -10,8 +12,8 @@ fn void every_entry_of_a_table_is_registered() @test
 
         registry.register(&api, log);
 
-        test::eq(@ok(registry.find(GREET)), true);
-        test::eq(@ok(registry.find(COUNT)), true);
+        test::eq(@ok(registry.try_find(GREET)), true);
+        test::eq(@ok(registry.try_find(COUNT)), true);
     };
 }
 
@@ -23,7 +25,7 @@ fn void a_registered_fn_points_at_its_table_entry() @test
 
         registry.register(&api, log);
 
-        gems::ApiFn* greet = registry.find(GREET) ?? null;
+        gems::ApiFn* greet = registry.try_find(GREET) ?? null;
         test::eq(greet ? greet.address : null, (void**)&api.greet);
     };
 }
@@ -35,7 +37,7 @@ fn void a_name_not_in_the_table_is_not_found() @test
         TestApi api = defaults();
         registry.register(&api, log);
 
-        gems::ApiFn*? missing = registry.find("magic::tests::gems::TestApi.missing");
+        gems::ApiFn*? missing = registry.try_find("magic::tests::gems::TestApi.missing");
 
         test::@error(missing, NOT_FOUND);
     };
@@ -51,7 +53,7 @@ fn void a_second_table_under_taken_names_is_refused() @test
 
         registry.register(&other, log);
 
-        gems::ApiFn* greet = registry.find(GREET) ?? null;
+        gems::ApiFn* greet = registry.try_find(GREET) ?? null;
         test::eq(greet ? greet.address : null, (void**)&api.greet);
     };
 }
@@ -87,7 +89,7 @@ fn void init_registers_the_tables_of_the_app() @test
 {
     @with_apis(; gems::Apis* registry, debug::Log* log, Heard* heard)
     {
-        test::eq(@ok(registry.find("magic::platform::WindowApi.pump")), true);
+        test::eq(@ok(registry.try_find("magic::platform::WindowApi.pump")), true);
     };
 }
 
@@ -99,7 +101,7 @@ fn void tables_of_two_modules_with_one_name_keep_apart() @test
 
         registry.register(&test_api, log);
 
-        test::eq(@ok(registry.find("magic::graphics::Api.init")), true);
-        test::eq(@ok(registry.find("magic::tests::gems::Api.init")), true);
+        test::eq(@ok(registry.try_find("magic::graphics::Api.init")), true);
+        test::eq(@ok(registry.try_find("magic::tests::gems::Api.init")), true);
     };
 }

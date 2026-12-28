@@ -2,20 +2,7 @@
 module magic::tests::cli;
 import magic;
 
-<* Runs the body with an app that has a log, its commands and the command line `args`. *>
-macro @with_commands(String[] args; @body(app::Application* app, Heard* heard))
-{
-    support::@with_heard_log(; debug::Log* log, Heard* heard)
-    {
-        app::Application app;
-        app.log.init(mem);
-        defer app.log.free();
-        app.log.register(&support::hear, heard);
-        app.commands.init(&app, args);
-        defer app.commands.free();
-        @body(&app, heard);
-    };
-}
+// --- Tests ---
 
 fn void an_option_runs_by_its_long_name() @test
 {
@@ -357,20 +344,6 @@ fn void a_command_that_was_unregistered_before_the_update_does_not_run() @test
     };
 }
 
-<*
- A hook that counts its run and queues its own command again.
-
- @param [&inout] context : "a Recorder"
- @param [&inout] app
- @param [in] args
-*>
-fn void run_and_queue_again(void* context, app::Application* app, String[] args)
-{
-    Recorder* r = context;
-    r.runs++;
-    app.commands.queue.push("again", {});
-}
-
 fn void a_command_that_a_command_queues_waits_for_the_next_update() @test
 {
     @with_commands({ "app" }; app::Application* app, Heard* heard)
@@ -466,7 +439,7 @@ fn void an_unregistered_command_is_no_longer_found() @test
 
         app.commands.registry.unregister("greet");
 
-        test::@error(app.commands.registry.find("greet"), NOT_FOUND);
+        test::@error(app.commands.registry.try_find("greet"), NOT_FOUND);
     };
 }
 
@@ -493,4 +466,35 @@ fn void a_kept_text_does_not_change_with_its_source() @test
 
         test::eq(kept, "text");
     };
+}
+
+// --- Methods and internal helpers ---
+
+<* Runs the body with an app that has a log, its commands and the command line `args`. *>
+macro @with_commands(String[] args; @body(app::Application* app, Heard* heard))
+{
+    support::@with_heard_log(; debug::Log* log, Heard* heard)
+    {
+        app::Application app;
+        app.log.init(mem);
+        defer app.log.free();
+        app.log.register(&support::hear, heard);
+        app.commands.init(&app, args);
+        defer app.commands.free();
+        @body(&app, heard);
+    };
+}
+
+<*
+ A hook that counts its run and queues its own command again.
+
+ @param [&inout] context : "a Recorder"
+ @param [&inout] app
+ @param [in] args
+*>
+fn void run_and_queue_again(void* context, app::Application* app, String[] args)
+{
+    Recorder* r = context;
+    r.runs++;
+    app.commands.queue.push("again", {});
 }

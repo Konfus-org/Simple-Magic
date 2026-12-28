@@ -1,6 +1,8 @@
 <* A gem that starts SDL and sends the allocations and the log lines of SDL through the engine. *>
 module sdl_base;
-import magic, sdl3;
+import sdl3, magic;
+
+// --- Constants and faults ---
 
 const usz USZ_MAX @private = ~(usz)0;
 
@@ -9,6 +11,8 @@ const usz SZ_MAX @private = USZ_MAX >> 1;
 // The memory functions of SDL get no context, so the allocator cannot be in the state slot.
 // This is the one module-level variable that the standards permit.
 Allocator sdl_memory @private;
+
+// --- Public API ---
 
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
@@ -26,8 +30,10 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
     );
 }
 
+// --- Methods and internal helpers ---
+
 module sdl_base @private;
-import magic, sdl3;
+import sdl3, magic;
 
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
@@ -36,7 +42,10 @@ fn void on_load(gems::Gem* gem)
     sdl3::set_log_priorities(TRACE);
     sdl3::set_log_output_function(&write_to_magic_log, &gem.owner.log);
     // No subsystem flags, because each other SDL gem starts the subsystems that it uses.
-    if (!sdl3::init(0)) gem.owner.log.error("SDL did not initialize: %s", sdl3::get_error());
+    if (!sdl3::init(0))
+    {
+        gem.owner.log.error("SDL did not initialize: %s", sdl3::get_error());
+    }
 }
 
 <* @param [&inout] gem *>

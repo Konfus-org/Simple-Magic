@@ -17,11 +17,13 @@ skipped check, and a skipped job of a matrix shows no name.
 
 ## Branches
 
-- Work starts on a branch from `dev`. The branch merges back into `dev` through a pull request.
+- Work starts on a work branch from `dev`. Each topic of the work has a feature branch from the work branch, and
+  merges back into it. The work branch merges into `dev` one time, through a pull request, when all the work is done.
+- A work with only one topic needs no feature branch.
 - `main` takes only the merge of `dev`, through a pull request. That merge is a release.
 - `dev` always holds each commit of `main`. After a release, merge `main` into a branch from `dev`, and merge that
   branch into `dev` with a merge commit. A squash loses the link to `main`.
-- The name of a branch is `<type>/<feature>`, such as `fix/aligned-block-release`.
+- The name of a work branch or a feature branch is `<type>/<feature>`, such as `fix/aligned-block-release`.
 - The type is `feature`, `fix`, `refactor`, `docs`, `test`, `build` or `ci`.
 - The feature is lower case, with `-` between words and no random suffix.
 - The Linux, macOS and Windows jobs must pass before a merge.

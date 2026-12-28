@@ -5,6 +5,8 @@
 module template;
 import magic;
 
+// --- Constants and faults ---
+
 <*
  A command of the gem. `--hello` runs it in the first frame, and `owner.commands.queue.push("hello", ...)` runs it at
  a later time.
@@ -14,6 +16,8 @@ const cli::Command HELLO @private = {
     .desc = "Log a line from the template gem: --hello [name]",
     .action = &hello,
 };
+
+// --- Public API ---
 
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
@@ -29,6 +33,8 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         hooks: { .on_load = &on_load }
     );
 }
+
+// --- Methods and internal helpers ---
 
 module template @private;
 import magic;

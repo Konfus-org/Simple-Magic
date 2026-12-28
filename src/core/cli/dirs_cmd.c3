@@ -2,12 +2,16 @@
 module magic::cli::dirs_cmd;
 import magic;
 
+// --- Constants and faults ---
+
 const cli::Command COMMAND = {
     .name = "dirs",
     .short_name = "d",
     .desc = "Define directories: --dirs <root> <gems> <assets>",
     .action = &run,
 };
+
+// --- Methods and internal helpers ---
 
 module magic::cli::dirs_cmd @private;
 import magic;

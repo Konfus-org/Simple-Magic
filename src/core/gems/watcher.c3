@@ -2,18 +2,22 @@
 module magic::gems;
 import magic;
 
+// --- Constants and faults ---
+
 const chrono::Millis WATCH_POLL_INTERVAL @private = 250;
 
 const chrono::Millis WATCH_SETTLE_TIME @private = 250;
 
+// --- Types ---
+
 <* The state of the poll of the gem files. *>
 struct Watcher
 {
-    bool enabled;
     chrono::Millis poll_interval;
     chrono::Millis settle_time; // A file must stay the same for this time, so that a build can complete its write.
     chrono::Millis next_poll;
     platform::ModifiedTimeFn clock; // The function that gave the stamps that the gems hold.
+    bool enabled;
 }
 
 <* The stamps of one gem file. *>
@@ -23,6 +27,8 @@ struct FileWatch @private
     chrono::Nanos changed; // A newer stamp that has not settled. 0 if there is none.
     chrono::Millis changed_since; // The time of the first poll that gave `changed`.
 }
+
+// --- Methods and internal helpers ---
 
 <*
  Reloads each gem whose file changed and settled, one time in each `poll_interval`.
@@ -36,17 +42,22 @@ fn void Watcher.update(&self, app::Application* app, chrono::Millis now)
     self.next_poll = now + self.poll_interval;
 
     // Stamps from two functions do not compare, because a platform gem can give finer stamps than the default.
-    // When the function changes, and on the first poll, the stamps of the files now are the baseline.
+    // When the function changes, the stamps of the files now are the baseline.
     platform::Files* files = &app.files;
     if (files.api.modified_time != self.clock)
     {
         self.clock = files.api.modified_time;
-        foreach (gem : app.gems.loaded) gem.watch = { .seen = files.modified_time(gem.path) };
+        foreach (gem : app.gems.loaded)
+        {
+            gem.watch = { .seen = files.modified_time(gem.path) };
+        }
         return;
     }
 
-    foreach (gem : app.gems.loaded)
+    // Not a foreach, because a hook of the gem that reloads can load or unload a different gem.
+    for (sz i; i < app.gems.loaded.len(); i++)
     {
+        gems::Gem* gem = app.gems.loaded[i];
         chrono::Nanos stamp = files.modified_time(gem.path);
         if (!gem.watch.has_settled(stamp, now, self.settle_time)) continue;
         app.log.info("Gem file '%s' changed.", gem.path);
@@ -71,12 +82,14 @@ fn bool FileWatch.has_settled(&self, chrono::Nanos stamp, chrono::Millis now, ch
         self.changed = 0;
         return false;
     }
+
     if (stamp != self.changed)
     {
         self.changed = stamp;
         self.changed_since = now;
         return false;
     }
+
     if (now - self.changed_since < settle_time) return false;
     self.seen = stamp;
     self.changed = 0;

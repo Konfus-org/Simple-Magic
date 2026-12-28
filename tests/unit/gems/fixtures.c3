@@ -2,9 +2,7 @@
 module magic::tests::gems;
 import magic;
 
-alias GreetFn = fn int();
-
-alias CountFn = fn int(int);
+// --- Constants and faults ---
 
 const String GREET = "magic::tests::gems::TestApi.greet";
 
@@ -13,6 +11,8 @@ const String COUNT = "magic::tests::gems::TestApi.count";
 const String HOT_FILE = "hot" +++ platform::LIBRARY_EXT;
 
 const String WARM_FILE = "warm" +++ platform::LIBRARY_EXT;
+
+const String UNLOADER_FILE = "unloader" +++ platform::LIBRARY_EXT;
 
 const FakeLibrary HOT = { .file = HOT_FILE, .describe = &describe_hot };
 
@@ -38,9 +38,13 @@ const FakeLibrary HEARER = { .file = "hearer" +++ platform::LIBRARY_EXT, .descri
 
 const FakeLibrary POLLER = { .file = "poller" +++ platform::LIBRARY_EXT, .describe = &describe_poller };
 
+const FakeLibrary UNLOADER = { .file = UNLOADER_FILE, .describe = &describe_unloader };
+
 const FakeLibrary NOT_A_GEM = { .file = "not_a_gem" +++ platform::LIBRARY_EXT };
 
 const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_warm };
+
+// --- Types ---
 
 <* A table that has the name and an entry of `graphics::Api`, in a different module. *>
 struct Api
@@ -53,6 +57,26 @@ struct TestApi
     GreetFn greet;
     CountFn count;
 }
+
+<* The state of the gem "hot". *>
+struct HotState
+{
+    debug::Log* log;
+    usz loads;
+}
+
+<* The state of a later build of the gem "hot". *>
+struct GrownHotState
+{
+    HotState old;
+    usz more;
+}
+
+alias GreetFn = fn int();
+
+alias CountFn = fn int(int);
+
+// --- Public API ---
 
 fn int default_greet() => 1;
 
@@ -82,23 +106,6 @@ fn bool hear_resize(void* listener, void* sender, events::Event* evt)
 {
     ((app::Application*)listener).log.info("hot: heard %s", evt.code);
     return false;
-}
-
-<* The state of the gem "hot". *>
-struct HotState
-{
-    debug::Log* log;
-    usz loads;
-}
-
-<* @param [&inout] self *>
-fn void HotState.free(&self) => self.log.info("hot: freed after load %d", self.loads);
-
-<* The state of a later build of the gem "hot". *>
-struct GrownHotState
-{
-    HotState old;
-    usz more;
 }
 
 <* @param [&inout] gem *>
@@ -175,6 +182,27 @@ fn uint describe_warm(void* desc, uint abi)
         "The tests",
         hooks: { .on_load = &warm_on_load, .on_unload = &warm_on_unload },
         reload: WARM
+    );
+}
+
+<* @param [&inout] gem *>
+fn void unloader_on_unload(gems::Gem* gem)
+{
+    gems::Gem* warm = gem.owner.gems.find("warm");
+    if (warm) gem.owner.gems.unload(warm);
+}
+
+<* @param [&out] desc *>
+fn uint describe_unloader(void* desc, uint abi)
+{
+    return gems::describe(
+        desc,
+        abi,
+        "unloader",
+        "1.0",
+        "Unloads the gem warm when it unloads",
+        "The tests",
+        hooks: { .on_unload = &unloader_on_unload }
     );
 }
 
@@ -332,3 +360,8 @@ fn void watch_at(app::Application* app, chrono::Millis[] times)
 {
     foreach (now : times) app.gems.update(app, now);
 }
+
+// --- Methods and internal helpers ---
+
+<* @param [&inout] self *>
+fn void HotState.free(&self) => self.log.info("hot: freed after load %d", self.loads);

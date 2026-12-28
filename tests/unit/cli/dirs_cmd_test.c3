@@ -2,6 +2,8 @@
 module magic::tests::cli;
 import magic;
 
+// --- Tests ---
+
 fn void the_dirs_option_sets_the_root() @test
 {
     app::Application app;
