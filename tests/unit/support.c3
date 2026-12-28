@@ -376,6 +376,24 @@ fn void Machine.on_exit(&self, app::Application* app) @dynamic
 module magic::tests::support @private;
 import std::collections::list, magic;
 
+<*
+ The library whose file `path` names, or a hot reload's numbered copy of it.
+
+ @param [&inout] self
+ @return? NOT_FOUND
+*>
+fn FakeLibrary*? Machine.try_library_at(&self, String path) => @pool()
+{
+    foreach (&library : self.libraries)
+    {
+        if (library.file && path.starts_with(string::tformat("%s/%s", GEM_FOLDER, library.file)))
+        {
+            return library;
+        }
+    }
+    return NOT_FOUND~;
+}
+
 <* Gives the machine that a part of the platform has as its backend. *>
 macro Machine* machine_of(part) => (Machine*)part.backend;
 
@@ -402,7 +420,7 @@ fn chrono::Millis timestamp(platform::Clock* clock)
 <* @param [&in] files *>
 fn chrono::Nanos modified_time(platform::Files* files, String path)
 {
-    if (try library = try_library_at(files.backend, path)) return library.stamp;
+    if (try library = machine_of(files).try_library_at(path)) return library.stamp;
     return 0;
 }
 
@@ -441,27 +459,9 @@ fn char[]? try_read_file(platform::Files* files, Allocator allocator, String pat
 fn void*? try_open_library(platform::Libraries* libraries, String path)
 {
     Machine* machine = libraries.backend;
-    FakeLibrary*? library = try_library_at(machine, path);
+    FakeLibrary*? library = machine.try_library_at(path);
     if (catch library) return platform::LIBRARY_NOT_OPENED~;
     machine.did("try_open_library %s", library.file);
     if (!library.stamp) return platform::LIBRARY_NOT_OPENED~;
     return library;
-}
-
-<*
- The library whose file `path` names, or a hot reload's numbered copy of it.
-
- @param [&inout] machine
- @return? NOT_FOUND
-*>
-fn FakeLibrary*? try_library_at(Machine* machine, String path) => @pool()
-{
-    foreach (&library : machine.libraries)
-    {
-        if (library.file && path.starts_with(string::tformat("%s/%s", GEM_FOLDER, library.file)))
-        {
-            return library;
-        }
-    }
-    return NOT_FOUND~;
 }

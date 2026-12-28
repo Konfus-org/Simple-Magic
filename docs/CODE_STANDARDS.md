@@ -164,8 +164,8 @@ Leave out a section that has nothing in it.
 
 - A brace goes on a line of its own. An initializer is the exception: `Api api = {`.
 - An `if`, `for`, `foreach` or `while` with one statement has no braces, and stays on one line of 80 characters or
-  fewer. If the line is longer, or the statement has more than one line, give it braces. C3 does not permit the
-  statement on the next line without braces.
+  fewer. If the line is longer, or the statement has more than one line, give it braces. Do not put the
+  statement on the next line without braces, because C3 refuses it in most of these.
 - An `if` with an `else` always has braces, because C3 needs them.
 - A function of one expression uses `=>`. If the line is too long, put its parameters on lines of their own, and
   write `) =>` before the expression.
@@ -177,7 +177,6 @@ Leave out a section that has nothing in it.
 - In a group, order the fields from the largest alignment to the smallest, so that the struct has less padding:
   pointers, slices and 64-bit numbers, then 32-bit numbers and enums, then `bool`. A struct that a library
   defines keeps the order of the library.
-- Name the fields in an initializer if two of them can change places with no error from the compiler.
 - Declare one variable or field on each line.
 - Do not write `= 0`, `= null` or `= {}` in a declaration, because C3 sets each variable to zero. Use `@noinit` only
   where a measurement shows that it helps.

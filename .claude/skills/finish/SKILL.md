@@ -5,9 +5,10 @@ description: Use when the user says "finish", or asks to merge a branch or to op
 
 # Finish
 
-Do these steps one time for the branch, in this order.
+Do these steps one time for the work branch ([Branches](../../../docs/CI.md#branches)), in this order. A feature branch
+only needs `./build.sh` to pass, and then merges into its work branch.
 
-1. **Pull.** Commit your work. Merge `dev` into the branch.
+1. **Pull.** Commit your work. Merge each feature branch into the work branch, then merge `dev` into it.
 2. **Clean up.** Do the cleanup skill on the diff of the branch, and commit.
 3. **Get QA.** Do the qa skill in a fresh context, such as a subagent. Fix each finding at its cause, and commit.
    Get QA again until it gives `VERDICT: PASS`.

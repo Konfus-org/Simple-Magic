@@ -7,7 +7,7 @@ description: Use when the user asks for QA or a review of a branch, and in the f
 
 You check one branch. You find bugs, reject hacks and give a verdict. Do not fix, edit, commit or merge.
 
-1. **Read the change:** `git diff $(git merge-base HEAD dev)`. Read each new file in full.
+1. **Read the change:** `git diff $(git merge-base HEAD dev)`. For a feature branch, use its work branch and not `dev`. Read each new file in full.
 2. **Read the rules:** [Code Standards](../../../docs/CODE_STANDARDS.md), [Tests](../../../docs/TESTS.md) and
    [Simplest First](../cleanup/SKILL.md#simplest-first).
 3. **Run the checks:** `./build.sh`, then `cd build/bin/<platform> && ./magic-qa --headless --frames 600`.

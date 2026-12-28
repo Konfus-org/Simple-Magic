@@ -7,9 +7,9 @@ import magic;
 <* A context that keeps what its command got. *>
 struct Recorder
 {
+    String first; // The first argument of the last run, which is in `text`.
     int runs;
     int arg_count; // Of the last run.
-    String first; // The first argument of the last run, which is in `text`.
     char[32] text; // The queue of the commands frees the arguments after the run, so the Recorder keeps a copy.
 }
 
