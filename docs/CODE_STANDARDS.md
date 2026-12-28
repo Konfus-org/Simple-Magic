@@ -26,9 +26,9 @@ Write the engine as data that flows through functions.
 
 ## Gems
 
-- A new gem starts as a copy of `gems/template`. Add its target to `project.json` and its name to `build.sh`.
+- A new gem starts as a copy of `src/gems/template`. Add its target to `project.json` and its name to `build.sh`.
 - A gem has no module-level variable. It keeps its state in the state slot that its hooks get.
-  The one exception is the allocator of `gems/SDL/base`, because the memory functions of SDL get no context.
+  The one exception is the allocator of `src/gems/SDL/base`, because the memory functions of SDL get no context.
 - Allocate the state from `owner.memory`. The slot stays across a hot reload.
 - `on_unload` removes each thing that `on_load` registered.
 - An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.
@@ -68,7 +68,7 @@ All code runs on Linux, macOS and Windows.
   A function that does work can return a bool that says if the work was done, such as `copy_file`.
 - A number that is a time has its unit in its type or its name, such as `Millis`.
 - A file has the name of its main type. A test file has the name of the file that it tests, and `_test`.
-- A file of bindings, such as `gems/SDL/sdl3.c3`, keeps the names of the library that it binds.
+- A file of bindings, such as `src/gems/SDL/sdl3.c3`, keeps the names of the library that it binds.
 
 ## Layout
 
@@ -78,9 +78,9 @@ All code runs on Linux, macOS and Windows.
 
 | Folder | Holds |
 | --- | --- |
-| `src/magic/<module>/` | One module of the engine. The folder has the name of the module. |
-| `gems/<name>/` | One gem. |
-| `tests/unit/<module>/` | The unit tests of one module, in the same folders as `src/magic`. |
+| `src/core/<module>/` | One module of the engine. The folder has the name of the module. |
+| `src/gems/<name>/` | One gem. |
+| `tests/unit/<module>/` | The unit tests of one module, in the same folders as `src/core`. |
 | `tests/qa/` | The QA app. |
 | `docs/` | The standards. |
 
@@ -97,7 +97,7 @@ All code runs on Linux, macOS and Windows.
 6. Public functions and methods. The methods of a type stay together.
 7. `module <name> @private;`, then the private functions.
 
-A file of bindings, such as `gems/SDL/sdl3.c3`, follows the order of the library that it binds.
+A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the library that it binds.
 
 ### Text
 

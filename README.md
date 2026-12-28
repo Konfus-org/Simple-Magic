@@ -94,7 +94,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 }
 ```
 
-`gems/template` is a fuller starting point.
+`src/gems/template` is a fuller starting point.
 
 ## Running it
 
@@ -144,7 +144,7 @@ reloading on in release builds; it is always on in debug builds. `MAGIC_GPU_DEBU
 ## Project layout
 
 ```
-src/magic/          the engine core, one folder per module:
+src/core/           the engine core, one folder per module:
   app/              the app, its main loop and the hooks your program implements
   chrono/           time, dates and frames
   cli/              the commands of the command line and the frame rate report
@@ -156,8 +156,8 @@ src/magic/          the engine core, one folder per module:
   memory/           tagged allocators and the books they keep
   platform/         the window, the input, the clock, the files and the libraries, each with its Api table
   random/           random numbers and unique IDs
-gems/               SDL (base, platform, gpu), filelog, template
-tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/magic
+src/gems/           SDL (base, platform, gpu), filelog, template
+tests/unit/         unit tests (c3c test magic-tests), in the same folders as src/core
 tests/qa/           the magic-qa app
 project.json        build targets
 build.sh            builds everything and runs the tests

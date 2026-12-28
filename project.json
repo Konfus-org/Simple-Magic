@@ -8,7 +8,7 @@
     "no-unused"
   ],
   "sources": [
-    "src/**"
+    "src/core/**"
   ],
   "output": "build",
   "targets": {
@@ -28,22 +28,22 @@
       "type": "dynamic-lib",
       "output": "build/Gems",
       "sources": [
-        "gems/template/**"
+        "src/gems/template/**"
       ]
     },
     "filelog": {
       "type": "dynamic-lib",
       "output": "build/Gems",
       "sources": [
-        "gems/filelog/**"
+        "src/gems/filelog/**"
       ]
     },
     "SDL_base": {
       "type": "dynamic-lib",
       "output": "build/Gems",
       "sources": [
-        "gems/SDL/sdl3.c3",
-        "gems/SDL/base/**"
+        "src/gems/SDL/sdl3.c3",
+        "src/gems/SDL/base/**"
       ],
       "linked-libraries": [
         "SDL3"
@@ -53,8 +53,8 @@
       "type": "dynamic-lib",
       "output": "build/Gems",
       "sources": [
-        "gems/SDL/sdl3.c3",
-        "gems/SDL/platform/**"
+        "src/gems/SDL/sdl3.c3",
+        "src/gems/SDL/platform/**"
       ],
       "linked-libraries": [
         "SDL3"
@@ -64,8 +64,8 @@
       "type": "dynamic-lib",
       "output": "build/Gems",
       "sources": [
-        "gems/SDL/sdl3.c3",
-        "gems/SDL/gpu/**"
+        "src/gems/SDL/sdl3.c3",
+        "src/gems/SDL/gpu/**"
       ],
       "linked-libraries": [
         "SDL3"

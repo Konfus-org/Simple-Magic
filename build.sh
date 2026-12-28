@@ -35,7 +35,7 @@ check_layout() {
     report "Two blank lines together" \
         "$(git ls-files '*.c3' | while read -r f; do awk '/^$/{if(++b==2){print FILENAME;exit}} !/^$/{b=0}' "$f"; done || true)"
     report "No doc comment on the first line" \
-        "$(git ls-files 'src/*.c3' 'gems/*.c3' | while read -r f; do [[ "$(head -c2 "$f")" != "<*" ]] && echo "$f"; done || true)"
+        "$(git ls-files 'src/*.c3' | while read -r f; do [[ "$(head -c2 "$f")" != "<*" ]] && echo "$f"; done || true)"
     [[ $bad -eq 0 ]] || exit 1
 }
 
