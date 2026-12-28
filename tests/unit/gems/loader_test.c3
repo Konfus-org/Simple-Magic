@@ -232,6 +232,31 @@ fn void unloading_a_gem_closes_its_library() @test
         gems::Gem* gem = loaded(app, "hot");
 
         app.gems.unload(gem);
+        app.gems.update(app, 0);
+
+        test::eq(machine.calls.count("close_library hot"), 1);
+    };
+}
+
+fn void the_library_of_an_unloaded_gem_stays_open_until_the_end_of_the_frame() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        app.gems.unload(loaded(app, "hot"));
+
+        // The code that unloads the gem can be a command of the same gem.
+        test::eq(machine.calls.count("close_library hot"), 0);
+    };
+}
+
+fn void the_old_library_of_a_hot_reload_stays_open_until_the_end_of_the_frame() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        loaded(app, "hot").reload();
+        test::eq(machine.calls.count("close_library hot"), 0);
+
+        app.gems.update(app, 0);
 
         test::eq(machine.calls.count("close_library hot"), 1);
     };
@@ -458,6 +483,7 @@ fn void each_copy_of_a_library_is_deleted() @test
         gem.reload();
 
         app.gems.unload(gem);
+        app.gems.update(app, 0);
 
         test::eq(machine.calls.count("delete_file"), machine.calls.count("copy_file"));
     };

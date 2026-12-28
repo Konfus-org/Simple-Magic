@@ -118,7 +118,7 @@ fn void Application.close(&self)
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
     self.close_window();
-    self.gems.unload_all();
+    self.gems.unload_all(self);
     self.commands.free();
     self.apis.free();
     self.events.free();
