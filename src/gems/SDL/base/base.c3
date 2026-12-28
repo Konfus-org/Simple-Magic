@@ -13,11 +13,17 @@ Allocator sdl_memory @private;
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    return gems::describe(desc, abi, "SDL_base", "1.0",
-        "SDL brought up, allocating and logging through the engine", "Jeremy Hummel",
+    return gems::describe(
+        desc,
+        abi,
+        "SDL_base",
+        "1.0",
+        "SDL brought up, allocating and logging through the engine",
+        "Jeremy Hummel",
         hooks: { .on_load = &on_load, .on_unload = &on_unload },
         // SDL holds pointers into this library, and a quit of SDL closes the window.
-        reload: WARM);
+        reload: WARM
+    );
 }
 
 module sdl_base @private;
@@ -27,7 +33,7 @@ import magic, sdl3;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(Application* owner, void** state)
+fn void on_load(app::Application* owner, void** state)
 {
     route_memory_to_magic(owner);
     sdl3::set_log_priorities(TRACE);
@@ -40,7 +46,7 @@ fn void on_load(Application* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(Application* owner, void** state)
+fn void on_unload(app::Application* owner, void** state)
 {
     sdl3::quit();
     // After the quit, so that the log gets the lines that SDL writes during the quit.
@@ -83,7 +89,7 @@ fn void sdl_free(void* ptr) => sdl_memory.release(ptr, false);
 
  @param [&inout] owner
 *>
-fn void route_memory_to_magic(Application* owner)
+fn void route_memory_to_magic(app::Application* owner)
 {
     // A block that SDL already has must go back to the allocator that gave it.
     if (sdl3::get_num_allocations() > 0)
@@ -100,12 +106,12 @@ fn debug::Level level_from(LogPriority priority)
     switch (priority)
     {
         case TRACE:
-        case VERBOSE: return TRACE;
-        case DEBUG: return DEBUG;
-        case WARN: return WARN;
-        case ERROR: return ERROR;
+        case VERBOSE:  return TRACE;
+        case DEBUG:    return DEBUG;
+        case WARN:     return WARN;
+        case ERROR:    return ERROR;
         case CRITICAL: return FATAL;
-        default: return INFO;
+        default:       return INFO;
     }
 }
 
@@ -114,14 +120,14 @@ fn String category_name(LogCategory category)
     switch (category)
     {
         case APPLICATION: return "SDL/application";
-        case ERROR: return "SDL/error";
-        case SYSTEM: return "SDL/system";
-        case AUDIO: return "SDL/audio";
-        case VIDEO: return "SDL/video";
-        case RENDER: return "SDL/render";
-        case INPUT: return "SDL/input";
-        case GPU: return "SDL/gpu";
-        default: return "SDL";
+        case ERROR:       return "SDL/error";
+        case SYSTEM:      return "SDL/system";
+        case AUDIO:       return "SDL/audio";
+        case VIDEO:       return "SDL/video";
+        case RENDER:      return "SDL/render";
+        case INPUT:       return "SDL/input";
+        case GPU:         return "SDL/gpu";
+        default:          return "SDL";
     }
 }
 
@@ -129,5 +135,5 @@ fn String category_name(LogCategory category)
 fn void write_to_magic_log(void* userdata, LogCategory category, LogPriority priority, ZString message)
 {
     // A line from SDL has no file and line of the engine, so the line gets the ones of this function.
-    ((Log*)userdata).at(level_from(priority), $$FILE, $$LINE, "[%s] %s", category_name(category), message);
+    ((debug::Log*)userdata).at(level_from(priority), $$FILE, $$LINE, "[%s] %s", category_name(category), message);
 }

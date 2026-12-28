@@ -37,7 +37,8 @@ Write the engine as data that flows through functions.
 - Allocate the state from `owner.memory`. The slot stays across a hot reload.
 - `on_unload` removes each thing that `on_load` registered.
 - An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.
-- If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`.
+- If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`. Do the same if you change the fields of
+  `Application` or of a struct in it, because a gem reads them at their place in memory.
 
 ## Failures and null
 
@@ -66,6 +67,9 @@ All code runs on Linux, macOS and Windows.
 ## Names
 
 - A name does not repeat its module: `events::Registry`, not `EventRegistry`.
+- Write the module each time you use a type of `src/core`: `gems::Loader`, not `Loader`. The name alone does not
+  say what the type is. This rule also applies in the module of the type. Only the declaration of the type and of
+  its methods has no module. A type that a gem, a test or the QA app keeps for itself needs no module.
 - Put the action first and the subject second: `read_dir`, `find_symbol`.
 - Use the words that the code already uses. One word means one thing in all the code.
 - Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name.
@@ -111,7 +115,9 @@ A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the lib
 - A line ends with a Unix line ending (LF). `.gitattributes` makes git commit and check out LF.
 - A file ends with one line ending. A line has no space at its end.
 - One blank line separates two declarations. Do not write two blank lines together.
-- `.editorconfig` sets these rules for an editor.
+- `.editorconfig` sets these rules for an editor, and `.c3fmt` sets them for the formatter of `c3ls`.
+- To keep a block as it is, put it between `// c3fmt off` and `// c3fmt on`. Use this only when the layout has a
+  meaning.
 
 ### Case
 
@@ -126,8 +132,9 @@ A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the lib
 
 - A brace goes on a line of its own. An initializer is the exception: `Api api = {`.
 - A short `if` with one statement stays on one line. If it is too long, give it braces.
-- A function of one expression uses `=>`. If the line is too long, start the next line with `=>`.
-- When a call is too long, break it after an argument. Indent the rest by 4 spaces.
+- A function of one expression uses `=>`. If the line is too long, put its parameters on lines of their own, and
+  write `) =>` before the expression.
+- When a call is too long, put its arguments on lines of their own, 4 spaces in. The `)` goes on its own line.
 
 ## Functions
 

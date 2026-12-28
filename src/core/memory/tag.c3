@@ -30,8 +30,8 @@ struct Stats
 <* The stats of each tag, and of all the tags together. *>
 struct Usage
 {
-    Stats[Tag::len] tagged;
-    Stats total;
+    memory::Stats[memory::Tag::len] tagged;
+    memory::Stats total;
 }
 
 <*

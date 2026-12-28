@@ -5,21 +5,21 @@ import std::collections::list, magic;
 struct Registration @private
 {
     void* listener;
-    Hook hook;
+    events::Hook hook;
 }
 
 struct Queued @private
 {
     void* sender;
-    Event event;
+    events::Event event;
 }
 
 <* The listeners of each event code, and the events that wait for the end of the frame. *>
 struct Registry
 {
-    List{Registration}[Code::len] by_code;
-    List{Registration} catch_all;
-    List{Queued} pending;
+    List{events::Registration}[events::Code::len] by_code;
+    List{events::Registration} catch_all;
+    List{events::Queued} pending;
 }
 
 <* @param [&inout] self *>
@@ -45,7 +45,7 @@ fn void Registry.free(&self)
  @param [in] listener : "given to the hook with each event"
  @require hook != null
 *>
-fn void Registry.listen(&self, Code code, void* listener, Hook hook)
+fn void Registry.listen(&self, events::Code code, void* listener, events::Hook hook)
 {
     self.by_code[code.ordinal].push({ listener, hook });
 }
@@ -57,7 +57,7 @@ fn void Registry.listen(&self, Code code, void* listener, Hook hook)
  @param [in] listener : "given to the hook with each event"
  @require hook != null
 *>
-fn void Registry.listen_any(&self, void* listener, Hook hook)
+fn void Registry.listen_any(&self, void* listener, events::Hook hook)
 {
     self.catch_all.push({ listener, hook });
 }
@@ -66,7 +66,7 @@ fn void Registry.listen_any(&self, void* listener, Hook hook)
  @param [&inout] self
  @param [in] listener
 *>
-fn void Registry.unlisten(&self, Code code, void* listener, Hook hook)
+fn void Registry.unlisten(&self, events::Code code, void* listener, events::Hook hook)
 {
     remove_registration(&self.by_code[code.ordinal], listener, hook);
 }
@@ -75,7 +75,7 @@ fn void Registry.unlisten(&self, Code code, void* listener, Hook hook)
  @param [&inout] self
  @param [in] listener
 *>
-fn void Registry.unlisten_any(&self, void* listener, Hook hook)
+fn void Registry.unlisten_any(&self, void* listener, events::Hook hook)
 {
     remove_registration(&self.catch_all, listener, hook);
 }
@@ -87,7 +87,7 @@ fn void Registry.unlisten_any(&self, void* listener, Hook hook)
  @param [in] sender
  @return "true if a hook handled the event"
 *>
-fn bool Registry.fire(&self, void* sender, Event evt)
+fn bool Registry.fire(&self, void* sender, events::Event evt)
 {
     foreach (r : self.catch_all)
     {
@@ -106,7 +106,7 @@ fn bool Registry.fire(&self, void* sender, Event evt)
  @param [&inout] self
  @param [in] sender
 *>
-fn void Registry.queue(&self, void* sender, Event evt) => self.pending.push({ sender, evt });
+fn void Registry.queue(&self, void* sender, events::Event evt) => self.pending.push({ sender, evt });
 
 <*
  Fires each event of the queue in order, with the events that a hook adds during the call.
@@ -129,7 +129,7 @@ fn void Registry.process_queue(&self)
  @param [in] library : "a result of `Libraries.library_of`"
  @return "the number of registrations that it removed"
 *>
-fn sz Registry.forget_library(&self, Libraries* libraries, void* library)
+fn sz Registry.forget_library(&self, platform::Libraries* libraries, void* library)
 {
     sz dropped = forget(&self.catch_all, libraries, library);
     foreach (&list : self.by_code) dropped += forget(list, libraries, library);
@@ -144,7 +144,7 @@ import std::collections::list, magic;
  @param [&inout] libraries
  @param [in] library
 *>
-fn sz forget(List{Registration}* list, Libraries* libraries, void* library)
+fn sz forget(List{events::Registration}* list, platform::Libraries* libraries, void* library)
 {
     sz dropped = 0;
     foreach_r (i, r : *list)
@@ -160,7 +160,7 @@ fn sz forget(List{Registration}* list, Libraries* libraries, void* library)
  @param [&inout] list
  @param [in] listener
 *>
-fn void remove_registration(List{Registration}* list, void* listener, Hook hook)
+fn void remove_registration(List{events::Registration}* list, void* listener, events::Hook hook)
 {
     foreach (i, r : *list)
     {

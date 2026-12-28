@@ -9,7 +9,7 @@ import magic;
  A command of the gem. `--hello` runs it after the gems load, and `owner.commands.queue("hello", ...)` runs it at
  a later time.
 *>
-const Command HELLO @private = {
+const commands::Command HELLO @private = {
     .name = "hello",
     .help = "Log a line from the template gem: --hello [name]",
     .run = &hello,
@@ -19,8 +19,15 @@ const Command HELLO @private = {
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
     // `gems::describe` also takes `requires`, `implements` and `reload` (src/core/gems/desc.c3).
-    return gems::describe(desc, abi, "template", "1.0", "What this gem is for, in one line.", "Jeremy Hummel",
-        hooks: { .on_load = &on_load, .on_unload = &on_unload });
+    return gems::describe(
+        desc,
+        abi,
+        "template",
+        "1.0",
+        "What this gem is for, in one line.",
+        "Jeremy Hummel",
+        hooks: { .on_load = &on_load, .on_unload = &on_unload }
+    );
 }
 
 module template @private;
@@ -30,7 +37,7 @@ import magic;
  @param [&inout] owner
  @param [&inout] state : "keep the state of the gem here, allocated from `owner.memory`"
 *>
-fn void on_load(Application* owner, void** state)
+fn void on_load(app::Application* owner, void** state)
 {
     owner.commands.register(HELLO);
 }
@@ -39,7 +46,7 @@ fn void on_load(Application* owner, void** state)
  @param [&inout] owner : "remove each thing that `on_load` registered, because a hot reload runs the two hooks"
  @param [&inout] state
 *>
-fn void on_unload(Application* owner, void** state)
+fn void on_unload(app::Application* owner, void** state)
 {
     owner.commands.unregister(HELLO.name);
 }
@@ -49,7 +56,7 @@ fn void on_unload(Application* owner, void** state)
  @param [&inout] app
  @param [in] args : "the name to greet, if there is one"
 *>
-fn void hello(void* context, Application* app, String[] args)
+fn void hello(void* context, app::Application* app, String[] args)
 {
     app.log.info("Hello, %s, from the template gem.", args.len ? args[0] : "world");
 }

@@ -49,7 +49,7 @@ fn bool translate(Sdl* sdl, sdl3::Event* event, events::Event* out)
         case WINDOW_MINIMIZED:
             *out = { .code = WINDOW_MINIMIZED };
         case WINDOW_RESIZED:
-            Size size = { (uint)event.window.data1, (uint)event.window.data2 };
+            maths::Size size = { (uint)event.window.data1, (uint)event.window.data2 };
             *out = { .code = WINDOW_RESIZED, .data.resize.size = size };
         case KEYBOARD_ADDED:
         case KEYBOARD_REMOVED:

@@ -6,31 +6,31 @@ module sdl_platform @private;
 import std::io, magic, sdl3;
 
 <* @param [&in] files *>
-fn bool copy_file(Files* files, String from, String to) => @pool()
+fn bool copy_file(platform::Files* files, String from, String to) => @pool()
 {
     return sdl3::copy_file(from.zstr_tcopy(), to.zstr_tcopy());
 }
 
 <* @param [&in] files *>
-fn bool delete_file(Files* files, String path) => @pool()
+fn bool delete_file(platform::Files* files, String path) => @pool()
 {
     return sdl3::remove_path(path.zstr_tcopy());
 }
 
 <* @param [&in] files *>
-fn bool move_file(Files* files, String from, String to) => @pool()
+fn bool move_file(platform::Files* files, String from, String to) => @pool()
 {
     return sdl3::rename_path(from.zstr_tcopy(), to.zstr_tcopy());
 }
 
 <* @param [&in] files *>
-fn bool has_file(Files* files, String path) => is_path_type(path, FILE);
+fn bool has_file(platform::Files* files, String path) => is_path_type(path, FILE);
 
 <* @param [&in] files *>
-fn bool has_dir(Files* files, String path) => is_path_type(path, DIRECTORY);
+fn bool has_dir(platform::Files* files, String path) => is_path_type(path, DIRECTORY);
 
 <* @param [&in] files *>
-fn Nanos modified_time(Files* files, String path) => @pool()
+fn chrono::Nanos modified_time(platform::Files* files, String path) => @pool()
 {
     sdl3::PathInfo info;
     if (!sdl3::get_path_info(path.zstr_tcopy(), &info)) return 0;
@@ -38,7 +38,7 @@ fn Nanos modified_time(Files* files, String path) => @pool()
 }
 
 <* @param [&in] files *>
-fn String[] read_dir(Files* files, Allocator allocator, String path, bool recursive)
+fn String[] read_dir(platform::Files* files, Allocator allocator, String path, bool recursive)
 {
     CInt count;
     ZString* entries;
@@ -58,7 +58,7 @@ fn String[] read_dir(Files* files, Allocator allocator, String path, bool recurs
  @param [&in] files
  @return? io::FILE_NOT_FOUND
 *>
-fn char[]? read_file(Files* files, Allocator allocator, String path)
+fn char[]? read_file(platform::Files* files, Allocator allocator, String path)
 {
     usz size;
     void* data;

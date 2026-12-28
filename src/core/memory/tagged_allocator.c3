@@ -1,21 +1,21 @@
 <* An allocator that books what it hands out against a tag. *>
 module magic::memory;
 
-const sz HEADER @private = Header::size;
+const sz HEADER @private = memory::Header::size;
 
 <* An allocator that records each block against one tag of a ledger, and gets the memory from the ledger. *>
 struct TaggedAllocator (Allocator)
 {
-    Ledger* ledger;
-    Tag tag;
+    memory::Ledger* ledger;
+    memory::Tag tag;
 }
 
 <* The data that each block has immediately before the memory of the caller. *>
 struct Header @private
 {
-    uint offset;  // From the start of the real block.
+    uint offset; // From the start of the real block.
     bool aligned; // A block goes back to the backing allocator in the same way that it came.
-    sz size;      // The `Allocator` interface does not give the size to `release`, and the ledger needs it.
+    sz size; // The `Allocator` interface does not give the size to `release`, and the ledger needs it.
 }
 
 <* @param [&inout] self *>
@@ -39,7 +39,7 @@ fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz al
 *>
 fn void*? TaggedAllocator.resize(&self, void* old_ptr, sz new_size, sz alignment) @dynamic
 {
-    Header old = *header_of(old_ptr);
+    memory::Header old = *header_of(old_ptr);
     sz header = header_size(alignment);
     char* block;
     if (header == old.offset)
@@ -67,7 +67,7 @@ fn void*? TaggedAllocator.resize(&self, void* old_ptr, sz new_size, sz alignment
 fn void TaggedAllocator.release(&self, void* ptr, bool aligned) @dynamic
 {
     if (!ptr) return;
-    Header header = *header_of(ptr);
+    memory::Header header = *header_of(ptr);
     book(self.ledger, self.tag, 0, header.size);
     source(self.ledger).release((char*)ptr - header.offset, header.aligned);
 }
@@ -81,4 +81,4 @@ fn sz header_size(sz alignment) @inline
 }
 
 <* @param [&in] ptr *>
-fn Header* header_of(void* ptr) @inline => (Header*)ptr - 1;
+fn memory::Header* header_of(void* ptr) @inline => (memory::Header*)ptr - 1;

@@ -16,7 +16,7 @@ struct Qa (app::Hooks)
     usz events_heard;
     usz updates;
     usz fixed_updates;
-    Millis stats_timer;
+    chrono::Millis stats_timer;
 }
 
 <* @param [&inout] self *>
@@ -30,8 +30,12 @@ fn void*? CountingAllocator.acquire(&self, sz size, AllocInitType init_type, sz 
  @param [&inout] self
  @param [inout] ptr
 *>
-fn void*? CountingAllocator.resize(&self, void* ptr, sz new_size, sz alignment) @dynamic
-    => mem.resize(ptr, new_size, alignment);
+fn void*? CountingAllocator.resize(
+    &self,
+    void* ptr,
+    sz new_size,
+    sz alignment
+) @dynamic => mem.resize(ptr, new_size, alignment);
 
 <*
  @param [&inout] self
@@ -47,13 +51,13 @@ fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Qa.on_init(&self, Application* app) @dynamic
+fn void Qa.on_init(&self, app::Application* app) @dynamic
 {
     // Allowed only while nothing is allocated: before the first allocation, and
     // again on a warm reload, which frees everything before it comes back here.
-    // Called outside the check: @check compiles away entirely in release builds.
+    // Called outside the assertion: @assert_true compiles away entirely in release builds.
     bool installed = app.memory.use_backing(&self.counting);
-    app.log.@check(installed, "the QA allocator was refused");
+    debug::@assert_true(&app.log, installed, "the QA allocator was refused");
     app.log.info("QA heard on_init (warm reloads so far: %d).", app.warm_reloads);
 }
 
@@ -61,7 +65,7 @@ fn void Qa.on_init(&self, Application* app) @dynamic
  @param [&in] self
  @param [&in] app
 *>
-fn void Qa.on_start(&self, Application* app) @dynamic => app.log.info("QA heard on_start.");
+fn void Qa.on_start(&self, app::Application* app) @dynamic => app.log.info("QA heard on_start.");
 
 <*
  @param [&inout] self
@@ -69,7 +73,7 @@ fn void Qa.on_start(&self, Application* app) @dynamic => app.log.info("QA heard 
  @param [in] sender
  @param [&in] evt
 *>
-fn void Qa.on_event(&self, Application* app, void* sender, Event* evt) @dynamic
+fn void Qa.on_event(&self, app::Application* app, void* sender, events::Event* evt) @dynamic
 {
     self.events_heard++;
     switch (evt.code)
@@ -85,8 +89,14 @@ fn void Qa.on_event(&self, Application* app, void* sender, Event* evt) @dynamic
         case INPUT_MOUSE_MOVED:
             // Trace: the mouse fires many of these a frame.
             events::MouseMove move = evt.data.move;
-            app.log.trace("QA heard %s: %.1f, %.1f (moved %.1f, %.1f)",
-                evt.code, move.x, move.y, move.delta_x, move.delta_y);
+            app.log.trace(
+                "QA heard %s: %.1f, %.1f (moved %.1f, %.1f)",
+                evt.code,
+                move.x,
+                move.y,
+                move.delta_x,
+                move.delta_y
+            );
         default:
             app.log.info("QA heard %s (%d)", evt.code, evt.code.ordinal);
     }
@@ -96,7 +106,7 @@ fn void Qa.on_event(&self, Application* app, void* sender, Event* evt) @dynamic
  @param [&inout] self
  @param [&in] app
 *>
-fn void Qa.on_update(&self, Application* app, Millis dt) @dynamic
+fn void Qa.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
 {
     if (self.updates == 0) app.log.info("QA heard the first on_update, dt %f ms.", dt);
     self.updates++;
@@ -110,26 +120,41 @@ fn void Qa.on_update(&self, Application* app, Millis dt) @dynamic
  @param [&inout] self
  @param [&in] app
 *>
-fn void Qa.on_fixed_update(&self, Application* app, Millis fixed_dt) @dynamic => self.fixed_updates++;
+fn void Qa.on_fixed_update(&self, app::Application* app, chrono::Millis fixed_dt) @dynamic => self.fixed_updates++;
 
 <*
  @param [&in] self
  @param [&in] app
 *>
-fn void Qa.on_exit(&self, Application* app) @dynamic
+fn void Qa.on_exit(&self, app::Application* app) @dynamic
 {
-    app.log.info("QA heard on_exit after %d updates, %d fixed updates and %d events.",
-        self.updates, self.fixed_updates, self.events_heard);
-    app.log.info("QA saw %d allocations and %d frees through its own allocator.",
-        self.counting.allocs, self.counting.frees);
-    app.log.@check(self.updates > 0, "the loop never reached on_update");
-    app.log.@check(app.headless || self.events_heard > 0, "the platform's events never reached on_event");
-    app.log.@check(self.counting.allocs > 0, "the engine never allocated through the allocator on_init installed");
+    app.log.info(
+        "QA heard on_exit after %d updates, %d fixed updates and %d events.",
+        self.updates,
+        self.fixed_updates,
+        self.events_heard
+    );
+    app.log.info(
+        "QA saw %d allocations and %d frees through its own allocator.",
+        self.counting.allocs,
+        self.counting.frees
+    );
+    debug::@assert_true(&app.log, self.updates > 0, "the loop never reached on_update");
+    debug::@assert_true(
+        &app.log,
+        app.headless || self.events_heard > 0,
+        "the platform's events never reached on_event"
+    );
+    debug::@assert_true(
+        &app.log,
+        self.counting.allocs > 0,
+        "the engine never allocated through the allocator on_init installed"
+    );
 }
 
 fn int main(String[] args)
 {
     Qa qa;
-    Application app;
+    app::Application app;
     return app.run(args, &qa);
 }

@@ -2,26 +2,26 @@
 module magic::gems;
 import magic;
 
-const Millis WATCH_POLL_INTERVAL @private = 250;
+const chrono::Millis WATCH_POLL_INTERVAL @private = 250;
 
-const Millis WATCH_SETTLE_TIME @private = 250;
+const chrono::Millis WATCH_SETTLE_TIME @private = 250;
 
 <* The state of the poll of the gem files. *>
 struct Watcher
 {
     bool enabled;
-    Millis poll_interval;
-    Millis settle_time;   // A file must stay the same for this time, so that a build can complete its write.
-    Millis next_poll;
-    ModifiedTimeFn clock; // The function that gave the stamps that the gems hold.
+    chrono::Millis poll_interval;
+    chrono::Millis settle_time; // A file must stay the same for this time, so that a build can complete its write.
+    chrono::Millis next_poll;
+    platform::ModifiedTimeFn clock; // The function that gave the stamps that the gems hold.
 }
 
 <* The stamps of one gem file. *>
 struct FileWatch @private
 {
-    Nanos seen;           // The stamp of the file that the gem loaded from.
-    Nanos changed;        // A newer stamp that has not settled. 0 if there is none.
-    Millis changed_since; // The time of the first poll that gave `changed`.
+    chrono::Nanos seen; // The stamp of the file that the gem loaded from.
+    chrono::Nanos changed; // A newer stamp that has not settled. 0 if there is none.
+    chrono::Millis changed_since; // The time of the first poll that gave `changed`.
 }
 
 <*
@@ -30,14 +30,14 @@ struct FileWatch @private
  @param [&inout] self
  @param [&inout] gems
 *>
-fn void Watcher.update(&self, Loader* gems, Millis now)
+fn void Watcher.update(&self, gems::Loader* gems, chrono::Millis now)
 {
     if (!self.enabled || now < self.next_poll) return;
     self.next_poll = now + self.poll_interval;
 
     // Stamps from two functions do not compare, because a platform gem can give finer stamps than the default.
     // When the function changes, and on the first poll, the stamps of the files now are the baseline.
-    Files* files = &gems.owner.files;
+    platform::Files* files = &gems.owner.files;
     if (files.api.modified_time != self.clock)
     {
         self.clock = files.api.modified_time;
@@ -47,7 +47,7 @@ fn void Watcher.update(&self, Loader* gems, Millis now)
 
     foreach (gem : gems.loaded)
     {
-        Nanos stamp = files.modified_time(gem.path);
+        chrono::Nanos stamp = files.modified_time(gem.path);
         if (!has_settled(&gem.watch, stamp, now, self.settle_time)) continue;
         gems.owner.log.info("Gem file '%s' changed.", gem.path);
         // A warm reload reloads all the gems at the end of the frame.
@@ -63,7 +63,7 @@ import magic;
 
  @param [&inout] self
 *>
-fn bool has_settled(FileWatch* self, Nanos stamp, Millis now, Millis settle_time)
+fn bool has_settled(gems::FileWatch* self, chrono::Nanos stamp, chrono::Millis now, chrono::Millis settle_time)
 {
     // A stamp of 0 is a file that a build is writing.
     if (!stamp || stamp == self.seen)

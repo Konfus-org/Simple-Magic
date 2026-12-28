@@ -7,17 +7,24 @@ const String LOG_FOLDER @private = "logs";
 <* The log file of the app. *>
 struct LogFile @private
 {
-    Files* files; // Not owned.
-    Clock* clock; // Not owned.
-    String path;        // Owned.
-    bool is_open;       // False when the file does not take lines. The console gets the lines in the two cases.
+    platform::Files* files; // Not owned.
+    platform::Clock* clock; // Not owned.
+    String path; // Owned.
+    bool is_open; // False when the file does not take lines. The console gets the lines in the two cases.
 }
 
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    return gems::describe(desc, abi, "filelog", "1.0", "Console and file logging", "Jeremy Hummel",
-        hooks: { .on_load = &on_load, .on_unload = &on_unload });
+    return gems::describe(
+        desc,
+        abi,
+        "filelog",
+        "1.0",
+        "Console and file logging",
+        "Jeremy Hummel",
+        hooks: { .on_load = &on_load, .on_unload = &on_unload }
+    );
 }
 
 module filelog @private;
@@ -27,7 +34,7 @@ import std::io, magic;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(Application* owner, void** state)
+fn void on_load(app::Application* owner, void** state)
 {
     Allocator allocator = owner.memory.allocator(LOGGING);
     LogFile* log_file = alloc::new(allocator, LogFile, { .files = &owner.files, .clock = &owner.clock });
@@ -51,7 +58,7 @@ fn void on_load(Application* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(Application* owner, void** state)
+fn void on_unload(app::Application* owner, void** state)
 {
     // The logger goes before its data is freed and before the engine closes this library.
     owner.log.unregister(&write_line);
@@ -69,8 +76,20 @@ fn void write_line(void* context, debug::Level level, String file, int line, Str
     @pool()
     {
         chrono::DateTime now = log_file.clock.datetime();
-        String text = string::tformat("[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] %s:%d: %s\n", now.year, now.month,
-            now.day, now.hour, now.minute, now.second, now.millisecond, level, file, line, message);
+        String text = string::tformat(
+            "[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] %s:%d: %s\n",
+            now.year,
+            now.month,
+            now.day,
+            now.hour,
+            now.minute,
+            now.second,
+            now.millisecond,
+            level,
+            file,
+            line,
+            message
+        );
         io::print(text);
         if (!log_file.is_open || log_file.files.write_file(log_file.path, text)) return;
         // One warning, then no more writes, so that a bad disk does not fail one write for each line.

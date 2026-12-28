@@ -29,29 +29,29 @@ struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
     String name;
-    State state;
-    uint warm_reloads;      // The number of warm reloads in this run.
-    String[] args;          // A copy of the command line, which a warm reload reads again.
-    Dirs dirs;
-    bool headless;          // With no window and no renderer.
-    uint frame_cap;         // The largest number of frames in one second. 0 for no cap.
-    ulong frame_limit;      // The app exits after this number of frames. 0 for no limit.
-    ulong frames;           // The number of frames that ran.
-    Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
-    Hooks hooks;            // The program that the app runs, if there is one. Not owned.
-    Frame frame;
-    Ledger memory;          // The record of each engine allocation.
-    Log log;
+    uint warm_reloads; // The number of warm reloads in this run.
+    String[] args; // A copy of the command line, which a warm reload reads again.
+    bool headless; // With no window and no renderer.
+    uint frame_cap; // The largest number of frames in one second. 0 for no cap.
+    ulong frame_limit; // The app exits after this number of frames. 0 for no limit.
+    ulong frames; // The number of frames that ran.
+    app::State state;
+    app::Dirs dirs;
+    app::Hooks hooks; // The program that the app runs, if there is one. Not owned.
+    chrono::Frame frame;
+    memory::Ledger memory; // The record of each engine allocation.
+    debug::Log log;
     events::Registry events;
-    Commands commands;
-    Apis apis;
+    cli::Commands commands;
+    gems::Apis apis;
     gems::Loader gems;
-    Window window;
-    Input input;
-    Clock clock;
-    Files files;
-    Libraries libraries;
-    Renderer renderer;
+    platform::Window window;
+    platform::Input input;
+    platform::Clock clock;
+    platform::Files files;
+    platform::Libraries libraries;
+    graphics::Renderer renderer;
+    graphics::Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
 }
 
 <*
@@ -61,7 +61,7 @@ struct Application
  @param [in] args : "the app keeps a copy"
  @require self.state == UNINITIALIZED : "the app is already open"
 *>
-fn void Application.open(&self, String[] args, Hooks hooks = null)
+fn void Application.open(&self, String[] args, app::Hooks hooks = null)
 {
     *self = {
         .name = "Magic",
@@ -139,10 +139,13 @@ fn void Application.close(&self)
     // The log frees its list before the leak report, so that the ledger can balance.
     // A log with no logger writes to stdout, so the report is not lost.
     self.log.free();
-    $if env::COMPILER_SAFE_MODE:
-        self.log.@check(self.memory.report_leaks(&self.log),
-            "Memory leak! The total allocated bytes does not equal the total de-allocated bytes.");
-    $endif
+    // The report is not in the assertion, because a release build leaves the assertion out.
+    bool balanced = self.memory.report_leaks(&self.log);
+    debug::@assert_true(
+        &self.log,
+        balanced,
+        "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
+    );
 
     *self = {};
 }
@@ -170,12 +173,12 @@ fn bool? Application.update(&self)
             return FAILED~;
     }
 
-    Millis now = self.clock.timestamp();
+    chrono::Millis now = self.clock.timestamp();
     self.frame.next(now);
     self.commands.frame_rate.update(&self.log, self.frame.dt);
 
     // The events of the window go into the queue, which fires at the end of the frame.
-    Event evt;
+    events::Event evt;
     while (self.window.poll_event(&evt)) self.events.queue(null, evt);
 
     // A headless app has no window that can close.
@@ -206,7 +209,7 @@ fn bool? Application.update(&self)
     if (self.frame_limit && ++self.frames >= self.frame_limit) self.state = EXITING;
     if (self.frame_cap)
     {
-        Millis left = 1000.0 / self.frame_cap - (self.clock.timestamp() - now);
+        chrono::Millis left = 1000.0 / self.frame_cap - (self.clock.timestamp() - now);
         if (left > 0) self.clock.sleep(left);
     }
     return true;
@@ -219,7 +222,7 @@ fn bool? Application.update(&self)
  @param [in] args
  @return "the exit code of the process: 1 if the app failed"
 *>
-fn int Application.run(&self, String[] args, Hooks hooks = null)
+fn int Application.run(&self, String[] args, app::Hooks hooks = null)
 {
     self.open(args, hooks);
     defer self.close();
@@ -254,7 +257,7 @@ fn void Application.request_warm_reload(&self, String reason)
 *>
 fn void Application.warm_reload(&self)
 {
-    Hooks hooks = self.hooks;
+    app::Hooks hooks = self.hooks;
     uint reloads = self.warm_reloads + 1;
     self.log.info("Warm reload %d: closing the app to open it again.", reloads);
 
@@ -295,9 +298,9 @@ fn void free_args(String[] args, Allocator allocator)
  @param [in] sender
  @param [&in] evt
 *>
-fn bool forward_event(void* listener, void* sender, Event* evt)
+fn bool forward_event(void* listener, void* sender, events::Event* evt)
 {
-    Application* app = listener;
+    app::Application* app = listener;
     app.hooks.on_event(app, sender, evt);
     return false; // The program hears the event, and the other listeners get it too.
 }
@@ -307,8 +310,8 @@ fn bool forward_event(void* listener, void* sender, Event* evt)
  @param [in] sender
  @param [&in] evt
 *>
-fn bool on_request_exit(void* listener, void* sender, Event* evt)
+fn bool on_request_exit(void* listener, void* sender, events::Event* evt)
 {
-    ((Application*)listener).state = EXITING;
+    ((app::Application*)listener).state = EXITING;
     return true;
 }

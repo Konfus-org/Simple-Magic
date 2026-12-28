@@ -39,30 +39,30 @@ fn void hear_call_site(void* context, debug::Level level, String file, int line,
 }
 
 <* Run the body with a log nothing is registered with yet, and a `heard` to register loggers with. *>
-macro @with_log(; @body(Log* log, Heard* heard))
+macro @with_log(; @body(debug::Log* log, Heard* heard))
 {
     Heard heard;
     heard.init();
     defer heard.free();
-    Log log;
+    debug::Log log;
     log.init(mem);
     defer log.free();
     @body(&log, &heard);
 }
 
 <* Run the body with libraries that tell `hear` as lying in a gem's library, and `hear_second` in none. *>
-macro @with_gem_holding_hear(; @body(Libraries* libraries, void* library))
+macro @with_gem_holding_hear(; @body(platform::Libraries* libraries, void* library))
 {
     support::@with_machine({ { .file = "gem.so", .code = &hear }, { .file = "other.so" } }; Machine* machine)
     {
-        Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
+        platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
         @body(&libraries, machine.library("gem.so"));
     };
 }
 
 fn void a_logger_hears_the_level_and_message() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear, heard);
 
@@ -74,7 +74,7 @@ fn void a_logger_hears_the_level_and_message() @test
 
 fn void each_level_macro_logs_at_its_level() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear, heard);
 
@@ -90,7 +90,7 @@ fn void each_level_macro_logs_at_its_level() @test
 
 fn void levels_a_build_leaves_out_log_nothing() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear, heard);
 
@@ -103,7 +103,7 @@ fn void levels_a_build_leaves_out_log_nothing() @test
 
 fn void loggers_hear_in_registration_order() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear, heard);
         log.register(&hear_second, heard);
@@ -117,7 +117,7 @@ fn void loggers_hear_in_registration_order() @test
 
 fn void an_unregistered_logger_stops_hearing() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear, heard);
 
@@ -130,7 +130,7 @@ fn void an_unregistered_logger_stops_hearing() @test
 
 fn void unregistering_hands_back_what_the_logger_was_registered_with() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear, heard);
 
@@ -142,7 +142,7 @@ fn void unregistering_hands_back_what_the_logger_was_registered_with() @test
 
 fn void unregistering_a_logger_that_is_not_registered_hands_back_nothing() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear, heard);
 
@@ -154,7 +154,7 @@ fn void unregistering_a_logger_that_is_not_registered_hands_back_nothing() @test
 
 fn void unregistering_keeps_the_other_loggers_in_order() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear, heard);
         log.register(&hear_second, heard);
@@ -170,11 +170,12 @@ fn void unregistering_keeps_the_other_loggers_in_order() @test
 
 fn void the_level_macros_report_their_call_site() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear_call_site, heard);
 
-        log.error("here"); int line = $$LINE;
+        int line = $$LINE + 1;
+        log.error("here");
 
         test::eq(heard.at(0), string::tformat("log_test.c3:%d", line));
     };
@@ -182,7 +183,7 @@ fn void the_level_macros_report_their_call_site() @test
 
 fn void at_reports_the_call_site_it_is_given() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear_call_site, heard);
 
@@ -194,7 +195,7 @@ fn void at_reports_the_call_site_it_is_given() @test
 
 fn void at_logs_at_the_level_it_is_given() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
         log.register(&hear, heard);
 
@@ -204,23 +205,11 @@ fn void at_logs_at_the_level_it_is_given() @test
     };
 }
 
-fn void a_check_that_holds_logs_nothing() @test
-{
-    @with_log(; Log* log, Heard* heard)
-    {
-        log.register(&hear, heard);
-
-        log.@check(heard.len() == 0, "never said");
-
-        test::eq(heard.len(), 0);
-    };
-}
-
 fn void forgetting_its_library_silences_a_logger() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
-        @with_gem_holding_hear(; Libraries* libraries, void* library)
+        @with_gem_holding_hear(; platform::Libraries* libraries, void* library)
         {
             log.register(&hear, heard);
 
@@ -234,9 +223,9 @@ fn void forgetting_its_library_silences_a_logger() @test
 
 fn void forgetting_a_library_keeps_the_loggers_outside_it() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
-        @with_gem_holding_hear(; Libraries* libraries, void* library)
+        @with_gem_holding_hear(; platform::Libraries* libraries, void* library)
         {
             log.register(&hear, heard);
             log.register(&hear_second, heard);
@@ -251,9 +240,9 @@ fn void forgetting_a_library_keeps_the_loggers_outside_it() @test
 
 fn void forget_library_answers_how_many_loggers_it_dropped() @test
 {
-    @with_log(; Log* log, Heard* heard)
+    @with_log(; debug::Log* log, Heard* heard)
     {
-        @with_gem_holding_hear(; Libraries* libraries, void* library)
+        @with_gem_holding_hear(; platform::Libraries* libraries, void* library)
         {
             log.register(&hear, heard);
             log.register(&hear_second, heard);

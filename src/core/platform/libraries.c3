@@ -6,7 +6,7 @@ import std::os, magic;
 const String LIBRARY_EXT = env::WIN32 ? ".dll" : env::DARWIN ? ".dylib" : ".so";
 
 // The entries use the C3 standard library, so the engine can load gems with no platform gem.
-const LibrariesApi LIBRARIES_DEFAULTS = {
+const platform::LibrariesApi LIBRARIES_DEFAULTS = {
     .open = &std_open_library,
     .close = &std_close_library,
     .find_symbol = &std_find_symbol,
@@ -17,42 +17,42 @@ const LibrariesApi LIBRARIES_DEFAULTS = {
  @param [&inout] libraries
  @return "the opened library; null if it did not open"
 *>
-alias OpenLibraryFn = fn void*(Libraries* libraries, String path);
+alias OpenLibraryFn = fn void* (platform::Libraries* libraries, String path);
 
 <*
  @param [&inout] libraries
  @param [&in] library
 *>
-alias CloseLibraryFn = fn void(Libraries* libraries, void* library);
+alias CloseLibraryFn = fn void(platform::Libraries* libraries, void* library);
 
 <*
  @param [&inout] libraries
  @param [&in] library
  @return "where `name` is in the library; null if the library exports no such name"
 *>
-alias FindSymbolFn = fn void*(Libraries* libraries, void* library, ZString name);
+alias FindSymbolFn = fn void* (platform::Libraries* libraries, void* library, ZString name);
 
 <*
  @param [&inout] libraries
  @param [&in] address
  @return "a value that only this library has; null if `address` is in no library, such as in the program"
 *>
-alias LibraryOfFn = fn void*(Libraries* libraries, void* address);
+alias LibraryOfFn = fn void* (platform::Libraries* libraries, void* address);
 
 <* The functions of the dynamic libraries. *>
 struct LibrariesApi
 {
-    OpenLibraryFn open;
-    CloseLibraryFn close;
-    FindSymbolFn find_symbol;
-    LibraryOfFn library_of;
+    platform::OpenLibraryFn open;
+    platform::CloseLibraryFn close;
+    platform::FindSymbolFn find_symbol;
+    platform::LibraryOfFn library_of;
 }
 
 <* The dynamic libraries that the app opens, such as its gems. *>
 struct Libraries
 {
-    LibrariesApi api;
-    Log* log;      // The implementation logs here. Not owned.
+    platform::LibrariesApi api;
+    debug::Log* log; // The implementation logs here. Not owned.
     void* backend; // The data of the implementation.
 }
 
@@ -89,14 +89,13 @@ fn void* Libraries.library_of(&self, void* address) => address ? self.api.librar
  @param [in] library : "null has no address"
  @param [in] address
 *>
-fn bool Libraries.has_address(&self, void* library, void* address)
-    => library && self.library_of(address) == library;
+fn bool Libraries.has_address(&self, void* library, void* address) => library && self.library_of(address) == library;
 
 module magic::platform @private;
 import std::os, magic;
 
 <* @param [&in] libraries *>
-fn void* std_open_library(Libraries* libraries, String path) => @pool()
+fn void* std_open_library(platform::Libraries* libraries, String path) => @pool()
 {
     DylibHandle? library = os::dlopen_try(path.zstr_tcopy(), { .resolve_now = true });
     if (catch err = library)
@@ -111,14 +110,17 @@ fn void* std_open_library(Libraries* libraries, String path) => @pool()
  @param [&in] libraries
  @param [&in] library
 *>
-fn void std_close_library(Libraries* libraries, void* library) => ((DylibHandle)library).close();
+fn void std_close_library(platform::Libraries* libraries, void* library) => ((DylibHandle)library).close();
 
 <*
  @param [&in] libraries
  @param [&in] library
 *>
-fn void* std_find_symbol(Libraries* libraries, void* library, ZString name)
-    => os::dlsym_try((DylibHandle)library, name) ?? null;
+fn void* std_find_symbol(
+    platform::Libraries* libraries,
+    void* library,
+    ZString name
+) => os::dlsym_try((DylibHandle)library, name) ?? null;
 
 <*
  Gives the address where the library of `address` is mapped.
@@ -126,7 +128,7 @@ fn void* std_find_symbol(Libraries* libraries, void* library, ZString name)
  @param [&in] libraries
  @param [&in] address
 *>
-fn void* std_library_of(Libraries* libraries, void* address)
+fn void* std_library_of(platform::Libraries* libraries, void* address)
 {
     $switch:
         $case env::LINUX:

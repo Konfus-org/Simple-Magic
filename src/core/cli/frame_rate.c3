@@ -9,8 +9,8 @@ struct FrameRate
 {
     // The report gives the mean rate of a window of time, because one long frame is not a slow app.
     bool is_on;
-    Millis interval; // The length of one window.
-    Millis window;
+    chrono::Millis interval; // The length of one window.
+    chrono::Millis window;
     usz frames;
 }
 
@@ -20,7 +20,7 @@ struct FrameRate
  @param [&inout] self
  @param [&in] log
 *>
-fn void FrameRate.update(&self, Log* log, Millis dt)
+fn void FrameRate.update(&self, debug::Log* log, chrono::Millis dt)
 {
     if (!self.is_on) return;
     self.frames++;

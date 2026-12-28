@@ -22,18 +22,27 @@ struct Gpu @private
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 {
-    return gems::describe(desc, abi, "SDL_gpu", "1.0", "SDL_GPU render backend", "Jeremy Hummel",
+    return gems::describe(
+        desc,
+        abi,
+        "SDL_gpu",
+        "1.0",
+        "SDL_GPU render backend",
+        "Jeremy Hummel",
         requires: { "SDL_base" },
         hooks: { .on_load = &on_load, .on_unload = &on_unload },
-        implements: gems::@implements((graphics::Api){
-            .init = &init,
-            .shutdown = &shutdown,
-            .begin_frame = &begin_frame,
-            .draw_frame = &draw_frame,
-            .end_frame = &end_frame,
-        }),
+        implements: gems::@implements(
+            (graphics::Api){
+                .init = &init,
+                .shutdown = &shutdown,
+                .begin_frame = &begin_frame,
+                .draw_frame = &draw_frame,
+                .end_frame = &end_frame,
+            }
+        ),
         // The GPU device is in SDL, where the engine cannot keep it across a hot reload.
-        reload: WARM);
+        reload: WARM
+    );
 }
 
 module sdl_gpu @private;
@@ -43,7 +52,7 @@ import magic, sdl3;
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_load(Application* owner, void** state)
+fn void on_load(app::Application* owner, void** state)
 {
     owner.renderer.backend = alloc::new(owner.memory.allocator(RENDERING), Gpu);
     if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
@@ -56,7 +65,7 @@ fn void on_load(Application* owner, void** state)
  @param [&inout] owner
  @param [&inout] state
 *>
-fn void on_unload(Application* owner, void** state)
+fn void on_unload(app::Application* owner, void** state)
 {
     shutdown(&owner.renderer);
     sdl3::quit_sub_system(sdl3::INIT_VIDEO);
@@ -68,7 +77,7 @@ fn void on_unload(Application* owner, void** state)
  @param [&inout] renderer
  @param [&in] window
 *>
-fn bool init(Renderer* renderer, graphics::Backend backend, platform::Window* window)
+fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::Window* window)
 {
     Gpu* gpu = renderer.backend;
     if (gpu.device)
@@ -92,8 +101,11 @@ fn bool init(Renderer* renderer, graphics::Backend backend, platform::Window* wi
     gpu.device = sdl3::create_gpu_device(SHADER_FORMATS, $feat(MAGIC_GPU_DEBUG), driver);
     if (!gpu.device)
     {
-        renderer.log.error("SDL_gpu could not create a device for '%s': %s",
-            driver ?: (ZString)"the default driver", sdl3::get_error());
+        renderer.log.error(
+            "SDL_gpu could not create a device for '%s': %s",
+            driver ?: (ZString)"the default driver",
+            sdl3::get_error()
+        );
         return false;
     }
     if (!sdl3::claim_window_for_gpu_device(gpu.device, target))
@@ -109,7 +121,7 @@ fn bool init(Renderer* renderer, graphics::Backend backend, platform::Window* wi
 }
 
 <* @param [&inout] renderer *>
-fn void shutdown(Renderer* renderer)
+fn void shutdown(graphics::Renderer* renderer)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.device) return;
@@ -123,7 +135,7 @@ fn void shutdown(Renderer* renderer)
  @param [&inout] renderer
  @param [&in] window
 *>
-fn bool begin_frame(Renderer* renderer, platform::Window* window)
+fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.device || !gpu.window) return false;
@@ -154,7 +166,7 @@ fn bool begin_frame(Renderer* renderer, platform::Window* window)
 
  @param [&inout] renderer
 *>
-fn void draw_frame(Renderer* renderer, Millis dt)
+fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.commands || !gpu.swapchain) return;
@@ -178,7 +190,7 @@ fn void draw_frame(Renderer* renderer, Millis dt)
 
  @param [&inout] renderer
 *>
-fn void end_frame(Renderer* renderer)
+fn void end_frame(graphics::Renderer* renderer)
 {
     Gpu* gpu = renderer.backend;
     if (!gpu.commands) return;
@@ -195,11 +207,11 @@ fn ZString? driver_name(graphics::Backend backend)
 {
     switch (backend)
     {
-        case NONE: return null;
+        case NONE:   return null;
         case VULKAN: return "vulkan";
-        case D3D12: return "direct3d12";
-        case METAL: return "metal";
-        default: return NOT_FOUND~;
+        case D3D12:  return "direct3d12";
+        case METAL:  return "metal";
+        default:     return NOT_FOUND~;
     }
 }
 

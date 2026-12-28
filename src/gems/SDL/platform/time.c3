@@ -6,16 +6,16 @@ module sdl_platform @private;
 import magic, sdl3;
 
 <* @param [&in] clock *>
-fn void sleep(Clock* clock, Millis ms)
+fn void sleep(platform::Clock* clock, chrono::Millis ms)
 {
     if (ms > 0) sdl3::delay_ns((ulong)(ms * 1e6));
 }
 
 <* @param [&in] clock *>
-fn Millis timestamp(Clock* clock) => sdl3::get_ticks_ns() / 1e6;
+fn chrono::Millis timestamp(platform::Clock* clock) => sdl3::get_ticks_ns() / 1e6;
 
 <* @param [&in] clock *>
-fn chrono::DateTime datetime(Clock* clock)
+fn chrono::DateTime datetime(platform::Clock* clock)
 {
     sdl3::Time time;
     sdl3::DateTime date;

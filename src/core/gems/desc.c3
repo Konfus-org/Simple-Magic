@@ -2,8 +2,8 @@
 module magic::gems;
 import std::collections::list, magic::app;
 
-<* The version of `Desc`, `Hooks` and the `Api` tables, which a gem and the engine must share. *>
-const uint ABI_VERSION = 11;
+<* The version of what a gem and the engine share: `Desc`, `Hooks`, the `Api` tables and the layout of `Application`. *>
+const uint ABI_VERSION = 12;
 
 <* The name of the function that each gem exports. *>
 const ZString ENTRY_POINT @private = "mg_gem_describe";
@@ -12,7 +12,7 @@ const ZString ENTRY_POINT @private = "mg_gem_describe";
  @param [&inout] owner : "the app the gem is loaded into"
  @param [&inout] state : "the state slot of the gem, which is null until the gem sets it"
 *>
-alias Hook = fn void(Application* owner, void** state);
+alias Hook = fn void(app::Application* owner, void** state);
 
 <*
  @param [&out] desc : "a `Desc`, as `void*` because c3c cannot write a C header for an engine type"
@@ -27,8 +27,8 @@ const usz MAX_ENTRIES = 32;
 <* The hooks of a gem. *>
 struct Hooks
 {
-    Hook on_load;   // Runs when each gem that this gem requires is loaded.
-    Hook on_unload; // Runs while each gem that this gem requires is loaded.
+    gems::Hook on_load; // Runs when each gem that this gem requires is loaded.
+    gems::Hook on_unload; // Runs while each gem that this gem requires is loaded.
 }
 
 <* How the engine gives a gem a new library. *>
@@ -48,7 +48,7 @@ struct Entry
 <* The `Api` functions that a gem replaces. *>
 struct Entries
 {
-    Entry[MAX_ENTRIES] fns;
+    gems::Entry[MAX_ENTRIES] fns;
     usz count;
 }
 
@@ -61,9 +61,9 @@ struct Desc
     String author;
     String[MAX_DEPENDENCIES] dependencies;
     usz dependency_count;
-    Hooks hooks;
-    Entries entries;
-    ReloadKind reload;
+    gems::Hooks hooks;
+    gems::Entries entries;
+    gems::ReloadKind reload;
 }
 
 <*
@@ -78,7 +78,7 @@ fn String[] Desc.requires(&self) => self.dependencies[:self.dependency_count];
 
  @param [&in] self
 *>
-fn Entry[] Desc.implements(&self) => self.entries.fns[:self.entries.count];
+fn gems::Entry[] Desc.implements(&self) => self.entries.fns[:self.entries.count];
 
 <*
  Fills in the description of a gem, for the gem to call from its entry point.
@@ -88,34 +88,46 @@ fn Entry[] Desc.implements(&self) => self.entries.fns[:self.entries.count];
  @return "the ABI version of the gem; the macro fills in nothing if `abi` is different"
  @require requires.len <= MAX_DEPENDENCIES : "too many dependencies"
 *>
-macro uint describe(void* desc, uint abi, String name, String version, String description, String author,
-    String[] requires = {}, Hooks hooks = {}, Entries implements = {}, ReloadKind reload = HOT)
+macro uint describe(
+    void* desc,
+    uint abi,
+    String name,
+    String version,
+    String description,
+    String author,
+    String[] requires = {},
+    gems::Hooks hooks = {},
+    gems::Entries implements = {},
+    gems::ReloadKind reload = HOT
+)
 {
     if (abi == ABI_VERSION)
     {
-        Desc* out = desc;
-        *out = { .name = name, .version = version, .description = description, .author = author,
-            .dependency_count = requires.len, .hooks = hooks, .entries = implements, .reload = reload };
+        gems::Desc* out = desc;
+        *out = {
+            .name = name, .version = version, .description = description, .author = author,
+            .dependency_count = requires.len, .hooks = hooks, .entries = implements, .reload = reload
+        };
         out.dependencies[:requires.len] = requires[..];
     }
     return ABI_VERSION;
 }
 
 <* Gives the entries that the given `Api` tables set, with the names that `Apis.register` gives them. *>
-macro Entries @implements(...)
+macro gems::Entries @implements(...)
 {
-    Entries entries;
+    gems::Entries entries;
     $for var $i = 0; $i < $vaarg.len; $i++:
-    {
-        var api = $vaarg[$i];
-        var $Type = $Typeof(api);
-        $foreach $member : $Type::members:
-            if (api.$member)
-            {
-                entries.fns[entries.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
-            }
-        $endforeach
-    }
+        {
+            var api = $vaarg[$i];
+            var $Type = $Typeof(api);
+            $foreach $member : $Type::members:
+                if (api.$member)
+                {
+                    entries.fns[entries.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
+                }
+            $endforeach
+        }
     $endfor
     return entries;
 }

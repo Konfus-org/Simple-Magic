@@ -5,15 +5,15 @@ import std::collections::list, magic;
 <* Each command that can run by its name. *>
 struct Registry
 {
-    List{Command} commands;
-    Log* log; // Not owned.
+    List{commands::Command} commands;
+    debug::Log* log; // Not owned.
 }
 
 <*
  @param [&inout] self
  @param [&in] log : "gets a warning for a registration that is refused"
 *>
-fn void Registry.init(&self, Allocator allocator, Log* log)
+fn void Registry.init(&self, Allocator allocator, debug::Log* log)
 {
     self.commands.init(allocator, 0);
     self.log = log;
@@ -30,13 +30,16 @@ fn void Registry.free(&self) => self.commands.free();
  @require command.name.len > 0 : "a command has a name"
  @require command.run != null
 *>
-fn bool Registry.register(&self, Command command)
+fn bool Registry.register(&self, commands::Command command)
 {
     foreach (&other : self.commands)
     {
         if (!other.is_named(command.name) && !other.is_named(command.short_name)) continue;
-        self.log.warn("Command '%s' is not registered: the command '%s' has one of its names.",
-            command.name, other.name);
+        self.log.warn(
+            "Command '%s' is not registered: the command '%s' has one of its names.",
+            command.name,
+            other.name
+        );
         return false;
     }
     self.commands.push(command);
@@ -64,7 +67,7 @@ fn void Registry.unregister(&self, String name)
  @param [&in] self
  @return? NOT_FOUND
 *>
-fn Command*? Registry.find(&self, String name)
+fn commands::Command*? Registry.find(&self, String name)
 {
     foreach (&command : self.commands)
     {
@@ -81,9 +84,9 @@ fn Command*? Registry.find(&self, String name)
  @param [in] args : "the arguments of this run"
  @return "true if a command ran"
 *>
-fn bool Registry.run(&self, Application* app, String name, String[] args)
+fn bool Registry.run(&self, app::Application* app, String name, String[] args)
 {
-    Command*? command = self.find(name);
+    commands::Command*? command = self.find(name);
     if (catch command) return false;
     command.run(command.context, app, args);
     return true;
@@ -97,7 +100,7 @@ fn bool Registry.run(&self, Application* app, String name, String[] args)
  @param [in] library : "a result of `Libraries.library_of`"
  @return "the number of commands that it removed"
 *>
-fn sz Registry.forget_library(&self, Libraries* libraries, void* library)
+fn sz Registry.forget_library(&self, platform::Libraries* libraries, void* library)
 {
     sz dropped = 0;
     foreach_r (i, command : self.commands)

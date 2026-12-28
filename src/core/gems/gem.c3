@@ -8,14 +8,14 @@ excuse NOT_A_GEM, WRONG_ABI @private;
 <* One gem of an app. *>
 struct Gem
 {
-    void* lib;          // From `Libraries.open`. Null while the gem is not loaded.
-    Desc desc;
-    String path;        // The file of the gem. Owned.
+    void* lib; // From `Libraries.open`. Null while the gem is not loaded.
+    gems::Desc desc;
+    String path; // The file of the gem. Owned.
     String loaded_from; // With hot reload, the copy of the file that is open. Owned.
-    void* state;        // The state slot that the hooks of the gem get.
-    void* base;         // From `Libraries.library_of`, for the sweep before the library closes.
-    FileWatch watch;
-    Application* owner;
+    void* state; // The state slot that the hooks of the gem get.
+    void* base; // From `Libraries.library_of`, for the sweep before the library closes.
+    gems::FileWatch watch;
+    app::Application* owner;
 }
 
 <*
@@ -24,9 +24,9 @@ struct Gem
  @param [&inout] self
  @return "WARM if the reload waits for a warm reload of the app at the end of the frame"
 *>
-fn ReloadKind Gem.reload(&self) => @pool()
+fn gems::ReloadKind Gem.reload(&self) => @pool()
 {
-    Application* app = self.owner;
+    app::Application* app = self.owner;
     // A warm reload that is already due reloads this gem too.
     if (app.state == RELOADING) return WARM;
 
@@ -36,7 +36,7 @@ fn ReloadKind Gem.reload(&self) => @pool()
         return WARM;
     }
     // A gem that requires this gem can hold data that this gem gave it.
-    Gem* dependent = required_by(&app.gems, self);
+    gems::Gem* dependent = required_by(&app.gems, self);
     if (dependent)
     {
         app.request_warm_reload(string::tformat("gem '%s' is required by '%s'", self.desc.name, dependent.desc.name));
@@ -50,14 +50,14 @@ module magic::gems @private;
 import std::io, std::collections::list, magic::app, magic::memory, magic::platform;
 
 <* @param [&in] self *>
-fn bool is_loaded(Gem* self) => self.lib != null;
+fn bool is_loaded(gems::Gem* self) => self.lib != null;
 
 <*
  Unloads the library of the gem and loads the new one while the app runs, and keeps the state slot.
 
  @param [&inout] self
 *>
-fn void hot_reload(Gem* self)
+fn void hot_reload(gems::Gem* self)
 {
     if (is_loaded(self))
     {
@@ -70,7 +70,9 @@ fn void hot_reload(Gem* self)
     if (catch open_lib(self))
     {
         self.owner.log.error(
-            "Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.", self.path);
+            "Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.",
+            self.path
+        );
         return;
     }
     if (catch read_desc(self))
@@ -90,7 +92,7 @@ fn void hot_reload(Gem* self)
 
  @param [&inout] self : "freed: not to be used afterwards"
 *>
-fn void unload_gem(Gem* self)
+fn void unload_gem(gems::Gem* self)
 {
     if (is_loaded(self))
     {
@@ -103,7 +105,7 @@ fn void unload_gem(Gem* self)
 }
 
 <* @param [&inout] self : "freed: not to be used afterwards" *>
-fn void free_gem(Gem* self)
+fn void free_gem(gems::Gem* self)
 {
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
     close_lib(self);
@@ -115,7 +117,7 @@ fn void free_gem(Gem* self)
  @param [&inout] self
  @return? io::FILE_NOT_FOUND
 *>
-fn void? open_lib(Gem* self) => @pool()
+fn void? open_lib(gems::Gem* self) => @pool()
 {
     String opened = self.path;
     $if HOT_RELOAD:
@@ -134,7 +136,7 @@ fn void? open_lib(Gem* self) => @pool()
 }
 
 <* @param [&inout] self *>
-fn void close_lib(Gem* self)
+fn void close_lib(gems::Gem* self)
 {
     if (is_loaded(self)) self.owner.libraries.close(self.lib);
     self.lib = null;
@@ -154,9 +156,9 @@ fn void close_lib(Gem* self)
  @param [&inout] self
  @return? NOT_A_GEM, WRONG_ABI
 *>
-fn void? read_desc(Gem* self)
+fn void? read_desc(gems::Gem* self)
 {
-    Libraries* libraries = &self.owner.libraries;
+    platform::Libraries* libraries = &self.owner.libraries;
     void* describe_export = libraries.find_symbol(self.lib, ENTRY_POINT);
     if (!describe_export)
     {
@@ -164,11 +166,15 @@ fn void? read_desc(Gem* self)
         return NOT_A_GEM~;
     }
     self.base = libraries.library_of(describe_export);
-    uint abi = ((DescribeFn)describe_export)(&self.desc, ABI_VERSION);
+    uint abi = ((gems::DescribeFn)describe_export)(&self.desc, ABI_VERSION);
     if (abi != ABI_VERSION)
     {
-        self.owner.log.error("Gem '%s' was built against gem ABI %d, this engine speaks %d.",
-            self.path, abi, ABI_VERSION);
+        self.owner.log.error(
+            "Gem '%s' was built against gem ABI %d, this engine speaks %d.",
+            self.path,
+            abi,
+            ABI_VERSION
+        );
         return WRONG_ABI~;
     }
     if (!self.desc.name)
@@ -179,7 +185,7 @@ fn void? read_desc(Gem* self)
 }
 
 <* @param [&inout] self *>
-fn void activate(Gem* self)
+fn void activate(gems::Gem* self)
 {
     bind(self);
     if (self.desc.hooks.on_load) self.desc.hooks.on_load(self.owner, &self.state);
@@ -191,11 +197,11 @@ fn void activate(Gem* self)
 
  @param [&in] self
 *>
-fn void bind(Gem* self)
+fn void bind(gems::Gem* self)
 {
     foreach (entry : self.desc.implements())
     {
-        ApiFn*? api_fn = self.owner.apis.find(entry.name);
+        gems::ApiFn*? api_fn = self.owner.apis.find(entry.name);
         if (catch api_fn)
         {
             self.owner.log.warn("Gem '%s' implements '%s', which no registered Api has.", self.desc.name, entry.name);
@@ -215,11 +221,11 @@ fn void bind(Gem* self)
 
  @param [&in] self
 *>
-fn void unbind(Gem* self)
+fn void unbind(gems::Gem* self)
 {
     foreach (entry : self.desc.implements())
     {
-        ApiFn*? api_fn = self.owner.apis.find(entry.name);
+        gems::ApiFn*? api_fn = self.owner.apis.find(entry.name);
         if (catch api_fn) continue;
         if (*api_fn.address == entry.address) *api_fn.address = api_fn.fallback;
     }
@@ -230,19 +236,27 @@ fn void unbind(Gem* self)
 
  @param [&in] self
 *>
-fn void sweep(Gem* self)
+fn void sweep(gems::Gem* self)
 {
     // A call to a function of a closed library is a crash.
     if (!self.base) return;
-    Application* app = self.owner;
-    sz dropped = app.log.forget_library(&app.libraries, self.base)
-        + app.events.forget_library(&app.libraries, self.base)
-        + app.commands.registry.forget_library(&app.libraries, self.base)
-        + app.apis.reset_in_library(&app.libraries, self.base);
+    app::Application* app = self.owner;
+    sz dropped = app.log.forget_library(
+        &app.libraries,
+        self.base
+    ) + app.events.forget_library(
+        &app.libraries,
+        self.base
+    ) + app.commands.registry.forget_library(
+        &app.libraries,
+        self.base
+    ) + app.apis.reset_in_library(&app.libraries, self.base);
     if (dropped)
     {
         self.owner.log.warn(
             "Gem '%s' left %d callback(s) registered after on_unload; they were dropped before it was unmapped.",
-            self.desc.name, dropped);
+            self.desc.name,
+            dropped
+        );
     }
 }

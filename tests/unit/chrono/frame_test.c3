@@ -4,7 +4,7 @@ import magic;
 
 fn void the_first_frame_has_no_delta() @test
 {
-    Frame frame;
+    chrono::Frame frame;
 
     frame.next(5000);
 
@@ -13,7 +13,7 @@ fn void the_first_frame_has_no_delta() @test
 
 fn void a_frames_delta_is_the_time_since_the_last() @test
 {
-    Frame frame;
+    chrono::Frame frame;
     frame.next(1000);
 
     frame.next(1016);
@@ -23,7 +23,7 @@ fn void a_frames_delta_is_the_time_since_the_last() @test
 
 fn void every_frame_adds_its_delta_to_the_accumulator() @test
 {
-    Frame frame;
+    chrono::Frame frame;
     frame.next(1000);
     frame.next(1016);
 
@@ -34,7 +34,7 @@ fn void every_frame_adds_its_delta_to_the_accumulator() @test
 
 fn void time_taken_from_the_accumulator_is_not_added_back() @test
 {
-    Frame frame;
+    chrono::Frame frame;
     frame.next(1000);
     frame.next(1016);
     frame.accumulator -= 10;

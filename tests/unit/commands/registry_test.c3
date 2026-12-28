@@ -7,7 +7,7 @@ struct Recorder
 {
     int runs;
     int arg_count; // Of the last run.
-    String first;  // The first argument of the last run, which is in `text`.
+    String first; // The first argument of the last run, which is in `text`.
     char[32] text; // The queue of the commands frees the arguments after the run, so the Recorder keeps a copy.
 }
 
@@ -16,7 +16,7 @@ struct Recorder
  @param [&inout] app
  @param [in] args
 *>
-fn void record(void* context, Application* app, String[] args)
+fn void record(void* context, app::Application* app, String[] args)
 {
     Recorder* r = context;
     r.runs++;
@@ -35,11 +35,11 @@ fn void record(void* context, Application* app, String[] args)
  @param [&inout] app
  @param [in] args
 *>
-fn void record_outside(void* context, Application* app, String[] args) => record(context, app, args);
+fn void record_outside(void* context, app::Application* app, String[] args) => record(context, app, args);
 
 macro @with_registry(; @body(commands::Registry* registry, Heard* heard))
 {
-    support::@with_heard_log(; Log* log, Heard* heard)
+    support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
         commands::Registry registry;
         registry.init(mem, log);
@@ -49,11 +49,11 @@ macro @with_registry(; @body(commands::Registry* registry, Heard* heard))
 }
 
 <* Run the body with libraries that tell `record` as lying in a gem's library, and `record_outside` in none. *>
-macro @with_gem_holding_record(; @body(Libraries* libraries, void* library))
+macro @with_gem_holding_record(; @body(platform::Libraries* libraries, void* library))
 {
     support::@with_machine({ { .file = "gem.so", .code = &record } }; Machine* machine)
     {
-        Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
+        platform::Libraries libraries = { .api = support::LIBRARIES, .backend = machine };
         @body(&libraries, machine.library("gem.so"));
     };
 }
@@ -62,7 +62,7 @@ fn void a_registered_command_runs_by_its_name() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Application app;
+        app::Application app;
         Recorder r;
         registry.register({ .name = "greet", .run = &record, .context = &r });
 
@@ -76,7 +76,7 @@ fn void a_registered_command_runs_by_its_short_name() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Application app;
+        app::Application app;
         Recorder r;
         registry.register({ .name = "greet", .short_name = "g", .run = &record, .context = &r });
 
@@ -90,7 +90,7 @@ fn void a_command_gets_the_arguments_of_its_run() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Application app;
+        app::Application app;
         Recorder r;
         registry.register({ .name = "greet", .run = &record, .context = &r });
 
@@ -104,7 +104,7 @@ fn void a_command_runs_each_time_it_is_asked_for() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Application app;
+        app::Application app;
         Recorder r;
         registry.register({ .name = "greet", .run = &record, .context = &r });
 
@@ -119,7 +119,7 @@ fn void run_answers_that_a_registered_command_ran() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Application app;
+        app::Application app;
         Recorder r;
         registry.register({ .name = "greet", .run = &record, .context = &r });
 
@@ -133,7 +133,7 @@ fn void run_answers_that_an_unknown_command_did_not_run() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Application app;
+        app::Application app;
 
         bool ran = registry.run(&app, "greet", {});
 
@@ -147,7 +147,7 @@ fn void a_registered_command_is_found_by_its_name() @test
     {
         registry.register({ .name = "greet", .help = "Says hello", .run = &record });
 
-        Command*? found = registry.find("greet");
+        commands::Command*? found = registry.find("greet");
 
         test::eq(found.help ?? "", "Says hello");
     };
@@ -157,7 +157,7 @@ fn void a_command_that_is_not_registered_is_not_found() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Command*? found = registry.find("greet");
+        commands::Command*? found = registry.find("greet");
 
         test::@error(found, NOT_FOUND);
     };
@@ -203,7 +203,7 @@ fn void a_refused_command_does_not_replace_the_first_one() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Application app;
+        app::Application app;
         Recorder first;
         Recorder second;
         registry.register({ .name = "greet", .run = &record, .context = &first });
@@ -219,7 +219,7 @@ fn void an_unregistered_command_no_longer_runs() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Application app;
+        app::Application app;
         Recorder r;
         registry.register({ .name = "greet", .run = &record, .context = &r });
 
@@ -234,7 +234,7 @@ fn void unregister_leaves_the_other_commands() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        Application app;
+        app::Application app;
         Recorder r;
         registry.register({ .name = "greet", .run = &record, .context = &r });
         registry.register({ .name = "grow", .run = &record, .context = &r });
@@ -250,9 +250,9 @@ fn void forgetting_its_library_removes_a_command() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        @with_gem_holding_record(; Libraries* libraries, void* library)
+        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
         {
-            Application app;
+            app::Application app;
             Recorder r;
             registry.register({ .name = "greet", .run = &record, .context = &r });
 
@@ -268,9 +268,9 @@ fn void forgetting_a_library_keeps_the_commands_outside_it() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        @with_gem_holding_record(; Libraries* libraries, void* library)
+        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
         {
-            Application app;
+            app::Application app;
             Recorder r;
             registry.register({ .name = "greet", .run = &record_outside, .context = &r });
 
@@ -286,7 +286,7 @@ fn void forget_library_answers_how_many_commands_it_dropped() @test
 {
     @with_registry(; commands::Registry* registry, Heard* heard)
     {
-        @with_gem_holding_record(; Libraries* libraries, void* library)
+        @with_gem_holding_record(; platform::Libraries* libraries, void* library)
         {
             registry.register({ .name = "greet", .run = &record });
             registry.register({ .name = "grow", .run = &record_outside });

@@ -3,18 +3,18 @@ module magic::tests::platform;
 import magic;
 
 <* Run the body with a clock on a machine that holds `held`. *>
-macro @with_clock(FakeLibrary[] held = {}; @body(Clock* clock, Machine* machine))
+macro @with_clock(FakeLibrary[] held = {}; @body(platform::Clock* clock, Machine* machine))
 {
     support::@with_machine(held; Machine* machine)
     {
-        Clock clock = { .api = support::CLOCK, .backend = machine };
+        platform::Clock clock = { .api = support::CLOCK, .backend = machine };
         @body(&clock, machine);
     };
 }
 
 fn void sleep_hands_on_how_long() @test
 {
-    @with_clock(; Clock* clock, Machine* machine)
+    @with_clock(; platform::Clock* clock, Machine* machine)
     {
         clock.sleep(5);
 
@@ -24,11 +24,11 @@ fn void sleep_hands_on_how_long() @test
 
 fn void timestamp_is_the_tables_clock() @test
 {
-    @with_clock(; Clock* clock, Machine* machine)
+    @with_clock(; platform::Clock* clock, Machine* machine)
     {
         machine.now = 125;
 
-        Millis now = clock.timestamp();
+        chrono::Millis now = clock.timestamp();
 
         test::eq(now, 125.0);
     };
@@ -36,9 +36,9 @@ fn void timestamp_is_the_tables_clock() @test
 
 fn void datetime_is_the_tables_calendar() @test
 {
-    @with_clock(; Clock* clock, Machine* machine)
+    @with_clock(; platform::Clock* clock, Machine* machine)
     {
-        DateTime now = clock.datetime();
+        chrono::DateTime now = clock.datetime();
 
         test::eq(now.year, 2024);
     };
