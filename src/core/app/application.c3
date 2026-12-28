@@ -233,6 +233,8 @@ fn bool? Application.try_update(&self)
     self.commands.process_queue(self);
     // Last, so that a gem reloads between two frames.
     self.gems.update(self, now);
+    // After the gems, because one that reloads can load the domains again.
+    self.scene.update();
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
     if (self.frame_cap)

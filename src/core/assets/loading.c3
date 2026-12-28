@@ -100,7 +100,8 @@ fn void*? Registry.try_add_user(&self, ulong id, String name)
     if (is_first) file.loaded_as = name.copy(self.allocator);
     defer catch if (is_first) self.forget_type(file);
 
-    if (!file.asset) self.try_load_file(file)!;
+    // An asset that reloads is there, but it must not become its own user: that user would never leave.
+    if (!file.asset || file.is_loading) self.try_load_file(file)!;
     file.users++;
     return file.asset;
 }

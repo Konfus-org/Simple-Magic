@@ -105,6 +105,45 @@ fn void is_loaded_is_true_from_the_load_to_the_unload() @test
     };
 }
 
+fn void a_domain_that_a_new_loader_reads_keeps_its_materials() @test
+{
+    @with_scene(; app::Application* app, scene::Scene* scene)
+    {
+        test::@check(@ok(scene.try_load(PAINTED)));
+
+        app.assets.register(assets::domain_loader());
+        (void)app.try_update();
+
+        test::@check(@ok(assets::try_get(&app.assets, PAINT)));
+    };
+}
+
+fn void a_domain_that_loads_again_makes_its_entities_again() @test
+{
+    @with_scene(; app::Application* app, scene::Scene* scene)
+    {
+        test::@check(@ok(scene.try_load(SECOND)));
+
+        test::@check(@ok(assets::try_reload(&app.assets, SECOND)));
+        (void)app.try_update();
+
+        test::eq(app.world.is_alive(1), false);
+        test::eq(app.world.get(2, components::Transform).position, (float[<3>]){ 11, 2, -17 });
+    };
+}
+
+fn void a_domain_that_stays_the_same_keeps_its_entities() @test
+{
+    @with_scene(; app::Application* app, scene::Scene* scene)
+    {
+        test::@check(@ok(scene.try_load(FIRST)));
+
+        (void)app.try_update();
+
+        test::eq(app.world.is_alive(1), true);
+    };
+}
+
 fn void close_deletes_the_entities_of_each_domain() @test
 {
     @with_scene(; app::Application* app, scene::Scene* scene)

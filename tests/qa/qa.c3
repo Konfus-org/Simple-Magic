@@ -11,10 +11,29 @@ const char[*] QA_BMP = x"424D460000000000000036000000" // The header of the file
     x"28000000020000000200000001001800000000001000000000000000000000000000000000000000"
     x"FF0000FFFFFF00000000FF00FF000000";
 
+<* One triangle at two nodes. The second node is a mirror. *>
+const String QA_MIRROR = `{
+    "asset": { "version": "2.0" }, "scene": 0, "scenes": [{ "nodes": [0, 1] }],
+    "nodes": [{ "mesh": 0 }, { "mesh": 0, "scale": [-1, 1, 1] }],
+    "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
+    "accessors": [
+        { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0] }
+    ],
+    "bufferViews": [{ "buffer": 0, "byteLength": 36 }],
+    "buffers": [
+        {
+            "byteLength": 36,
+            "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA"
+        }
+    ]
+}`;
+
 <* The files that QA loads with the loaders of the gems. They are here, so that the build output has only the app. *>
 const QaFile[*] QA_FILES = {
     { "QA/triangle.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n" },
     { "QA/triangle.obj.meta", `{ "id": 1, "type": "Model", "origin": [0, 1, 0] }` },
+    { "QA/mirror.gltf", QA_MIRROR },
+    { "QA/mirror.gltf.meta", `{ "id": 3, "type": "Model" }` },
     { "QA/colors.bmp", (String)&QA_BMP },
     { "QA/colors.bmp.meta", `{ "id": 2, "type": "Texture" }` },
 };
@@ -110,7 +129,31 @@ fn void Qa.on_init(&self, app::Application* app) @dynamic
     }
     // One more, which the query of the first frame deletes.
     app.world.add(app.world.create(), Counter);
+    self.check_gems(app);
     self.check_loaders(app);
+}
+
+<*
+ Makes sure that each gem of the gem folder loaded. One that did not, such as a gem whose library is not in the folder
+ of the app, would skip its own checks.
+
+ @param [&in] self
+ @param [&inout] app
+*>
+fn void Qa.check_gems(&self, app::Application* app) => @pool()
+{
+    sz files;
+    foreach (name : app.files.read_dir(tmem, app.dirs.gem_folder))
+    {
+        if (name.ends_with(platform::LIBRARY_EXT)) files++;
+    }
+    debug::@assert_true(
+        &app.log,
+        files == app.gems.loaded.len(),
+        "the gem folder has %d gems, and %d of them loaded",
+        files,
+        app.gems.loaded.len()
+    );
 }
 
 <*
@@ -139,6 +182,9 @@ fn void Qa.check_loaders(&self, app::Application* app)
         assets::Handle{assets::Model} triangle = { 1 };
         assets::Model* model = assets::try_load(&registry, triangle) ?? null;
         debug::@assert_true(&app.log, model && is_qa_triangle(model), "the assimp gem loaded a wrong triangle");
+        assets::Handle{assets::Model} mirror = { 3 };
+        model = assets::try_load(&registry, mirror) ?? null;
+        debug::@assert_true(&app.log, model && is_qa_mirror(model), "the assimp gem loaded a mirror inside out");
     }
     if (app.gems.find("SDL_textures"))
     {
@@ -177,6 +223,26 @@ fn bool is_qa_triangle(assets::Model* model)
         return corners[(i + 1) % 3] == { 0, 0, 0 } && corners[(i + 2) % 3] == { -1, -1, 0 };
     }
     return false;
+}
+
+<*
+ Says if the front of each triangle is on the side of its normals.
+
+ @param [&in] model
+*>
+fn bool is_qa_mirror(assets::Model* model)
+{
+    if (model.meshes.len != 1 || model.meshes[0].indices.len != 6) return false;
+    assets::Mesh mesh = model.meshes[0];
+    for (usz i; i < mesh.indices.len; i += 3)
+    {
+        assets::Vertex a = mesh.vertices[mesh.indices[i]];
+        assets::Vertex b = mesh.vertices[mesh.indices[i + 1]];
+        assets::Vertex c = mesh.vertices[mesh.indices[i + 2]];
+        float[<3>] front = (b.position - a.position).cross(c.position - a.position);
+        if (front.dot(a.normal) <= 0) return false;
+    }
+    return true;
 }
 
 <* @param [&in] files *>

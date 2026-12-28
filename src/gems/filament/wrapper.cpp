@@ -31,11 +31,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #if defined(_WIN32)
@@ -45,13 +47,17 @@
 #endif
 
 #if defined(__APPLE__)
-void* make_layer(void* window);
+void* make_layer(void* window, bool is_opengl);
 void fit_layer(void* window, unsigned int* width, unsigned int* height);
 #endif
 
 #if defined(_WIN32)
 // Not <windows.h>, which makes macros of words that Filament and this file use, such as `near`.
 extern "C" __declspec(dllimport) int __stdcall IsIconic(void* window);
+extern "C" __declspec(dllimport) void* __stdcall LoadLibraryA(const char* name);
+extern "C" __declspec(dllimport) void* __stdcall GetProcAddress(void* library, const char* name);
+#else
+#include <dlfcn.h>
 #endif
 
 using namespace filament;
@@ -122,6 +128,7 @@ struct State {
     LogFn log;
     void* log_context;
     void* window;
+    std::thread::id thread;
 
     Engine* engine;
     SwapChain* swap_chain;
@@ -141,6 +148,43 @@ struct State {
     std::vector<Drawable> drawables;
     size_t drawn; // The drawables that this frame uses.
 };
+
+// Says if Vulkan has a GPU. Filament looks for one on a thread of its own, and stops the app if there is none.
+bool has_vulkan() {
+#if defined(_WIN32)
+    void* library = LoadLibraryA("vulkan-1.dll");
+    auto find = [&](const char* name) { return GetProcAddress(library, name); };
+#else
+#if defined(__APPLE__)
+    void* library = dlopen("libvulkan.1.dylib", RTLD_NOW);
+#else
+    void* library = dlopen("libvulkan.so.1", RTLD_NOW);
+#endif
+    auto find = [&](const char* name) { return dlsym(library, name); };
+#endif
+    if (!library) return false;
+
+    // The package of Filament does not have the headers of Vulkan. This is `VkInstanceCreateInfo` with nothing in it.
+    struct {
+        int type = 1;
+        const void* next = nullptr;
+        uint32_t flags = 0;
+        const void* app = nullptr;
+        uint32_t layer_count = 0;
+        const char* const* layers = nullptr;
+        uint32_t extension_count = 0;
+        const char* const* extensions = nullptr;
+    } info;
+    auto create = (int (*)(const void*, const void*, void**))find("vkCreateInstance");
+    auto count_gpus = (int (*)(void*, uint32_t*, void**))find("vkEnumeratePhysicalDevices");
+    auto destroy = (void (*)(void*, const void*))find("vkDestroyInstance");
+    void* instance = nullptr;
+    if (!create || !count_gpus || !destroy || create(&info, nullptr, &instance) != 0) return false;
+    uint32_t gpus = 0;
+    int result = count_gpus(instance, &gpus, nullptr);
+    destroy(instance, nullptr);
+    return result == 0 && gpus > 0;
+}
 
 float3 to_filament(float3 v) { return {v.x, v.y, -v.z}; }
 
@@ -172,10 +216,18 @@ void route_log(Lines* lines) {
     utils::slog.e.setConsumer(lines ? error : nullptr, lines);
 }
 
+// Filament calls this on any thread, and then most often stops the app. Its log must say why.
+void log_panic(void* context, const utils::Panic& panic) {
+    State* state = (State*)context;
+    state->lines.add(true, panic.what());
+    if (std::this_thread::get_id() == state->thread) {
+        write_lines(state);
+    } else {
+        fprintf(stderr, "[Filament] %s\n", panic.what()); // The log of the game is for its own thread only.
+    }
+}
+
 Texture* make_texture(Engine& engine, const uint8_t* pixels, uint32_t width, uint32_t height) {
-    size_t size = (size_t)width * height * 4;
-    uint8_t* copy = new uint8_t[size];
-    memcpy(copy, pixels, size);
     uint8_t levels = (uint8_t)(std::floor(std::log2((double)std::max(width, height))) + 1);
     Texture* texture = Texture::Builder()
                            .width(width)
@@ -185,6 +237,9 @@ Texture* make_texture(Engine& engine, const uint8_t* pixels, uint32_t width, uin
                            .format(Texture::InternalFormat::SRGB8_A8)
                            .usage(Texture::Usage::DEFAULT | Texture::Usage::GEN_MIPMAPPABLE)
                            .build(engine);
+    size_t size = (size_t)width * height * 4;
+    uint8_t* copy = new uint8_t[size];
+    memcpy(copy, pixels, size);
     texture->setImage(engine, 0,
                       Texture::PixelBufferDescriptor(copy, size, Texture::Format::RGBA, Texture::Type::UBYTE,
                                                      free_array<uint8_t>));
@@ -292,6 +347,7 @@ void close(State* state) {
     }
     write_lines(state);
     route_log(nullptr);
+    utils::Panic::setPanicHandler(nullptr, nullptr);
     delete state;
 }
 
@@ -304,29 +360,37 @@ EXPORT State* mg_filament_open(void* window, int backend, LogFn log, void* log_c
     state->log = log;
     state->log_context = log_context;
     state->window = window;
+    state->thread = std::this_thread::get_id();
     route_log(&state->lines);
+    utils::Panic::setPanicHandler(log_panic, state);
 #if defined(_WIN32)
     // Windows can have a Vulkan driver that draws with Direct3D, beside the driver of the GPU. Filament takes it for a
     // GPU as good as the real one, and its picture is black.
     if (!getenv("VK_LOADER_DRIVERS_DISABLE")) _putenv_s("VK_LOADER_DRIVERS_DISABLE", "*dzn*");
 #endif
-    try {
-        state->engine = Engine::Builder().backend((Engine::Backend)backend).build();
-        if (state->engine) {
-            void* target = window;
-#if defined(__APPLE__)
-            target = make_layer(window);
+    Engine::Backend wanted = (Engine::Backend)backend;
+#if !defined(__APPLE__)
+    // The default of macOS is Metal, which each Mac has.
+    if (wanted == Engine::Backend::DEFAULT) wanted = has_vulkan() ? Engine::Backend::VULKAN : Engine::Backend::OPENGL;
 #endif
-            state->swap_chain = state->engine->createSwapChain(target);
-            state->renderer = state->engine->createRenderer();
-            make_scene(state);
-            return state;
-        }
-    } catch (const std::exception& failure) {
-        state->lines.add(true, failure.what());
+    if (wanted == Engine::Backend::VULKAN && !has_vulkan()) {
+        state->lines.add(true, "Vulkan has no GPU on this machine.");
+    } else {
+        state->engine = Engine::Builder().backend(wanted).build();
     }
-    close(state);
-    return nullptr;
+    if (!state->engine) {
+        close(state);
+        return nullptr;
+    }
+
+    void* target = window;
+#if defined(__APPLE__)
+    target = make_layer(window, state->engine->getBackend() == Engine::Backend::OPENGL);
+#endif
+    state->swap_chain = state->engine->createSwapChain(target);
+    state->renderer = state->engine->createRenderer();
+    make_scene(state);
+    return state;
 }
 
 EXPORT void mg_filament_close(State* state) { close(state); }
@@ -340,8 +404,16 @@ EXPORT const char* mg_filament_backend_name(State* state) {
     }
 }
 
+// Gives null if Filament cannot draw the mesh.
 EXPORT Mesh* mg_filament_create_mesh(State* state, const Vertex* vertices, uint32_t vertex_count,
                                      const uint32_t* indices, uint32_t index_count) {
+    for (uint32_t i = 0; i < vertex_count; i++) {
+        const float3& place = vertices[i].position;
+        if (!std::isfinite(place.x + place.y + place.z)) {
+            state->lines.add(true, "A mesh has a vertex with no place, so it is not drawn.");
+            return nullptr;
+        }
+    }
     Engine& engine = *state->engine;
     std::vector<float3> normals(vertex_count);
     for (uint32_t i = 0; i < vertex_count; i++) normals[i] = to_filament(vertices[i].normal);
@@ -398,11 +470,20 @@ EXPORT void mg_filament_destroy_mesh(State* state, Mesh* mesh) {
     delete mesh;
 }
 
+// Gives null if the GPU cannot have the picture.
 EXPORT Texture* mg_filament_create_texture(State* state, const uint8_t* pixels, uint32_t width, uint32_t height) {
+    size_t most = Texture::getMaxTextureSize(*state->engine, Texture::Sampler::SAMPLER_2D);
+    if (!width || !height || width > most || height > most) {
+        std::string size = std::to_string(width) + " x " + std::to_string(height);
+        state->lines.add(true, ("The GPU cannot have a picture of " + size + ", so it is not drawn.").c_str());
+        return nullptr;
+    }
     return make_texture(*state->engine, pixels, width, height);
 }
 
-EXPORT void mg_filament_destroy_texture(State* state, Texture* texture) { state->engine->destroy(texture); }
+EXPORT void mg_filament_destroy_texture(State* state, Texture* texture) {
+    if (texture) state->engine->destroy(texture);
+}
 
 // `color_map` can be null.
 EXPORT MaterialInstance* mg_filament_create_material(State* state, const float* color, float metallic, float roughness,

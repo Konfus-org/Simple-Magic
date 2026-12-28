@@ -1,4 +1,9 @@
-<* A gem that loads models from the files of other programs with Assimp. *>
+<*
+ A gem that loads models from the files of other programs with Assimp.
+
+ A model has one mesh for each material that the file uses. The first of those materials is slot 0 of the entity that
+ shows the model, and the others follow in the order of the file.
+*>
 module assimp;
 import std::encoding::json, assimp_c, magic;
 
@@ -34,7 +39,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 // --- Private API ---
 
 module assimp @private;
-import std::encoding::json, assimp_c, magic;
+import std::collections::list, std::encoding::json, assimp_c, magic;
 
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
@@ -62,11 +67,23 @@ fn void? try_load_model(assets::Source* source, assets::Model* model)
         }
         defer assimp_c::close_scene(scene);
 
-        model.meshes = alloc::new_array(source.registry.allocator, assets::Mesh, assimp_c::count_meshes(scene));
+        List{uint} used; // The materials that cover a triangle.
+        used.tinit();
+        for (uint material; material < assimp_c::count_materials(scene); material++)
+        {
+            usz vertices;
+            usz indices;
+            assimp_c::measure(scene, material, &vertices, &indices);
+            if (vertices > uint::max || indices > uint::max) return BAD_FILE~;
+            if (indices) used.push(material);
+        }
+
+        model.meshes = alloc::new_array(source.registry.allocator, assets::Mesh, used.len());
         defer catch free_model(source.registry, model);
         foreach (i, &mesh : model.meshes)
         {
-            copy_mesh(source.registry.allocator, scene, (uint)i, mesh);
+            copy_mesh(source.registry.allocator, scene, used[i], mesh);
+            mesh.material_slot = (uint)i;
             to_engine_space(mesh, options.origin);
             mesh.try_check()!;
         }
@@ -89,18 +106,16 @@ fn void free_model(assets::Registry* registry, assets::Model* model)
 }
 
 <* @param [&out] mesh *>
-fn void copy_mesh(Allocator allocator, assimp_c::Scene scene, uint index, assets::Mesh* mesh)
+fn void copy_mesh(Allocator allocator, assimp_c::Scene scene, uint material, assets::Mesh* mesh)
 {
-    uint vertices;
-    uint triangles;
-    uint material;
-    assimp_c::measure_mesh(scene, index, &vertices, &triangles, &material);
+    usz vertices;
+    usz indices;
+    assimp_c::measure(scene, material, &vertices, &indices);
     *mesh = {
-        .vertices = alloc::new_array(allocator, assets::Vertex, vertices),
-        .indices = alloc::new_array(allocator, uint, (usz)triangles * 3),
-        .material_slot = material,
+        .vertices = alloc::new_array(allocator, assets::Vertex, (sz)vertices),
+        .indices = alloc::new_array(allocator, uint, (sz)indices),
     };
-    assimp_c::copy_mesh(scene, index, (float*)mesh.vertices.ptr, mesh.indices.ptr);
+    assimp_c::copy(scene, material, (float*)mesh.vertices.ptr, mesh.indices.ptr);
 }
 
 <*

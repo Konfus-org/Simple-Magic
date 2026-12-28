@@ -32,6 +32,18 @@ fn void the_assets_of_a_gem_go_when_it_unloads() @test
     };
 }
 
+fn void the_assets_of_a_gem_go_before_its_on_unload() @test
+{
+    support::@with_app(libraries: ARCHIVE[..], files: NOTE_FILES[..]; app::Application* app, Machine* machine)
+    {
+        (void)assets::try_load(&app.assets, tests::assets::FIRST);
+
+        app.gems.unload(loaded(app, "archive"));
+
+        test::eq(machine.heard.count("no assets are left"), 1);
+    };
+}
+
 fn void a_hot_reload_of_a_gem_keeps_the_users_of_its_assets() @test
 {
     support::@with_app(libraries: ARCHIVE[..], files: NOTE_FILES[..]; app::Application* app, Machine* machine)
@@ -49,6 +61,16 @@ fn void a_hot_reload_of_a_gem_keeps_the_users_of_its_assets() @test
 <* @param [&inout] gem *>
 fn void archive_on_load(gems::Gem* gem) => (void)gem.register_asset_loader(tests::assets::meta_loader());
 
+<*
+ Says if the assets of the gem are gone. A gem can close here the library that frees them.
+
+ @param [&inout] gem
+*>
+fn void archive_on_unload(gems::Gem* gem)
+{
+    if (!tests::assets::text_of(&gem.owner.assets, tests::assets::FIRST).len) gem.owner.log.info("no assets are left");
+}
+
 <* @param [&out] desc *>
 fn uint describe_archive(void* desc, uint abi)
 {
@@ -59,6 +81,6 @@ fn uint describe_archive(void* desc, uint abi)
         "1.0",
         "Registers an asset loader",
         "The tests",
-        hooks: { .on_load = &archive_on_load }
+        hooks: { .on_load = &archive_on_load, .on_unload = &archive_on_unload }
     );
 }

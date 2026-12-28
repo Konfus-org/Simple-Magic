@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
 # The last version for Linux with no WebGPU, which adds 50 MB and needs libX11 to load. 1.82.0 also does not run on
-# Ubuntu 24.04, the system of the CI: its material compiler needs glibc 2.43.
+# Ubuntu 24.04: its material compiler needs glibc 2.43.
 FILAMENT_VERSION=1.77.0
 source_dir=src/gems/filament
 dir=deps/filament
@@ -58,7 +58,7 @@ fi
 version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,layer.mm,surface.mat,CMakeLists.txt} | cksum)"
 if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$version" ]]; then
     echo "Building the wrapper of Filament" >&2
-    rm -rf "${dir:?}/lib" "$tmp"
+    rm -rf "${dir:?}/lib" "$dir/version" "$tmp"
     mkdir -p "$tmp" "$dir/lib"
     # `masked` cuts out the parts that a texture leaves empty, such as the ones between leaves.
     "$package/$matc" -p desktop "${apis[@]}" -f header -TBLENDING=masked -o "$tmp/opaque.inc" "$source_dir/surface.mat"

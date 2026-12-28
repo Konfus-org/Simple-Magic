@@ -7,7 +7,7 @@ import std::encoding::json, magic;
 <* The value of each field of the sun that a `.realm` file leaves out: a bright day. *>
 const assets::Sun DEFAULT_SUN = { .direction = { 0.4, -0.8, 0.45 }, .color = { 1, 1, 1 }, .intensity = 100000 };
 
-<* The size of a domain is not more than 0, or the sun has no direction. *>
+<* The size of a domain is not more than 0, a domain is in two cells, or the sun has no direction. *>
 excuse BAD_REALM;
 
 // --- Types ---
@@ -93,6 +93,11 @@ fn void? try_load_realm(assets::Source* source, assets::Realm* realm) => @pool()
         if (file.sun.intensity) sun.intensity = *file.sun.intensity;
     }
     if (file.domain_size <= 0 || sun.direction == { 0, 0, 0 }) return BAD_REALM~;
+    foreach (i, place : file.domains)
+    {
+        // The scene loads and unloads a domain by its id, so it can be in one place only.
+        foreach (other : file.domains[:i]) if (other.domain == place.domain) return BAD_REALM~;
+    }
 
     *realm = {
         .domains = alloc::new_array(source.registry.allocator, assets::DomainPlace, file.domains.len),

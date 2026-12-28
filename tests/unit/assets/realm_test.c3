@@ -49,6 +49,15 @@ fn void a_realm_with_no_domain_size_does_not_load() @test
     };
 }
 
+fn void a_realm_with_one_domain_in_two_cells_does_not_load() @test
+{
+    @with_realm(`{ "domain_size": 50, "domains": [{ "domain": 7 }, { "domain": 7, "cell": [1, 0, 0] }] }`;
+        assets::Registry* registry, assets::Realm* realm)
+    {
+        test::eq(realm, null);
+    };
+}
+
 fn void a_realm_whose_sun_has_no_direction_does_not_load() @test
 {
     @with_realm(`{ "domain_size": 50, "sun": { "direction": [0, 0, 0] } }`;
