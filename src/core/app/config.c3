@@ -13,7 +13,7 @@ const app::Platform DEFAULT_PLATFORM @private = {
     .renderer = graphics::DEFAULTS,
 };
 
-<* The settings that the app needs before `on_init`. An empty field gets its default. The command line wins over them. *>
+<* What the app needs before `on_init`. An empty field gets its default, and the command line wins over each field. *>
 struct Config
 {
     // The app does not own what a field points at. It must stay in memory until the app closes.
