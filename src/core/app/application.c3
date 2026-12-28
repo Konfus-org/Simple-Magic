@@ -139,12 +139,13 @@ fn void Application.close(&self)
     // The log frees its list before the leak report, so that the ledger can balance.
     // A log with no logger writes to stdout, so the report is not lost.
     self.log.free();
-    $if env::COMPILER_SAFE_MODE:
-        self.log.@check(
-            self.memory.report_leaks(&self.log),
-            "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
-        );
-    $endif
+    // The report is not in the assertion, because a release build leaves the assertion out.
+    bool balanced = self.memory.report_leaks(&self.log);
+    debug::@assert_true(
+        &self.log,
+        balanced,
+        "Memory leak! The total allocated bytes does not equal the total de-allocated bytes."
+    );
 
     *self = {};
 }

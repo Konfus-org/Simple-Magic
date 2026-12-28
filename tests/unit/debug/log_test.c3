@@ -205,18 +205,6 @@ fn void at_logs_at_the_level_it_is_given() @test
     };
 }
 
-fn void a_check_that_holds_logs_nothing() @test
-{
-    @with_log(; Log* log, Heard* heard)
-    {
-        log.register(&hear, heard);
-
-        log.@check(heard.len() == 0, "never said");
-
-        test::eq(heard.len(), 0);
-    };
-}
-
 fn void forgetting_its_library_silences_a_logger() @test
 {
     @with_log(; Log* log, Heard* heard)

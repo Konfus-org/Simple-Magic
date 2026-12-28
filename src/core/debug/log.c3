@@ -134,23 +134,3 @@ macro void Log.error(&self, String fmt, args...) => self.write(ERROR, $$FILE, $$
 
 <* @param [&in] self *>
 macro void Log.fatal(&self, String fmt, args...) => self.write(FATAL, $$FILE, $$LINE, fmt, args);
-
-<*
- Logs a FATAL line and aborts if `#condition` is false, in a build with safety checks.
-
- @param [&in] self
-*>
-macro void Log.@check(&self, #condition, String fmt = "", args...)
-{
-    // A build with no safety checks does not compile the condition, so it must have no side effect.
-    $if env::COMPILER_SAFE_MODE:
-        if (!#condition)
-        {
-            @pool()
-            {
-                self.fatal("Assertion failed: %s: %s", $stringify(#condition), string::tformat(fmt, ...args));
-            };
-            abort("Assertion failed: %s", $stringify(#condition));
-        }
-    $endif
-}

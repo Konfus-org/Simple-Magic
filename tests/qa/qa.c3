@@ -55,9 +55,9 @@ fn void Qa.on_init(&self, Application* app) @dynamic
 {
     // Allowed only while nothing is allocated: before the first allocation, and
     // again on a warm reload, which frees everything before it comes back here.
-    // Called outside the check: @check compiles away entirely in release builds.
+    // Called outside the assertion: @assert_true compiles away entirely in release builds.
     bool installed = app.memory.use_backing(&self.counting);
-    app.log.@check(installed, "the QA allocator was refused");
+    debug::@assert_true(&app.log, installed, "the QA allocator was refused");
     app.log.info("QA heard on_init (warm reloads so far: %d).", app.warm_reloads);
 }
 
@@ -139,9 +139,17 @@ fn void Qa.on_exit(&self, Application* app) @dynamic
         self.counting.allocs,
         self.counting.frees
     );
-    app.log.@check(self.updates > 0, "the loop never reached on_update");
-    app.log.@check(app.headless || self.events_heard > 0, "the platform's events never reached on_event");
-    app.log.@check(self.counting.allocs > 0, "the engine never allocated through the allocator on_init installed");
+    debug::@assert_true(&app.log, self.updates > 0, "the loop never reached on_update");
+    debug::@assert_true(
+        &app.log,
+        app.headless || self.events_heard > 0,
+        "the platform's events never reached on_event"
+    );
+    debug::@assert_true(
+        &app.log,
+        self.counting.allocs > 0,
+        "the engine never allocated through the allocator on_init installed"
+    );
 }
 
 fn int main(String[] args)
