@@ -2,6 +2,10 @@
 module qa;
 import magic;
 
+// --- Constants and faults ---
+
+const usz QA_ENTITIES = 100;
+
 // --- Types ---
 
 <* An allocator that is the heap with a tally on the side. *>
@@ -22,8 +26,6 @@ struct Counted
 {
     Counter* counter; // Not owned.
 }
-
-const usz QA_ENTITIES = 100;
 
 <* What QA keeps across frames, and across warm reloads. *>
 struct Qa (app::Hooks)
@@ -82,7 +84,10 @@ fn void CountingAllocator.release(&self, void* ptr, bool aligned) @dynamic
 fn void Qa.on_init(&self, app::Application* app) @dynamic
 {
     app.log.info("QA heard on_init.");
-    for (usz i; i < QA_ENTITIES; i++) app.world.set(app.world.create(), (Counter){ .frames = 1 });
+    for (usz i; i < QA_ENTITIES; i++)
+    {
+        app.world.set(app.world.create(), (Counter){ .frames = 1 });
+    }
     // One more, which the query of the first frame deletes.
     app.world.add(app.world.create(), Counter);
 }

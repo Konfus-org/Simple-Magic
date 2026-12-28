@@ -2,6 +2,8 @@
 module magic::ecs;
 import magic;
 
+// --- Constants and faults ---
+
 // Each entry does nothing, so the world of an app with no ECS gem stays empty.
 const ecs::EntitiesApi DEFAULTS = {
     .create = fn(world) => NO_ENTITY,
@@ -22,11 +24,35 @@ const usz MAX_ALIGNMENT = 16;
 <* The entity that a world does not make. *>
 const ecs::Entity NO_ENTITY = 0;
 
+// --- Types ---
+
 <* One thing in the world. The id of a deleted entity can come back, but only after very many new entities. *>
 typedef Entity @constinit = inline ulong;
 
 <* The id that a world gives a component type. A different world can give the type a different id. *>
 typedef ComponentId @constinit = inline ulong;
+
+<* The functions that work on the entities of a world. *>
+struct EntitiesApi
+{
+    ecs::CreateFn create;
+    ecs::DeleteFn delete;
+    ecs::IsAliveFn is_alive;
+    ecs::RegisterComponentFn register_component;
+    ecs::ComponentFn add; // Give the component that the entity has, or a new one that is all zero.
+    ecs::ComponentFn get;
+    ecs::RemoveFn remove;
+    ecs::QueryFn query_start;
+    ecs::QueryNextFn query_next; // Put the next entities and their components into the query.
+    ecs::QueryFn query_end; // The caller can end a query that has chunks left.
+}
+
+<* The entities of an app. A warm reload empties it, so fill it in the `on_init` hook of the program. *>
+struct World
+{
+    ecs::EntitiesApi entities;
+    void* backend; // The data of the implementation. Not owned.
+}
 
 <* @param [&inout] world *>
 alias CreateFn = fn ecs::Entity(ecs::World* world);
@@ -72,27 +98,7 @@ alias QueryFn = fn void(ecs::World* world, ecs::Query* query);
 *>
 alias QueryNextFn = fn bool(ecs::World* world, ecs::Query* query);
 
-<* The functions that work on the entities of a world. *>
-struct EntitiesApi
-{
-    ecs::CreateFn create;
-    ecs::DeleteFn delete;
-    ecs::IsAliveFn is_alive;
-    ecs::RegisterComponentFn register_component;
-    ecs::ComponentFn add; // Give the component that the entity has, or a new one that is all zero.
-    ecs::ComponentFn get;
-    ecs::RemoveFn remove;
-    ecs::QueryFn query_start;
-    ecs::QueryNextFn query_next; // Put the next entities and their components into the query.
-    ecs::QueryFn query_end; // The caller can end a query that has chunks left.
-}
-
-<* The entities of an app. A warm reload empties it, so fill it in the `on_init` hook of the program. *>
-struct World
-{
-    ecs::EntitiesApi entities;
-    void* backend; // The data of the implementation. Not owned.
-}
+// --- Methods and internal helpers ---
 
 <*
  Makes an entity with no components.

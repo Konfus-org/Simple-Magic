@@ -2,17 +2,7 @@
 module magic::tests::ecs;
 import magic;
 
-struct Position
-{
-    float x;
-    float y;
-}
-
-<* What a test asks of the world. *>
-struct Placed
-{
-    Position* position; // Not owned.
-}
+// --- Constants and faults ---
 
 const ecs::EntitiesApi WORLD = {
     .create = fn(w) => calls_of(w).did("create") ? 7 : ecs::NO_ENTITY,
@@ -28,6 +18,20 @@ const ecs::EntitiesApi WORLD = {
     .query_end = fn(w, query) => (void)calls_of(w).did("query_end"),
 };
 
+// --- Types ---
+
+struct Position
+{
+    float x;
+    float y;
+}
+
+<* What a test asks of the world. *>
+struct Placed
+{
+    Position* position; // Not owned.
+}
+
 <* The data of the fake: a world with two chunks of one entity. *>
 struct FakeWorld
 {
@@ -36,6 +40,8 @@ struct FakeWorld
     ecs::Entity[2] entities;
     usz chunks_given;
 }
+
+// --- Methods and internal helpers ---
 
 <* Runs the body with a world that `fake` answers for. *>
 macro @with_world(; @body(ecs::World* world, FakeWorld* fake))
@@ -55,7 +61,10 @@ fn Machine* calls_of(ecs::World* world) => ((FakeWorld*)world.backend).machine;
 fn void* position_of(ecs::World* world, String verb, ecs::Entity entity, ecs::ComponentId component)
 {
     FakeWorld* fake = world.backend;
-    if (!fake.machine.did("%s %d %d", verb, (ulong)entity, (ulong)component)) return null;
+    if (!fake.machine.did("%s %d %d", verb, (ulong)entity, (ulong)component))
+    {
+        return null;
+    }
     return &fake.positions[0];
 }
 
@@ -66,7 +75,10 @@ fn void* position_of(ecs::World* world, String verb, ecs::Entity entity, ecs::Co
 fn bool query_next(ecs::World* world, ecs::Query* query)
 {
     FakeWorld* fake = world.backend;
-    if (fake.chunks_given == fake.entities.len || !query.components[0]) return false;
+    if (fake.chunks_given == fake.entities.len || !query.components[0])
+    {
+        return false;
+    }
     usz at = fake.chunks_given++;
     query.entities = fake.entities[at:1];
     query.columns[0] = &fake.positions[at];

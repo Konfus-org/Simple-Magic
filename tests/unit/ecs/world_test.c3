@@ -2,6 +2,8 @@
 module magic::tests::ecs;
 import magic, magic::tests::ecs::holder, magic::tests::ecs::other;
 
+// --- Tests ---
+
 fn void create_gives_the_entity_of_the_table() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)

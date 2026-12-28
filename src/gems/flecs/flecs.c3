@@ -1,6 +1,8 @@
 <* A gem that implements the world of the app with flecs. *>
 module flecs;
-import magic, flecs_c;
+import flecs_c, magic;
+
+// --- Types ---
 
 <* The parts of the app that flecs uses. *>
 struct Host @private
@@ -11,6 +13,8 @@ struct Host @private
 
 // The memory and log functions of flecs get no context, so the host cannot be in the state slot.
 Host host @private;
+
+// --- Public API ---
 
 <* @param [&out] desc *>
 fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
@@ -42,8 +46,10 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
     );
 }
 
+// --- Methods and internal helpers ---
+
 module flecs @private;
-import magic, flecs_c;
+import flecs_c, magic;
 
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
