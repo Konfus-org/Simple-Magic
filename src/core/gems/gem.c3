@@ -1,6 +1,6 @@
 <* One gem: its library, its description and its reload. *>
 module magic::gems;
-import std::io, std::collections::list, magic::app, magic::memory, magic::platform;
+import std::collections::list, magic::app, magic::memory, magic::platform;
 
 <* The library has no entry point or describes nothing, or it has a different ABI version. *>
 excuse NOT_A_GEM, WRONG_ABI @private;
@@ -47,7 +47,7 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
 }
 
 module magic::gems @private;
-import std::io, std::collections::list, magic::app, magic::memory, magic::platform;
+import std::collections::list, magic::app, magic::memory, magic::platform;
 
 <* @param [&in] self *>
 fn bool is_loaded(gems::Gem* self) => self.lib != null;
@@ -115,7 +115,7 @@ fn void free_gem(gems::Gem* self)
 
 <*
  @param [&inout] self
- @return? io::FILE_NOT_FOUND
+ @return? platform::FILE_NOT_FOUND
 *>
 fn void? open_lib(gems::Gem* self) => @pool()
 {
@@ -123,7 +123,7 @@ fn void? open_lib(gems::Gem* self) => @pool()
     $if HOT_RELOAD:
         // The gem opens from a copy, so that a build can write the file while the gem is loaded.
         opened = string::tformat("%s.%d.tmp", self.path, self.owner.gems.copies++);
-        if (!self.owner.files.copy_file(self.path, opened)) return io::FILE_NOT_FOUND~;
+        if (!self.owner.files.copy_file(self.path, opened)) return platform::FILE_NOT_FOUND~;
     $endif
 
     // The stamp comes before the open, so that a later build is a change.
@@ -132,7 +132,7 @@ fn void? open_lib(gems::Gem* self) => @pool()
     $if HOT_RELOAD:
         self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
     $endif
-    if (!self.lib) return io::FILE_NOT_FOUND~;
+    if (!self.lib) return platform::FILE_NOT_FOUND~;
 }
 
 <* @param [&inout] self *>

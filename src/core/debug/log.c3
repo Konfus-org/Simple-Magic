@@ -1,6 +1,6 @@
 <* The log of the engine. *>
 module magic::debug;
-import std::io, std::collections::list, magic;
+import std::collections::list, magic;
 
 <* @param [in] context : "the value that the logger was registered with" *>
 alias Logger = fn void(void* context, debug::Level level, String file, int line, String message);
@@ -76,8 +76,7 @@ fn void Log.write(&self, debug::Level level, String file, int line, String fmt, 
     String message = string::tformat(fmt, ...args);
     if (self.sinks.is_empty())
     {
-        io::printfn("[%s] %s:%d: %s", level, file, line, message);
-        (void)io::stdout().flush();
+        platform::write_console(string::tformat("[%s] %s:%d: %s\n", level, file, line, message));
         return;
     }
     foreach (sink : self.sinks) sink.logger(sink.context, level, file, line, message);

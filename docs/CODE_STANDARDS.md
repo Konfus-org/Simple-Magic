@@ -59,6 +59,10 @@ Write the engine as data that flows through functions.
 All code runs on Linux, macOS and Windows.
 
 - Use the disk, the clock and dynamic libraries only through `Files`, `Clock` and `Libraries`.
+- Do not use `std::io`, `std::os`, `std::time` or `libc` outside `src/core/platform`. A platform gem cannot replace
+  what goes around our modules. `build.sh` checks this rule.
+- Do not print. Write to the log of the app, such as `app.log.info`, so that each logger gets the line.
+  Only a logger calls `platform::write_console`.
 - Do not write an OS name, a path separator or a library extension outside the platform module.
   Use `platform::LIBRARY_EXT` for the extension.
 - Code that only one OS needs goes behind `env::LINUX`, `env::DARWIN` or `env::WIN32`.

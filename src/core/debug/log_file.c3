@@ -1,6 +1,6 @@
 <* The log files of an app: one file for each day, in the folder `logs` of the app. *>
 module magic::debug;
-import std::io, magic;
+import magic;
 
 const String LOG_FOLDER = "logs";
 
@@ -73,8 +73,7 @@ fn void write_to_file(void* context, debug::Level level, String file, int line, 
         line,
         message
     );
-    io::print(text);
-    (void)io::stdout().flush(); // An abort does not write what stdout still holds.
+    platform::write_console(text);
     if (self.has_failed) return;
 
     bool is_new_day = now.day != self.day;
@@ -83,8 +82,9 @@ fn void write_to_file(void* context, debug::Level level, String file, int line, 
     if (!self.files.write_file(string::tformat("%s/%s_%s.log", self.folder, self.name, date), text))
     {
         // One warning, then no more writes, so that a bad disk does not fail one write for each line.
-        io::eprintfn("Writing a log file in '%s' failed; logging to the console only.", self.folder);
         self.has_failed = true;
+        String warning = string::tformat("Writing in '%s' failed; logging to the console only.", self.folder);
+        write_to_file(self, WARN, $$FILE, $$LINE, warning);
         return;
     }
     if (is_new_day) delete_old_files(self);

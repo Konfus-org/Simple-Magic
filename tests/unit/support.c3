@@ -1,6 +1,6 @@
 <* The fake log and the fake machine that the unit tests share, so that no test uses a disk, a window or a library. *>
 module magic::tests::support;
-import std::collections::list, std::io, magic;
+import std::collections::list, magic;
 
 <*
  The type of the entry point of a gem.
@@ -378,7 +378,7 @@ fn void Machine.on_exit(&self, app::Application* app) @dynamic
 }
 
 module magic::tests::support @private;
-import std::collections::list, std::io, magic;
+import std::collections::list, magic;
 
 <* Gives the machine that a part of the platform has as its backend. *>
 macro Machine* machine_of(part) => (Machine*)part.backend;
@@ -430,7 +430,7 @@ fn String[] read_dir(platform::Files* files, Allocator allocator, String path, b
 <* @param [&in] files *>
 fn char[]? read_file(platform::Files* files, Allocator allocator, String path)
 {
-    if (!machine_of(files).did("read_file %s", path)) return io::FILE_NOT_FOUND~;
+    if (!machine_of(files).did("read_file %s", path)) return platform::FILE_NOT_FOUND~;
     return (char[])string::format(allocator, "the text of %s", path);
 }
 

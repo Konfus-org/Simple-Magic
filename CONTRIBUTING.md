@@ -16,7 +16,7 @@ the build of SDL also needs the development packages of X11 or Wayland, which th
 ./build.sh template                        # rebuild just that gem
 ```
 
-`build.sh` checks the layout of the text, builds the QA app, runs the unit tests and builds each gem.
+`build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app, runs the unit tests and builds each gem.
 It must show no warning and no failed test.
 
 ### The build output
