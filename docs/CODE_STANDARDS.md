@@ -38,7 +38,8 @@ Write the engine as data that flows through functions.
 - Allocate the state from `owner.memory`. The slot stays across a hot reload.
 - `on_unload` removes each thing that `on_load` registered.
 - An `Api` function gets the type of its table, such as the `Window` or the `Renderer`, as its first parameter.
-- If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`.
+- If you change `Desc`, `Hooks` or an `Api` table, increase `ABI_VERSION`. Do the same if you change the fields of
+  `Application` or of a struct in it, because a gem reads them at their place in memory.
 
 ## Failures and null
 
@@ -136,7 +137,8 @@ A file of bindings, such as `src/gems/SDL/sdl3.c3`, follows the order of the lib
 
 - A brace goes on a line of its own. An initializer is the exception: `Api api = {`.
 - A short `if` with one statement stays on one line. If it is too long, give it braces.
-- A function of one expression uses `=>`. If the line is too long, start the next line with `=>`.
+- A function of one expression uses `=>`. If the line is too long, put its parameters on lines of their own, and
+  write `) =>` before the expression.
 - When a call is too long, put its arguments on lines of their own, 4 spaces in. The `)` goes on its own line.
 
 ## Functions

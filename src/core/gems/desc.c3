@@ -2,8 +2,8 @@
 module magic::gems;
 import std::collections::list, magic::app;
 
-<* The version of `Desc`, `Hooks` and the `Api` tables, which a gem and the engine must share. *>
-const uint ABI_VERSION = 12;
+<* The version of what a gem and the engine share: `Desc`, `Hooks`, the `Api` tables and the layout of `Application`. *>
+const uint ABI_VERSION = 13;
 
 <* The name of the function that each gem exports. *>
 const ZString ENTRY_POINT @private = "mg_gem_describe";
