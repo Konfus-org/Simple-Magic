@@ -21,7 +21,7 @@ The unit tests check one unit at a time. They are in `tests/unit`, in the same f
 
 - **One behaviour.** If the name of a test needs "and", write two tests.
 - **Arrange, act, assert.** Write the three parts in that order, with a blank line between them.
-- **A sentence as the name:** `a_refused_backing_allocator_is_logged_as_an_error`.
+- **A sentence as the name:** `close_writes_the_leak_report_to_the_log_file`.
 - **Fails first.** A test must fail when the behaviour breaks. Break the code one time to make sure.
 - **Fakes only at the edge.** Use the `Machine` of `tests/unit/support.c3` for the platform, the renderer and the gems.
 - **Real types for the rest.** Do not make a fake of a type of ours only to make a test shorter.

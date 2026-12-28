@@ -12,7 +12,7 @@ interface Hooks
     *>
     fn void on_init(app::Application* app) @optional;
     <*
-     Runs for each event, before the other listeners.
+     Runs for each event from `on_init` on. A gem that listens to each event gets it first, and can handle it.
 
      @param [&inout] app
      @param [in] sender

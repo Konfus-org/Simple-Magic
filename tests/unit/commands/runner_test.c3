@@ -103,6 +103,16 @@ fn void a_lone_dash_ends_the_command_line() @test
     test::eq(app.name, "");
 }
 
+fn void two_dashes_with_no_name_end_the_command_line() @test
+{
+    app::Application app;
+
+    app.commands.init(&app, { "app", "--", "--name", "Tested" });
+    defer app.commands.free();
+
+    test::eq(app.name, "");
+}
+
 fn void an_unknown_option_is_skipped() @test
 {
     @with_commands({ "app", "--bogus", "--name", "Tested" }; app::Application* app, Heard* heard)

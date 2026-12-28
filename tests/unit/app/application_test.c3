@@ -94,6 +94,21 @@ fn void open_initializes_the_program_after_the_gems_load() @test
     };
 }
 
+fn void the_program_hears_no_event_before_on_init() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        app::Application app;
+        machine.app = &app;
+        machine.fires_on_open = true;
+
+        app.open(NO_OPTIONS, machine.config());
+        defer app.close();
+
+        test::eq(machine.events_at_init, (usz)0);
+    };
+}
+
 fn void open_sets_the_platform_up() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)

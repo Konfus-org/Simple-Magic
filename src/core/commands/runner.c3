@@ -76,7 +76,7 @@ fn void Runner.update(&self, app::Application* app)
 module magic::commands @private;
 import magic;
 
-fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-';
+fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-' && arg != "--";
 
 <*
  Runs the body for each option of the command line `argv`, with the name of the option and its arguments.

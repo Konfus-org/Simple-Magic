@@ -17,8 +17,7 @@ const usz MAX_LIBRARIES = 12;
 const String[] NO_OPTIONS = { "app" };
 
 const platform::WindowApi WINDOW = {
-    .open = fn(w) => machine_of(w)
-    .did("open_window"),
+    .open = &open_window,
         .close = fn(w) => (void)machine_of(w)
         .did("close_window"),
             .poll_event = &poll_event,
@@ -126,6 +125,9 @@ struct Machine (app::Hooks)
     sz gems_at_init; // How many gems were loaded when on_init was heard.
     usz inits;
     usz events;
+    usz events_at_init; // How many events were heard when on_init was heard.
+    bool fires_on_open; // If set, the window fires an event while it opens.
+    app::Application* app; // The app that `fires_on_open` fires into.
     usz updates;
     usz fixed_updates;
     usz exits;
@@ -335,6 +337,7 @@ fn void Machine.on_init(&self, app::Application* app) @dynamic
 {
     self.inits++;
     self.gems_at_init = app.gems.loaded.len();
+    self.events_at_init = self.events;
     if (self.fails_on_init) app.state = ERROR;
     if (self.warm_reload_on_init && app.warm_reloads == 0) app.request_warm_reload("the test asked for one");
 }
@@ -375,6 +378,14 @@ import std::collections::list, magic;
 
 <* Gives the machine that a part of the platform has as its backend. *>
 macro Machine* machine_of(part) => (Machine*)part.backend;
+
+<* @param [&inout] window *>
+fn bool open_window(platform::Window* window)
+{
+    Machine* machine = window.backend;
+    if (machine.fires_on_open) machine.app.events.fire(null, { .code = WINDOW_OPENED });
+    return machine.did("open_window");
+}
 
 <*
  @param [&in] window

@@ -86,7 +86,6 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.log.init(mem);
     if (config.logger) self.log.register(config.logger, config.logger_context);
     self.events.init(self.memory.allocator(EVENT));
-    if (config.hooks && &config.hooks.on_event) self.events.listen(self, &forward_event);
     self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
 
     // Each line uses what the lines before it set.
@@ -100,6 +99,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     }
 
     self.state = RUNNING;
+    // Last, so that the program gets no event before it is ready for one.
+    if (config.hooks && &config.hooks.on_event) self.events.listen(self, &forward_event);
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
 }
 
