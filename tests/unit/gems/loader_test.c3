@@ -138,7 +138,7 @@ fn void a_missing_file_is_logged_with_its_cause() @test
 
         (void)app.gems.load(app, "Gems/" +++ HOT_FILE);
 
-        test::eq(machine.heard.count("did not open: platform::FILE_NOT_FOUND"), 1);
+        test::eq(machine.heard.count("did not open: platform::LIBRARY_NOT_OPENED"), 1);
     };
 }
 
@@ -311,7 +311,7 @@ fn void a_gem_whose_file_is_gone_is_unloaded_by_a_hot_reload() @test
 
         loaded(app, "hot").reload();
 
-        test::eq(machine.heard.count("did not reload and is now unloaded"), 1);
+        test::eq(machine.heard.count("did not reload and is now unloaded: platform::LIBRARY_NOT_OPENED"), 1);
     };
 }
 

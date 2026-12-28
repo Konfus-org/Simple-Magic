@@ -413,9 +413,9 @@ fn void*? open_library(platform::Libraries* libraries, String path)
 {
     Machine* machine = libraries.backend;
     FakeLibrary*? library = library_at(machine, path);
-    if (catch library) return platform::FILE_NOT_FOUND~;
+    if (catch library) return platform::LIBRARY_NOT_OPENED~;
     machine.did("open_library %s", library.file);
-    if (!library.stamp) return platform::FILE_NOT_FOUND~;
+    if (!library.stamp) return platform::LIBRARY_NOT_OPENED~;
     return library;
 }
 

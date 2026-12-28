@@ -4,7 +4,7 @@ import magic, sdl3;
 
 const uint SUBSYSTEMS @private = sdl3::INIT_VIDEO | sdl3::INIT_EVENTS;
 
-<* The data of this gem, which `window.backend` and `input.backend` point at. *>
+<* The data of this gem, which `gem.state`, `window.backend` and `input.backend` point at. *>
 struct Sdl @private
 {
     debug::Log* log; // The log of the app.
@@ -61,6 +61,7 @@ fn void on_load(gems::Gem* gem)
     Sdl* sdl = alloc::new(gem.owner.memory.allocator(PLATFORM), Sdl);
     sdl.log = &gem.owner.log;
     sdl.map_keys();
+    gem.state = sdl;
     gem.owner.window.backend = sdl;
     gem.owner.input.backend = sdl;
     if (!sdl3::init_sub_system(SUBSYSTEMS))
@@ -72,10 +73,15 @@ fn void on_load(gems::Gem* gem)
 <* @param [&inout] gem *>
 fn void on_unload(gems::Gem* gem)
 {
-    // A direct call, because the entry of the `WindowApi` can already have a different function.
-    close(&gem.owner.window);
+    // A gem that took over the window or the input has its own data there.
+    if (gem.owner.window.backend == gem.state)
+    {
+        // A direct call, because the entry of the `WindowApi` can already have a different function.
+        close(&gem.owner.window);
+        gem.owner.window.backend = null;
+    }
+    if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;
     sdl3::quit_sub_system(SUBSYSTEMS);
-    alloc::free(gem.owner.memory.allocator(PLATFORM), gem.owner.window.backend);
-    gem.owner.window.backend = null;
-    gem.owner.input.backend = null;
+    alloc::free(gem.owner.memory.allocator(PLATFORM), gem.state);
+    gem.state = null;
 }

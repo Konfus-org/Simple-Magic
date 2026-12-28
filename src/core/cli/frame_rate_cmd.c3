@@ -5,7 +5,7 @@ import magic;
 const cli::Command COMMAND = {
     .name = "fps",
     .short_name = "f",
-    .help = "Log the frame rate",
+    .help = "Log the frame rate, from the second frame on",
     .run = &run,
 };
 
@@ -17,4 +17,13 @@ import magic;
  @param [&inout] app
  @param [in] args : "the arguments that came after the option"
 *>
-fn void run(void* context, app::Application* app, String[] args) => app.log.info("FPS: %.1f", app.frame.rate());
+fn void run(void* context, app::Application* app, String[] args)
+{
+    double rate = app.frame.rate();
+    if (rate == 0)
+    {
+        app.log.warn("There is no frame rate before the second frame.");
+        return;
+    }
+    app.log.info("FPS: %.1f", rate);
+}

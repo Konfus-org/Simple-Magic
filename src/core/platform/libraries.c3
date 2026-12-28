@@ -2,6 +2,9 @@
 module magic::platform;
 import std::os, magic;
 
+<* The file is not there, or it is not a library that this OS can open. *>
+excuse LIBRARY_NOT_OPENED;
+
 <* The file extension of a dynamic library on this OS. *>
 const String LIBRARY_EXT = env::WIN32 ? ".dll" : env::DARWIN ? ".dylib" : ".so";
 
@@ -14,7 +17,7 @@ const platform::LibrariesApi LIBRARIES_DEFAULTS = {
 
 <*
  @param [&inout] libraries
- @return? platform::FILE_NOT_FOUND
+ @return? platform::LIBRARY_NOT_OPENED
 *>
 alias OpenLibraryFn = fn void*?(platform::Libraries* libraries, String path);
 
@@ -48,7 +51,7 @@ struct Libraries
 
 <*
  @param [&inout] self
- @return? platform::FILE_NOT_FOUND
+ @return? platform::LIBRARY_NOT_OPENED
 *>
 fn void*? Libraries.open(&self, String path) => self.api.open(self, path);
 
@@ -70,11 +73,11 @@ import std::os, magic;
 
 <*
  @param [&in] libraries
- @return? platform::FILE_NOT_FOUND
+ @return? platform::LIBRARY_NOT_OPENED
 *>
 fn void*? std_open_library(platform::Libraries* libraries, String path) => @pool()
 {
-    return (void*)os::dlopen_try(path.zstr_tcopy(), { .resolve_now = true }) ?? platform::FILE_NOT_FOUND~;
+    return (void*)os::dlopen_try(path.zstr_tcopy(), { .resolve_now = true }) ?? platform::LIBRARY_NOT_OPENED~;
 }
 
 <*

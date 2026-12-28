@@ -120,12 +120,13 @@ fn void hot_reload(gems::Gem* self)
     if (is_loaded(self)) deactivate(self);
     close_lib(self);
 
-    if (catch open_lib(self))
+    if (catch err = open_lib(self))
     {
         close_lib(self); // The copy of the file is there, also when the library did not open.
         self.owner.log.error(
-            "Gem '%s' did not reload and is now unloaded. What it implemented is back to the defaults.",
-            self.path
+            "Gem '%s' did not reload and is now unloaded: %s. What it implemented is back to the defaults.",
+            self.path,
+            err
         );
         return;
     }
@@ -168,7 +169,7 @@ fn void free_gem(gems::Gem* self)
 
 <*
  @param [&inout] self
- @return? platform::FILE_NOT_FOUND
+ @return? platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
 fn void? open_lib(gems::Gem* self) => @pool()
 {

@@ -9,7 +9,7 @@ const uint SHADER_FORMATS @private = sdl3::GPU_SHADERFORMAT_SPIRV | sdl3::GPU_SH
 
 const FColor CLEAR_COLOR @private = { 0.05, 0.05, 0.08, 1.0 };
 
-<* The data of this gem, which `renderer.backend` points at. *>
+<* The data of this gem, which `gem.state` and `renderer.backend` point at. *>
 struct Gpu @private
 {
     debug::Log* log; // The log of the app.
@@ -52,7 +52,8 @@ import magic, sdl3;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    gem.owner.renderer.backend = alloc::new(gem.owner.memory.allocator(RENDERING), Gpu, { .log = &gem.owner.log });
+    gem.state = alloc::new(gem.owner.memory.allocator(RENDERING), Gpu, { .log = &gem.owner.log });
+    gem.owner.renderer.backend = gem.state;
     if (!sdl3::init_sub_system(sdl3::INIT_VIDEO))
     {
         gem.owner.log.error("SDL video did not come up, so SDL_gpu has nothing to draw on: %s", sdl3::get_error());
@@ -62,10 +63,15 @@ fn void on_load(gems::Gem* gem)
 <* @param [&inout] gem *>
 fn void on_unload(gems::Gem* gem)
 {
-    shutdown(&gem.owner.renderer);
+    // A gem that took over the renderer has its own data there.
+    if (gem.owner.renderer.backend == gem.state)
+    {
+        shutdown(&gem.owner.renderer);
+        gem.owner.renderer.backend = null;
+    }
     sdl3::quit_sub_system(sdl3::INIT_VIDEO);
-    alloc::free(gem.owner.memory.allocator(RENDERING), gem.owner.renderer.backend);
-    gem.owner.renderer.backend = null;
+    alloc::free(gem.owner.memory.allocator(RENDERING), gem.state);
+    gem.state = null;
 }
 
 <*

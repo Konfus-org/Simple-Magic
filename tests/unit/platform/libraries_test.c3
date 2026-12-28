@@ -30,7 +30,7 @@ fn void a_library_that_is_not_there_does_not_open() @test
     {
         void*? library = libraries.open("Gems/other.so");
 
-        test::@error(library, platform::FILE_NOT_FOUND);
+        test::@error(library, platform::LIBRARY_NOT_OPENED);
     };
 }
 

@@ -334,16 +334,17 @@ fn void an_uncapped_frame_does_not_sleep() @test
     };
 }
 
-fn void the_fps_option_reports_the_apps_frames() @test
+fn void the_fps_command_reports_the_apps_frames() @test
 {
-    support::@with_app({ "app", "--fps", "0" }; app::Application* app, Machine* machine)
+    support::@with_app(NO_OPTIONS; app::Application* app, Machine* machine)
     {
         machine.running = true;
         support::frame_at(app, machine, 1000);
+        app.commands.queue.push("fps", {});
 
         support::frame_at(app, machine, 1016);
 
-        test::eq(machine.heard.count("FPS: "), 1);
+        test::eq(machine.heard.count("FPS: 62.5"), 1);
     };
 }
 

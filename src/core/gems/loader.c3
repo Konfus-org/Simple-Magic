@@ -99,7 +99,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
 
  @param [&inout] self
  @param [&inout] app
- @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND
+ @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
 fn gems::Gem*? Loader.load(&self, app::Application* app, String path)
 {
@@ -171,7 +171,7 @@ import std::collections::list, magic;
 
 <*
  @param [&inout] app
- @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND
+ @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
 fn gems::Gem*? open_gem(app::Application* app, String path)
 {
