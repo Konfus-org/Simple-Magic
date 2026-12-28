@@ -46,7 +46,7 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
         while (i < argv.len && !is_option(argv[i])) i++;
         String[] args = argv[first:i - first];
 
-        cli::Command*? command = self.registry.find(name);
+        cli::Command*? command = self.registry.try_find(name);
         if (try command)
         {
             command.action(command.context, app, args);
@@ -91,7 +91,7 @@ fn void Runner.process_queue(&self, app::Application* app)
         cli::Request request = self.queue.pop();
         defer request.free(self.queue.requests.allocator);
 
-        cli::Command*? command = self.registry.find(request.name);
+        cli::Command*? command = self.registry.try_find(request.name);
         if (catch command)
         {
             app.log.warn("unknown option: %s", request.name);

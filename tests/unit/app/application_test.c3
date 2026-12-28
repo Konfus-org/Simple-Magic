@@ -370,7 +370,7 @@ fn void the_app_exits_when_the_platform_stops() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
-        (void)app.update();
+        (void)app.try_update();
 
         test::eq(app.state, app::State.EXITING);
     };
@@ -382,7 +382,7 @@ fn void update_answers_false_once_the_app_is_exiting() @test
     {
         app.events.fire(null, { .code = APP_REQUEST_EXIT });
 
-        bool? running = app.update();
+        bool? running = app.try_update();
 
         test::eq(running ?? true, false);
     };
@@ -394,7 +394,7 @@ fn void update_fails_in_the_error_state() @test
     {
         app.state = ERROR;
 
-        bool? running = app.update();
+        bool? running = app.try_update();
 
         test::@error(running, app::FAILED);
     };
@@ -536,7 +536,7 @@ fn void update_answers_false_once_a_warm_reload_is_due() @test
     {
         app.request_warm_reload("the test asked for one");
 
-        bool? running = app.update();
+        bool? running = app.try_update();
 
         test::eq(running ?? true, false);
     };
@@ -625,7 +625,7 @@ fn void the_first_frame_warns_about_an_option_that_no_command_has() @test
 {
     support::@with_app({ "app", "--bogus" }; app::Application* app, Machine* machine)
     {
-        (void)app.update();
+        (void)app.try_update();
 
         test::eq(machine.heard.count("unknown option: bogus"), 1);
     };
@@ -639,7 +639,7 @@ fn void a_queued_command_runs_in_the_frame() @test
         app.commands.registry.register({ .name = "greet", .action = &cli::record, .context = &r }, &app.log);
         app.commands.queue.push("greet", { "Ada" });
 
-        (void)app.update();
+        (void)app.try_update();
 
         test::eq(r.runs, 1);
     };

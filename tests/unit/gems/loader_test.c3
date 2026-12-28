@@ -114,7 +114,7 @@ fn void a_gem_loads_by_its_path() @test
         machine.libraries[1] = HOT;
         machine.libraries[1].stamp = 1;
 
-        gems::Gem*? gem = app.gems.load(app, "Gems/" +++ HOT_FILE);
+        gems::Gem*? gem = app.gems.try_load(app, "Gems/" +++ HOT_FILE);
 
         test::eq(@ok(gem), true);
     };
@@ -124,7 +124,7 @@ fn void a_missing_file_does_not_load() @test
 {
     @with_gems({ WARM }; app::Application* app, Machine* machine)
     {
-        gems::Gem*? gem = app.gems.load(app, "Gems/missing" +++ platform::LIBRARY_EXT);
+        gems::Gem*? gem = app.gems.try_load(app, "Gems/missing" +++ platform::LIBRARY_EXT);
 
         test::eq(@ok(gem), false);
     };
@@ -136,7 +136,7 @@ fn void a_missing_file_is_logged_with_its_cause() @test
     {
         machine.library(HOT_FILE).stamp = 0;
 
-        (void)app.gems.load(app, "Gems/" +++ HOT_FILE);
+        (void)app.gems.try_load(app, "Gems/" +++ HOT_FILE);
 
         test::eq(machine.heard.count("did not open: platform::LIBRARY_NOT_OPENED"), 1);
     };
@@ -350,7 +350,7 @@ fn void a_hot_reload_opens_the_library_again() @test
     {
         loaded(app, "hot").reload();
 
-        test::eq(machine.calls.count("open_library hot"), 2);
+        test::eq(machine.calls.count("try_open_library hot"), 2);
     };
 }
 
@@ -576,7 +576,7 @@ fn void the_option_of_a_gem_runs_its_command_in_the_first_frame() @test
 {
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; app::Application* app, Machine* machine)
     {
-        (void)app.update();
+        (void)app.try_update();
 
         test::eq(machine.heard.count("commander: shout hey"), 1);
     };
@@ -586,7 +586,7 @@ fn void the_option_of_a_gem_is_not_warned_about() @test
 {
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; app::Application* app, Machine* machine)
     {
-        (void)app.update();
+        (void)app.try_update();
 
         test::eq(machine.heard.count("unknown option"), 0);
     };
@@ -600,7 +600,7 @@ fn void unloading_a_gem_removes_its_command() @test
 
         app.gems.unload(gem);
 
-        test::@error(app.commands.registry.find("shout"), NOT_FOUND);
+        test::@error(app.commands.registry.try_find("shout"), NOT_FOUND);
     };
 }
 
@@ -702,7 +702,7 @@ fn void a_hot_reload_registers_a_command_again() @test
     {
         loaded(app, "commander").reload();
 
-        test::eq(@ok(app.commands.registry.find("shout")), true);
+        test::eq(@ok(app.commands.registry.try_find("shout")), true);
         test::eq(machine.heard.count("is not registered"), 0);
     };
 }
@@ -718,7 +718,7 @@ fn void unloading_a_gem_keeps_what_others_registered() @test
         app.events.fire(null, { .code = WINDOW_RESIZED });
         app.log.info("a line");
 
-        test::eq(@ok(app.commands.registry.find("whisper")), true);
+        test::eq(@ok(app.commands.registry.try_find("whisper")), true);
         test::eq(machine.events, (usz)1);
         test::eq(machine.heard.count("a line"), 1);
     };
@@ -733,7 +733,7 @@ fn void unloading_a_gem_keeps_a_command_that_took_its_name() @test
 
         app.gems.unload(loaded(app, "commander"));
 
-        test::eq(@ok(app.commands.registry.find("shout")), true);
+        test::eq(@ok(app.commands.registry.try_find("shout")), true);
     };
 }
 
@@ -752,10 +752,10 @@ fn void a_reload_of_a_gem_does_not_run_its_option_again() @test
     support::@with_app({ "app", "--shout", "hey" }, { COMMANDER }; app::Application* app, Machine* machine)
     {
         machine.running = true;
-        (void)app.update();
+        (void)app.try_update();
 
         loaded(app, "commander").reload();
-        (void)app.update();
+        (void)app.try_update();
 
         test::eq(machine.heard.count("commander: shout hey"), 1);
     };

@@ -10,7 +10,7 @@ const String LIBRARY_EXT = env::WIN32 ? ".dll" : env::DARWIN ? ".dylib" : ".so";
 
 // The entries use the C3 standard library, so the engine can load gems with no platform gem.
 const platform::LibrariesApi LIBRARIES_DEFAULTS = {
-    .open = &std_open_library,
+    .try_open = &std_try_open_library,
     .close = &std_close_library,
     .find_symbol = &std_find_symbol,
 };
@@ -37,7 +37,7 @@ alias FindSymbolFn = fn void*(platform::Libraries* libraries, void* library, ZSt
 <* The functions of the dynamic libraries. *>
 struct LibrariesApi
 {
-    platform::OpenLibraryFn open;
+    platform::OpenLibraryFn try_open;
     platform::CloseLibraryFn close;
     platform::FindSymbolFn find_symbol;
 }
@@ -53,7 +53,7 @@ struct Libraries
  @param [&inout] self
  @return? platform::LIBRARY_NOT_OPENED
 *>
-fn void*? Libraries.open(&self, String path) => self.api.open(self, path);
+fn void*? Libraries.try_open(&self, String path) => self.api.try_open(self, path);
 
 <*
  @param [&inout] self
@@ -75,7 +75,7 @@ import std::os, magic;
  @param [&in] libraries
  @return? platform::LIBRARY_NOT_OPENED
 *>
-fn void*? std_open_library(platform::Libraries* libraries, String path) => @pool()
+fn void*? std_try_open_library(platform::Libraries* libraries, String path) => @pool()
 {
     return (void*)os::dlopen_try(path.zstr_tcopy(), { .resolve_now = true }) ?? platform::LIBRARY_NOT_OPENED~;
 }

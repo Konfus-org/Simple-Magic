@@ -45,7 +45,7 @@ fn void a_registered_command_is_found_by_its_short_name() @test
     {
         registry.register({ .name = "greet", .short_name = "g", .action = &record }, log);
 
-        bool found = @ok(registry.find("g"));
+        bool found = @ok(registry.try_find("g"));
 
         test::eq(found, true);
     };
@@ -57,7 +57,7 @@ fn void a_registered_command_is_found_by_its_name() @test
     {
         registry.register({ .name = "greet", .desc = "Says hello", .action = &record }, log);
 
-        cli::Command*? found = registry.find("greet");
+        cli::Command*? found = registry.try_find("greet");
 
         test::eq(found.desc ?? "", "Says hello");
     };
@@ -67,7 +67,7 @@ fn void a_command_that_is_not_registered_is_not_found() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        cli::Command*? found = registry.find("greet");
+        cli::Command*? found = registry.try_find("greet");
 
         test::@error(found, NOT_FOUND);
     };
@@ -118,7 +118,7 @@ fn void a_refused_command_does_not_replace_the_first_one() @test
         registry.register({ .name = "greet", .action = &record, .context = &first }, log);
         registry.register({ .name = "greet", .action = &record, .context = &second }, log);
 
-        cli::Command*? found = registry.find("greet");
+        cli::Command*? found = registry.try_find("greet");
 
         test::eq(found.context ?? null, (void*)&first);
     };
@@ -131,7 +131,7 @@ fn void an_unregistered_command_is_not_found() @test
         registry.register({ .name = "greet", .action = &record }, log);
 
         registry.unregister("greet");
-        bool found = @ok(registry.find("greet"));
+        bool found = @ok(registry.try_find("greet"));
 
         test::eq(found, false);
     };
@@ -145,7 +145,7 @@ fn void unregister_leaves_the_other_commands() @test
         registry.register({ .name = "grow", .action = &record }, log);
 
         registry.unregister("grow");
-        bool found = @ok(registry.find("greet"));
+        bool found = @ok(registry.try_find("greet"));
 
         test::eq(found, true);
     };

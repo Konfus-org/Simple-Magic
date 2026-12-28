@@ -466,7 +466,7 @@ fn void an_unregistered_command_is_no_longer_found() @test
 
         app.commands.registry.unregister("greet");
 
-        test::@error(app.commands.registry.find("greet"), NOT_FOUND);
+        test::@error(app.commands.registry.try_find("greet"), NOT_FOUND);
     };
 }
 

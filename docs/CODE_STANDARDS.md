@@ -89,6 +89,9 @@ All code runs on Linux, macOS and Windows.
 - Use the words that the code already uses. One word means one thing in all the code.
 - Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl` in a name. The one exception is
   the module `utils`, for code that belongs to no other module.
+- A function that can fail, so one that returns an optional such as `void?`, has `try` before its action: `try_load`,
+  `std_try_read_file`. The caller then sees that it must handle a fault. The one exception is a function whose name an
+  interface of the standard library gives, such as `acquire`.
 - A function that answers a question returns a bool, and its name starts with `is`, `has`, `can` or `was`.
   A function that does work can return a bool that says if the work was done, such as `copy_file`.
 - A number that is a time has its unit in its type or its name, such as `Millis`.

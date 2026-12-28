@@ -56,7 +56,7 @@ fn void Registry.unregister(&self, String name)
  @param [&in] self
  @return? NOT_FOUND
 *>
-fn cli::Command*? Registry.find(&self, String name)
+fn cli::Command*? Registry.try_find(&self, String name)
 {
     foreach (&command : self.commands)
     {

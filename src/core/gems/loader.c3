@@ -56,7 +56,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
         foreach (name : files.read_dir(tmem, folder))
         {
             if (name.len <= platform::LIBRARY_EXT.len || !name.ends_with(platform::LIBRARY_EXT)) continue;
-            if (try gem = open_gem(app, string::tformat("%s/%s", folder, name))) pool.push(gem);
+            if (try gem = try_open_gem(app, string::tformat("%s/%s", folder, name))) pool.push(gem);
         }
     };
 
@@ -101,9 +101,9 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
  @param [&inout] app
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn gems::Gem*? Loader.load(&self, app::Application* app, String path)
+fn gems::Gem*? Loader.try_load(&self, app::Application* app, String path)
 {
-    gems::Gem* gem = open_gem(app, path)!;
+    gems::Gem* gem = try_open_gem(app, path)!;
     gem.load();
     self.loaded.push(gem);
     return gem;
@@ -177,7 +177,7 @@ import std::collections::list, magic;
  @param [&inout] app
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn gems::Gem*? open_gem(app::Application* app, String path)
+fn gems::Gem*? try_open_gem(app::Application* app, String path)
 {
     Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
     gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
@@ -186,7 +186,7 @@ fn gems::Gem*? open_gem(app::Application* app, String path)
     gem.loggers.init(allocator, 0);
     gem.commands.init(allocator, 0);
 
-    if (catch err = gem.open_lib())
+    if (catch err = gem.try_open_lib())
     {
         app.log.error("Gem '%s' did not open: %s", path, err);
         gem.free();
