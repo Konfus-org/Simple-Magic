@@ -174,6 +174,57 @@ fn void an_unloaded_gem_is_no_longer_found() @test
     };
 }
 
+fn void a_gem_that_only_unloads_keeps_its_state() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "hot");
+
+        gem.unload();
+        gem.load();
+
+        test::eq(machine.heard.count("hot: loaded, load 2"), 1);
+    };
+}
+
+fn void a_gem_that_loads_again_puts_its_functions_back() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "hot");
+
+        gem.unload();
+        gem.load();
+
+        test::eq((void*)app.window.api.apply, (void*)&hot_apply);
+    };
+}
+
+fn void a_gem_that_never_loaded_frees_no_state() @test
+{
+    // The gem requires itself, so it opens and does not load.
+    @with_gems({ { .file = HOT_FILE, .describe = &describe_waiting } }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("hot: freed"), 0);
+        test::eq(machine.calls.count("close_library hot"), 1);
+    };
+}
+
+fn void closing_the_app_unloads_a_gem_before_the_gem_that_it_requires() @test
+{
+    support::@with_machine({ DEPENDENT, HOT }; Machine* machine)
+    {
+        app::Application app;
+        app.open(support::NO_OPTIONS, machine.config());
+
+        app.close();
+
+        String last;
+        foreach (line : machine.heard.messages) if (line.contains("Unloading gem")) last = line;
+        test::eq(last.contains("'hot'"), true);
+    };
+}
+
 fn void unloading_a_gem_closes_its_library() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)

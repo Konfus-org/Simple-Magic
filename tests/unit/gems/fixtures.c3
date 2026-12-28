@@ -127,6 +127,21 @@ fn uint describe_hot(void* desc, uint abi) => describe_hot_with(desc, abi, gems:
 fn uint describe_grown_hot(void* desc, uint abi) => describe_hot_with(desc, abi, gems::@state(GrownHotState));
 
 <* @param [&out] desc *>
+fn uint describe_waiting(void* desc, uint abi)
+{
+    return gems::describe(
+        desc,
+        abi,
+        "waiting",
+        "1.0",
+        "Requires itself",
+        "The tests",
+        requires: { "waiting" },
+        state: gems::@state(HotState)
+    );
+}
+
+<* @param [&out] desc *>
 fn uint describe_hot_with(void* desc, uint abi, gems::State state)
 {
     return gems::describe(

@@ -34,6 +34,58 @@ struct Gem
 }
 
 <*
+ Puts the functions of the gem in place, makes its state if there is none, and runs `on_load`.
+
+ @param [&inout] self
+ @param verb : "what occurred to the gem, for the log"
+*>
+fn void Gem.load(&self, String verb = "Loaded")
+{
+    bind(self);
+    if (self.desc.state.size && !self.state)
+    {
+        self.state = alloc::calloc(self.memory.allocator(DYNAMIC_LIBRARY), self.desc.state.size);
+    }
+    if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
+    self.owner.log.info("%s gem '%s' %s by %s.", verb, self.desc.name, self.desc.version, self.desc.author);
+}
+
+<*
+ Runs `on_unload` and removes each thing that the gem replaced or registered. The state stays.
+
+ @param [&inout] self
+*>
+fn void Gem.unload(&self)
+{
+    if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
+    unbind(self);
+    unregister(self);
+}
+
+<*
+ Frees the state, closes the library and frees the gem. Stops the app if the gem did not free all its memory.
+ A game calls `Loader.unload`, because the loader must not keep a gem that is freed.
+
+ @param [&inout] self : "unloaded, or never loaded; not to be used afterwards"
+*>
+fn void Gem.free(&self)
+{
+    if (self.state && self.desc.state.size)
+    {
+        if (self.desc.state.free) self.desc.state.free(self.state);
+        alloc::free(self.memory.allocator(DYNAMIC_LIBRARY), self.state);
+    }
+    Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
+    close_lib(self);
+    self.memory.free(&self.owner.log, self.path);
+    self.listenings.free();
+    self.loggers.free();
+    self.commands.free();
+    self.path.free(allocator);
+    alloc::free(allocator, self);
+}
+
+<*
  Gives the gem a new library from its file, with a hot reload if that is possible.
 
  @param [&inout] self
@@ -133,41 +185,14 @@ fn gems::ReloadKind hot_reload(gems::Gem* self) => @pool()
         return WARM;
     }
 
-    deactivate(self);
+    self.unload();
     close_lib(self);
     self.lib = next.lib;
     self.desc = next.desc;
     self.loaded_from = next.loaded_from;
     self.watch = next.watch;
-    activate(self, "Hot reloaded");
+    self.load("Hot reloaded");
     return HOT;
-}
-
-<*
- Runs `on_unload`, removes each thing that the gem replaced or registered, and frees the gem.
-
- @param [&inout] self : "freed: not to be used afterwards"
-*>
-fn void unload_gem(gems::Gem* self)
-{
-    self.owner.log.info("Unloading gem '%s' %s by %s.", self.desc.name, self.desc.version, self.desc.author);
-    deactivate(self);
-    if (self.desc.state.free) self.desc.state.free(self.state);
-    if (self.desc.state.size) alloc::free(self.memory.allocator(DYNAMIC_LIBRARY), self.state);
-    free_gem(self);
-}
-
-<* @param [&inout] self : "freed: not to be used afterwards" *>
-fn void free_gem(gems::Gem* self)
-{
-    Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
-    close_lib(self);
-    self.memory.free(&self.owner.log, self.path);
-    self.listenings.free();
-    self.loggers.free();
-    self.commands.free();
-    self.path.free(allocator);
-    alloc::free(allocator, self);
 }
 
 <*
@@ -236,35 +261,6 @@ fn void? read_desc(gems::Gem* self)
         self.owner.log.error("'%s' is not a gem: %s described nothing.", self.path, ENTRY_POINT);
         return NOT_A_GEM~;
     }
-}
-
-<*
- Puts the functions of the gem in place and runs `on_load`.
-
- @param [&inout] self
- @param verb : "what occurred to the gem, for the log"
-*>
-fn void activate(gems::Gem* self, String verb = "Loaded")
-{
-    bind(self);
-    if (self.desc.state.size && !self.state)
-    {
-        self.state = alloc::calloc(self.memory.allocator(DYNAMIC_LIBRARY), self.desc.state.size);
-    }
-    if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
-    self.owner.log.info("%s gem '%s' %s by %s.", verb, self.desc.name, self.desc.version, self.desc.author);
-}
-
-<*
- Runs `on_unload` and removes each thing that the gem replaced or registered.
-
- @param [&inout] self
-*>
-fn void deactivate(gems::Gem* self)
-{
-    if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
-    unbind(self);
-    unregister(self);
 }
 
 <*

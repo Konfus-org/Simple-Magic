@@ -19,8 +19,9 @@ Write the engine as data that flows through functions.
 ## Visibility
 
 - Public is for what a game, a gem or an editor uses. Each other thing is private.
-- The compiler gives a method the visibility of its type. For a public type, write internal code as a `@private`
-  function, not as a method. For a `@private` type, write it as a method.
+- The compiler gives a method the visibility of its type. For a public type, write the steps of its lifecycle as
+  methods, such as `Gem.load` and `Gem.free`, and other internal code as a `@private` function.
+  For a `@private` type, write all of it as methods.
 - Each public function has a unit test ([Tests](TESTS.md)).
 - A type that only one gem uses stays in that gem.
 - In a gem, only the entry point is public.
