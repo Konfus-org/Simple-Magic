@@ -75,7 +75,7 @@ You do not install `c3c` or a library that a gem links to. The build gets each o
 
 | Thing | Who gets it | Where the version is |
 | --- | --- | --- |
-| `c3c` | `build.sh` | `C3C_VERSION` in `build.sh` |
+| `c3c` | `tools/c3c.sh` | `C3C_VERSION` in `tools/c3c.sh` |
 | The libraries of a gem, such as SDL 3 and Filament | The `deps.sh` in the folder of the gem | That `deps.sh` |
 
 - A gem gets its own libraries, so that a project that removes the gem also removes its downloads.

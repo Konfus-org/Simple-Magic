@@ -59,14 +59,30 @@ fi
 # The renderer uses none of the variants of the filter.
 matc_args=(-p desktop "${apis[@]}" -PflipUV=false -V skinning,vsm,ssr,stereo)
 
+# Builds the tool that makes the input of `matc` from a shader, unless nothing that it is made of changed.
+tool="$dir/tool/glsl_to_mat"
+build_tool() {
+    local c3c version
+    c3c="$(bash tools/c3c.sh)"
+    version="$c3c $(cat deps/c3c/version 2>/dev/null || true) \
+        $(find project.json src/core tools/glsl_to_mat "$source_dir/shaders" -type f -exec cat {} + | cksum)"
+    [[ "$(cat "$dir/tool/version" 2>/dev/null || true)" == "$version" ]] && return 0
+    echo "Building glsl_to_mat" >&2
+    rm -rf "$dir/tool"
+    mkdir -p "$dir/tool"
+    "$c3c" build glsl_to_mat --output-dir "$dir/tool" --build-dir "$dir/tool" --no-headers -O1 >&2
+    echo "$version" > "$dir/tool/version"
+}
+
 if [[ "${1:-}" == --shaders ]]; then
+    build_tool
     # A shader takes a second or more, so the ones that did not change come from the last time.
     mkdir -p "$dir/shaders"
     # Only one with a sidecar is a shader: the others are for `#include`.
     find "$2" -type f -name '*.glsl' | while IFS= read -r shader; do
         [[ -f "$shader.meta" ]] || continue
         # Before a shader is compiled in its place, because it can also be one that a different shader includes.
-        awk -v prelude="$source_dir" -f "$source_dir/glsl_to_mat.awk" "$shader" > "$shader.mat"
+        "$tool" "$shader" "$shader.mat" >&2
     done
     find "$2" -type f -name '*.glsl.mat' | while IFS= read -r material; do
         shader="${material%.mat}"

@@ -1,4 +1,4 @@
-// The contract of src/core/assets/shader.c3 for the pixels, on top of Filament. glsl_to_mat.awk puts it before the shader.
+// The contract of src/core/assets/shader.c3 for the pixels, on top of Filament. The translator puts it before the shader.
 struct Surface {
     highp vec2 uv;
     highp vec3 position;
