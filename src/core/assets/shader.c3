@@ -32,6 +32,8 @@ module magic::assets;
    `lit`.
  - `#pragma cloth` is in place of `lit`, for a surface with fine fibres.
  - `#pragma transparent` is for a surface that uses its opacity.
+ - `#pragma cutout` is for a surface with holes, such as a leaf. A place with an opacity of less than 0.5 is a hole.
+ - `#pragma two_sided` shows the back of each triangle too, with the light that comes to that side.
  - `#pragma clear_coat` adds a clear layer on top, as on the paint of a car. It is for a `lit` surface.
  - `#pragma refraction` shows what is behind the surface, bent as by glass or water. It is for a `lit` surface that is
    not `transparent`. It does not show a different surface with refraction.
