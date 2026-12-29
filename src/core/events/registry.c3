@@ -15,7 +15,7 @@ struct Registry
 struct Registration @private
 {
     void* listener;
-    events::Hook hook;
+    events::AnyHook hook;
 }
 
 struct Queued @private
@@ -46,16 +46,21 @@ fn void Registry.free(&self)
  Registers `hook` for the events of `code`, or for each event if there is no `code`.
  The hooks for each event run before the hooks of one code, and then in the order of registration.
 
+     fn bool Hud.on_resize(&self, void* sender, events::Event* evt) { ... }
+
+     app.events.listen(&hud, &Hud.on_resize, WINDOW_RESIZED);
+
  @param [&inout] self
- @param [in] listener : "given to the hook with each event"
- @require hook != null
+ @param listener : "given to the hook with each event; must stay in memory until `stop_listening`"
+ @param hook : "an `events::Hook` for the type of `listener`"
 *>
-macro void Registry.listen(&self, void* listener, events::Hook hook, events::Code code = ...)
+macro void Registry.listen(&self, listener, hook, events::Code code = ...)
 {
+    events::AnyHook any_hook = events::any_hook(listener, hook);
     $if $defined(code):
-        self.by_code[code.ordinal].push({ listener, hook });
+        self.by_code[code.ordinal].push({ listener, any_hook });
     $else
-        self.catch_all.push({ listener, hook });
+        self.catch_all.push({ listener, any_hook });
     $endif
 }
 
@@ -63,15 +68,38 @@ macro void Registry.listen(&self, void* listener, events::Hook hook, events::Cod
  Removes one registration. Give it the same arguments as `listen`.
 
  @param [&inout] self
- @param [in] listener
 *>
-macro void Registry.stop_listening(&self, void* listener, events::Hook hook, events::Code code = ...)
+macro void Registry.stop_listening(&self, listener, hook, events::Code code = ...)
 {
+    events::AnyHook any_hook = events::any_hook(listener, hook);
     $if $defined(code):
-        remove_registration(&self.by_code[code.ordinal], listener, hook);
+        self.remove(listener, any_hook, hears_each_event: false, code: code);
     $else
-        remove_registration(&self.catch_all, listener, hook);
+        self.remove(listener, any_hook, hears_each_event: true);
     $endif
+}
+
+<*
+ Does the work of `stop_listening` for a list of listeners of more than one type.
+
+ @param [&inout] self
+ @param [in] listener
+ @param code : "has no meaning for a hook that hears each event"
+*>
+fn void Registry.remove(
+    &self,
+    void* listener,
+    events::AnyHook hook,
+    bool hears_each_event,
+    events::Code code = {})
+{
+    List{events::Registration}* list = hears_each_event ? &self.catch_all : &self.by_code[code.ordinal];
+    foreach (i, r : *list)
+    {
+        if (r.listener != listener || r.hook != hook) continue;
+        list.remove_at(i);
+        return;
+    }
 }
 
 <*
@@ -112,24 +140,5 @@ fn void Registry.process_queue(&self)
     while (try queued = self.pending.pop_first())
     {
         self.fire(queued.sender, queued.event);
-    }
-}
-
-// --- Private API ---
-
-module magic::events @private;
-import std::collections::list, magic;
-
-<*
- @param [&inout] list
- @param [in] listener
-*>
-fn void remove_registration(List{events::Registration}* list, void* listener, events::Hook hook)
-{
-    foreach (i, r : *list)
-    {
-        if (r.listener != listener || r.hook != hook) continue;
-        list.remove_at(i);
-        return;
     }
 }

@@ -309,24 +309,23 @@ module magic::app @private;
 import magic;
 
 <*
- @param [&inout] listener : "the app"
+ @param [&inout] app
  @param [in] sender
  @param [&in] evt
 *>
-fn bool forward_event(void* listener, void* sender, events::Event* evt)
+fn bool forward_event(app::Application* app, void* sender, events::Event* evt)
 {
-    app::Application* app = listener;
     app.config.hooks.on_event(app, sender, evt);
     return false; // The program hears the event, and the other listeners get it too.
 }
 
 <*
- @param [&inout] listener : "the app"
+ @param [&inout] app
  @param [in] sender
  @param [&in] evt
 *>
-fn bool on_request_exit(void* listener, void* sender, events::Event* evt)
+fn bool on_request_exit(app::Application* app, void* sender, events::Event* evt)
 {
-    ((app::Application*)listener).state = EXITING;
+    app.state = EXITING;
     return true;
 }

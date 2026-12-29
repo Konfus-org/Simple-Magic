@@ -39,7 +39,7 @@ struct Gem
 struct Listening @private
 {
     void* listener;
-    events::Hook hook;
+    events::AnyHook hook;
     events::Code code;
     bool hears_each_event; // `code` has no meaning.
 }
@@ -136,17 +136,18 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
  Registers `hook` for the events of `code`, or for each event if there is no `code`, until the gem unloads.
 
  @param [&inout] self
- @param [in] listener : "given to the hook with each event"
- @require hook != null
+ @param listener : "given to the hook with each event; must stay in memory until the gem unloads"
+ @param hook : "an `events::Hook` for the type of `listener`"
 *>
-macro void Gem.listen(&self, void* listener, events::Hook hook, events::Code code = ...)
+macro void Gem.listen(&self, listener, hook, events::Code code = ...)
 {
+    events::AnyHook any_hook = events::any_hook(listener, hook);
     $if $defined(code):
         self.owner.events.listen(listener, hook, code);
-        self.listenings.push({ .listener = listener, .hook = hook, .code = code });
+        self.listenings.push({ .listener = listener, .hook = any_hook, .code = code });
     $else
         self.owner.events.listen(listener, hook);
-        self.listenings.push({ .listener = listener, .hook = hook, .hears_each_event = true });
+        self.listenings.push({ .listener = listener, .hook = any_hook, .hears_each_event = true });
     $endif
 }
 
@@ -169,7 +170,7 @@ fn void Gem.add_log_sink(&self, debug::LogSink sink)
  @param [&inout] self
  @return "true if the command is registered"
  @require command.name.len > 0 : "a command has a name"
- @require command.action != null
+ @require command.has_action()
 *>
 fn bool Gem.register_command(&self, cli::Command command)
 {
@@ -382,12 +383,7 @@ fn void Gem.unregister(&self)
     app::Application* app = self.owner;
     foreach (listening : self.listenings)
     {
-        if (listening.hears_each_event)
-        {
-            app.events.stop_listening(listening.listener, listening.hook);
-            continue;
-        }
-        app.events.stop_listening(listening.listener, listening.hook, listening.code);
+        app.events.remove(listening.listener, listening.hook, listening.hears_each_event, listening.code);
     }
 
     foreach (sink : self.log_sinks) app.log.remove_sink(sink);
@@ -395,7 +391,7 @@ fn void Gem.unregister(&self)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
         cli::Command*? registered = app.commands.registry.try_find(command.name);
-        if (try registered && registered.action == command.action)
+        if (try registered && registered.has_same_action(&command))
         {
             app.commands.registry.unregister(command.name);
         }
