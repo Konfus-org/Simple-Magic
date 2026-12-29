@@ -124,6 +124,22 @@ fn void Log.at(&self, debug::Level level, String file, int line, String fmt, arg
     made.message = made.message.copy(mem);
     if (!self.queue.is_initialized()) self.queue.init(mem, 0);
     self.queue.push(made);
+    // The process can stop after this line, and then no init gives the lines to the sinks.
+    if (level == FATAL) platform::write_console(self.waiting_text(tmem));
+}
+
+<*
+ Gives the text of the lines that wait for the init. It has no times, because the log has no clock before the init.
+
+ @param [&in] self
+ @return "owned by the caller"
+*>
+fn String Log.waiting_text(&self, Allocator allocator) => @pool()
+{
+    DString text;
+    text.init(tmem);
+    foreach (line : self.queue) text.appendf("[%s] %s:%d: %s\n", line.level, line.file, line.line, line.message);
+    return text.copy_str(allocator);
 }
 
 <* @param [&inout] self *>
