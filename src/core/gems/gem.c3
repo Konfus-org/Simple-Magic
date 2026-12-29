@@ -222,6 +222,8 @@ fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
         return WARM;
     }
 
+    // While the old functions of the entities are there. If both builds have them, the state keeps the entities.
+    if (self.has_the_entities() != next.has_the_entities()) self.owner.world.unload_all();
     self.unload();
     self.release_lib();
     self.lib = next.lib;

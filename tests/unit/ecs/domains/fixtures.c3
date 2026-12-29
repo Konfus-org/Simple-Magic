@@ -115,6 +115,12 @@ fn uint describe_entities(void* desc, uint abi)
     );
 }
 
+<* @param [&out] desc *>
+fn uint describe_no_entities(void* desc, uint abi)
+{
+    return gems::describe(desc, abi, "entities", "1.0", "A build that replaces nothing", "The tests");
+}
+
 <* @param [&in] world *>
 fn FakeEntities* fake_of(ecs::World* world) => world.backend;
 

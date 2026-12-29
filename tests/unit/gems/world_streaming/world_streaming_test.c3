@@ -80,6 +80,90 @@ fn void nothing_loads_with_no_camera() @test
     };
 }
 
+fn void the_domains_go_with_a_level_that_had_the_only_camera() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.files[0].text = `{ "entities": [
+            { "Transform": {}, "Camera": {} }, { "Transform": {}, "Chunk": { "domain": 8 } }] }`;
+        ecs::LoadedDomain level = world.try_load(domains::FIRST, { 0, 0, 5000 }) ?? 0;
+        app.gems.update_gems();
+        test::ne((ulong)domains::marked(world, 8), 0UL);
+
+        world.unload(level);
+        app.gems.update_gems();
+
+        test::eq((ulong)domains::marked(world, 8), 0UL);
+    };
+}
+
+fn void the_domains_stay_while_there_is_no_camera() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity camera = add_camera(world, 5);
+        app.gems.update_gems();
+
+        world.delete(camera);
+        app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+    };
+}
+
+fn void a_chunk_of_a_domain_that_goes_does_not_load() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.files[0].text = `{ "entities": [
+            { "Transform": {}, "Chunk": { "domain": 8, "size": 10, "distance": 1000 } }] }`;
+        add_chunk(world, domains::FIRST, 500);
+        ecs::Entity camera = add_camera(world, 505);
+        app.gems.update_gems();
+
+        world.get(camera, components::Transform).position.x = 600;
+        app.gems.update_gems();
+
+        test::eq((ulong)domains::marked(world, 8), 0UL);
+    };
+}
+
+fn void a_domain_with_a_chunk_of_itself_loads_one_time() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.files[0].text = `{ "entities": [{ "Transform": {}, "Chunk": { "domain": 7, "size": 10 } }] }`;
+        add_camera(world, -50);
+        add_chunk(world, domains::FIRST, -55);
+
+        for (usz i; i < 5; i++) app.gems.update_gems();
+
+        test::eq(world.domains.len(), 1);
+        test::eq(machine.heard.count("The domain 7 is not loaded two times"), 1);
+    };
+}
+
+fn void a_chunk_that_changes_loads_again() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity chunk = add_chunk(world, domains::SECOND, 500);
+        add_camera(world, 505);
+        app.gems.update_gems();
+
+        world.get(chunk, components::Transform).position.x = 495;
+        app.gems.update_gems();
+        app.gems.update_gems();
+        test::eq(world.get(domains::marked(world, 8), components::Transform).position.x, 496.0f);
+
+        world.get(chunk, world_streaming::Chunk).domain = domains::THIRD;
+        app.gems.update_gems();
+        app.gems.update_gems();
+        test::eq((ulong)domains::marked(world, 8), 0UL);
+        test::ne((ulong)domains::marked(world, 10), 0UL);
+    };
+}
+
 fn void nothing_loads_for_a_camera_with_no_place() @test
 {
     @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)

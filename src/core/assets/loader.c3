@@ -143,7 +143,8 @@ import std::collections::object, magic;
 fn bool Loader.is_same(&self, assets::Loader* other)
 {
     foreach (i, extension : self.extensions) if (extension != other.extensions[i]) return false;
-    return self.name == other.name && self.load == other.load;
+    return self.name == other.name && self.load == other.load && self.free == other.free
+        && self.defaults == other.defaults;
 }
 
 <*

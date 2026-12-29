@@ -20,8 +20,8 @@ const Chunk DEFAULT_CHUNK @private = { .distance = 100 };
 
      { "Transform": { "position": [50, 0, 0] }, "Chunk": { "domain": 102, "size": 50, "distance": 20 } }
 
- Put the chunks in a domain that the game loads. When it unloads, the domains of its chunks unload too. A change of the
- entities of a chunk is lost when the chunk unloads.
+ Put the chunks in a domain that the game loads. When it unloads, the domains of its chunks unload too. A chunk that
+ moves or gets a different domain loads again. A change of the entities of a chunk is lost when the chunk unloads.
 *>
 struct Chunk
 {
@@ -36,18 +36,14 @@ struct PlacedChunk @private
     Chunk* chunk; // Not owned.
 }
 
-struct Eye @private
-{
-    components::Transform* transform; // Not owned.
-    components::Camera* camera; // Not owned.
-}
-
 <* A chunk whose domain the gem loaded, or tried to load. *>
 struct LoadedChunk @private
 {
     ecs::Entity entity;
+    assets::Handle{assets::Domain} asset;
+    maths::Vector3 corner;
     ecs::LoadedDomain domain; // 0 if it did not load. The gem tries again after the camera was far from the chunk.
-    bool is_near; // In this frame.
+    bool stays; // Set again in each frame.
 }
 
 <* The state of the gem. *>
@@ -101,58 +97,78 @@ fn void Streaming.free(&self)
 
 <*
  Unloads the chunks that are far from the camera, and loads the nearest one that is missing. It is only one in each
- frame, because a load takes time.
+ frame, because a load takes time. With no camera, only the chunks that are gone or that changed unload.
 
  @param [&inout] gem
 *>
 fn void on_update(gems::Gem* gem)
 {
     Streaming* self = gem.state;
-    maths::Vector3? eye = self.try_find_eye();
-    if (catch eye) return; // The world stays as it is until there is a camera.
+    ecs::Eye? found = self.world.try_find_eye();
+    bool has_eye = @ok(found);
+    maths::Vector3 eye = (found ?? (ecs::Eye){}).transform.position;
 
-    foreach (&loaded : self.chunks) loaded.is_near = false;
-    ecs::Entity nearest;
-    Chunk next;
-    maths::Vector3 corner;
+    foreach (&loaded : self.chunks) loaded.stays = false;
+    LoadedChunk nearest;
     float least = float::inf;
     self.world.@each(PlacedChunk; ecs::Entity entity, PlacedChunk it)
     {
-        float distance = distance_to(it.transform.position, it.chunk.size, eye);
+        maths::Vector3 corner = it.transform.position;
+        float distance = distance_to(corner, it.chunk.size, eye);
         LoadedChunk* loaded = self.find(entity);
         if (loaded)
         {
-            loaded.is_near = distance <= it.chunk.distance * UNLOAD_FACTOR;
+            loaded.stays = loaded.asset.id == it.chunk.domain.id && loaded.corner == corner
+                && (!has_eye || distance <= it.chunk.distance * UNLOAD_FACTOR);
         }
-        else if (distance <= it.chunk.distance && distance < least)
+        else if (has_eye && distance <= it.chunk.distance && distance < least)
         {
             least = distance;
-            nearest = entity;
-            next = *it.chunk;
-            corner = it.transform.position;
+            nearest = { .entity = entity, .asset = it.chunk.domain, .corner = corner };
         }
     };
 
-    // Also a chunk whose entity is gone.
     foreach_r (i, loaded : self.chunks)
     {
-        if (loaded.is_near) continue;
+        if (loaded.stays) continue;
         self.world.unload(loaded.domain);
         self.chunks.remove_at(i);
     }
-    if (nearest) self.load(nearest, next.domain, corner);
+    // The chunk can be an entity of a domain that is gone now.
+    if (self.world.is_alive(nearest.entity)) self.load(nearest);
 }
 
-<* @param [&inout] self *>
-fn void Streaming.load(
-    &self,
-    ecs::Entity entity,
-    assets::Handle{assets::Domain} domain,
-    maths::Vector3 corner)
+<*
+ @param [&inout] self
+ @param chunk : "with no `domain`"
+*>
+fn void Streaming.load(&self, LoadedChunk chunk)
 {
-    if (!domain.id) self.world.log.error("The chunk at %s names no domain.", corner);
-    // The log of the assets says why a domain does not load.
-    self.chunks.push({ .entity = entity, .domain = self.world.try_load(domain, corner) ?? 0 });
+    if (!chunk.asset.id)
+    {
+        self.world.log.error("The chunk at %s names no domain.", chunk.corner);
+    }
+    else if (self.has_same_place(chunk))
+    {
+        // A domain with a chunk of itself would load again and again.
+        self.world.log.error("The domain %d is not loaded two times at %s.", chunk.asset.id, chunk.corner);
+    }
+    else
+    {
+        // The log of the assets says why a domain does not load.
+        chunk.domain = self.world.try_load(chunk.asset, chunk.corner) ?? 0;
+    }
+    self.chunks.push(chunk);
+}
+
+<* @param [&in] self *>
+fn bool Streaming.has_same_place(&self, LoadedChunk chunk)
+{
+    foreach (loaded : self.chunks)
+    {
+        if (loaded.domain && loaded.asset.id == chunk.asset.id && loaded.corner == chunk.corner) return true;
+    }
+    return false;
 }
 
 <*
@@ -171,22 +187,6 @@ fn LoadedChunk* Streaming.find(&self, ecs::Entity entity)
         return null;
     }
     return null;
-}
-
-<*
- Gives the place of the first camera.
-
- @param [&inout] self
- @return? NOT_FOUND : "there is no camera, or its place is not a number"
-*>
-fn maths::Vector3? Streaming.try_find_eye(&self)
-{
-    self.world.@each(Eye; ecs::Entity entity, Eye it)
-    {
-        maths::Vector3 place = it.transform.position;
-        return math::is_finite(place.x + place.y + place.z) ? place : NOT_FOUND~;
-    };
-    return NOT_FOUND~;
 }
 
 <* Gives the distance from `point` to the nearest place of the cube at `corner`, or 0 for a point in the cube. *>
