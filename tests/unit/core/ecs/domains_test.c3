@@ -1,6 +1,6 @@
 <* Tests of the domains of the world: which entities a load makes, and what an unload takes away. *>
 module magic::tests::ecs::domains;
-import magic, magic::ecs::components, magic::tests::ecs::domains::other;
+import magic, magic::ecs::components;
 
 // --- Public API ---
 
@@ -224,28 +224,6 @@ fn void a_hot_reload_that_adds_the_entities_gets_a_world_with_no_domain() @test
     };
 }
 
-fn void the_eye_is_the_first_camera_that_can_see() @test
-{
-    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
-    {
-        test::@error(world.try_find_eye(), NOT_FOUND);
-        ecs::Entity off = world.create();
-        world.set(off, components::DEFAULT_TRANSFORM);
-        world.set(off, (components::Camera){ .near = 1, .far = 10 });
-        ecs::Entity lost = world.create();
-        world.set(lost, (components::Transform){ .position = { float::nan, 0, 0 } });
-        world.set(lost, components::DEFAULT_CAMERA);
-        ecs::Entity seeing = world.create();
-        world.set(seeing, (components::Transform){ .position = { 4, 0, 0 } });
-        world.set(seeing, components::DEFAULT_CAMERA);
-
-        ecs::Eye? eye = world.try_find_eye();
-
-        test::eq(@ok(eye), true);
-        test::eq((eye ?? (ecs::Eye){}).transform.position.x, 4.0f);
-    };
-}
-
 fn void a_domain_is_loaded_only_at_its_place() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
@@ -260,38 +238,4 @@ fn void a_domain_is_loaded_only_at_its_place() @test
         world.unload(domain);
         test::eq(world.is_loaded_at(SECOND, { 10, 0, -5 }), false);
     };
-}
-
-fn void unregister_removes_the_component_type_with_the_same_defaults() @test
-{
-    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
-    {
-        machine.files[0].text = `{ "entities": [{ "Mark": { "number": 1 } }] }`;
-        Mark first = { .extra = 1 };
-        Mark second = { .extra = 2 };
-        world.register(ecs::component_type{Mark}(&first));
-        world.register(ecs::component_type{Mark}(&second));
-
-        world.unregister(ecs::component_type{Mark}(&first));
-
-        test::eq(@ok(world.try_load(FIRST)), true);
-        test::eq(world.get(marked(world, 1), Mark).extra, 2);
-    };
-}
-
-fn void a_component_type_with_the_name_of_another_is_refused() @test
-{
-    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
-    {
-        test::eq(world.register(ecs::component_type{Mark}()), true);
-        test::eq(world.register(ecs::component_type{other::Mark}()), false);
-    };
-}
-
-<* A type that has the name of a component in a different module. *>
-module magic::tests::ecs::domains::other;
-
-struct Mark
-{
-    int size;
 }

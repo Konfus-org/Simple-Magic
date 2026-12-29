@@ -128,7 +128,8 @@ goes around our modules. `build.sh` checks the first row.
 | `src/core/<module>/` | One module of the engine |
 | `src/gems/<name>/` | One gem |
 | `samples/<name>/` | One program that shows how to use Magic, with its assets in `Assets` |
-| `tests/unit/<module>/` | The unit tests of one module |
+| `tests/unit/core/<module>/` | The unit tests of one module of the engine |
+| `tests/unit/gems/<gem>/` | The unit tests of one gem |
 | `tests/qa/` | The QA app |
 | `docs/` | The standards |
 
