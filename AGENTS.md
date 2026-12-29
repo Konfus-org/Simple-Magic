@@ -5,7 +5,7 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
 ## Always
 
 - **Get a yes before the first edit.** Use the kickoff skill: go over the design with the user, propose the plan and
-  wait. A question or an opinion about the design is not a yes.
+  wait. Feedback is not a yes, also when it asks for a change. Put it in the plan, show the plan and ask again.
 - **One change, one topic.** If a request needs more than one logical change, propose the split first.
 - **Ask before a decision that is hard to reverse:** a public API, the gem ABI, a new dependency or a new module.
 - **Fix the cause.** Do not make a test weaker, skip it or delete it. Do not hide a warning or a fault.
@@ -23,6 +23,9 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
   The one exception: the user tells you to, and the subject starts with `FORCE:`.
 - **A commit does not name an agent.** Do not add a `Co-Authored-By` line or a "Generated with" line to a commit
   or a pull request. The author of a commit is the user, not Claude.
+- **Open Plannotator at the end of each branch and of each slice of work,** so that the user can review the diff
+  ([Open the review](.claude/skills/finish/SKILL.md#open-the-review)). Do not start the next slice before the user
+  approves this one.
 - **Stop and report** when the same fix failed two times, or when the work leaves the request.
 - **Docs and comments say why, not what** (the ste-docs skill).
 
