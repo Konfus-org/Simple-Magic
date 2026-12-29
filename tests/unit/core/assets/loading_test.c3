@@ -159,3 +159,20 @@ fn void an_asset_loads_again_after_a_reload_of_what_it_needs() @test
         test::@check(@ok(assets::try_load(registry, PAGE)), "the page did not load");
     };
 }
+
+fn void a_failed_reload_does_not_change_the_version() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        ulong version = assets::try_version(registry, FIRST) ?? 0;
+        machine.files[0].text = "";
+        (void)assets::try_reload(registry, FIRST);
+
+        (void)assets::try_reload(registry, FIRST);
+
+        test::ne(version, 0UL);
+        test::eq(assets::try_version(registry, FIRST) ?? 0, version);
+        test::eq(text_of(registry, FIRST), "one");
+    };
+}

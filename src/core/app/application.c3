@@ -113,6 +113,11 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.apis.init(self);
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
+    if (platform::HOT_RELOAD && self.dirs.asset_folder.len && self.files.has_dir(self.dirs.asset_folder))
+    {
+        // Before the search, so that a file that changes during it is a change.
+        self.files.watch(self.dirs.asset_folder, &self.assets, &assets::Registry.on_file_changed);
+    }
     self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
     // Before the gems, which can register a component type.
     self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
@@ -274,6 +279,7 @@ fn bool? Application.try_update(&self)
 
     // Last, so that a gem or an asset reloads between two frames.
     self.files.update(now);
+    self.world.reload_changed();
     self.gems.update(self);
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;

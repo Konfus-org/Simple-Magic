@@ -4,6 +4,14 @@ import std::collections::list, std::collections::map, magic;
 
 // --- Constants and faults ---
 
+$featdef MAGIC_HOT_RELOAD_GEMS;
+
+<*
+ True if a gem or an asset reloads when its file changes: with the compiler checks, or with the flag. A gem then loads
+ from a copy, so that a build can write its file.
+*>
+const bool HOT_RELOAD = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
+
 const chrono::Millis WATCH_INTERVAL @private = 250;
 
 const chrono::Millis WATCH_SETTLE_TIME @private = 250;

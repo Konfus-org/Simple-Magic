@@ -151,10 +151,62 @@ fn void Registry.unregister(&self, assets::Loader loader)
     }
 }
 
+<*
+ Loads the asset of a changed file again, or adds a new asset. `path` can also be a sidecar. The app calls it for each
+ file of its asset folder.
+
+ @param [&inout] self
+*>
+fn void Registry.on_file_changed(&self, String path) => @pool()
+{
+    bool is_sidecar = path.ends_with(SIDECAR_EXT);
+    String asset_path = is_sidecar ? path[:path.len - SIDECAR_EXT.len] : path;
+    String sidecar = is_sidecar ? path : string::tformat("%s%s", path, SIDECAR_EXT);
+
+    ulong id = self.id_of(asset_path);
+    if (!id)
+    {
+        // Without a log line, because the other one of the two files can come later.
+        if (!self.files.has_file(asset_path) || !self.files.has_file(sidecar)) return;
+        sz known = self.by_id.len();
+        self.add_file(sidecar);
+        if (self.by_id.len() == known) return;
+        self.log.info("Found the asset '%s'.", asset_path);
+        self.retry_failed(); // One of them can need the new asset.
+        return;
+    }
+
+    assets::File* file = self.by_id.get_ref(id)!!;
+    if (is_sidecar)
+    {
+        Sidecar? now = self.try_read_sidecar(sidecar);
+        if (catch now) return;
+        if (now.id != id || now.type != file.type)
+        {
+            self.log.error("'%s' has a new id or type, which the app reads only at its start.", sidecar);
+            return;
+        }
+    }
+    if (!file.users)
+    {
+        self.retry_failed();
+        return;
+    }
+    self.log.info("Asset file '%s' changed.", path);
+    (void)self.try_replace(id, file.loaded_as); // The log says why it did not load.
+}
+
 // --- Private API ---
 
 module magic::assets @private;
 import std::collections::list, std::collections::map, std::collections::object, std::encoding::json, magic;
+
+<* What the engine reads from a sidecar. A loader can read more. *>
+struct Sidecar
+{
+    ulong id;
+    String type; // Not owned.
+}
 
 <*
  Adds the asset file of one sidecar, or logs why it is not an asset.
@@ -163,25 +215,8 @@ import std::collections::list, std::collections::map, std::collections::object, 
 *>
 fn void Registry.add_file(&self, String sidecar) => @pool()
 {
-    String? text = self.files.try_read_text(tmem, sidecar);
-    if (catch text)
-    {
-        self.log.error("'%s' did not read, so its file is not an asset.", sidecar);
-        return;
-    }
-    Object*? root = json::tparse(text);
-    if (catch err = root)
-    {
-        self.log.error("'%s' is not JSON, so its file is not an asset: %s.", sidecar, err);
-        return;
-    }
-    ulong id = root.is_map() ? (try_get_id(root) ?? 0) : 0;
-    String type = root.is_map() ? (root.get_string("type") ?? "") : "";
-    if (!id || !type.len)
-    {
-        self.log.error("'%s' must have an \"id\" of 1 or more and a \"type\", so its file is not an asset.", sidecar);
-        return;
-    }
+    Sidecar? found = self.try_read_sidecar(sidecar);
+    if (catch found) return;
 
     String path = sidecar[:sidecar.len - SIDECAR_EXT.len];
     if (!self.files.has_file(path))
@@ -189,16 +224,61 @@ fn void Registry.add_file(&self, String sidecar) => @pool()
         self.log.error("'%s' has no asset file beside it.", sidecar);
         return;
     }
-    if (try other = self.by_id.get_ref(id))
+    if (try other = self.by_id.get_ref(found.id))
     {
-        self.log.error("'%s' is not an asset: '%s' has the id %d too.", path, other.path, id);
+        self.log.error("'%s' is not an asset: '%s' has the id %d too.", path, other.path, found.id);
         return;
     }
 
     self.by_id.set(
-        id,
-        { .path = path.copy(self.allocator), .type = type.copy(self.allocator), .version = ++self.versions }
+        found.id,
+        { .path = path.copy(self.allocator), .type = found.type.copy(self.allocator), .version = ++self.versions }
     );
+}
+
+<*
+ Reads a sidecar, or logs what is wrong with it.
+
+ @param [&inout] self
+ @return "with a type from the temporary allocator"
+ @return? NOT_LOADED
+*>
+fn Sidecar? Registry.try_read_sidecar(&self, String sidecar)
+{
+    String? text = self.files.try_read_text(tmem, sidecar);
+    if (catch text)
+    {
+        self.log.error("'%s' did not read, so the app does not use it.", sidecar);
+        return NOT_LOADED~;
+    }
+    Object*? root = json::tparse(text);
+    if (catch err = root)
+    {
+        self.log.error("'%s' is not JSON, so the app does not use it: %s.", sidecar, err);
+        return NOT_LOADED~;
+    }
+    ulong id = root.is_map() ? (try_get_id(root) ?? 0) : 0;
+    String type = root.is_map() ? (root.get_string("type") ?? "") : "";
+    if (!id || !type.len)
+    {
+        self.log.error("'%s' must have an \"id\" of 1 or more and a \"type\", so the app does not use it.", sidecar);
+        return NOT_LOADED~;
+    }
+    return { id, type };
+}
+
+<*
+ Gives the id of the asset whose file is at `path`, or 0.
+
+ @param [&in] self
+*>
+fn ulong Registry.id_of(&self, String path)
+{
+    self.by_id.@each_entry(; entry)
+    {
+        if (entry.value.path == path) return entry.key;
+    };
+    return 0;
 }
 
 <*

@@ -85,19 +85,7 @@ import magic;
 *>
 fn void*? Registry.try_add_user(&self, ulong id, String name)
 {
-    if (!id) return NOT_LOADED~; // An empty slot is not a mistake, so it gets no line in the log.
-    assets::File*? file = self.by_id.get_ref(id);
-    if (catch file)
-    {
-        self.log.error("No asset has the id %d.", id);
-        return NOT_LOADED~;
-    }
-    if (!file.is_of_type(name))
-    {
-        self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.path, file.type, name);
-        return NOT_LOADED~;
-    }
-
+    assets::File* file = self.try_find_file(id, name)!;
     // A file that loads now can have failed before, and then the log must say that it needs itself.
     if (!file.asset && !file.is_loading && file.has_failed()) return NOT_LOADED~;
 
@@ -110,6 +98,49 @@ fn void*? Registry.try_add_user(&self, ulong id, String name)
     if (!file.asset || file.is_loading) self.try_load_file(file)!;
     file.users++;
     return file.asset;
+}
+
+<*
+ Adds a user to the asset, also if it does not load. `try_use` gives the asset after a person made its file right.
+
+ @param [&inout] self
+ @param name : "of the asset type of the handle, with its module"
+ @return? NOT_LOADED : "there is no such asset, or it needs itself; it then has no new user"
+*>
+fn void? Registry.try_link(&self, ulong id, String name)
+{
+    assets::File* file = self.try_find_file(id, name)!;
+    // Its new user would be the asset itself, and would never leave. The load says so in the log.
+    if (file.is_loading) return self.try_load_file(file);
+
+    if (!file.users) file.loaded_as = name.copy(self.allocator);
+    // The log says why it did not load.
+    if (!file.asset && !file.has_failed()) (void)self.try_load_file(file);
+    file.users++;
+}
+
+<*
+ Gives the file for a handle of the type `name`, or logs why there is none.
+
+ @param [&inout] self
+ @param name : "with its module"
+ @return? NOT_LOADED
+*>
+fn assets::File*? Registry.try_find_file(&self, ulong id, String name)
+{
+    if (!id) return NOT_LOADED~; // An empty slot is not a mistake, so it gets no line in the log.
+    assets::File*? file = self.by_id.get_ref(id);
+    if (catch file)
+    {
+        self.log.error("No asset has the id %d.", id);
+        return NOT_LOADED~;
+    }
+    if (!file.is_of_type(name))
+    {
+        self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.path, file.type, name);
+        return NOT_LOADED~;
+    }
+    return file;
 }
 
 <*
@@ -215,7 +246,8 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     file.is_loading = true;
-    defer catch file.failed_version = file.version;
+    // Not for a reload that failed: the old asset is there, and its version must stay the same.
+    defer catch if (!file.asset) file.failed_version = file.version;
     self.loads++;
     defer
     {

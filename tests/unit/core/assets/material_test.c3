@@ -117,7 +117,30 @@ fn void a_material_with_no_color_map_to_load_does_not_load() @test
     };
 }
 
+fn void a_material_gets_a_texture_that_failed_after_its_file_is_right() @test
+{
+    @with_textured_material(`{ "id": 9, "type": "Texture" }`; assets::Registry* registry)
+    {
+        registry.register(assets::loader{assets::Texture}({ "png" }, &try_load_no_texture));
+
+        assets::Material* material = assets::try_load(registry, MATERIAL) ?? null;
+        test::ne(material, null);
+        test::eq(material.color_map.id, TEXTURE.id);
+        test::eq(@catch(assets::try_get(registry, TEXTURE)), assets::NOT_LOADED);
+        registry.register(assets::loader{assets::Texture}({ "png" }, &try_load_texture));
+
+        test::eq(@ok(assets::try_get(registry, material.color_map)), true);
+        test::ne(assets::try_version(registry, material.color_map) ?? 0, 0UL);
+    };
+}
+
 // --- Private API ---
+
+<*
+ @param [&in] source
+ @param [&inout] texture
+*>
+fn void? try_load_no_texture(assets::Source* source, assets::Texture* texture) => NOT_FOUND~;
 
 <* Runs the body with the material that the text of a file makes. *>
 macro @with_material(String text; @body(assets::Material* material))

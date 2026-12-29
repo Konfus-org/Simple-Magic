@@ -255,7 +255,7 @@ fn gems::ReloadKind? Gem.try_hot_reload(&self) => @pool()
  @param from_copy : "so that a build can write the file while the gem is loaded"
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn void? Gem.try_open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
+fn void? Gem.try_open_lib(&self, bool from_copy = platform::HOT_RELOAD) => @pool()
 {
     String opened = self.path;
     if (from_copy)

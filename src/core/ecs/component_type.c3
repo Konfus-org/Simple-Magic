@@ -106,7 +106,7 @@ fn void? try_read_component(
     Component component;
     if (defaults) component = *(Component*)defaults;
     assets::try_read_json{Component}(tmem, text, &component)!;
-    // The log of the assets has each one that does not load. The entity stays without it, because one bad file must not
+    // The log of the assets has each one that is not there. The entity stays without it, because one bad file must not
     // take the others away.
     assets::load_handles{Component}(world.assets, &component, &domain.assets);
     // Not after the `set`, because `get` does not find the component if a game loads a domain in a loop of the world.

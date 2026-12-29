@@ -630,3 +630,118 @@ fn void a_loader_for_a_different_extension_leaves_the_asset_loaded() @test
         test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
     };
 }
+
+fn void a_changed_file_loads_its_asset_again() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        machine.files[0].text = "two";
+
+        registry.on_file_changed("Assets/first.txt");
+
+        test::eq(text_of(registry, FIRST), "two");
+        test::eq(machine.heard.count("Asset file 'Assets/first.txt' changed."), 1);
+    };
+}
+
+fn void a_changed_sidecar_loads_its_asset_again() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        registry.register(meta_loader());
+        (void)assets::try_load(registry, FIRST);
+        machine.files[1].text = `{ "id": 1, "type": "Note", "size": 4 }`;
+
+        registry.on_file_changed("Assets/first.txt.meta");
+
+        test::eq(text_of(registry, FIRST), `{ "id": 1, "type": "Note", "size": 4 }`);
+    };
+}
+
+fn void a_changed_file_that_is_broken_keeps_the_asset() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        machine.files[0].text = "";
+
+        registry.on_file_changed("Assets/first.txt");
+
+        test::eq(text_of(registry, FIRST), "one");
+        test::eq(machine.heard.count("'Assets/first.txt' did not load"), 1);
+    };
+}
+
+fn void a_changed_file_with_no_user_does_not_load() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        registry.on_file_changed("Assets/first.txt");
+
+        test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 1); // The search at the start.
+        test::eq(text_of(registry, FIRST), "");
+    };
+}
+
+fn void a_changed_file_that_failed_loads_for_its_next_user() @test
+{
+    @with_assets({ { "first.txt", "" }, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
+        machine.files[0].text = "two";
+
+        registry.on_file_changed("Assets/first.txt");
+
+        test::eq((assets::try_load(registry, FIRST) ?? &&(Note){}).text, "two");
+    };
+}
+
+fn void a_new_file_with_a_sidecar_is_a_new_asset() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        machine.files[2] = { "second.txt", "new" };
+        registry.on_file_changed("Assets/second.txt"); // Its sidecar is not there yet.
+        machine.files[3] = { "second.txt.meta", `{ "id": 2, "type": "Note" }` };
+
+        registry.on_file_changed("Assets/second.txt.meta");
+
+        test::eq((assets::try_load(registry, SECOND) ?? &&(Note){}).text, "new");
+        test::eq(machine.heard.count("[ERROR]"), 0);
+    };
+}
+
+fn void a_sidecar_with_a_new_id_is_an_error() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        machine.files[1].text = `{ "id": 2, "type": "Note" }`;
+
+        registry.on_file_changed("Assets/first.txt.meta");
+
+        test::eq(machine.heard.count("has a new id or type"), 1);
+        test::eq(text_of(registry, FIRST), "one");
+        test::eq(@catch(assets::try_load(registry, SECOND)), assets::NOT_LOADED);
+    };
+}
+
+fn void the_app_loads_a_changed_asset_again() @test
+{
+    support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
+    {
+        app.assets.register(note_loader());
+        (void)assets::try_load(&app.assets, FIRST);
+        machine.running = true;
+        support::frame_at(app, machine, 1);
+        machine.files[0].text = "two";
+        machine.file_stamps[0] = 2;
+
+        support::frame_at(app, machine, 300);
+        test::eq(text_of(&app.assets, FIRST), "one");
+        support::frame_at(app, machine, 600);
+
+        test::eq(text_of(&app.assets, FIRST), "two");
+    };
+}

@@ -205,7 +205,7 @@ fn chrono::Nanos std_modified_time(platform::FileSystem* files, String path) => 
         if (!win32::getFileAttributesExW(name, STANDARD, &data)) return 0;
         return stamp_of(data.ftLastWriteTime);
     $else
-        return (std_stat(path) ?? {}).modified;
+        return (std_stat(path) ?? (FileStat){}).modified;
     $endif
 }
 

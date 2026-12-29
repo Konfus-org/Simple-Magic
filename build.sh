@@ -7,6 +7,7 @@
 #   ./build.sh --no-sdl                         # skip the SDL gems
 #   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 830 MB
 #   ./build.sh template cubes                   # rebuild just those gems and samples
+#   ./build.sh --assets cubes                   # give a running sample its changed assets, and build no code
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -47,8 +48,9 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
-# The arguments: a configuration, --no-sdl, --no-filament, or the names of gems and samples.
+# The arguments: a configuration, --no-sdl, --no-filament, --assets, or the names of gems and samples.
 config=debug
+only_assets=no
 sdl=yes
 filament=yes
 named=()
@@ -57,9 +59,10 @@ for arg in "$@"; do
         --debug | --optimized | --release) config="${arg#--}" ;;
         --no-sdl) sdl=no ;;
         --no-filament) filament=no ;;
+        --assets) only_assets=yes ;;
         -*)
             echo "Unknown option '$arg'." \
-                "The options are --debug, --optimized, --release, --no-sdl and --no-filament." >&2
+                "The options are --debug, --optimized, --release, --no-sdl, --no-filament and --assets." >&2
             exit 1
             ;;
         *) named+=("$arg") ;;
@@ -99,21 +102,66 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-# Builds one sample beside the QA app, so that it uses the same gems, and copies its assets. The shaders in the copy are
-# compiled. <sample>
+# Copies the assets of one sample to a folder, and compiles the shaders in the copy. <sample> <folder>
+copy_assets() {
+    # First without the assets of an older build, because one that has a new name would be there two times.
+    rm -rf "${2:?}"
+    mkdir -p "$2"
+    cp -R "samples/$1/Assets/." "$2/"
+    if [[ "$filament" == yes ]]; then bash src/gems/filament/deps.sh --shaders "$2"; fi
+}
+
+# Builds one sample beside the QA app, so that it uses the same gems. <sample>
 build_sample() {
     build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
-    # First without the assets of an older build, because one that has a new name would be there two times.
-    rm -rf "${out:?}/Assets/$1"
-    mkdir -p "$out/Assets/$1"
-    cp -R "samples/$1/Assets/." "$out/Assets/$1/"
-    if [[ "$filament" == yes ]]; then bash src/gems/filament/deps.sh --shaders "$out/Assets/$1"; fi
+    copy_assets "$1" "$out/Assets/$1"
+}
+
+# Gives the sample in $out only the assets that changed, because a running app loads each file again that is new.
+# <sample>
+update_assets() {
+    local from="$obj/Assets/$1" to="$out/Assets/$1" line folder path
+    # In a different folder, so that the app does not read a shader before it is compiled.
+    copy_assets "$1" "$from"
+    # `diff` gives 1 if there is a difference.
+    { LC_ALL=C diff -rq "$from" "$to" || [[ $? -eq 1 ]]; } | while IFS= read -r line; do
+        case "$line" in
+            "Files $from/"*)
+                path="${line#"Files $from/"}"
+                path="${path%%" and $to/"*}"
+                echo "Changed: $path"
+                cp "$from/$path" "$to/$path"
+                ;;
+            "Only in $from"*)
+                folder="${line#"Only in $from"}"
+                path="${folder%%: *}/${folder#*: }"
+                echo "New: ${path#/}"
+                cp -R "$from$path" "$to$path"
+                ;;
+            "Only in $to"*)
+                folder="${line#"Only in $to"}"
+                path="${folder%%: *}/${folder#*: }"
+                echo "Gone: ${path#/}"
+                rm -rf "${to:?}$path"
+                ;;
+        esac
+    done
 }
 
 samples=(cubes cabin)
 gems=(template world_streaming flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
+
+if [[ "$only_assets" == yes ]]; then
+    if [[ ${#named[@]} -eq 0 ]]; then echo "Name a sample: ./build.sh --assets cubes" >&2; exit 1; fi
+    for name in "${named[@]}"; do
+        if [[ ! -d "samples/$name/Assets" ]]; then echo "There is no sample '$name' with assets." >&2; exit 1; fi
+        if [[ ! -d "$out/Assets/$name" ]]; then echo "Build the sample first: ./build.sh $name" >&2; exit 1; fi
+        update_assets "$name"
+    done
+    exit 0
+fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
     # Just the ones named: the way to rebuild a gem while the app runs.
