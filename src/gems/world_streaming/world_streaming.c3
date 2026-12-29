@@ -43,6 +43,7 @@ struct LoadedChunk @private
     assets::Handle{assets::Domain} asset;
     maths::Vector3 corner;
     ecs::LoadedDomain domain; // 0 if it did not load. The gem tries again after the camera was far from the chunk.
+    bool is_double; // The domain was there at the same place. The gem tries again when that one is gone.
     bool stays; // Set again in each frame.
 }
 
@@ -119,7 +120,8 @@ fn void on_update(gems::Gem* gem)
         if (loaded)
         {
             loaded.stays = loaded.asset.id == it.chunk.domain.id && loaded.corner == corner
-                && (!has_eye || distance <= it.chunk.distance * UNLOAD_FACTOR);
+                && (!has_eye || distance <= it.chunk.distance * UNLOAD_FACTOR)
+                && (!loaded.is_double || self.has_same_place(*loaded));
         }
         else if (has_eye && distance <= it.chunk.distance && distance < least)
         {
@@ -152,6 +154,7 @@ fn void Streaming.load(&self, LoadedChunk chunk)
     {
         // A domain with a chunk of itself would load again and again.
         self.world.log.error("The domain %d is not loaded two times at %s.", chunk.asset.id, chunk.corner);
+        chunk.is_double = true;
     }
     else
     {

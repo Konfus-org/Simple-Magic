@@ -120,7 +120,7 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
 
     self.backend = backend;
     // Filament stops the app if it cannot make a swap chain, and a window that starts minimized can have no area.
-    self.must_open = !has_area(window);
+    self.must_open = !filament_c::has_area(window.native.handle);
     return self.must_open || self.open(window);
 }
 
