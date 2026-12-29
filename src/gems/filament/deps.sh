@@ -65,7 +65,8 @@ if [[ "${1:-}" == --shaders ]]; then
     find "$2" -type f -name '*.shader' | while IFS= read -r shader; do
         key="$({ echo "$FILAMENT_VERSION ${matc_args[*]}"; cat "$shader"; } | git hash-object --stdin)"
         compiled="$dir/shaders/$key"
-        if [[ ! -f "$compiled" ]]; then
+        # The key does not have the text of an included file, so such a shader compiles each time.
+        if [[ ! -f "$compiled" ]] || grep -q '#include' "$shader"; then
             echo "Compiling $shader" >&2
             "$package/$matc" "${matc_args[@]}" -o "$compiled.tmp" "$shader" >&2
             mv "$compiled.tmp" "$compiled"
