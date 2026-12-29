@@ -148,8 +148,11 @@ fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
 {
     Filament* self = renderer.backend;
     if (!self.state) return false; // The init failed.
-    if (filament_c::is_lost(self.state) && !self.start_again(window)) return false;
-    return filament_c::begin_frame(self.state, window.size.width, window.size.height);
+    // Before the restart, because Filament stops the app if it opens on a window with no area.
+    if (!filament_c::begin_frame(self.state, window.size.width, window.size.height)) return false;
+    if (!filament_c::is_lost(self.state)) return true;
+    return self.start_again(window)
+        && filament_c::begin_frame(self.state, window.size.width, window.size.height);
 }
 
 <*
