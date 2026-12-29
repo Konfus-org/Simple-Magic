@@ -5,7 +5,7 @@ import std::collections::list;
 // --- Constants and faults ---
 
 <* The version of what a gem and the engine share: `Desc`, `Hooks`, the `Api` tables and the layout of `Application`. *>
-const uint ABI_VERSION = 32;
+const uint ABI_VERSION = 33;
 
 <* The name of the function that each gem exports. *>
 const ZString ENTRY_POINT @private = "mg_gem_describe";
@@ -29,8 +29,8 @@ struct Hooks
 {
     gems::Hook on_load; // Runs when each gem that this gem requires is loaded.
     gems::Hook on_unload; // Runs while each gem that this gem requires is loaded.
-    // Runs at the start of each frame. The gem puts its events in `owner.events`, which fire at the end of the frame.
-    gems::Hook on_poll_events; // It must not load or unload a gem.
+    // Runs at the start of each frame. An event that the gem queues in `owner.events` fires at the end of the frame.
+    gems::Hook on_update; // It must not load or unload a gem.
 }
 
 <* The type of the state of a gem. The engine allocates the state and frees it. *>

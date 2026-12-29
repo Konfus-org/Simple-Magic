@@ -33,7 +33,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         "SDL platform backend: window, events, input and sleep",
         "Jeremy Hummel",
         requires: { "SDL_base" },
-        hooks: { .on_load = &on_load, .on_unload = &on_unload, .on_poll_events = &on_poll_events },
+        hooks: { .on_load = &on_load, .on_unload = &on_unload, .on_update = &on_update },
         implements: gems::@implements(
             (platform::WindowApi){
                 .open = &open,

@@ -27,13 +27,20 @@
     "magic-tests": {
       "type": "test",
       "test-sources": [
-        "tests/unit/**"
+        "tests/unit/**",
+        "src/gems/world_streaming/**"
       ]
     },
     "template": {
       "type": "dynamic-lib",
       "sources": [
         "src/gems/template/**"
+      ]
+    },
+    "world_streaming": {
+      "type": "dynamic-lib",
+      "sources": [
+        "src/gems/world_streaming/**"
       ]
     },
     "flecs": {

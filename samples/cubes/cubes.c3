@@ -1,5 +1,6 @@
 <*
- A sample: a town and a garden of cubes to walk through. The garden is to the right of the town.
+ A sample: a town and a garden of cubes to walk through. The garden is to the right of the town, and loads as
+ you come near.
 
  Build it with `./build.sh`, and run `./cubes` in the folder of the build output.
 *>
@@ -8,14 +9,8 @@ import std::math, magic;
 
 // --- Constants and faults ---
 
-// Each id is the one in the `.meta` file of the domain.
-
-<* What is always there. *>
+<* What is always there, with a `Chunk` for the town and for the garden. The id is the one in `start.domain.meta`. *>
 const assets::Handle{assets::Domain} START = { 100 };
-
-const assets::Handle{assets::Domain} TOWN = { 101 };
-
-const assets::Handle{assets::Domain} GARDEN = { 102 };
 
 const float WALK_SPEED = 6; // In metres for each second.
 
@@ -75,10 +70,8 @@ fn void Cubes.on_init(&self, app::Application* app) @dynamic
     app.log.info("Walk with W, A, S and D. Look with the arrow keys. Escape exits.");
     // Before the town, which has an entity that turns.
     app.world.register(ecs::component_type{Spin}());
-    // The log of the assets says why a domain does not load.
+    // If it does not load, the log of the assets says why.
     (void)app.world.try_load(START);
-    (void)app.world.try_load(TOWN);
-    (void)app.world.try_load(GARDEN, { 50, 0, 0 });
 
     self.player = app.world.create();
     app.world.set(self.player, components::DEFAULT_CAMERA);

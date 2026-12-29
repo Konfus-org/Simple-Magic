@@ -646,27 +646,27 @@ fn void a_gem_hears_each_event_that_it_listens_to() @test
     };
 }
 
-fn void each_gem_with_the_hook_polls_its_events() @test
+fn void each_gem_with_the_hook_gets_the_update() @test
 {
     FakeLibrary second = POLLER;
     second.file = "second" +++ platform::LIBRARY_EXT;
     @with_gems({ POLLER, HOT, second }; app::Application* app, Machine* machine)
     {
-        app.gems.poll_events();
+        app.gems.update_gems();
 
-        test::eq(machine.calls.count("poller: polled"), 2);
+        test::eq(machine.calls.count("poller: updated"), 2);
     };
 }
 
-fn void an_unloaded_gem_does_not_poll_its_events() @test
+fn void an_unloaded_gem_gets_no_update() @test
 {
     @with_gems({ POLLER }; app::Application* app, Machine* machine)
     {
         app.gems.unload(loaded(app, "poller"));
 
-        app.gems.poll_events();
+        app.gems.update_gems();
 
-        test::eq(machine.calls.count("poller: polled"), 0);
+        test::eq(machine.calls.count("poller: updated"), 0);
     };
 }
 

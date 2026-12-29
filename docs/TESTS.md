@@ -1,6 +1,7 @@
 # Tests
 
 The unit tests check one unit at a time. They are in `tests/unit`, in the same folders as `src/core`.
+The tests of a gem that needs no library of its own are in `tests/unit/gems/<gem>`.
 
 ## Run the tests
 

@@ -1,0 +1,232 @@
+<* Tests of the gem that streams the world: which domains it loads around the camera, and when they go. *>
+module magic::tests::gems::world_streaming;
+import magic, magic::ecs::components, magic::tests::ecs::domains, world_streaming;
+
+// --- Constants and faults ---
+
+const String STREAMING_FILE = "world_streaming" +++ platform::LIBRARY_EXT;
+
+const FakeLibrary STREAMING = { .file = STREAMING_FILE, .describe = &world_streaming::describe, .stamp = 1 };
+
+// --- Public API ---
+
+fn void a_domain_loads_when_the_camera_is_near() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_camera(world, 5);
+
+        app.gems.update_gems();
+        app.gems.update_gems();
+        app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+        test::ne((ulong)domains::marked(world, 8), 0UL);
+        test::eq((ulong)domains::marked(world, 10), 0UL);
+    };
+}
+
+fn void one_update_loads_the_nearest_domain_only() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_camera(world, 5);
+
+        app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+        test::eq((ulong)domains::marked(world, 8), 0UL);
+    };
+}
+
+fn void a_domain_starts_at_the_corner_of_its_chunk() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_camera(world, 15);
+
+        app.gems.update_gems();
+
+        ecs::Entity made = domains::marked(world, 8);
+        test::eq(world.get(made, components::Transform).position, (maths::Vector3){ 11, 2, 3 });
+    };
+}
+
+fn void a_domain_unloads_when_the_camera_is_far() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity camera = add_camera(world, 5);
+        app.gems.update_gems();
+
+        // Farther than the distance to load, and then farther than the distance to unload.
+        world.get(camera, components::Transform).position.x = 19;
+        app.gems.update_gems();
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+        world.get(camera, components::Transform).position.x = 21;
+        app.gems.update_gems();
+
+        test::eq((ulong)domains::marked(world, 7), 0UL);
+    };
+}
+
+fn void nothing_loads_with_no_camera() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        app.gems.update_gems();
+
+        test::eq((ulong)domains::marked(world, 7), 0UL);
+    };
+}
+
+fn void nothing_loads_for_a_camera_with_no_place() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_camera(world, float::nan);
+
+        app.gems.update_gems();
+
+        test::eq((ulong)domains::marked(world, 7), 0UL);
+    };
+}
+
+fn void a_domain_that_does_not_load_is_tried_one_time() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_chunk(world, { 99 }, 0);
+        add_camera(world, 5);
+
+        for (usz i; i < 5; i++) app.gems.update_gems();
+
+        test::eq(machine.heard.count("No asset has the id 99."), 1);
+    };
+}
+
+fn void a_chunk_with_no_domain_gets_a_line_in_the_log() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_chunk(world, {}, 0);
+        add_camera(world, 5);
+
+        for (usz i; i < 5; i++) app.gems.update_gems();
+
+        test::eq(machine.heard.count("names no domain"), 1);
+    };
+}
+
+fn void a_domain_goes_with_the_entity_of_its_chunk() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity chunk = add_chunk(world, domains::THIRD, 0);
+        add_camera(world, 5);
+        for (usz i; i < 5; i++) app.gems.update_gems();
+        test::ne((ulong)domains::marked(world, 10), 0UL);
+
+        world.delete(chunk);
+        app.gems.update_gems();
+
+        test::eq((ulong)domains::marked(world, 10), 0UL);
+    };
+}
+
+fn void a_domain_that_the_world_unloaded_comes_back() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_camera(world, 5);
+        app.gems.update_gems();
+        world.unload_all();
+
+        app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+    };
+}
+
+fn void the_domains_go_with_the_gem() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_camera(world, 5);
+        app.gems.update_gems();
+
+        app.gems.unload(app.gems.find("world_streaming"));
+
+        test::eq((ulong)domains::marked(world, 7), 0UL);
+    };
+}
+
+fn void a_hot_reload_keeps_the_domains() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_camera(world, 5);
+        app.gems.update_gems();
+        ecs::Entity made = domains::marked(world, 7);
+
+        test::eq(app.gems.find("world_streaming").reload(), gems::ReloadKind.HOT);
+        app.gems.update_gems();
+
+        test::eq((ulong)domains::marked(world, 7), (ulong)made);
+        test::ne((ulong)domains::marked(world, 8), 0UL);
+    };
+}
+
+fn void a_file_can_name_a_chunk() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.files[0].text = `{ "entities": [{ "Transform": {}, "Chunk": { "domain": 8 } }] }`;
+        test::eq(@ok(world.try_load(domains::FIRST)), true);
+        test::eq(@catch(assets::try_get(&app.assets, domains::SECOND)), assets::NOT_LOADED);
+        // Nearer than the default distance of a chunk, and far from the other chunks.
+        add_camera(world, -50);
+
+        app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 8), 0UL);
+    };
+}
+
+// --- Private API ---
+
+<* Runs the body with the gem and three chunks in a row along X, each with a side of 10 and a distance of 8. *>
+macro @with_chunks(; @body(app::Application* app, ecs::World* world, Machine* machine))
+{
+    domains::@with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.libraries[0] = STREAMING;
+        test::eq(@ok(app.gems.try_load(app, "Gems/" +++ STREAMING_FILE)), true);
+        add_chunk(world, domains::FIRST, 0);
+        add_chunk(world, domains::SECOND, 10);
+        add_chunk(world, domains::THIRD, 20);
+        @body(app, world, machine);
+    };
+}
+
+<* @param [&inout] world *>
+fn ecs::Entity add_chunk(ecs::World* world, assets::Handle{assets::Domain} domain, float x)
+{
+    ecs::Entity chunk = world.create();
+    world.set(chunk, (components::Transform){ .position = { x, 0, 0 } });
+    world.set(chunk, (world_streaming::Chunk){ .domain = domain, .size = 10, .distance = 8 });
+    return chunk;
+}
+
+<*
+ Puts a camera at `x`, 5 metres into the chunks in the other two directions.
+
+ @param [&inout] world
+*>
+fn ecs::Entity add_camera(ecs::World* world, float x)
+{
+    ecs::Entity camera = world.create();
+    world.set(camera, components::DEFAULT_CAMERA);
+    world.set(camera, (components::Transform){ .position = { x, 5, 5 } });
+    return camera;
+}

@@ -309,9 +309,9 @@ fn uint describe_hearer(void* desc, uint abi)
 }
 
 <* @param [&inout] gem *>
-fn void poller_on_poll_events(gems::Gem* gem)
+fn void poller_on_update(gems::Gem* gem)
 {
-    ((Machine*)gem.owner.window.backend).did("poller: polled");
+    ((Machine*)gem.owner.window.backend).did("poller: updated");
     gem.owner.events.queue(null, { .code = WINDOW_OPENED });
 }
 
@@ -325,7 +325,7 @@ fn uint describe_poller(void* desc, uint abi)
         "1.0",
         "Queues one event each frame",
         "The tests",
-        hooks: { .on_poll_events = &poller_on_poll_events }
+        hooks: { .on_update = &poller_on_update }
     );
 }
 
