@@ -27,6 +27,7 @@ fn void the_render_backend_option_reads_the_name_in_any_letter_case() @test
 fn void the_render_backend_option_with_an_unknown_name_leaves_the_backend_alone() @test
 {
     app::Application app;
+    defer app.log.free();
 
     app.commands.init(&app, { "app", "--render-backend", "crayons" });
     defer app.commands.free();

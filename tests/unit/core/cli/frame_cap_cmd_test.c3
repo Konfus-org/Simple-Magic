@@ -17,6 +17,7 @@ fn void the_frame_cap_option_sets_the_frames_per_second() @test
 fn void the_frame_cap_option_with_no_number_leaves_the_loop_uncapped() @test
 {
     app::Application app;
+    defer app.log.free();
 
     app.commands.init(&app, { "app", "--frame-cap", "fast" });
     defer app.commands.free();

@@ -22,7 +22,7 @@ fn void Registry.free(&self) => self.commands.free();
  Registers `command`, and refuses it with a warning if a registered command has one of its names.
 
  @param [&inout] self
- @param [&in] log : "gets the warning"
+ @param [&inout] log : "gets the warning"
  @return "true if the command is registered"
  @require command.name.len > 0 : "a command has a name"
  @require command.has_action()

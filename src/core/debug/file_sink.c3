@@ -30,7 +30,7 @@ struct FileSink (debug::LogSink)
  Copies the names. The first line makes the file.
 
  @param [&out] self
- @param [&in] log
+ @param [&inout] log
  @param [&in] files
  @param [&in] clock
  @param root : "the folder that holds `logs`"

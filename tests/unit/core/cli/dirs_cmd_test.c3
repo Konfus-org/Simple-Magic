@@ -37,6 +37,7 @@ fn void the_dirs_option_sets_the_asset_folder() @test
 fn void the_dirs_option_with_too_few_values_leaves_the_folders_alone() @test
 {
     app::Application app;
+    defer app.log.free();
 
     app.commands.init(&app, { "app", "--dirs", "root", "gems" });
     defer app.commands.free();

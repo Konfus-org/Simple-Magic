@@ -32,7 +32,7 @@ fn void Ledger.init(&self, Allocator backing, typeid allocator_type = {})
  Warns about each tag that does not balance, and stops the app if there is a leak.
 
  @param [&inout] self
- @param [&in] log
+ @param [&inout] log
  @param owner : "who used the memory, for the log"
 *>
 fn void Ledger.free(&self, debug::Log* log, String owner)

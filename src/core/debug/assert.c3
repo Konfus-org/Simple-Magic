@@ -7,7 +7,7 @@ import magic;
 <*
  Logs a FATAL line and aborts if `#condition` is false, in a build with safety checks.
 
- @param [&in] log
+ @param [&inout] log
 *>
 macro void @assert_true(debug::Log* log, #condition, String fmt = "", args...)
 {
@@ -23,7 +23,7 @@ macro void @assert_true(debug::Log* log, #condition, String fmt = "", args...)
 <*
  Logs a FATAL line and aborts if `#condition` is true, in a build with safety checks.
 
- @param [&in] log
+ @param [&inout] log
 *>
 macro void @assert_false(debug::Log* log, #condition, String fmt = "", args...)
 {
@@ -41,7 +41,7 @@ macro void @assert_false(debug::Log* log, #condition, String fmt = "", args...)
 module magic::debug @private;
 import magic;
 
-<* @param [&in] log *>
+<* @param [&inout] log *>
 macro void fail_assertion(debug::Log* log, String $claim, String fmt, args...)
 {
     @pool()
