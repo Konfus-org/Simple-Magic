@@ -74,6 +74,7 @@ const graphics::Api RENDERER = {
 struct Heard (debug::LogSink)
 {
     List{String} messages;
+    sz problems; // How many lines were a warning or worse.
 }
 
 <* The heap, counting the blocks it has out. *>
@@ -211,7 +212,11 @@ fn void Heard.init(&self) => self.messages.init(mem);
  @param [&inout] self
  @param [&in] line
 *>
-fn void Heard.write(&self, debug::Line* line) @dynamic => self.add(line.message);
+fn void Heard.write(&self, debug::Line* line) @dynamic
+{
+    self.add(line.message);
+    if (line.level >= WARN) self.problems++;
+}
 
 <*
  Keep a copy: the log hands its sinks a message from its own @pool.

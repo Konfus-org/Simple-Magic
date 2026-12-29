@@ -708,7 +708,7 @@ fn void a_new_file_with_a_sidecar_is_a_new_asset() @test
         registry.on_file_changed("Assets/second.txt.meta");
 
         test::eq((assets::try_load(registry, SECOND) ?? &&(Note){}).text, "new");
-        test::eq(machine.heard.count("[ERROR]"), 0);
+        test::eq(machine.heard.problems, 0);
     };
 }
 
