@@ -37,6 +37,7 @@ fn void the_window_option_reads_the_mode_in_any_letter_case() @test
 fn void the_window_option_with_an_unknown_mode_leaves_the_size_alone() @test
 {
     app::Application app;
+    defer app.log.free();
 
     app.commands.init(&app, { "app", "--window", "800", "600", "sideways" });
     defer app.commands.free();
@@ -47,6 +48,7 @@ fn void the_window_option_with_an_unknown_mode_leaves_the_size_alone() @test
 fn void the_window_option_with_part_of_a_modes_name_leaves_the_size_alone() @test
 {
     app::Application app;
+    defer app.log.free();
 
     app.commands.init(&app, { "app", "--window", "800", "600", "full" });
     defer app.commands.free();
@@ -57,6 +59,7 @@ fn void the_window_option_with_part_of_a_modes_name_leaves_the_size_alone() @tes
 fn void the_window_option_with_too_few_values_leaves_the_size_alone() @test
 {
     app::Application app;
+    defer app.log.free();
 
     app.commands.init(&app, { "app", "--window", "800", "600" });
     defer app.commands.free();

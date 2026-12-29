@@ -54,24 +54,6 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
     }
 }
 
-<*
- Gives the arguments of the option of `command` in the command line `argv`, for what must be known before the runner.
- The last such option wins, as when the runner runs them.
-
- @param [in] argv : "the first entry is the program, which is not an option"
- @param least : "an option with fewer arguments is not one, because the command refuses it"
- @return "a part of `argv`, or nothing if there is no such option"
-*>
-fn String[] find_args(String[] argv, cli::Command command, usz least)
-{
-    String[] found;
-    for (usz at = 1; try option = try_read_option(argv, &at);)
-    {
-        if (command.is_named(option.name) && option.args.len >= least) found = option.args;
-    }
-    return found;
-}
-
 <* @param [&inout] self *>
 fn void Runner.free(&self)
 {

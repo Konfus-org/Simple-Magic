@@ -43,7 +43,7 @@ fn void Apis.init(&self, app::Application* app)
 
  @param [&inout] self
  @param [&inout] api
- @param [&in] log : "gets a warning for an entry that is refused"
+ @param [&inout] log : "gets a warning for an entry that is refused"
 *>
 macro void Apis.register(&self, api, debug::Log* log)
 {
@@ -78,7 +78,7 @@ import std::collections::list, magic;
  @param [&inout] self
  @param [&inout] address : "the entry of the table"
  @param [in] fallback
- @param [&in] log
+ @param [&inout] log
 *>
 fn void Apis.register_fn(&self, String name, void** address, void* fallback, debug::Log* log)
 {

@@ -202,7 +202,7 @@ fn void a_log_starts_with_the_console_and_the_file() @test
         platform::FileSystem files = { .api = support::FILES, .backend = machine };
         platform::Clock clock = { .api = support::CLOCK, .backend = machine };
         debug::Log log;
-        log.init(mem, &files, &clock, "root", "app");
+        log.init(&files, &clock, "root", "app");
         defer log.free();
 
         log.info("hi");
@@ -211,6 +211,62 @@ fn void a_log_starts_with_the_console_and_the_file() @test
         test::@check(log.sinks[0].ptr == &log.console, "the first sink is not the console");
         test::eq(machine.calls.count("write_file root/logs/app_"), 1);
     };
+}
+
+fn void init_gives_the_lines_from_before_it_to_each_sink() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
+        platform::Clock clock = { .api = support::CLOCK, .backend = machine };
+        Named first = { "first", &machine.heard };
+        debug::Log log;
+        defer log.free();
+        log.add_sink(&first);
+        log.warn("one");
+        log.info("two %d", 2);
+        test::eq(machine.heard.len(), 0);
+
+        log.init(&files, &clock, "root", "app");
+        log.info("three");
+
+        test::eq(machine.heard.len(), 3);
+        test::eq(machine.heard.at(0), "first WARN:one");
+        test::eq(machine.heard.at(1), "first INFO:two 2");
+        test::eq(machine.heard.at(2), "first INFO:three");
+        test::eq(machine.calls.count("write_file root/logs/app_"), 3);
+    };
+}
+
+fn void a_line_that_waits_keeps_its_call_site() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
+        platform::Clock clock = { .api = support::CLOCK, .backend = machine };
+        CallSites sites = { &machine.heard };
+        debug::Log log;
+        defer log.free();
+        log.add_sink(&sites);
+        char[*] file = "elsewhere.c";
+        log.at(WARN, (String)file[..], 7, "relayed");
+        file[0] = 'X';
+
+        log.init(&files, &clock, "root", "app");
+
+        test::eq(machine.heard.at(0), "elsewhere.c:7");
+    };
+}
+
+<* The test runner finds the memory that `free` leaves. *>
+fn void a_log_with_no_init_frees_the_lines_that_wait() @test
+{
+    debug::Log log;
+    log.warn("lost");
+
+    log.free();
+
+    test::eq(log.queue.len(), 0);
 }
 
 // --- Private API ---
@@ -246,7 +302,7 @@ macro @with_log(; @body(debug::Log* log, Heard* heard))
     heard.init();
     defer heard.free();
     debug::Log log;
-    log.sinks.init(mem, 0); // Not `init`, so that the test does not write to the console.
+    log.is_open = true; // Not `init`, so that the test does not write to the console.
     defer log.free();
     @body(&log, &heard);
 }

@@ -69,7 +69,7 @@ struct Application
 // --- Public API ---
 
 <*
- Opens the app: log, events, the command line, assets, gems, window, renderer and then the program, in that order.
+ Opens the app: the command line, log, events, assets, gems, window, renderer and then the program, in that order.
  The first `try_update` runs the commands of the gems that the command line names.
 
  @param [&inout] self
@@ -94,19 +94,13 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .world = { .entities = platform.entities, .backend = platform.backend },
     };
 
-    // The log starts before the runner reads the command line, but its file has the name and the folder from there.
-    String[] name = cli::find_args(args, name_cmd::COMMAND, 1);
-    String[] dirs = cli::find_args(args, dirs_cmd::COMMAND, 3);
-    String root = dirs.len ? dirs[0] : self.dirs.root;
-    // On the heap and not in the ledger, so that the log can report the leaks after all else is free.
-    self.log.init(mem, &self.files, &self.clock, root, name.len ? name[0] : self.name);
+    // Each line uses what the lines before it set. The log keeps the lines of the parts before it for its init.
     if (config.hooks && &config.hooks.on_open) config.hooks.on_open(self);
     self.memory.init(config.backing);
+    self.commands.init(self, args);
+    self.log.init(&self.files, &self.clock, self.dirs.root, self.name);
     self.events.init(self.memory.allocator(EVENT));
     self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
-
-    // Each line uses what the lines before it set.
-    self.commands.init(self, args);
     self.apis.init(self);
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
