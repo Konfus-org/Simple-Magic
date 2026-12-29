@@ -99,7 +99,7 @@ using namespace filament::math;
 
 namespace {
 
-// `matc` made these files from surface.mat.
+// `matc` made these files from the shaders in src/core/resources.
 const uint8_t OPAQUE_PACKAGE[] = {
 #include "opaque.inc"
 };

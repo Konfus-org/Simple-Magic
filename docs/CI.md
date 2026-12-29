@@ -60,7 +60,7 @@ The rulesets name their checks by the names of the jobs. If you rename a job, ch
 scripts, so it has no version of its own.
 
 `ci.yml` keeps `deps/` in a cache. The key of the cache changes when `ci.yml` changes, or a file that makes a library
-of a gem: its `deps.sh`, its `CMakeLists.txt` or its wrapper.
+of a gem: its `deps.sh`, its `CMakeLists.txt`, its wrapper or the shaders in it.
 
 ## Time limit
 
