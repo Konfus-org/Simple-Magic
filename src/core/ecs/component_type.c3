@@ -79,7 +79,7 @@ fn void World.unregister(&self, ecs::ComponentType type)
 {
     foreach_r (i, known : self.types)
     {
-        if (known.read != type.read) continue;
+        if (known.read != type.read || known.defaults != type.defaults) continue;
         self.types.remove_at(i);
         return;
     }

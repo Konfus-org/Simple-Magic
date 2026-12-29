@@ -246,6 +246,23 @@ fn void the_eye_is_the_first_camera_that_can_see() @test
     };
 }
 
+fn void unregister_removes_the_component_type_with_the_same_defaults() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.files[0].text = `{ "entities": [{ "Mark": { "number": 1 } }] }`;
+        Mark first = { .extra = 1 };
+        Mark second = { .extra = 2 };
+        world.register(ecs::component_type{Mark}(&first));
+        world.register(ecs::component_type{Mark}(&second));
+
+        world.unregister(ecs::component_type{Mark}(&first));
+
+        test::eq(@ok(world.try_load(FIRST)), true);
+        test::eq(world.get(marked(world, 1), Mark).extra, 2);
+    };
+}
+
 fn void a_component_type_with_the_name_of_another_is_refused() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)

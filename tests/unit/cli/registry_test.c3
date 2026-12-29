@@ -100,6 +100,16 @@ fn void a_refused_command_does_not_replace_the_first_one() @test
     };
 }
 
+fn void a_bound_action_takes_the_place_of_the_action() @test
+{
+    Recorder recorder;
+
+    cli::Command command = (cli::Command){ .name = "greet", .action = &ignore }.bind(&recorder, &record);
+
+    test::eq((void*)command.action, null);
+    test::ne((void*)command.bound_action, null);
+}
+
 fn void an_unregistered_command_is_not_found() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)

@@ -143,6 +143,43 @@ fn void a_domain_with_a_chunk_of_itself_loads_one_time() @test
     };
 }
 
+fn void a_second_chunk_of_a_domain_loads_when_the_first_one_is_gone() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity first = add_chunk(world, domains::SECOND, 500);
+        add_camera(world, 505);
+        app.gems.update_gems();
+        add_chunk(world, domains::SECOND, 500);
+        app.gems.update_gems();
+        test::eq(world.domains.len(), 1);
+
+        world.delete(first);
+        for (usz i; i < 5; i++) app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 8), 0UL);
+        test::eq(world.domains.len(), 1);
+    };
+}
+
+fn void a_second_chunk_of_a_domain_loads_when_the_first_one_is_far() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_chunk(world, domains::SECOND, 500);
+        ecs::Entity camera = add_camera(world, 505);
+        app.gems.update_gems();
+        world.get(add_chunk(world, domains::SECOND, 500), world_streaming::Chunk).distance = 100;
+        app.gems.update_gems();
+
+        world.get(camera, components::Transform).position.x = 540;
+        for (usz i; i < 5; i++) app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 8), 0UL);
+        test::eq(world.domains.len(), 1);
+    };
+}
+
 fn void a_chunk_that_changes_loads_again() @test
 {
     @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
