@@ -46,6 +46,15 @@ fn void a_uniform_gets_the_name_that_filament_gives_it() @test
     };
 }
 
+fn void a_block_can_have_vectors_of_each_kind() @test
+{
+    @with_material("uniform Params { bvec2 a; uvec3 b; vec4 c; uint d; } params;\n" +++ SURFACE; String material)
+    {
+        check_has(material, `{ type : bool2, name : "a" }, { type : uint3, name : "b" }`);
+        check_has(material, `{ type : float4, name : "c" }, { type : uint, name : "d" }`);
+    };
+}
+
 fn void a_block_can_go_over_more_lines() @test
 {
     const String SHADER = "uniform Params\n{\n    ivec2 size; // In pixels; not in metres.\n} params;\n" +++ SURFACE;

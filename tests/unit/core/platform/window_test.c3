@@ -40,9 +40,11 @@ fn void apply_asks_the_table() @test
 {
     @with_window(; platform::Window* window, Machine* machine)
     {
-        window.apply();
+        test::eq(window.apply(), true);
 
         test::eq(machine.calls.at(0), "apply_window");
+        machine.refuses = true;
+        test::eq(window.apply(), false);
     };
 }
 

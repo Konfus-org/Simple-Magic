@@ -413,12 +413,13 @@ fn void a_file_with_no_type_refuses_a_handle_that_its_loaders_do_not_make() @tes
     @with_assets(NOTE_WITH_NO_TYPE[..]; assets::Registry* registry, Machine* machine)
     {
         test::eq(@catch(assets::try_load(registry, (assets::Handle{Page}){ 1 })), assets::NOT_LOADED);
-        test::eq(machine.heard.count("'Assets/first.txt' did not load: it is a '"), 1);
+        test::eq(machine.heard.count("'Assets/first.txt' did not load: it is a 'magic.tests.assets.Note'"), 1);
 
         (void)assets::try_load(registry, FIRST); // The wrong handle does not stop the right one.
 
         test::eq(text_of(registry, FIRST), "one");
         test::eq(@catch(assets::try_load(registry, (assets::Handle{Page}){ 1 })), assets::NOT_LOADED);
+        test::eq(machine.heard.count("'Assets/first.txt' did not load: it is a 'magic.tests.assets.Note'"), 2);
     };
 }
 
@@ -913,6 +914,7 @@ fn void a_copy_of_an_asset_with_the_same_id_is_an_error() @test
         registry.on_file_changed("Assets/copy.txt", ADDED);
 
         test::eq(machine.heard.count("'Assets/first.txt' has the id 1 too"), 1);
+        test::eq(machine.heard.count("Found the asset"), 0);
         test::eq(text_of(registry, FIRST), "one");
     };
 }

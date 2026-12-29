@@ -78,15 +78,22 @@ fn void delete_dir_hands_on_the_path() @test
     };
 }
 
-fn void a_file_operation_answers_what_the_table_answers() @test
+fn void each_file_operation_answers_what_the_table_answers() @test
 {
     @with_files(; platform::FileSystem* files, Machine* machine)
     {
-        machine.refuses = true;
-
-        bool copied = files.copy_file("from", "to");
-
-        test::eq(copied, false);
+        foreach (answer : (bool[2]){ true, false })
+        {
+            machine.refuses = !answer;
+            test::eq(files.copy_file("from", "to"), answer);
+            test::eq(files.move_file("from", "to"), answer);
+            test::eq(files.delete_file("a"), answer);
+            test::eq(files.has_file("a"), answer);
+            test::eq(files.has_dir("a"), answer);
+            test::eq(files.create_dir("a"), answer);
+            test::eq(files.delete_dir("a"), answer);
+            test::eq(files.write_file("a", "b"), answer);
+        }
     };
 }
 
