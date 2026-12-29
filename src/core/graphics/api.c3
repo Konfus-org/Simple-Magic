@@ -9,7 +9,7 @@ const graphics::Api DEFAULTS = {
     .shutdown = fn(renderer) {},
     .begin_frame = fn(renderer, window) => false,
     .draw_frame = fn(renderer, dt) {},
-    .end_frame = fn(renderer) {},
+    .end_frame = fn(renderer) => false,
 };
 
 // --- Types ---
@@ -35,7 +35,7 @@ struct Api
     graphics::ShutdownFn shutdown;
     graphics::BeginFrameFn begin_frame;
     graphics::DrawFrameFn draw_frame;
-    graphics::ShutdownFn end_frame;
+    graphics::EndFrameFn end_frame;
 }
 
 <* The `Api` of a renderer and the data of its implementation. *>
@@ -63,3 +63,9 @@ alias BeginFrameFn = fn bool(graphics::Renderer* renderer, platform::Window* win
 
 <* @param [&inout] renderer *>
 alias DrawFrameFn = fn void(graphics::Renderer* renderer, chrono::Millis dt);
+
+<*
+ @param [&inout] renderer
+ @return "true if the window gets this frame, false if the renderer skipped it, such as when the GPU is behind"
+*>
+alias EndFrameFn = fn bool(graphics::Renderer* renderer);

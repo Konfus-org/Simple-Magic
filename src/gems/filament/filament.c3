@@ -212,15 +212,11 @@ fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
 }
 
 <* @param [&inout] renderer *>
-fn void end_frame(graphics::Renderer* renderer)
+fn bool end_frame(graphics::Renderer* renderer)
 {
     Filament* self = renderer.backend;
     ecs::Eye? eye = self.app.world.try_find_eye();
-    if (catch eye)
-    {
-        filament_c::end_frame(self.state, false);
-        return;
-    }
+    if (catch eye) return filament_c::end_frame(self.state, false);
     filament_c::set_camera(
         self.state,
         (float*)&eye.transform.position,
@@ -229,7 +225,7 @@ fn void end_frame(graphics::Renderer* renderer)
         eye.camera.near,
         eye.camera.far
     );
-    filament_c::end_frame(self.state, true);
+    return filament_c::end_frame(self.state, true);
 }
 
 <*

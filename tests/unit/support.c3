@@ -59,7 +59,7 @@ const graphics::Api RENDERER = {
     .shutdown = fn(r) => (void)((Machine*)r.backend).did("shutdown"),
     .begin_frame = fn(r, window) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
     .draw_frame = fn(r, dt) => (void)((Machine*)r.backend).did("draw_frame %s", dt),
-    .end_frame = fn(r) => (void)((Machine*)r.backend).did("end_frame"),
+    .end_frame = fn(r) => ((Machine*)r.backend).did("end_frame") && !((Machine*)r.backend).drops_frames,
 };
 
 // --- Types ---
@@ -109,6 +109,7 @@ struct Machine (app::Hooks)
     bool refuses; // If set, the platform answers false to everything it can.
     bool running; // What pump answers: unset, the app exits on its first frame.
     bool skips_frames; // If set, the renderer begins no frame.
+    bool drops_frames; // If set, the renderer begins each frame but the window does not get it.
 
     app::Platform platform; // The fakes, which find the machine through their backend.
     app::Application* app; // The app that `fires_on_open` fires into.

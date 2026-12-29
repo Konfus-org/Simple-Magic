@@ -125,7 +125,49 @@ fn void open_gives_the_window_the_name_of_the_app() @test
 {
     support::@with_app({ "app", "--name", "Tested" }; app::Application* app, Machine* machine)
     {
-        test::eq(app.window.title, "Tested");
+        test::eq(app.window.title, "Tested | Debug | 0 FPS");
+    };
+}
+
+fn void the_title_gets_the_rate_of_the_drawn_frames() @test
+{
+    support::@with_app({ "app", "--name", "Tested" }; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1500);
+        test::eq(machine.calls.count("apply_window"), 0);
+
+        support::frame_at(app, machine, 2000);
+
+        test::eq(app.window.title, "Tested | Debug | 3 FPS");
+        test::eq(machine.calls.count("apply_window"), 1);
+    };
+}
+
+fn void the_title_does_not_count_a_frame_that_the_window_does_not_get() @test
+{
+    support::@with_app({ "app", "--name", "Tested" }; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1000);
+        machine.drops_frames = true;
+
+        support::frame_at(app, machine, 2000);
+
+        test::eq(app.window.title, "Tested | Debug | 1 FPS");
+    };
+}
+
+fn void a_headless_app_writes_no_title() @test
+{
+    support::@with_app({ "app", "--headless" }; app::Application* app, Machine* machine)
+    {
+        support::frame_at(app, machine, 1000);
+
+        support::frame_at(app, machine, 2000);
+
+        test::eq(machine.calls.count("apply_window"), 0);
     };
 }
 
