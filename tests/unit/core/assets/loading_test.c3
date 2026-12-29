@@ -114,3 +114,48 @@ fn void try_version_of_an_asset_with_no_user_gives_a_fault() @test
         test::eq(@catch(assets::try_version(registry, FIRST)), assets::NOT_LOADED);
     };
 }
+
+fn void a_failed_load_does_not_read_the_file_again() @test
+{
+    FakeFile[*] files = { { "first.txt", "" }, FIRST_META };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        sz reads = machine.calls.count("first.txt");
+
+        fault reason = @catch(assets::try_load(registry, FIRST));
+
+        test::eq(reason, assets::NOT_LOADED);
+        test::eq(machine.calls.count("first.txt"), reads);
+        test::eq(machine.heard.count("did not load"), 1);
+    };
+}
+
+fn void a_failed_asset_loads_again_after_a_reload() @test
+{
+    FakeFile[*] files = { { "first.txt", "" }, FIRST_META };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        machine.files[0].text = "one";
+
+        (void)assets::try_reload(registry, FIRST);
+
+        test::@check(@ok(assets::try_load(registry, FIRST)), "the asset did not load");
+        test::eq(text_of(registry, FIRST), "one");
+    };
+}
+
+fn void an_asset_loads_again_after_a_reload_of_what_it_needs() @test
+{
+    FakeFile[*] files = { { "first.txt", "" }, FIRST_META, PAGE_FILE, PAGE_META };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, PAGE);
+        machine.files[0].text = "one";
+
+        (void)assets::try_reload(registry, FIRST);
+
+        test::@check(@ok(assets::try_load(registry, PAGE)), "the page did not load");
+    };
+}

@@ -10,7 +10,8 @@ excuse NOT_LOADED;
 // --- Public API ---
 
 <*
- Adds a user to the asset, and loads it if it is not loaded. Call `unload` one time for each load.
+ Adds a user to the asset, and loads it if it is not loaded. Call `unload` one time for each load. A file that failed
+ is not read again before a call of `try_reload` or a change of the loaders.
 
      Material* material = assets::try_load(&app.assets, brass)!;
      defer assets::unload(&app.assets, brass);
@@ -54,7 +55,8 @@ macro ulong? try_version(assets::Registry* registry, handle)
 
 <*
  Loads an asset that has a user again from its file. If the file does not load, the asset stays as it is. The new file
- must not need an asset that needs this one, because the two then keep each other loaded until the app closes.
+ must not need an asset that needs this one, because the two then keep each other loaded until the app closes. Each
+ asset that failed before, also one with no user, can then load again.
 
  @param [&inout] registry
  @return? NOT_LOADED
@@ -96,6 +98,9 @@ fn void*? Registry.try_add_user(&self, ulong id, String name)
         return NOT_LOADED~;
     }
 
+    // A file that loads now can have failed before, and then the log must say that it needs itself.
+    if (!file.asset && !file.is_loading && file.has_failed()) return NOT_LOADED~;
+
     // The first user sets the type. A copy, because the text can be in the library of a gem.
     bool is_first = !file.users && !file.is_loading;
     if (is_first) file.loaded_as = name.copy(self.allocator);
@@ -120,7 +125,7 @@ fn void*? Registry.try_use(&self, ulong id, String name)
     if (!file.asset)
     {
         // A caller can ask in each frame, and the log needs the cause one time.
-        if (file.has_failed) return NOT_LOADED~;
+        if (file.is_loading || file.has_failed()) return NOT_LOADED~;
         self.try_load_file(file)!;
     }
     return file.asset;
@@ -154,6 +159,7 @@ fn void? Registry.try_replace(&self, ulong id, String name)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
+    self.retry_failed();
     if (!file.users || !file.is_of_type(name)) return NOT_LOADED~;
 
     void* old = file.asset;
@@ -209,7 +215,7 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     file.is_loading = true;
-    file.has_failed = true;
+    defer catch file.failed_version = file.version;
     self.loads++;
     defer
     {
@@ -243,7 +249,6 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 
     file.asset = asset;
     file.version = ++self.versions;
-    file.has_failed = false;
 }
 
 <*
