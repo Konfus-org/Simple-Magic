@@ -58,8 +58,13 @@ const graphics::Api RENDERER = {
     .init = fn(r, backend, window) => ((Machine*)r.backend).did("init %s", backend),
     .shutdown = fn(r) => (void)((Machine*)r.backend).did("shutdown"),
     .begin_frame = fn(r, window) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
-    .draw_frame = fn(r, dt) => (void)((Machine*)r.backend).did("draw_frame %s", dt),
-    .end_frame = fn(r) => (void)((Machine*)r.backend).did("end_frame"),
+    .draw_frame = fn(r, dt)
+    {
+        Machine* machine = r.backend;
+        machine.updates_at_draw = machine.updates;
+        machine.did("draw_frame %s", dt);
+    },
+    .present = fn(r) => (void)((Machine*)r.backend).did("present"),
 };
 
 // --- Types ---
@@ -117,6 +122,7 @@ struct Machine (app::Hooks)
     usz events;
     usz events_at_init; // How many events were heard when on_init was heard.
     usz updates;
+    usz updates_at_draw; // How many updates were heard at the last draw.
     usz fixed_updates;
     usz exits;
     bool warm_reload_on_init; // If set, the first on_init asks for a warm reload.
