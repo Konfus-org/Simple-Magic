@@ -9,6 +9,9 @@
         { "Transform": { "position": [37, 3.5, 29], "rotation": [0, 20, 0], "scale": [5, 7, 5] }, "Renderer": { "model": 110, "materials": [123] } },
         { "Transform": { "position": [12, 2.5, 18], "rotation": [0, -15, 0], "scale": [5, 5, 5] }, "Renderer": { "model": 110, "materials": [123] } },
         { "Transform": { "position": [39, 3, 17], "scale": [5, 6, 5] }, "Renderer": { "model": 110, "materials": [122] } },
+        { "Transform": { "position": [20.5, 0.85, 15], "rotation": [0, 25, 0], "scale": [1.5, 1.5, 1.5] }, "Renderer": { "model": 110, "materials": [128] } },
+        { "Transform": { "position": [29.5, 0.85, 15], "rotation": [0, -20, 0], "scale": [1.5, 1.5, 1.5] }, "Renderer": { "model": 110, "materials": [129] } },
+        { "Transform": { "position": [25, 0.75, 12.5], "rotation": [0, 30, 0], "scale": [1.5, 1.5, 1.5] }, "Renderer": { "model": 110, "materials": [134] } },
         {
             "Transform": { "position": [25, 2.5, 20], "scale": [1.5, 1.5, 1.5] },
             "Renderer": { "model": 110, "materials": [121] },

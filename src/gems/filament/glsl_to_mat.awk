@@ -76,9 +76,10 @@ function print_file(path,    line, result) {
     close(path)
 }
 
-function print_stage(stage,    i) {
+function print_stage(stage,    i, extra) {
     if (!(stage in starts)) return
     print "\n" stage " {"
+    for (extra in extras) print "#define USES_" toupper(extra)
     print_file(prelude "/" stage ".glsl")
     printf "%s", macros
     # An error of `matc` then has the line of the shader.
@@ -96,7 +97,8 @@ BEGIN {
         types["uvec" i] = "uint" i
         types["vec" i] = "float" i
     }
-    split("time surface vertex uv position view normal color opacity metallic roughness emission", names, " ")
+    split("time surface vertex uv position view normal color opacity metallic roughness emission " \
+        "clear_coat clear_coat_roughness sheen_color subsurface_color transmission refraction_index thickness absorption", names, " ")
     for (i in names) taken[names[i]] = 1
     shading = "lit"
     blending = "opaque"
@@ -113,12 +115,14 @@ BEGIN {
             if (code in starts) fail(NR, "`#pragma " code "` is there two times.")
             starts[code] = NR
             stage = code
-        } else if (code == "lit" || code == "unlit") {
+        } else if (code == "lit" || code == "unlit" || code == "cloth") {
             shading = code
         } else if (code == "transparent") {
             blending = "fade"
+        } else if (code == "clear_coat" || code == "refraction") {
+            extras[code] = NR
         } else {
-            fail(NR, "`#pragma " code "` is not one of lit, unlit, transparent, vertex and fragment.")
+            fail(NR, "`#pragma " code "` is not one that Magic knows.")
         }
         lines[NR] = ""
     } else if (uniform != "" || code ~ /(^|[ \t)])uniform[ \t]/) {
@@ -145,11 +149,15 @@ END {
     if (!has_function["fragment"]) fail(starts["fragment"], "This part needs `void surface(inout Surface surface)`.")
     if (("vertex" in starts) && !has_function["vertex"])
         fail(starts["vertex"], "This part needs `void vertex(inout Vertex vertex)`.")
+    if (("clear_coat" in extras) && shading == "unlit") fail(extras["clear_coat"], "A clear coat needs light.")
+    if (("refraction" in extras) && (shading != "lit" || blending != "opaque"))
+        fail(extras["refraction"], "Refraction is only for a `lit` shader that is not `transparent`.")
     print "material {"
     print "    name : shader,"
     if (parameters != "") print "    parameters : [ " parameters " ],"
     print "    requires : [ uv0, tangents ],"
     print "    shadingModel : " shading ","
+    if ("refraction" in extras) print "    refractionMode : screenspace,\n    refractionType : solid,"
     print "    blending : " blending
     print "}"
     print_stage("vertex")
