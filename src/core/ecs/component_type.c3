@@ -42,7 +42,7 @@ alias ReadComponentFn @private = fn void?(
 *>
 fn ecs::ComponentType component_type(Component* defaults = null) <Component>
 {
-    $assert !has_slice(Component) : "A component from a file must not have a slice or a text, because nothing frees it.";
+    $assert !has_slice(Component) : "Nothing frees a component, so one from a file cannot have a slice.";
     return {
         .name = Component::name,
         .full_name = Component::cname,

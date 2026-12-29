@@ -65,9 +65,12 @@ extern "C" __declspec(dllimport) void* __stdcall GetProcAddress(void* library, c
 // The functions of Vulkan that Filament calls. The package does not have their header, so this is a part of it.
 struct VkDevice_T;
 struct VkFence_T;
+struct VkPipeline_T;
+struct VkQueryPool_T;
 struct VkQueue_T;
 struct VkSemaphore_T;
 struct VkSwapchainKHR_T;
+struct VkAllocationCallbacks;
 struct VkSubmitInfo;
 struct VkPresentInfoKHR;
 enum VkResult { VK_SUCCESS = 0, VK_TIMEOUT = 2, VK_ERROR_DEVICE_LOST = -4 };
@@ -81,6 +84,9 @@ extern VkResult (*vkGetFenceStatus)(VkDevice_T*, VkFence_T*);
 extern VkResult (*vkAcquireNextImageKHR)(VkDevice_T*, VkSwapchainKHR_T*, uint64_t, VkSemaphore_T*, VkFence_T*,
                                          uint32_t*);
 extern VkResult (*vkQueuePresentKHR)(VkQueue_T*, const VkPresentInfoKHR*);
+extern VkResult (*vkGetQueryPoolResults)(VkDevice_T*, VkQueryPool_T*, uint32_t, uint32_t, size_t, void*, uint64_t,
+                                         uint32_t);
+extern void (*vkDestroyPipeline)(VkDevice_T*, VkPipeline_T*, const VkAllocationCallbacks*);
 } // namespace bluevk
 #endif
 
@@ -230,6 +236,7 @@ namespace watch {
 constexpr uint64_t LONGEST_WAIT = 5'000'000'000; // In nanoseconds. Windows resets a GPU that is stuck after 2 seconds.
 
 std::atomic<bool> is_lost;
+thread_local VkQueue_T* queue_of_thread; // What this thread gave work to. Null for the thread that compiles shaders.
 
 decltype(bluevk::vkQueueSubmit) submit;
 decltype(bluevk::vkQueueWaitIdle) wait_queue;
@@ -238,6 +245,8 @@ decltype(bluevk::vkWaitForFences) wait_fences;
 decltype(bluevk::vkGetFenceStatus) fence_status;
 decltype(bluevk::vkAcquireNextImageKHR) acquire;
 decltype(bluevk::vkQueuePresentKHR) present;
+decltype(bluevk::vkGetQueryPoolResults) query_results;
+decltype(bluevk::vkDestroyPipeline) destroy_pipeline;
 
 VkResult check(VkResult result) {
     if (result == VK_ERROR_DEVICE_LOST) is_lost = true;
@@ -254,7 +263,10 @@ void start() {
     fence_status = bluevk::vkGetFenceStatus;
     acquire = bluevk::vkAcquireNextImageKHR;
     present = bluevk::vkQueuePresentKHR;
+    query_results = bluevk::vkGetQueryPoolResults;
+    destroy_pipeline = bluevk::vkDestroyPipeline;
     bluevk::vkQueueSubmit = [](VkQueue_T* queue, uint32_t count, const VkSubmitInfo* infos, VkFence_T* fence) {
+        queue_of_thread = queue;
         return is_lost ? VK_SUCCESS : check(submit(queue, count, infos, fence));
     };
     bluevk::vkQueueWaitIdle = [](VkQueue_T* queue) { return is_lost ? VK_SUCCESS : check(wait_queue(queue)); };
@@ -279,6 +291,22 @@ void start() {
     };
     bluevk::vkQueuePresentKHR = [](VkQueue_T* queue, const VkPresentInfoKHR* info) {
         return is_lost ? VK_SUCCESS : check(present(queue, info));
+    };
+    bluevk::vkGetQueryPoolResults = [](VkDevice_T* device, VkQueryPool_T* pool, uint32_t first, uint32_t count,
+                                       size_t size, void* data, uint64_t stride, uint32_t flags) {
+        if (!is_lost) {
+            VkResult result = check(query_results(device, pool, first, count, size, data, stride, flags));
+            if (!is_lost) return result;
+        }
+        memset(data, 0, size);
+        return VK_SUCCESS;
+    };
+    // Filament destroys a pipeline after a number of frames with no use, and also counts the frames that it skips
+    // because the GPU is behind. The GPU can thus still read the pipeline, which stops it. This is rare, so a wait for
+    // the GPU costs little.
+    bluevk::vkDestroyPipeline = [](VkDevice_T* device, VkPipeline_T* pipeline, const VkAllocationCallbacks* memory) {
+        if (queue_of_thread) bluevk::vkQueueWaitIdle(queue_of_thread);
+        destroy_pipeline(device, pipeline, memory);
     };
 }
 
