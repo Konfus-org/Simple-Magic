@@ -32,13 +32,14 @@ module magic::assets;
    `lit`.
  - `#pragma cloth` is in place of `lit`, for a surface with fine fibres.
  - `#pragma transparent` is for a surface that uses its opacity.
- - `#pragma clear_coat` adds a clear layer on top, as on the paint of a car.
+ - `#pragma clear_coat` adds a clear layer on top, as on the paint of a car. It is for a `lit` surface.
  - `#pragma refraction` shows what is behind the surface, bent as by glass or water. It is for a `lit` surface that is
    not `transparent`. It does not show a different surface with refraction.
  - The uniforms are one block and any number of `sampler2D`. A material sets them by name. A number in the block has a
    type such as `float`, `vec3` or `int`.
  - A texture with the name `normal_map` gives its numbers as the file has them. Each other one gives linear light.
  - `time` is the time in seconds that the renderer runs.
+ - `#include "noise.glsl"` puts in the text of a file beside the shader. Such a file has no sidecar.
 
  The fields of `Vertex`, which the function changes:
 
@@ -59,7 +60,8 @@ module magic::assets;
  - `float opacity`, from 0 to 1. The default is 1.
  - `float metallic`, from 0 to 1. The default is 0.
  - `float roughness`, from 0 to 1. The default is 1.
- - `vec3 emission`, the light that the surface gives. 1 is as bright as the screen can be. The default is 0.
+ - `vec3 emission`, the light that the surface gives. 1 is a little brighter than a white
+   surface in the sun of a clear day. The default is 0.
 
  The fields of `Surface` that only a shader with their pragma uses:
 
