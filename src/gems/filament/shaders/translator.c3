@@ -462,7 +462,7 @@ fn void? Translator.try_add_define(&self, sz at, String name)
     }
     if (self.uniform_value(name).len) return self.fail(at, "`%s` is also the name of a uniform.", name)~;
     if (is_one_of(name, &KEYWORDS)) return; // An old shader can define `highp` as nothing.
-    self.own.push(name);
+    if (!self.own.contains(name)) self.own.push(name);
     self.defines.push(name);
 }
 
@@ -558,7 +558,7 @@ fn void Translator.declare(&self, String name)
     {
         foreach (c : name) if (c.is_lower()) return;
     }
-    self.own.push(name);
+    if (!self.own.contains(name)) self.own.push(name);
 }
 
 <*

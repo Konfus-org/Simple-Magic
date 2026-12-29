@@ -126,7 +126,9 @@ goes around our modules. `build.sh` checks the first row.
 | Folder | Holds |
 | --- | --- |
 | `src/core/<module>/` | One module of the engine |
+| `src/core/resources/` | The shaders of the default look, which each renderer gem compiles |
 | `src/gems/<name>/` | One gem |
+| `tools/` | The scripts and programs of the build |
 | `samples/<name>/` | One program that shows how to use Magic, with its assets in `Assets` |
 | `tests/unit/core/<module>/` | The unit tests of one module of the engine |
 | `tests/unit/gems/<gem>/` | The unit tests of one gem |

@@ -33,9 +33,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # build.sh gets c3c, and each gem gets its own libraries, into deps/ (CONTRIBUTING.md).
+      # tools/c3c.sh gets c3c, and each gem gets its own libraries, into deps/ (CONTRIBUTING.md).
       # The key has the workflow, because the workflow sets the cmake arguments of SDL.
-      # A new version of c3c needs no new key: build.sh gets c3c again when its version changes.
+      # A new version of c3c needs no new key: tools/c3c.sh gets c3c again when its version changes.
       - name: Cache deps
         uses: actions/cache@v4
         with:
