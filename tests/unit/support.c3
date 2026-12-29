@@ -141,7 +141,7 @@ macro @with_heard_log(; @body(debug::Log* log, Heard* heard))
     heard.init();
     defer heard.free();
     debug::Log log;
-    log.init(mem);
+    log.sinks.init(mem, 0); // Not `init`, so that the test does not write to the console.
     defer log.free();
     log.add_sink(&heard);
     @body(&log, &heard);

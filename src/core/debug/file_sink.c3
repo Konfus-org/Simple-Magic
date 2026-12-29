@@ -60,6 +60,7 @@ fn void FileSink.free(&self)
 {
     self.folder.free(self.allocator);
     self.name.free(self.allocator);
+    *self = {};
 }
 
 <*

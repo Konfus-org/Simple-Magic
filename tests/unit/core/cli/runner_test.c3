@@ -468,6 +468,17 @@ fn void a_kept_text_does_not_change_with_its_source() @test
     };
 }
 
+fn void find_args_gives_the_last_option_with_enough_arguments() @test
+{
+    const cli::Command NAME = { .name = "name", .short_name = "n" };
+    String[*] argv = { "app", "--name", "a", "-f", "-n", "b", "c", "--name", "stray" };
+
+    test::eq(cli::find_args(argv[..], NAME, 1)[0], "stray");
+    test::eq(cli::find_args(argv[..], NAME, 2)[0], "b");
+    test::eq(cli::find_args(argv[..], NAME, 3).len, 0);
+    test::eq(cli::find_args({ "app", "stray", "--name", "a" }, NAME, 1).len, 0);
+}
+
 // --- Private API ---
 
 <* Runs the body with an app that has a log, its commands and the command line `args`. *>
@@ -476,7 +487,7 @@ macro @with_commands(String[] args; @body(app::Application* app, Heard* heard))
     support::@with_heard_log(; debug::Log* log, Heard* heard)
     {
         app::Application app;
-        app.log.init(mem);
+        app.log.sinks.init(mem, 0); // Not `init`, so that the test does not write to the console.
         defer app.log.free();
         app.log.add_sink(heard);
         app.commands.init(&app, args);

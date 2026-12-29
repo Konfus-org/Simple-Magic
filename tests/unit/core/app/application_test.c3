@@ -687,6 +687,27 @@ fn void a_line_of_the_app_goes_to_the_log_file_with_its_name() @test
     };
 }
 
+fn void the_log_file_gets_a_warning_about_an_option_before_the_name() @test
+{
+    support::@with_app({ "app", "--dirs", "x", "--name", "Tested" }; app::Application* app, Machine* machine)
+    {
+        // Only a write to the file has the text. The app keeps its root, so the file must be there too.
+        test::eq(machine.calls.count("--dirs needs 3 values"), 1);
+        test::@check(machine.calls.count("write_file ./logs/Tested_") > 0, "the file is in a different folder");
+        test::eq(machine.calls.count("logs/Magic"), 0);
+    };
+}
+
+fn void the_log_file_is_in_the_folder_of_the_command_line() @test
+{
+    support::@with_app({ "app", "--dirs", "there", "gems", "assets" }; app::Application* app, Machine* machine)
+    {
+        app.log.info("hello");
+
+        test::@check(machine.calls.count("write_file there/logs/") > 0, "the file is in a different folder");
+    };
+}
+
 fn void the_log_file_gets_the_lines_of_the_gems_that_load() @test
 {
     support::@with_app(NO_OPTIONS, { gems::HOT }; app::Application* app, Machine* machine)
