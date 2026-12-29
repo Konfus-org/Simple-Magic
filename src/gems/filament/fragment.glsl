@@ -21,7 +21,13 @@ void material(inout MaterialInputs material) {
     made.uv = getUV0();
     // The +Z of Filament is the -Z of Magic.
     made.position = getUserWorldPosition() * vec3(1.0, 1.0, -1.0);
-    made.view = getWorldViewVector() * getWorldTangentFrame();
+    mat3 frame = getWorldTangentFrame();
+    vec3 view = getWorldViewVector();
+    made.view = vec3(
+        dot(view, normalize(frame[0])),
+        dot(view, normalize(frame[1])),
+        dot(view, normalize(frame[2]))
+    );
     made.normal = vec3(0.0, 0.0, 1.0);
     made.color = vec3(1.0);
     made.opacity = 1.0;
@@ -30,11 +36,10 @@ void material(inout MaterialInputs material) {
     made.emission = vec3(0.0);
     surface(made);
 
-#if defined(SHADING_MODEL_UNLIT)
-    prepareMaterial(material);
-#else
+    // Also for an unlit surface: Filament has the tangents only for a material that sets its normal.
     material.normal = normalize(made.normal);
     prepareMaterial(material);
+#if !defined(SHADING_MODEL_UNLIT)
     material.metallic = made.metallic;
     material.roughness = made.roughness;
 #endif
