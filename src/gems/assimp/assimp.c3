@@ -130,7 +130,7 @@ fn void to_engine_space(assets::Mesh* mesh, float[3] origin)
     {
         vertex.position[0] = -vertex.position[0];
         vertex.normal[0] = -vertex.normal[0];
-        vertex.position -= (float[<3>])origin;
+        vertex.position -= (maths::Vector3)origin;
     }
     for (usz i; i < mesh.indices.len; i += 3)
     {

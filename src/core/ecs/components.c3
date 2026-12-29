@@ -1,6 +1,6 @@
 <* The components that each app has: where an entity is, what it looks like and from where a player sees it. *>
 module magic::ecs::components;
-import std::math, magic;
+import magic;
 
 // --- Constants and faults ---
 
@@ -8,7 +8,7 @@ import std::math, magic;
 const usz MAX_MATERIALS = 8;
 
 <* The transform of an entity at the origin, with the size and the direction of its model. *>
-const components::Transform DEFAULT_TRANSFORM = { .rotation = quaternion::IDENTITY{float}, .scale = { 1, 1, 1 } };
+const components::Transform DEFAULT_TRANSFORM = { .rotation = maths::NO_ROTATION, .scale = { 1, 1, 1 } };
 
 const components::Camera DEFAULT_CAMERA = { .field_of_view = 60, .near = 0.1, .far = 1000 };
 
@@ -20,9 +20,9 @@ const components::Camera DEFAULT_CAMERA = { .field_of_view = 60, .near = 0.1, .f
 *>
 struct Transform
 {
-    float[<3>] position;
-    Quat rotation; // Of length 1. `components::rotation` makes one from angles.
-    float[<3>] scale;
+    maths::Vector3 position;
+    maths::Quaternion rotation; // Of length 1. `maths::rotation` makes one from angles.
+    maths::Vector3 scale;
 }
 
 <*
@@ -42,21 +42,4 @@ struct Camera
     float field_of_view; // From the bottom to the top of the picture, in degrees.
     float near; // The distance where the picture starts, in metres. More than 0.
     float far; // The distance where the picture ends, in metres.
-}
-
-// --- Public API ---
-
-<*
- Makes a rotation from angles in degrees: first the roll, then the pitch, then the yaw.
-
- @param pitch : "around +X; a positive one looks down"
- @param yaw : "around +Y; a positive one turns to the right"
- @param roll : "around +Z; a positive one leans to the left"
-*>
-fn Quat rotation(float pitch, float yaw, float roll = 0)
-{
-    Quat around_x = quaternion::from_axis_angle{float}({ 1, 0, 0 }, math::deg_to_rad(pitch));
-    Quat around_y = quaternion::from_axis_angle{float}({ 0, 1, 0 }, math::deg_to_rad(yaw));
-    Quat around_z = quaternion::from_axis_angle{float}({ 0, 0, 1 }, math::deg_to_rad(roll));
-    return around_y * around_x * around_z;
 }

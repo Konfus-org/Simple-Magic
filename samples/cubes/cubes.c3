@@ -46,7 +46,7 @@ struct Spinning
 struct Cubes (app::Hooks)
 {
     ecs::Entity player; // The entity with the camera.
-    float[<3>] position; // Of the player.
+    maths::Vector3 position; // Of the player.
     float pitch; // Where the player looks, in degrees.
     float yaw;
 }
@@ -99,7 +99,7 @@ fn void Cubes.on_update(&self, app::Application* app, chrono::Millis dt) @dynami
     app.world.@each(Spinning; ecs::Entity entity, Spinning it)
     {
         it.spin.angle += it.spin.speed * seconds;
-        it.transform.rotation = components::rotation(0, it.spin.angle);
+        it.transform.rotation = maths::rotation(0, it.spin.angle);
     };
 
     if (app.input.is_key_released(G)) toggle_garden(app);
@@ -154,8 +154,8 @@ fn void Cubes.move_player(&self, app::Application* app, float seconds)
     self.pitch = math::clamp(self.pitch, -MAX_PITCH, MAX_PITCH);
 
     // Only the yaw, so that a player who looks down does not walk into the ground.
-    float[<3>] step = { push(input, D, A), 0, push(input, W, S) };
-    self.position += components::rotation(0, self.yaw).rotate_vec3(step) * WALK_SPEED * seconds;
+    maths::Vector3 step = { push(input, D, A), 0, push(input, W, S) };
+    self.position += maths::rotation(0, self.yaw).rotate_vec3(step) * WALK_SPEED * seconds;
 }
 
 <*
@@ -166,7 +166,7 @@ fn void Cubes.place_player(&self, app::Application* app)
 {
     components::Transform transform = components::DEFAULT_TRANSFORM;
     transform.position = self.position;
-    transform.rotation = components::rotation(self.pitch, self.yaw);
+    transform.rotation = maths::rotation(self.pitch, self.yaw);
     app.world.set(self.player, transform);
 }
 

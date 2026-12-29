@@ -29,9 +29,9 @@ struct Mesh
 <* A corner of a triangle. A renderer can give it to the GPU as it is. *>
 struct Vertex
 {
-    float[<3>] position;
-    float[<3>] normal; // Of length 1.
-    float[<2>] uv; // The place in a texture. 0, 0 is the top left corner.
+    maths::Vector3 position;
+    maths::Vector3 normal; // Of length 1.
+    maths::Vector2 uv; // The place in a texture. 0, 0 is the top left corner.
 }
 
 // --- Public API ---

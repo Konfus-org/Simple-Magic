@@ -108,7 +108,7 @@ fn assets::Realm* Scene.current(&self)
 fn void? Scene.try_load(&self, assets::Handle{assets::Domain} domain)
 {
     if (self.is_loaded(domain)) return;
-    float[<3>] corner = self.try_find_corner(domain)!;
+    maths::Vector3 corner = self.try_find_corner(domain)!;
 
     assets::Domain* asset = assets::try_load(self.assets, domain)!;
     self.domains.push({
@@ -152,7 +152,7 @@ fn void Scene.update(&self)
         if (catch version, realm_version) continue;
         if (version == loaded.version && realm_version == loaded.realm_version) continue;
         assets::Domain*? asset = assets::try_get(self.assets, loaded.domain);
-        float[<3>]? corner = self.try_find_corner(loaded.domain);
+        maths::Vector3? corner = self.try_find_corner(loaded.domain);
         if (catch asset, corner) continue;
 
         self.delete_entities(loaded.entities);
@@ -183,13 +183,13 @@ import std::collections::list, magic;
  @param [&inout] self
  @return? NOT_IN_REALM
 *>
-fn float[<3>]? Scene.try_find_corner(&self, assets::Handle{assets::Domain} domain)
+fn maths::Vector3? Scene.try_find_corner(&self, assets::Handle{assets::Domain} domain)
 {
     assets::Realm* realm = self.current();
     if (!realm) return NOT_IN_REALM~;
     foreach (place : realm.domains)
     {
-        if (place.domain.id == domain.id) return (float[<3>])place.cell * realm.domain_size;
+        if (place.domain.id == domain.id) return (maths::Vector3)place.cell * realm.domain_size;
     }
     return NOT_IN_REALM~;
 }
@@ -199,7 +199,7 @@ fn float[<3>]? Scene.try_find_corner(&self, assets::Handle{assets::Domain} domai
  @param [&in] domain
  @return "owned by the caller, who gives it to `delete_entities`"
 *>
-fn ecs::Entity[] Scene.add_entities(&self, assets::Domain* domain, float[<3>] corner)
+fn ecs::Entity[] Scene.add_entities(&self, assets::Domain* domain, maths::Vector3 corner)
 {
     ecs::Entity[] made = alloc::new_array(self.domains.allocator, ecs::Entity, domain.entities.len);
     foreach (i, &entity : domain.entities) made[i] = self.add_entity(entity, corner);
@@ -223,7 +223,7 @@ fn void Scene.delete_entities(&self, ecs::Entity[] entities)
  @param [&in] entity
  @return "NO_ENTITY if no ECS gem is loaded"
 *>
-fn ecs::Entity Scene.add_entity(&self, assets::DomainEntity* entity, float[<3>] corner)
+fn ecs::Entity Scene.add_entity(&self, assets::DomainEntity* entity, maths::Vector3 corner)
 {
     ecs::Entity made = self.world.create();
     components::Transform transform = entity.transform;

@@ -12,7 +12,7 @@ const assets::Material DEFAULT_MATERIAL = { .color = { 1, 1, 1, 1 }, .roughness 
 <* How a surface looks. A `.material` file has its fields in JSON, such as `{ "color": [1, 0, 0, 1] }` for red. *>
 struct Material
 {
-    float[<4>] color; // Red, green, blue and alpha, from 0 to 1, with linear light.
+    maths::Vector4 color; // Red, green, blue and alpha, from 0 to 1, with linear light.
     // The colour at each place of the surface, which `color` multiplies. In a file, the id of the texture. The material
     // is a user of it. The id 0 is for a surface of one colour.
     assets::Handle{assets::Texture} color_map;
@@ -36,7 +36,7 @@ import std::encoding::json, magic;
 <* The fields of a `.material` file. Null for a field that the file leaves out. *>
 struct MaterialFile @private
 {
-    float[<4>]* color; // Not owned.
+    maths::Vector4* color; // Not owned.
     ulong* color_map; // Not owned.
     float* metallic; // Not owned.
     float* roughness; // Not owned.

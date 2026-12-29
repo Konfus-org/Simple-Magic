@@ -23,7 +23,7 @@ excuse BAD_DOMAIN;
          ]
      }
 
- The angles are the ones of `components::rotation`. A field that the file leaves out has its default.
+ The angles are the ones of `maths::rotation`. A field that the file leaves out has its default.
 *>
 struct Domain
 {
@@ -68,9 +68,9 @@ struct EntityFile @private
 
 struct TransformFile @private
 {
-    float[<3>]* position; // Not owned.
-    float[<3>]* rotation; // Not owned.
-    float[<3>]* scale; // Not owned.
+    maths::Vector3* position; // Not owned.
+    maths::Vector3* rotation; // Not owned.
+    maths::Vector3* scale; // Not owned.
 }
 
 struct RendererFile @private
@@ -139,7 +139,7 @@ fn components::Transform transform_of(assets::TransformFile* file)
     components::Transform transform = components::DEFAULT_TRANSFORM;
     if (!file) return transform;
     if (file.position) transform.position = *file.position;
-    if (file.rotation) transform.rotation = components::rotation(...*file.rotation);
+    if (file.rotation) transform.rotation = maths::rotation(...*file.rotation);
     if (file.scale) transform.scale = *file.scale;
     return transform;
 }

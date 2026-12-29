@@ -15,8 +15,8 @@ fn void an_entity_has_the_transform_of_its_file() @test
     {
         components::Transform transform = domain.entities[0].transform;
 
-        test::eq(transform.position, (float[<3>]){ 1, 2, 3 });
-        test::eq(transform.scale, (float[<3>]){ 4, 4, 4 });
+        test::eq(transform.position, (maths::Vector3){ 1, 2, 3 });
+        test::eq(transform.scale, (maths::Vector3){ 4, 4, 4 });
     };
 }
 
@@ -25,7 +25,7 @@ fn void an_entity_turns_by_the_angles_of_its_file() @test
     @with_domain(`{ "entities": [{ "transform": { "rotation": [10, 20, 30] } }] }`;
         assets::Registry* registry, assets::Domain* domain)
     {
-        test::eq(domain.entities[0].transform.rotation.v, components::rotation(10, 20, 30).v);
+        test::eq(domain.entities[0].transform.rotation.v, maths::rotation(10, 20, 30).v);
     };
 }
 

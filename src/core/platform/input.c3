@@ -140,14 +140,14 @@ fn float Input.tilt(
 
  @param [&in] self
 *>
-fn float[<2>] Input.mouse_position(&self) => self.mouse_at(0);
+fn maths::Vector2 Input.mouse_position(&self) => self.mouse_at(0);
 
 <*
  Gives the movement of the mouse since the last frame.
 
  @param [&in] self
 *>
-fn float[<2>] Input.mouse_delta(&self) => self.mouse_at(0) - self.mouse_at(1);
+fn maths::Vector2 Input.mouse_delta(&self) => self.mouse_at(0) - self.mouse_at(1);
 
 <*
  Gives the steps of the mouse wheel in this frame.
@@ -177,7 +177,7 @@ fn float Input.button_at(
 ) => controller < MAX_CONTROLLERS ? self.rows[row].buttons[button_index(controller, button)] : 0;
 
 <* @param [&in] self *>
-fn float[<2>] Input.mouse_at(
+fn maths::Vector2 Input.mouse_at(
     &self,
     usz row
 ) => unpack_mouse_pos(self.rows[row].analog[axis_index(0, MOUSE)], self.screen.width);
@@ -187,7 +187,7 @@ fn float[<2>] Input.mouse_at(
 
  @pure
 *>
-fn float[<2>] unpack_mouse_pos(float packed, uint screen_width)
+fn maths::Vector2 unpack_mouse_pos(float packed, uint screen_width)
 {
     if (screen_width == 0) return {};
     uint index = (uint)packed;
