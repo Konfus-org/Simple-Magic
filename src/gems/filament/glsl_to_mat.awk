@@ -186,9 +186,12 @@ function declare(name) {
     if (!(name in taken) && (nest == 0 || name !~ /[a-z]/)) own[name] = 1
 }
 
-function read_directive(i, is_first,    n, token, before, word, in_parameters) {
+function read_directive(i, is_first,    n, token, before, word) {
     # The parameters of a macro keep their names, because one can stand for a field.
-    if (is_first) split("", is_macro_parameter)
+    if (is_first) {
+        split("", is_macro_parameter)
+        in_parameters = 0 # Not local, because the parameters can go on in the next line.
+    }
     for (n = 1; n <= token_count[i]; n++) {
         token = tokens[i, n]
         if (token ~ /^[ \t]/) continue
