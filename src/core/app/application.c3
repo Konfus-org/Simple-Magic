@@ -1,11 +1,17 @@
 <* The app: one instance of the engine, with its main loop and its lifecycle. *>
 module magic::app;
-import magic;
+import std::core::env, magic;
 
 // --- Constants and faults ---
 
+<* The build configuration in the title of the window. *>
+const String BUILD_MODE = env::COMPILER_OPT_LEVEL == O0 ? "Debug" : "Optimized";
+
 <* The app is in the ERROR state. *>
 excuse FAILED;
+
+<* The largest number of turns in one second of an app that has a window and draws nothing, such as a minimized one. *>
+const uint IDLE_FRAME_CAP = 60;
 
 // --- Types ---
 
@@ -28,7 +34,7 @@ struct Dirs
     String asset_folder;
 }
 
-<* The engine instance, which owns each registry, the gem loader, the window, the input and the renderer. *>
+<* The engine instance, which owns each registry, the gem loader, and each part that a program or a gem uses. *>
 struct Application
 {
     // The registries and the gems point at an open app. Open it where it stays, and do not copy it.
@@ -53,21 +59,25 @@ struct Application
     events::Registry events;
     cli::Runner commands;
     gems::Apis apis;
+    assets::Registry assets;
     gems::Loader gems;
 
     // The parts that a gem can replace.
     platform::Window window;
+    String window_title; // What `window.title` points at after `write_title`. Owned.
+    chrono::Millis next_title; // When the title gets a new frame rate. 0 before the first frame.
     platform::Input input;
     platform::Clock clock;
-    platform::Files files;
+    platform::FileSystem files;
     platform::Libraries libraries;
     graphics::Renderer renderer;
+    ecs::World world;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
- Opens the app: log, events, the command line, gems, window, renderer and then the program, in that order.
+ Opens the app: the command line, log, events, assets, gems, window, renderer and then the program, in that order.
  The first `try_update` runs the commands of the gems that the command line names.
 
  @param [&inout] self
@@ -89,24 +99,27 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .files = { .api = platform.files, .backend = platform.backend },
         .libraries = { .api = platform.libraries, .backend = platform.backend },
         .renderer = { .api = platform.renderer, .backend = platform.backend },
+        .world = { .entities = platform.entities, .backend = platform.backend },
     };
 
-    // On the heap and not in the ledger, so that the log can report the leaks after all else is free.
-    self.log.init(mem);
-    if (config.logger) self.log.register(config.logger, config.logger_context);
+    // Each line uses what the lines before it set. The log keeps the lines of the parts before it for its init.
+    if (config.hooks && &config.hooks.on_open) config.hooks.on_open(self);
     self.memory.init(config.backing);
+    self.commands.init(self, args);
+    self.log.init(&self.files, &self.clock, self.dirs.root, self.name);
     self.events.init(self.memory.allocator(EVENT));
     self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
-
-    // Each line uses what the lines before it set.
-    self.commands.init(self, args);
-    self.log.open_file(&self.files, &self.clock, self.dirs.root, self.name);
     self.apis.init(self);
+    // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
+    // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
+    self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
+    // Before the gems, which can register a component type.
+    self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
     self.gems.init(self);
 
     if (!self.headless)
     {
-        self.window.title = self.name;
+        self.write_title();
         self.window.open();
         self.renderer.api.init(&self.renderer, self.render_backend, &self.window);
     }
@@ -138,7 +151,12 @@ fn void Application.close(&self)
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
     self.close_window();
+    self.window_title.free(self.memory.allocator(APPLICATION));
+    // The entities are in a gem.
+    self.world.unload_all();
     self.gems.unload_all(self);
+    self.world.free();
+    self.assets.free();
     self.commands.free();
     self.apis.free();
     self.events.free();
@@ -158,6 +176,35 @@ fn void Application.close_window(&self)
 {
     self.renderer.api.shutdown(&self.renderer);
     self.window.close();
+}
+
+<*
+ Gives the app a copy of `name`, and shows it in the title of the window if the app is open.
+
+ @param [&inout] self
+*>
+fn void Application.rename(&self, String name)
+{
+    self.name = self.commands.keep(name);
+    if (self.state != RUNNING) return; // The window is not open yet, and it opens with this name.
+    self.write_title();
+    self.window.apply();
+}
+
+<*
+ Gives the window its title: the name of the app, and also the build configuration and the frame rate if the build is
+ not a release. `Window.apply` shows it.
+
+ @param [&inout] self
+*>
+fn void Application.write_title(&self)
+{
+    Allocator allocator = self.memory.allocator(APPLICATION);
+    self.window_title.free(allocator);
+    self.window_title = env::COMPILER_SAFE_MODE
+        ? string::format(allocator, "%s | %s | %.0f FPS", self.name, BUILD_MODE, self.frame.rate())
+        : self.name.copy(allocator);
+    self.window.title = self.window_title;
 }
 
 <*
@@ -187,19 +234,12 @@ fn bool? Application.try_update(&self)
     self.frame.next(now);
 
     // Before the pump, which says if one of the events closed the window.
-    self.gems.poll_events();
+    self.gems.update_gems();
 
     // A headless app has no window that can close.
     if (!self.window.pump() && !self.headless) self.state = EXITING;
 
     self.input.update(self.window.size);
-
-    // The backend returns false to skip a frame, such as when the window is minimized.
-    if (!self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window))
-    {
-        self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
-        self.renderer.api.end_frame(&self.renderer);
-    }
 
     app::Hooks hooks = self.config.hooks;
     if (hooks && &hooks.on_update) hooks.on_update(self, self.frame.dt);
@@ -216,13 +256,30 @@ fn bool? Application.try_update(&self)
     // After the hooks and the events, which can queue a command. Before the gems, so that a command runs in the
     // gem that was loaded when the frame queued it.
     self.commands.process_queue(self);
+
+    // After each change of this turn, because `present` waits for the GPU: the next turn then starts with new input.
+    // An app that exits or reloads draws no more, so that it does not wait for the GPU first.
+    bool is_live = self.state == RUNNING || self.state == SUSPENDED;
+    // The backend returns false to skip a frame, such as when the window is minimized.
+    bool is_drawn = is_live && !self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window);
+    if (is_drawn)
+    {
+        self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
+        self.renderer.api.present(&self.renderer);
+    }
+
+    if (is_live) self.refresh_title(now);
+
     // Last, so that a gem reloads between two frames.
     self.gems.update(self, now);
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
-    if (self.frame_cap)
+    uint cap = is_live ? self.frame_cap : 0;
+    // With no `present`, nothing else holds the loop back.
+    if (is_live && !is_drawn && !self.headless) cap = cap ? min(cap, IDLE_FRAME_CAP) : IDLE_FRAME_CAP;
+    if (cap)
     {
-        chrono::Millis left = 1000.0 / self.frame_cap - (self.clock.timestamp() - now);
+        chrono::Millis left = 1000.0 / cap - (self.clock.timestamp() - now);
         if (left > 0) self.clock.sleep(left);
     }
     return true;
@@ -278,28 +335,44 @@ fn void Application.warm_reload(&self)
     self.open(args, config);
 }
 
+// --- Private API ---
+
 module magic::app @private;
 import magic;
 
 <*
- @param [&inout] listener : "the app"
+ @param [&inout] app
  @param [in] sender
  @param [&in] evt
 *>
-fn bool forward_event(void* listener, void* sender, events::Event* evt)
+fn bool forward_event(app::Application* app, void* sender, events::Event* evt)
 {
-    app::Application* app = listener;
     app.config.hooks.on_event(app, sender, evt);
     return false; // The program hears the event, and the other listeners get it too.
 }
 
 <*
- @param [&inout] listener : "the app"
+ @param [&inout] app
  @param [in] sender
  @param [&in] evt
 *>
-fn bool on_request_exit(void* listener, void* sender, events::Event* evt)
+fn bool on_request_exit(app::Application* app, void* sender, events::Event* evt)
 {
-    ((app::Application*)listener).state = EXITING;
+    app.state = EXITING;
     return true;
+}
+
+<*
+ Gives the title the frame rate of now, one time in each `RATE_PERIOD`. A release does not show the rate.
+
+ @param [&inout] self
+*>
+fn void Application.refresh_title(&self, chrono::Millis now)
+{
+    if (self.headless || !env::COMPILER_SAFE_MODE || now < self.next_title) return;
+    bool is_first = self.next_title == 0;
+    self.next_title = now + chrono::RATE_PERIOD;
+    if (is_first) return; // One frame has no rate.
+    self.write_title();
+    self.window.apply();
 }

@@ -18,16 +18,70 @@
         "tests/qa/**"
       ]
     },
+    "cubes": {
+      "type": "executable",
+      "sources": [
+        "samples/cubes/**"
+      ]
+    },
+    "cabin": {
+      "type": "executable",
+      "sources": [
+        "samples/cabin/**"
+      ]
+    },
     "magic-tests": {
       "type": "test",
       "test-sources": [
-        "tests/unit/**"
+        "tests/unit/**",
+        "src/gems/world_streaming/**",
+        "src/gems/filament/shaders/**"
+      ]
+    },
+    "glsl_to_mat": {
+      "type": "executable",
+      "sources": [
+        "tools/glsl_to_mat/**",
+        "src/gems/filament/shaders/**"
       ]
     },
     "template": {
       "type": "dynamic-lib",
       "sources": [
         "src/gems/template/**"
+      ]
+    },
+    "world_streaming": {
+      "type": "dynamic-lib",
+      "sources": [
+        "src/gems/world_streaming/**"
+      ]
+    },
+    "flecs": {
+      "type": "dynamic-lib",
+      "sources": [
+        "src/gems/flecs/**"
+      ],
+      "linked-libraries": [
+        "flecs_c"
+      ]
+    },
+    "assimp": {
+      "type": "dynamic-lib",
+      "sources": [
+        "src/gems/assimp/**"
+      ],
+      "linked-libraries": [
+        "assimp_c"
+      ]
+    },
+    "filament": {
+      "type": "dynamic-lib",
+      "sources": [
+        "src/gems/filament/*"
+      ],
+      "linked-libraries": [
+        "filament_c"
       ]
     },
     "SDL_base": {
@@ -50,11 +104,11 @@
         "SDL3"
       ]
     },
-    "SDL_gpu": {
+    "SDL_textures": {
       "type": "dynamic-lib",
       "sources": [
         "src/gems/SDL/sdl3.c3",
-        "src/gems/SDL/gpu/**"
+        "src/gems/SDL/textures/**"
       ],
       "linked-libraries": [
         "SDL3"

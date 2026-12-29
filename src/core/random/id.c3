@@ -15,7 +15,7 @@ struct Id
     ulong low;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @pure *>
 fn bool Id.is_valid(self) => self.high != 0 || self.low != 0;

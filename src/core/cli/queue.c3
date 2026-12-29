@@ -17,7 +17,7 @@ struct Queue
     List{cli::Request} requests; // Its allocator also gives the copies that the requests hold.
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @param [&inout] self *>
 fn void Queue.init(&self, Allocator allocator) => self.requests.init(allocator, 0);

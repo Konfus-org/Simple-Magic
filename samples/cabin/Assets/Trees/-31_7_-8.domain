@@ -1,0 +1,18 @@
+{
+    "entities": [
+        {"Transform": {"position": [126.31, 113.197, 15.459], "rotation": [0, -42.95, 0], "scale": [1.365, 1.365, 1.365]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [127.041, 120.487, 24.924], "rotation": [0, 171.87, 0], "scale": [1.178, 1.178, 1.178]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [124.971, 103.714, 1.04], "rotation": [0, 56.56, 0], "scale": [0.803, 0.803, 0.803]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [113.87, 112.994, 7.813], "rotation": [0, -91.64, 0], "scale": [1.144, 1.144, 1.144]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [119.574, 110.729, 7.424], "rotation": [0, 126.72, 0], "scale": [1.143, 1.143, 1.143]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [125.405, 106.828, 5.714], "rotation": [0, 141.89, 0], "scale": [0.698, 0.698, 0.698]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [111.106, 118.211, 12.92], "rotation": [0, 166.11, 0], "scale": [0.722, 0.722, 0.722]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [118.202, 116.303, 14.428], "rotation": [0, -114.44, 0], "scale": [1.067, 1.067, 1.067]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [114.133, 122.202, 19.821], "rotation": [0, -18.82, 0], "scale": [1.317, 1.317, 1.317]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [116.618, 119.039, 17.541], "rotation": [0, 157.49, 0], "scale": [1.227, 1.227, 1.227]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [123.753, 116.846, 18.743], "rotation": [0, 160.76, 0], "scale": [0.995, 0.995, 0.995]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [111.339, 127.921, 25.034], "rotation": [0, -93.83, 0], "scale": [1.11, 1.11, 1.11]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [121.309, 123.609, 25.368], "rotation": [0, 76.18, 0], "scale": [0.991, 0.991, 0.991]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [125.722, 125.977, 30.402], "rotation": [0, -138.27, 0], "scale": [0.871, 0.871, 0.871]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}}
+    ]
+}

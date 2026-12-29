@@ -57,6 +57,8 @@ Write replies, docs and comments in Simplified Technical English (the ste-docs s
 | gem | A plugin: a dynamic library that the engine loads, reloads and unloads. |
 | hook | A function of a gem or a program that the engine calls, such as `on_load`. |
 | Api | A table of functions that a gem can replace, such as `platform::WindowApi`. |
+| domain | An asset: a part of a world, whose entities load and unload as one, such as a house or a level. |
+| chunk | A place in the world where the gem `world_streaming` loads a domain when the camera comes near. |
 | hot reload | The engine swaps one gem while the app runs. The state slot of the gem stays. |
 | warm reload | The engine closes the app and opens it again in the same process. |
 | QA app | `magic-qa`: the test program that runs the engine with each gem. |

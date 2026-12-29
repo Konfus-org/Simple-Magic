@@ -1,0 +1,5 @@
+{
+    "entities": [
+        {"Transform": {"position": [26.751, 1.769, 124.889], "rotation": [0, -53.05, 0], "scale": [0.808, 0.808, 0.808]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}}
+    ]
+}

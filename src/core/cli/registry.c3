@@ -10,7 +10,7 @@ struct Registry
     List{cli::Command} commands;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <* @param [&inout] self *>
 fn void Registry.init(&self, Allocator allocator) => self.commands.init(allocator, 0);
@@ -22,10 +22,10 @@ fn void Registry.free(&self) => self.commands.free();
  Registers `command`, and refuses it with a warning if a registered command has one of its names.
 
  @param [&inout] self
- @param [&in] log : "gets the warning"
+ @param [&inout] log : "gets the warning"
  @return "true if the command is registered"
  @require command.name.len > 0 : "a command has a name"
- @require command.action != null
+ @require command.has_action()
 *>
 fn bool Registry.register(&self, cli::Command command, debug::Log* log)
 {

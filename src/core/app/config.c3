@@ -10,9 +10,10 @@ const app::Platform DEFAULT_PLATFORM @private = {
     .window = platform::WINDOW_DEFAULTS,
     .input = platform::INPUT_DEFAULTS,
     .clock = platform::CLOCK_DEFAULTS,
-    .files = platform::FILES_DEFAULTS,
+    .files = platform::FILE_SYSTEM_DEFAULTS,
     .libraries = platform::LIBRARIES_DEFAULTS,
     .renderer = graphics::DEFAULTS,
+    .entities = ecs::DEFAULTS,
 };
 
 // --- Types ---
@@ -25,8 +26,6 @@ struct Config
     String name;
     app::Dirs dirs; // The defaults apply only when `root` is empty.
     Allocator backing; // Gives all the memory of the ledger. The heap if it is empty.
-    debug::Logger logger; // Gets each line from the first one.
-    void* logger_context;
     app::Platform* platform; // Replaces each default of the engine, such as with a fake for a test.
     bool headless; // With no window and no renderer.
 }
@@ -37,8 +36,9 @@ struct Platform
     platform::WindowApi window;
     platform::InputApi input;
     platform::ClockApi clock;
-    platform::FilesApi files;
+    platform::FileSystemApi files;
     platform::LibrariesApi libraries;
     graphics::Api renderer;
+    ecs::EntitiesApi entities;
     void* backend; // Each part gets it as its `backend`.
 }

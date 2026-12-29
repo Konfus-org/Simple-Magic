@@ -33,22 +33,28 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # build.sh gets c3c, and each gem gets its own libraries, into deps/ (CONTRIBUTING.md).
+      # tools/c3c.sh gets c3c, and each gem gets its own libraries, into deps/ (CONTRIBUTING.md).
       # The key has the workflow, because the workflow sets the cmake arguments of SDL.
-      # A new version of c3c needs no new key: build.sh gets c3c again when its version changes.
+      # A new version of c3c needs no new key: tools/c3c.sh gets c3c again when its version changes.
       - name: Cache deps
         uses: actions/cache@v4
         with:
           path: deps
-          key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh', '.github/workflows/ci.yml') }}
+          key: deps-${{ runner.os }}-${{ hashFiles('src/gems/**/deps.sh', 'src/gems/**/*.c', 'src/gems/**/*.cpp', 'src/gems/**/*.mm', 'src/gems/filament/shaders/*', 'src/core/resources/*', 'src/gems/**/CMakeLists.txt', '.github/workflows/ci.yml') }}
 
-      # A step of its own, so that the result shows if the build of SDL hangs.
-      - name: Get SDL
-        timeout-minutes: 15
+      # The library of Filament is made with clang and the C++ library of LLVM.
+      - name: Get clang
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: sudo apt-get update && sudo apt-get install -y clang libc++-dev libc++abi-dev
+
+      # A step of its own, so that the result shows if the build of a library hangs.
+      - name: Get the libraries of the gems
+        timeout-minutes: 30
         env:
           # No window system on a Linux CI machine: the QA run is headless.
           SDL3_CMAKE_ARGS: ${{ runner.os == 'Linux' && '-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF' || '' }}
-        run: bash src/gems/SDL/deps.sh
+        run: for script in src/gems/*/deps.sh; do bash "$script"; done
 
       - name: Build and test
         timeout-minutes: 10
@@ -62,3 +68,4 @@ jobs:
           # The folder runs as it is, with no library path: it is what a release puts in a zip.
           cd build/bin/*/
           ./magic-qa --headless --frames "$QA_FRAMES" --frame-cap 240
+          ./cubes --headless --frames "$QA_FRAMES" --frame-cap 240

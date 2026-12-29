@@ -18,7 +18,7 @@ struct Apis
     List{gems::ApiFn} fns;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Registers each `Api` table of `app`, with its values as the fallbacks.
@@ -35,6 +35,7 @@ fn void Apis.init(&self, app::Application* app)
     self.register(&app.files.api, &app.log);
     self.register(&app.libraries.api, &app.log);
     self.register(&app.renderer.api, &app.log);
+    self.register(&app.world.entities, &app.log);
 }
 
 <*
@@ -42,7 +43,7 @@ fn void Apis.init(&self, app::Application* app)
 
  @param [&inout] self
  @param [&inout] api
- @param [&in] log : "gets a warning for an entry that is refused"
+ @param [&inout] log : "gets a warning for an entry that is refused"
 *>
 macro void Apis.register(&self, api, debug::Log* log)
 {
@@ -66,6 +67,8 @@ fn gems::ApiFn*? Apis.try_find(&self, String name)
 <* @param [&inout] self *>
 fn void Apis.free(&self) => self.fns.free();
 
+// --- Private API ---
+
 module magic::gems @private;
 import std::collections::list, magic;
 
@@ -75,7 +78,7 @@ import std::collections::list, magic;
  @param [&inout] self
  @param [&inout] address : "the entry of the table"
  @param [in] fallback
- @param [&in] log
+ @param [&inout] log
 *>
 fn void Apis.register_fn(&self, String name, void** address, void* fallback, debug::Log* log)
 {

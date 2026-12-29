@@ -8,6 +8,15 @@ import magic;
 interface Hooks
 {
     <*
+     Runs before all else, so that a sink of the program gets each line. The other parts of the app are not ready. A
+     warm reload runs it again, with a new log.
+
+         fn void Game.on_open(&self, app::Application* app) @dynamic => app.log.add_sink(&self.error_count);
+
+     @param [&inout] app
+    *>
+    fn void on_open(app::Application* app) @optional;
+    <*
      Runs when the app is open: the gems, the window and the renderer are ready. The first frame comes after it.
 
      @param [&inout] app

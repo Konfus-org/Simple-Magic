@@ -1,0 +1,26 @@
+{
+    "entities": [
+        {"Transform": {"position": [15.745, 10.535, 58.612], "rotation": [0, -107.07, 0], "scale": [1.316, 1.316, 1.316]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [11.202, 16.082, 62.823], "rotation": [0, 140.64, 0], "scale": [1.044, 1.044, 1.044]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [5.925, 22.179, 67.776], "rotation": [0, 58.36, 0], "scale": [0.767, 0.767, 0.767]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [14.218, 15.052, 67.856], "rotation": [0, 10.85, 0], "scale": [0.895, 0.895, 0.895]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [17.47, 13.256, 72.011], "rotation": [0, 149.06, 0], "scale": [1.296, 1.296, 1.296]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [0.618, 29.952, 77.913], "rotation": [0, -109.98, 0], "scale": [0.985, 0.985, 0.985]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [5.617, 25.674, 77.879], "rotation": [0, 31.91, 0], "scale": [0.787, 0.787, 0.787]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [13.296, 17.687, 73.899], "rotation": [0, -146.8, 0], "scale": [1.325, 1.325, 1.325]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [18.311, 14.213, 76.479], "rotation": [0, -42.18, 0], "scale": [0.727, 0.727, 0.727]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [5.986, 26.892, 83.181], "rotation": [0, -128.41, 0], "scale": [1.192, 1.192, 1.192]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [9.548, 22.933, 80.393], "rotation": [0, -82.57, 0], "scale": [0.896, 0.896, 0.896]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [20.224, 25.334, 115.256], "rotation": [0, -19.11, 0], "scale": [1.243, 1.243, 1.243]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [30.952, 16.645, 115.186], "rotation": [0, -78.96, 0], "scale": [0.784, 0.784, 0.784]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [36.211, 12.48, 116.151], "rotation": [0, -81.91, 0], "scale": [1.295, 1.295, 1.295]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [44.406, 5.803, 116.31], "rotation": [0, -118.12, 0], "scale": [1.127, 1.127, 1.127]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [25.617, 22.681, 118.641], "rotation": [0, -123.23, 0], "scale": [0.993, 0.993, 0.993]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [29.235, 20.812, 121.051], "rotation": [0, 112.41, 0], "scale": [1.29, 1.29, 1.29]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [35.52, 14.51, 118.444], "rotation": [0, -165.42, 0], "scale": [0.866, 0.866, 0.866]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [41.121, 10.88, 120.532], "rotation": [0, 111.11, 0], "scale": [1.112, 1.112, 1.112]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [25.343, 26.695, 126.274], "rotation": [0, 114.35, 0], "scale": [1.227, 1.227, 1.227]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [30.543, 22.925, 126.908], "rotation": [0, -104.95, 0], "scale": [0.769, 0.769, 0.769]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [35.16, 18.65, 126.084], "rotation": [0, -139.89, 0], "scale": [1.382, 1.382, 1.382]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}}
+    ]
+}

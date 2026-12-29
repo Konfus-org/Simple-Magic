@@ -2,21 +2,38 @@
 
 ## Build
 
-You need `bash`, `curl` and `git`. On Windows, use Git Bash.
+You need `bash`, `curl`, `git`, `cmake` and a C++ compiler. On Windows, use Git Bash, and get the compiler with the
+C++ tools of Visual Studio.
 
-On Linux and macOS you also need `cmake` and a C compiler, because SDL has no prebuilt library for them. On Linux,
-the build of SDL also needs the development packages of X11 or Wayland, which the
+The flecs gem and the assimp gem build their libraries from source. On Linux and macOS, SDL also has no
+prebuilt library. On Linux, the build of SDL also needs the development packages of X11, which the
 [SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
 `SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
+
+The sample `cabin` keeps its large files in Git LFS. Without them it builds, but it does not show its models.
+
+The filament gem uses the prebuilt libraries of Filament:
+
+- They are only for Windows x64, Linux x64 and macOS arm64. On a different machine, use `--no-filament`.
+- The package for Windows is a download of 830 MB. The build keeps 160 MB of it.
+- On Linux, the gem needs `clang`, `libc++-dev` and `libc++abi-dev`. It draws on X11 and not on Wayland, so set
+  `SDL_VIDEO_DRIVER=x11` when you run the app on Wayland.
+- `build.sh` compiles each `.glsl` file of a sample in the build output, so a mistake in a shader fails the build. To
+  see a change, run `./build.sh cubes` and start the sample again. For a program in another folder, run
+  `src/gems/filament/deps.sh --shaders <folder>` on a copy of its assets. `src/core/assets/shader.c3` says what a shader has in it.
+- They have no Direct3D. `--render-backend` takes `opengl`, `vulkan` and `metal`.
 
 ```sh
 ./build.sh                                 # get what is missing, build everything and run the tests
 ./build.sh --optimized                     # or --release; --debug is the default
 ./build.sh --no-sdl                        # skip the SDL gems
+./build.sh --no-filament                   # skip the renderer
 ./build.sh template                        # rebuild just that gem
+./build.sh cubes                           # rebuild just that sample
 ```
 
-`build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app, runs the unit tests and builds each gem.
+`build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app,
+runs the unit tests, and builds each sample and each gem.
 It must show no warning and no failed test.
 
 ### The build output
@@ -27,7 +44,7 @@ makes its code with LLVM.
 
 | Folder | Holds |
 | --- | --- |
-| `build/bin/<platform>/` | The app, the `Gems` folder and the libraries that the gems load, such as `SDL3.dll`. |
+| `build/bin/<platform>/` | The QA app, the samples, the `Gems` folder, the `Assets` folder and the libraries that the gems load, such as `SDL3.dll`. |
 | `build/obj/<platform>/` | Each other file: the unit tests, the object files, and the `.pdb` and `.lib` files of Windows. |
 
 - `build/bin/<platform>/` holds only what a person needs to run the app. To release it, put the folder in a zip.
@@ -47,7 +64,6 @@ makes its code with LLVM.
 - Release only `--release`. The debug C runtime is only on a machine that has Visual Studio.
 - A release app on Windows needs `VCRUNTIME140.dll`, which the Visual C++ Redistributable of Microsoft installs.
 - A release app has no console, so it shows no log. Read its log in the `logs` folder of the app.
-- The log file opens after the app reads the command line. Only the console gets a warning about an engine option.
 - The log has one file for each day, and the app keeps the last 10 files.
 - The compiler checks are the contracts, the bounds checks and the null checks. Hot reload is on with them, or
   with the `MAGIC_HOT_RELOAD_GEMS` flag.
@@ -61,8 +77,8 @@ You do not install `c3c` or a library that a gem links to. The build gets each o
 
 | Thing | Who gets it | Where the version is |
 | --- | --- | --- |
-| `c3c` | `build.sh` | `C3C_VERSION` in `build.sh` |
-| The libraries of a gem, such as SDL 3 | The `deps.sh` in the folder of the gem | That `deps.sh` |
+| `c3c` | `tools/c3c.sh` | `C3C_VERSION` in `tools/c3c.sh` |
+| The libraries of a gem, such as SDL 3 and Filament | The `deps.sh` in the folder of the gem | That `deps.sh` |
 
 - A gem gets its own libraries, so that a project that removes the gem also removes its downloads.
 - The `deps.sh` of a gem also copies the library that the app loads into `build/bin/<platform>/`.
@@ -86,9 +102,8 @@ Give a flag to `c3c` as `-D NAME`.
 
 | Flag | Effect |
 | --- | --- |
-| `MAGIC_LOG_DEBUG`, `MAGIC_LOG_TRACE`, `MAGIC_LOG_QUIET` | Sets the level of the log. |
+| `MAGIC_LOG_DEBUG`, `MAGIC_LOG_VERBOSE`, `MAGIC_LOG_TRACE`, `MAGIC_LOG_QUIET` | Sets the level of the log. |
 | `MAGIC_HOT_RELOAD_GEMS` | Keeps the reload of gems on in a release build. A debug build always has it on. |
-| `MAGIC_GPU_DEBUG` | Given to the `SDL_gpu` gem, turns on the validation layers of the GPU driver. |
 
 ## Make a change
 

@@ -1,0 +1,26 @@
+{
+    "entities": [
+        {"Transform": {"position": [75.723, 1.159, 11.762], "rotation": [0, -109.59, 0], "scale": [1.36, 1.36, 1.36]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [78.113, 3.638, 21.083], "rotation": [0, 109.06, 0], "scale": [0.792, 0.792, 0.792]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [80.583, 1.209, 20.054], "rotation": [0, -27.24, 0], "scale": [0.818, 0.818, 0.818]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [77.741, 6.376, 26.399], "rotation": [0, -78.54, 0], "scale": [0.749, 0.749, 0.749]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [83.032, 2.152, 25.59], "rotation": [0, -66.27, 0], "scale": [0.868, 0.868, 0.868]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [75.894, 11.004, 33.948], "rotation": [0, 115.08, 0], "scale": [0.862, 0.862, 0.862]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [82.767, 5.132, 31.47], "rotation": [0, -86.2, 0], "scale": [1.279, 1.279, 1.279]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [89.705, 0.593, 31.741], "rotation": [0, -78.78, 0], "scale": [1.168, 1.168, 1.168]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [90.461, 2.466, 37.614], "rotation": [0, -77.6, 0], "scale": [0.809, 0.809, 0.809]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [75.757, 13.179, 39.335], "rotation": [0, 117.15, 0], "scale": [0.94, 0.94, 0.94]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [80.266, 10.788, 40.769], "rotation": [0, 169.19, 0], "scale": [0.869, 0.869, 0.869]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [77.768, 14.522, 45.774], "rotation": [0, 137.36, 0], "scale": [0.826, 0.826, 0.826]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [80.94, 12.564, 46.552], "rotation": [0, -152.26, 0], "scale": [0.719, 0.719, 0.719]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [90.97, 4.559, 44.713], "rotation": [0, -0.54, 0], "scale": [1.373, 1.373, 1.373]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [75.09, 18.706, 51.877], "rotation": [0, 179.58, 0], "scale": [0.727, 0.727, 0.727]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [80.301, 14.028, 49.54], "rotation": [0, 102.05, 0], "scale": [1.322, 1.322, 1.322]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [90.02, 6.677, 51.345], "rotation": [0, -20.77, 0], "scale": [1.336, 1.336, 1.336]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [94.554, 2.348, 50.528], "rotation": [0, 83, 0], "scale": [1.09, 1.09, 1.09]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [76.736, 19.368, 56.397], "rotation": [0, -161.4, 0], "scale": [0.842, 0.842, 0.842]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [80.006, 16.646, 56.698], "rotation": [0, -138.72, 0], "scale": [1.29, 1.29, 1.29]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [87.94, 9.997, 59.464], "rotation": [0, 154.31, 0], "scale": [0.751, 0.751, 0.751]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [94.863, 2.618, 55.253], "rotation": [0, 99.04, 0], "scale": [1.151, 1.151, 1.151]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}}
+    ]
+}

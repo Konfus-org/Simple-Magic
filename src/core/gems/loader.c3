@@ -27,7 +27,7 @@ struct UnusedLibrary @private
     String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Loads each gem of the gem folder of `app`.
@@ -61,7 +61,7 @@ fn void Loader.init(&self, app::Application* app)
 fn void Loader.load_all(&self, app::Application* app, String folder)
 {
     if (!folder.len) return; // An app can have no gem folder.
-    platform::Files* files = &app.files;
+    platform::FileSystem* files = &app.files;
     if (!files.has_dir(folder))
     {
         app.log.warn("No gems found in '%s': the folder did not open.", folder);
@@ -96,8 +96,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
             if (!gem || !self.has_requirements_of(gem)) continue;
             pool[i] = null; // Before on_load, which can look for the gem.
             took_one = true;
-            gem.load();
-            self.loaded.push(gem);
+            self.start(gem);
         }
     }
 
@@ -131,8 +130,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
 fn gems::Gem*? Loader.try_load(&self, app::Application* app, String path)
 {
     gems::Gem* gem = try_open_gem(app, path)!;
-    gem.load();
-    self.loaded.push(gem);
+    self.start(gem);
     return gem;
 }
 
@@ -152,6 +150,7 @@ fn void Loader.unload(&self, gems::Gem* gem)
         break;
     }
     gem.owner.log.info("Unloading gem '%s' %s by %s.", gem.desc.name, gem.desc.version, gem.desc.author);
+    if (gem.has_the_entities()) gem.owner.world.unload_all();
     gem.unload();
     gem.free();
 }
@@ -182,15 +181,15 @@ fn gems::Gem* Loader.find(&self, String name)
 }
 
 <*
- Lets each loaded gem queue its events, in the order of the loads.
+ Runs the `on_update` of each loaded gem, in the order of the loads.
 
  @param [&inout] self
 *>
-fn void Loader.poll_events(&self)
+fn void Loader.update_gems(&self)
 {
     foreach (gem : self.loaded)
     {
-        if (gem.desc.hooks.on_poll_events) gem.desc.hooks.on_poll_events(gem);
+        if (gem.desc.hooks.on_update) gem.desc.hooks.on_update(gem);
     }
 }
 
@@ -206,8 +205,21 @@ fn void Loader.update(&self, app::Application* app, chrono::Millis now)
     self.close_unused(app);
 }
 
+// --- Private API ---
+
 module magic::gems @private;
 import std::collections::list, magic;
+
+<*
+ @param [&inout] self
+ @param [&inout] gem
+*>
+fn void Loader.start(&self, gems::Gem* gem)
+{
+    if (gem.has_the_entities()) gem.owner.world.unload_all();
+    gem.load();
+    self.loaded.push(gem);
+}
 
 <*
  Closes each library that no gem uses, and deletes its copy. No code of a gem can be running.
@@ -269,9 +281,7 @@ fn gems::Gem*? try_open_gem(app::Application* app, String path)
     Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
     gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
     gem.memory.init(allocator, allocator.type);
-    gem.listenings.init(allocator, 0);
-    gem.loggers.init(allocator, 0);
-    gem.commands.init(allocator, 0);
+    gem.registrations.init(allocator, 0);
 
     defer catch gem.free();
     if (catch err = gem.try_open_lib())

@@ -20,6 +20,8 @@ enum Tag : char
     TEXTURE,
     MATERIAL,
     MODEL,
+    ENTITY,
+    ASSET,
 }
 
 <* The bytes that were allocated and freed. *>
@@ -36,7 +38,7 @@ struct Usage
     memory::Stats total;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Gives the bytes that are not freed.

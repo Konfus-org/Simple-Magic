@@ -9,7 +9,7 @@ const usz USZ_MAX @private = ~(usz)0;
 const usz SZ_MAX @private = USZ_MAX >> 1;
 
 // The memory functions of SDL get no context, so the allocator cannot be in the state slot.
-// This is the one module-level variable that the standards permit.
+// The standards permit this module-level variable.
 Allocator sdl_memory @private;
 
 // --- Public API ---
@@ -30,7 +30,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
     );
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 module sdl_base @private;
 import sdl3, magic;
@@ -108,8 +108,8 @@ fn debug::Level level_from(LogPriority priority)
 {
     switch (priority)
     {
-        case TRACE:
-        case VERBOSE:  return TRACE;
+        case TRACE:    return TRACE;
+        case VERBOSE:  return VERBOSE;
         case DEBUG:    return DEBUG;
         case WARN:     return WARN;
         case ERROR:    return ERROR;

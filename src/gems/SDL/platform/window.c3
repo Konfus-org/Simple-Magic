@@ -8,7 +8,7 @@ const CInt DEFAULT_WIDTH = 1280;
 
 const CInt DEFAULT_HEIGHT = 720;
 
-// --- Public API ---
+// --- Private API ---
 
 <* @param [&inout] window *>
 fn bool open(platform::Window* window)
@@ -44,7 +44,8 @@ fn bool open(platform::Window* window)
         sdl.log.error("SDL_CreateWindow failed: %s", sdl3::get_error());
         return false;
     }
-    window.native = (void*)sdl.window;
+    window.native = native_of(sdl.window);
+    sdl.known_mode = window.mode;
     sdl.running = true;
     return true;
 }
@@ -53,7 +54,7 @@ fn bool open(platform::Window* window)
 fn void close(platform::Window* window)
 {
     ((Sdl*)window.backend).destroy_window();
-    window.native = null;
+    window.native = {};
     window.title = {}; // SDL owned the text, and freed it with the window.
 }
 
@@ -74,6 +75,7 @@ fn bool pump(platform::Window* window)
     window.size = { (uint)width, (uint)height };
     sdl.known_size = window.size;
     window.mode = sdl3::get_window_flags(sdl.window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
+    sdl.known_mode = window.mode;
     return sdl.running;
 }
 
@@ -97,8 +99,12 @@ fn bool apply(platform::Window* window)
     maths::Size known = sdl.known_size;
     bool is_resized = size.width > 0 && size.height > 0 && (size.width != known.width || size.height != known.height);
 
+    // The same for the mode, or a new title stops a change to fullscreen that the system did not complete.
+    bool has_new_mode = window.mode != sdl.known_mode;
+    sdl.known_mode = window.mode;
+
     // SDL takes a size only while the window is not fullscreen.
-    if (window.mode == WINDOWED || is_resized)
+    if ((window.mode == WINDOWED && has_new_mode) || is_resized)
     {
         sdl3::set_window_fullscreen(target, false);
     }
@@ -106,12 +112,10 @@ fn bool apply(platform::Window* window)
     {
         sdl3::set_window_size(target, (CInt)size.width, (CInt)size.height);
     }
-    if (window.mode == FULLSCREEN) sdl3::set_window_fullscreen(target, true);
+    if (window.mode == FULLSCREEN && (has_new_mode || is_resized)) sdl3::set_window_fullscreen(target, true);
     if (is_resized) sdl.known_size = size;
     return true;
 }
-
-// --- Methods and internal helpers ---
 
 <*
  Destroys the window, if it is open. There is no SDL_Quit, because the SDL_base gem owns the library.
@@ -123,4 +127,27 @@ fn void Sdl.destroy_window(&self)
     if (!self.window) return;
     sdl3::destroy_window(self.window);
     self.window = {};
+}
+
+<* Asks SDL for the window of the operating system. The dummy driver of SDL has none. *>
+fn platform::NativeWindow native_of(sdl3::Window window)
+{
+    PropertiesId known = sdl3::get_window_properties(window);
+    void* hwnd = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_WIN32_HWND_POINTER, null);
+    if (hwnd) return { .handle = hwnd, .system = WIN32 };
+    void* cocoa = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_COCOA_WINDOW_POINTER, null);
+    if (cocoa) return { .handle = cocoa, .system = COCOA };
+    void* surface = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_WAYLAND_SURFACE_POINTER, null);
+    if (surface)
+    {
+        void* display = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_WAYLAND_DISPLAY_POINTER, null);
+        return { .handle = surface, .display = display, .system = WAYLAND };
+    }
+    long x11 = sdl3::get_number_property(known, sdl3::PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+    if (x11)
+    {
+        void* display = sdl3::get_pointer_property(known, sdl3::PROP_WINDOW_X11_DISPLAY_POINTER, null);
+        return { .handle = (void*)(uptr)x11, .display = display, .system = X11 };
+    }
+    return {};
 }

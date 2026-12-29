@@ -12,7 +12,7 @@ struct Runner
     List{String} kept; // Owned. What `keep` copied.
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Registers the commands of the engine and runs the options of the command line `argv`. An option that no command has
@@ -42,21 +42,15 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
     };
     foreach (command : commands) self.registry.register(command, &app.log);
 
-    // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
-    for (usz i = 1; i < argv.len && is_option(argv[i]);)
+    for (usz at = 1; try option = try_read_option(argv, &at);)
     {
-        String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
-        usz first = ++i;
-        while (i < argv.len && !is_option(argv[i])) i++;
-        String[] args = argv[first:i - first];
-
-        cli::Command*? command = self.registry.try_find(name);
+        cli::Command*? command = self.registry.try_find(option.name);
         if (try command)
         {
-            command.action(command.context, app, args);
+            command.run(app, option.args);
             continue;
         }
-        self.queue.push(name, args);
+        self.queue.push(option.name, option.args);
     }
 }
 
@@ -101,10 +95,37 @@ fn void Runner.process_queue(&self, app::Application* app)
             app.log.warn("unknown option: %s", request.name);
             continue;
         }
-        command.action(command.context, app, request.args);
+        command.run(app, request.args);
     }
 }
 
+// --- Private API ---
+
 module magic::cli @private;
+
+<* One option of a command line. *>
+struct Option
+{
+    String name; // With no `-`. Not owned.
+    String[] args; // Not owned.
+}
+
+<*
+ Reads the option at `at`, and moves `at` past it. An option takes the arguments up to the next option.
+
+ @param [in] argv
+ @param [&inout] at
+ @return? NOT_FOUND : "the line is done: the first argument that is not an option ends it"
+*>
+fn cli::Option? try_read_option(String[] argv, usz* at)
+{
+    usz i = *at;
+    if (i >= argv.len || !is_option(argv[i])) return NOT_FOUND~;
+    String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
+    usz first = ++i;
+    while (i < argv.len && !is_option(argv[i])) i++;
+    *at = i;
+    return { .name = name, .args = argv[first:i - first] };
+}
 
 fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-' && arg != "--";

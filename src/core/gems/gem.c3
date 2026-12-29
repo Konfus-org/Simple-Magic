@@ -28,21 +28,10 @@ struct Gem
     memory::Ledger memory; // What the gem allocates from. The gem must free all of it before it is gone.
 
     // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
-    List{gems::Listening} listenings;
-    List{debug::Logger} loggers;
-    List{cli::Command} commands;
+    List{gems::Registration} registrations;
 }
 
-<* One registration for events. *>
-struct Listening @private
-{
-    void* listener;
-    events::Hook hook;
-    events::Code code;
-    bool hears_each_event; // `code` has no meaning.
-}
-
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  Puts the functions of the gem in place, makes its state if there is none, and runs `on_load`.
@@ -62,16 +51,19 @@ fn void Gem.load(&self, String verb = "Loaded")
 }
 
 <*
- Runs `on_unload` and removes each thing that the gem replaced or registered. The state stays, and `load` can
- start the gem again. To remove the gem, call `Loader.unload`.
+ Frees the assets that the gem loaded, runs `on_unload` and removes each thing that the gem replaced or registered. The
+ state stays, and `load` can start the gem again. To remove the gem, call `Loader.unload`.
 
  @param [&inout] self
 *>
 fn void Gem.unload(&self)
 {
+    // Before `on_unload`, which can close the library that frees the assets.
+    foreach_r (&made : self.registrations) if (made.kind == ASSET_LOADER) made.undo(self.owner);
     if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
     self.unbind();
-    self.unregister();
+    foreach_r (&made : self.registrations) if (made.kind != ASSET_LOADER) made.undo(self.owner);
+    self.registrations.clear();
 }
 
 <*
@@ -91,9 +83,7 @@ fn void Gem.free(&self)
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
     self.release_lib();
     self.memory.free(&self.owner.log, self.path);
-    self.listenings.free();
-    self.loggers.free();
-    self.commands.free();
+    self.registrations.free();
     self.path.free(allocator);
     alloc::free(allocator, self);
 }
@@ -129,31 +119,32 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
  Registers `hook` for the events of `code`, or for each event if there is no `code`, until the gem unloads.
 
  @param [&inout] self
- @param [in] listener : "given to the hook with each event"
- @require hook != null
+ @param listener : "given to the hook with each event; must stay in memory until the gem unloads"
+ @param hook : "an `events::ListenerHook` for the type of `listener`"
 *>
-macro void Gem.listen(&self, void* listener, events::Hook hook, events::Code code = ...)
+macro void Gem.listen(&self, listener, hook, events::Code code = ...)
 {
+    events::Hook untyped = events::untyped_hook(listener, hook);
     $if $defined(code):
         self.owner.events.listen(listener, hook, code);
-        self.listenings.push({ .listener = listener, .hook = hook, .code = code });
+        self.registrations.push({ .kind = LISTENING, .listening = { listener, untyped, code, false } });
     $else
         self.owner.events.listen(listener, hook);
-        self.listenings.push({ .listener = listener, .hook = hook, .hears_each_event = true });
+        self.registrations.push({ .kind = LISTENING, .listening = { listener, untyped, {}, true } });
     $endif
 }
 
 <*
- Registers `logger` with the log of the app until the gem unloads.
+ Gives each log line of the app to `sink` until the gem unloads.
 
  @param [&inout] self
- @param [in] context : "given to the logger with each line"
- @require logger != null
+ @param sink : "must stay in memory until the gem unloads, such as in its state"
+ @require sink != null
 *>
-fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
+fn void Gem.add_log_sink(&self, debug::LogSink sink)
 {
-    self.owner.log.register(logger, context);
-    self.loggers.push(logger);
+    self.owner.log.add_sink(sink);
+    self.registrations.push({ .kind = LOG_SINK, .log_sink = sink });
 }
 
 <*
@@ -162,7 +153,7 @@ fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
  @param [&inout] self
  @return "true if the command is registered"
  @require command.name.len > 0 : "a command has a name"
- @require command.action != null
+ @require command.has_action()
 *>
 fn bool Gem.register_command(&self, cli::Command command)
 {
@@ -170,9 +161,38 @@ fn bool Gem.register_command(&self, cli::Command command)
     {
         return false;
     }
-    self.commands.push(command);
+    self.registrations.push({ .kind = COMMAND, .command = command });
     return true;
 }
+
+<*
+ Registers `loader` until the gem unloads. The engine then frees the assets that it loaded, before `on_unload`.
+
+ @param [&inout] self
+ @return "false if a loader calls this"
+ @require loader.load != null
+*>
+fn bool Gem.register_asset_loader(&self, assets::Loader loader)
+{
+    if (!self.owner.assets.register(loader)) return false;
+    self.registrations.push({ .kind = ASSET_LOADER, .asset_loader = loader });
+    return true;
+}
+
+<*
+ Lets a file name the component type until the gem unloads.
+
+ @param [&inout] self
+ @return "false if a type with the same name in a different module is there"
+*>
+fn bool Gem.register_component(&self, ecs::ComponentType type)
+{
+    if (!self.owner.world.register(type)) return false;
+    self.registrations.push({ .kind = COMPONENT_TYPE, .component_type = type });
+    return true;
+}
+
+// --- Private API ---
 
 module magic::gems @private;
 import std::collections::list, magic;
@@ -202,6 +222,8 @@ fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
         return WARM;
     }
 
+    // While the old functions of the entities are there. If both builds have them, the state keeps the entities.
+    if (self.has_the_entities() != next.has_the_entities()) self.owner.world.unload_all();
     self.unload();
     self.release_lib();
     self.lib = next.lib;
@@ -308,6 +330,18 @@ fn void Gem.bind(&self)
 }
 
 <*
+ Says if the gem replaces the functions of the entities. The world must have no domain when they change, because the
+ id of an entity can name a different one after it.
+
+ @param [&in] self
+*>
+fn bool Gem.has_the_entities(&self)
+{
+    foreach (entry : self.desc.implements()) if (entry.name.starts_with(ecs::EntitiesApi::qname)) return true;
+    return false;
+}
+
+<*
  Gives its fallback back to each `Api` entry that has a function of this gem.
 
  @param [&in] self
@@ -322,38 +356,4 @@ fn void Gem.unbind(&self)
             *api_fn.address = api_fn.fallback;
         }
     }
-}
-
-<*
- Removes each thing that the gem registered with its `Gem`.
-
- @param [&inout] self
-*>
-fn void Gem.unregister(&self)
-{
-    app::Application* app = self.owner;
-    foreach (listening : self.listenings)
-    {
-        if (listening.hears_each_event)
-        {
-            app.events.stop_listening(listening.listener, listening.hook);
-            continue;
-        }
-        app.events.stop_listening(listening.listener, listening.hook, listening.code);
-    }
-
-    foreach (logger : self.loggers) app.log.unregister(logger);
-    foreach (command : self.commands)
-    {
-        // The gem can remove its command early, and then the name can belong to a different command.
-        cli::Command*? registered = app.commands.registry.try_find(command.name);
-        if (try registered && registered.action == command.action)
-        {
-            app.commands.registry.unregister(command.name);
-        }
-    }
-
-    self.listenings.clear();
-    self.loggers.clear();
-    self.commands.clear();
 }

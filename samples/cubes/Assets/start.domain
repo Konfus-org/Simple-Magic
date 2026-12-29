@@ -1,0 +1,7 @@
+{
+    "entities": [
+        { "Transform": { "rotation": [48, 42, 0] }, "Light": { "kind": "SUN", "color": [1, 0.96, 0.88] } },
+        { "Transform": {}, "Chunk": { "domain": 101, "size": 50, "distance": 20 } },
+        { "Transform": { "position": [50, 0, 0] }, "Chunk": { "domain": 102, "size": 50, "distance": 20 } }
+    ]
+}

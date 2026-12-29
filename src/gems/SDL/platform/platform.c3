@@ -14,6 +14,7 @@ struct Sdl @private
     debug::Log* log; // The log of the app.
     sdl3::Window window;
     maths::Size known_size; // The size that the last pump read or the last `apply` set.
+    platform::WindowMode known_mode; // As `known_size`.
     float wheel_steps; // The vertical steps of the wheel since the last pump.
     uint[platform::KeyCode::len] scancode_for_key;
     platform::KeyCode[sdl3::SCANCODE_COUNT] key_for_scancode;
@@ -33,7 +34,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
         "SDL platform backend: window, events, input and sleep",
         "Jeremy Hummel",
         requires: { "SDL_base" },
-        hooks: { .on_load = &on_load, .on_unload = &on_unload, .on_poll_events = &on_poll_events },
+        hooks: { .on_load = &on_load, .on_unload = &on_unload, .on_update = &on_update },
         implements: gems::@implements(
             (platform::WindowApi){
                 .open = &open,
@@ -50,7 +51,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
     );
 }
 
-// --- Methods and internal helpers ---
+// --- Private API ---
 
 module sdl_platform @private;
 import sdl3, magic;
@@ -84,7 +85,7 @@ fn void on_unload(gems::Gem* gem)
     // A gem that took over the window or the input has its own data there.
     if (gem.owner.window.backend == gem.state)
     {
-        gem.owner.window.native = null;
+        gem.owner.window.native = {};
         gem.owner.window.backend = null;
     }
 

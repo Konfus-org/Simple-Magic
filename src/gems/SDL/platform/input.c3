@@ -2,7 +2,7 @@
 module sdl_platform @private;
 import sdl3, magic;
 
-// --- Public API ---
+// --- Private API ---
 
 <* Gives the engine code of an SDL mouse button. *>
 fn platform::ButtonCode button_from_mouse(char button)
@@ -58,8 +58,6 @@ fn void read_input(platform::Input* input, platform::InputState* out)
     out.analog[platform::axis_index(0, MOUSE_WHEEL)] = self.wheel_steps;
     self.wheel_steps = 0;
 }
-
-// --- Methods and internal helpers ---
 
 <* @param [&in] self *>
 fn platform::KeyCode Sdl.key_from_scancode(&self, uint scancode)

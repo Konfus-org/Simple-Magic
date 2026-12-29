@@ -1,47 +1,18 @@
 #!/usr/bin/env bash
-# Builds the engine's QA app and every gem into build/bin/<system>-clang-<processor>-<configuration>,
+# Builds the engine's QA app, the samples and every gem into build/bin/<system>-clang-<processor>-<configuration>,
 # such as build/bin/win-clang-x64-debug, and runs the unit tests. That folder holds only what the app needs to run.
 # Gets what the build needs and puts it in deps/: c3c, and what each gem names in the deps.sh of its folder.
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
-#   ./build.sh template SDL_gpu                 # rebuild just those gems
+#   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 830 MB
+#   ./build.sh template cubes                   # rebuild just those gems and samples
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
 cd "$(dirname "$0")"
 
-C3C_VERSION=0.8.7
-
-# Gets the pinned c3c and puts it in deps/c3c, unless it is there.
-get_c3c() {
-    local dir=deps/c3c tmp=deps/c3c.tmp base="https://github.com/c3lang/c3c/releases/download/v$C3C_VERSION"
-    [[ "$(cat "$dir/version" 2>/dev/null || true)" == "$C3C_VERSION" ]] && return 0
-    echo "Getting c3c $C3C_VERSION into $dir" >&2
-    rm -rf "$dir" "$tmp"
-    mkdir -p "$tmp"
-    case "$(uname -s)" in
-        Linux) curl -fsSL "$base/c3-linux.tar.gz" | tar -xz -C "$tmp" ;;
-        Darwin)
-            curl -fsSL -o "$tmp/c3.zip" "$base/c3-macos.zip"
-            unzip -q "$tmp/c3.zip" -d "$tmp"
-            ;;
-        *)
-            # Git Bash has no unzip on some machines. Windows has a tar that reads a zip.
-            curl -fsSL -o "$tmp/c3.zip" "$base/c3-windows.zip"
-            "$SYSTEMROOT/System32/tar.exe" -xf "$tmp/c3.zip" -C "$tmp"
-            ;;
-    esac
-    # The compiler finds its standard library next to itself, so its folder moves as one.
-    mv "$(dirname "$(find "$tmp" -type f \( -name c3c -o -name c3c.exe \) | head -n 1)")" "$dir"
-    rm -rf "$tmp"
-    chmod +x "$dir"/c3c*
-    # The version file is the last thing written, so a download that stopped part way starts again.
-    echo "$C3C_VERSION" > "$dir/version"
-}
-if [[ -z "${C3C:-}" ]]; then
-    get_c3c
-    C3C=deps/c3c/c3c
-fi
+C3C="$(bash tools/c3c.sh)"
+export C3C # For each deps.sh.
 
 # A gem carries its own copy of the engine core. On Linux its calls into that
 # copy have to be bound inside the gem, or they land in the host's; macOS and
@@ -76,15 +47,21 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
-# The arguments: a configuration, --no-sdl, or the names of gems.
+# The arguments: a configuration, --no-sdl, --no-filament, or the names of gems and samples.
 config=debug
 sdl=yes
+filament=yes
 named=()
 for arg in "$@"; do
     case "$arg" in
         --debug | --optimized | --release) config="${arg#--}" ;;
         --no-sdl) sdl=no ;;
-        -*) echo "Unknown option '$arg'. The options are --debug, --optimized, --release and --no-sdl." >&2; exit 1 ;;
+        --no-filament) filament=no ;;
+        -*)
+            echo "Unknown option '$arg'." \
+                "The options are --debug, --optimized, --release, --no-sdl and --no-filament." >&2
+            exit 1
+            ;;
         *) named+=("$arg") ;;
     esac
 done
@@ -122,11 +99,29 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-gems=(template)
-if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_gpu); fi
+# Builds one sample beside the QA app, so that it uses the same gems, and copies its assets. The shaders in the copy are
+# compiled. <sample>
+build_sample() {
+    build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
+    # First without the assets of an older build, because one that has a new name would be there two times.
+    rm -rf "${out:?}/Assets/$1"
+    mkdir -p "$out/Assets/$1"
+    cp -R "samples/$1/Assets/." "$out/Assets/$1/"
+    if [[ "$filament" == yes ]]; then bash src/gems/filament/deps.sh --shaders "$out/Assets/$1"; fi
+}
+
+samples=(cubes cabin)
+gems=(template world_streaming flecs assimp)
+if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
+if [[ "$filament" == yes ]]; then gems+=(filament); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
-    gems=("${named[@]}") # Just the gems named: the way to rebuild one while the app runs.
+    # Just the ones named: the way to rebuild a gem while the app runs.
+    samples=()
+    gems=()
+    for name in "${named[@]}"; do
+        if [[ -d "samples/$name" ]]; then samples+=("$name"); else gems+=("$name"); fi
+    done
 else
     check_layout
     # A full build starts from empty folders, so that no file of an older build stays in them.
@@ -141,7 +136,8 @@ else
     "$C3C" test magic-tests --output-dir "$obj" --build-dir "$obj"
 fi
 mkdir -p "$out/Gems" "$obj"
-for gem in "${gems[@]}"; do
+for sample in ${samples[@]+"${samples[@]}"}; do build_sample "$sample"; done
+for gem in ${gems[@]+"${gems[@]}"}; do
     # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
     # and prints the c3c arguments that link to the libraries.
     # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
@@ -156,4 +152,4 @@ for gem in "${gems[@]}"; do
 done
 
 echo
-echo "Run it:  cd $out && ./magic-qa"
+echo "Run it:  cd $out && ./cubes, ./cabin or ./magic-qa"

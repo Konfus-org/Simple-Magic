@@ -16,7 +16,7 @@ struct Ledger
     typeid allocator_type;
 }
 
-// --- Methods and internal helpers ---
+// --- Public API ---
 
 <*
  @param [&out] self
@@ -32,13 +32,13 @@ fn void Ledger.init(&self, Allocator backing, typeid allocator_type = {})
  Warns about each tag that does not balance, and stops the app if there is a leak.
 
  @param [&inout] self
- @param [&in] log
+ @param [&inout] log
  @param owner : "who used the memory, for the log"
 *>
 fn void Ledger.free(&self, debug::Log* log, String owner)
 {
     memory::Stats total = self.usage.total;
-    log.debug("Memory of %s: %d bytes allocated, %d freed", owner, total.allocated, total.deallocated);
+    log.trace("Memory of %s: %d bytes allocated, %d freed", owner, total.allocated, total.deallocated);
     foreach (tag : memory::Tag::values)
     {
         memory::Stats stats = self.usage_for(tag);
@@ -75,6 +75,8 @@ fn Allocator Ledger.allocator(&self, memory::Tag tag)
 
 <* @param [&in] self *>
 fn memory::Stats Ledger.usage_for(&self, memory::Tag tag) => self.usage.tagged[tag.ordinal];
+
+// --- Private API ---
 
 module magic::memory @private;
 import magic::debug;

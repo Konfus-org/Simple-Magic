@@ -6,7 +6,11 @@ import std::collections::list, magic;
 
 const String GEM_FOLDER = "Gems";
 
+const String ASSET_FOLDER = "Assets";
+
 const usz MAX_LIBRARIES = 12;
+
+const usz MAX_FILES = 16;
 
 <* A command line with no options. *>
 const String[] NO_OPTIONS = { "app" };
@@ -30,11 +34,11 @@ const platform::ClockApi CLOCK = {
     },
 };
 
-const platform::FilesApi FILES = {
+const platform::FileSystemApi FILES = {
     .copy_file = fn(f, from, to) => machine_of(f).did("copy_file %s %s", from, to),
     .delete_file = fn(f, path) => machine_of(f).did("delete_file %s", path),
     .move_file = fn(f, from, to) => machine_of(f).did("move_file %s %s", from, to),
-    .has_file = fn(f, path) => machine_of(f).did("has_file %s", path),
+    .has_file = &has_file,
     .has_dir = fn(f, path) => machine_of(f).did("has_dir %s", path),
     .create_dir = fn(f, path) => machine_of(f).did("create_dir %s", path),
     .delete_dir = fn(f, path) => machine_of(f).did("delete_dir %s", path),
@@ -54,14 +58,19 @@ const graphics::Api RENDERER = {
     .init = fn(r, backend, window) => ((Machine*)r.backend).did("init %s", backend),
     .shutdown = fn(r) => (void)((Machine*)r.backend).did("shutdown"),
     .begin_frame = fn(r, window) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
-    .draw_frame = fn(r, dt) => (void)((Machine*)r.backend).did("draw_frame %s", dt),
-    .end_frame = fn(r) => (void)((Machine*)r.backend).did("end_frame"),
+    .draw_frame = fn(r, dt)
+    {
+        Machine* machine = r.backend;
+        machine.updates_at_draw = machine.updates;
+        machine.did("draw_frame %s", dt);
+    },
+    .present = fn(r) => (void)((Machine*)r.backend).did("present"),
 };
 
 // --- Types ---
 
 <* Lines kept for a test to look at: what a log heard, or what a `Machine` was asked to do. *>
-struct Heard
+struct Heard (debug::LogSink)
 {
     List{String} messages;
 }
@@ -82,6 +91,13 @@ struct FakeLibrary
     chrono::Nanos stamp; // Its file's modification stamp; 0 for a file that is gone.
 }
 
+<* A file in the asset folder of a `Machine`, which is not on a disk. *>
+struct FakeFile
+{
+    String name; // Its path in the asset folder.
+    String text;
+}
+
 <* The fake platform, renderer and gem folder of one test, which is also the program that the app runs. *>
 struct Machine (app::Hooks)
 {
@@ -89,6 +105,7 @@ struct Machine (app::Hooks)
     Heard heard; // Every line the app logged.
     Heard calls; // What the platform and renderer were asked to do.
     FakeLibrary[MAX_LIBRARIES] libraries;
+    FakeFile[MAX_FILES] files; // What is in its asset folder.
     Backing backing; // Everything the app allocates comes from here.
 
     chrono::Millis now;
@@ -105,6 +122,7 @@ struct Machine (app::Hooks)
     usz events;
     usz events_at_init; // How many events were heard when on_init was heard.
     usz updates;
+    usz updates_at_draw; // How many updates were heard at the last draw.
     usz fixed_updates;
     usz exits;
     bool warm_reload_on_init; // If set, the first on_init asks for a warm reload.
@@ -122,16 +140,6 @@ alias Describe = fn uint(void* desc, uint abi);
 
 // --- Public API ---
 
-<*
- A logger that keeps every message in the `Heard` it was registered with.
-
- @param [&inout] context : "the Heard"
-*>
-fn void hear(void* context, debug::Level level, String file, int line, String message)
-{
-    ((Heard*)context).add(message);
-}
-
 <* Run the body with a log of the test's own and `heard` keeping every message written to it. *>
 macro @with_heard_log(; @body(debug::Log* log, Heard* heard))
 {
@@ -139,27 +147,28 @@ macro @with_heard_log(; @body(debug::Log* log, Heard* heard))
     heard.init();
     defer heard.free();
     debug::Log log;
-    log.init(mem);
+    log.is_open = true; // Not `init`, so that the test does not write to the console.
     defer log.free();
-    log.register(&hear, &heard);
+    log.add_sink(&heard);
     @body(&log, &heard);
 }
 
-<* Run the body with a machine holding `libraries`. *>
-macro @with_machine(FakeLibrary[] libraries = {}; @body(Machine* machine))
+<* Run the body with a machine holding `libraries` and `files`. *>
+macro @with_machine(FakeLibrary[] libraries = {}, FakeFile[] files = {}; @body(Machine* machine))
 {
     Machine machine;
-    machine.init(libraries);
+    machine.init(libraries, files);
     defer machine.free();
     @body(&machine);
 }
 
-<* Run the body with an app open on a machine holding `libraries`; the app is closed after. *>
+<* Run the body with an app open on a machine holding `libraries` and `files`; the app is closed after. *>
 macro @with_app(
     String[] args = NO_OPTIONS,
-    FakeLibrary[] libraries = {}; @body(app::Application* app, Machine* machine))
+    FakeLibrary[] libraries = {},
+    FakeFile[] files = {}; @body(app::Application* app, Machine* machine))
 {
-    @with_machine(libraries; Machine* machine)
+    @with_machine(libraries, files; Machine* machine)
     {
         app::Application app;
         app.open(args, machine.config());
@@ -183,13 +192,27 @@ fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
     }
 }
 
-// --- Methods and internal helpers ---
+<*
+ Fails the test if the window does not have the title of an app with this name and this frame rate.
+
+ @param [&in] app
+*>
+fn void check_title(app::Application* app, String name, int rate) => @pool()
+{
+    test::eq(app.window.title, string::tformat("%s | %s | %d FPS", name, app::BUILD_MODE, rate));
+}
 
 <* @param [&inout] self *>
 fn void Heard.init(&self) => self.messages.init(mem);
 
 <*
- Keep a copy: the log hands its loggers a message from its own @pool.
+ @param [&inout] self
+ @param [&in] line
+*>
+fn void Heard.write(&self, debug::Line* line) @dynamic => self.add(line.message);
+
+<*
+ Keep a copy: the log hands its sinks a message from its own @pool.
 
  @param [&inout] self
 *>
@@ -252,11 +275,14 @@ fn void Backing.release(&self, void* ptr, bool aligned) @dynamic
 <*
  @param [&inout] self
  @param [in] libraries : "what is in its gem folder; with none, the app is given no gem folder"
+ @param [in] files : "what is in its asset folder; with none, the app is given no asset folder"
  @require libraries.len <= MAX_LIBRARIES
+ @require files.len <= MAX_FILES
 *>
-fn void Machine.init(&self, FakeLibrary[] libraries = {})
+fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
 {
     *self = {};
+    self.files[:files.len] = files[..];
     self.heard.init();
     self.calls.init();
     self.platform = {
@@ -266,6 +292,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {})
         .files = FILES,
         .libraries = LIBRARIES,
         .renderer = RENDERER,
+        .entities = ecs::DEFAULTS,
         .backend = self,
     };
     foreach (i, library : libraries)
@@ -319,12 +346,16 @@ macro bool Machine.did(&self, String fmt, args...)
 *>
 fn app::Config Machine.config(&self) => {
     .hooks = self,
-    .dirs = { ".", self.libraries[0].file ? GEM_FOLDER : "", "Assets" },
+    .dirs = { ".", self.libraries[0].file ? GEM_FOLDER : "", self.files[0].name ? ASSET_FOLDER : "" },
     .backing = &self.backing,
-    .logger = &hear,
-    .logger_context = &self.heard,
     .platform = &self.platform,
 };
+
+<*
+ @param [&inout] self
+ @param [&inout] app
+*>
+fn void Machine.on_open(&self, app::Application* app) @dynamic => app.log.add_sink(&self.heard);
 
 <*
  @param [&inout] self
@@ -373,6 +404,8 @@ fn void Machine.on_exit(&self, app::Application* app) @dynamic
     if (self.loses_name_on_exit) app.name = (String)((char*)(uptr)8)[:4];
 }
 
+// --- Private API ---
+
 module magic::tests::support @private;
 import std::collections::list, magic;
 
@@ -391,6 +424,19 @@ fn FakeLibrary*? Machine.try_library_at(&self, String path) => @pool()
             return library;
         }
     }
+    return NOT_FOUND~;
+}
+
+<*
+ The file of the asset folder that `path` names.
+
+ @param [&inout] self
+ @return? NOT_FOUND
+*>
+fn FakeFile*? Machine.try_file_at(&self, String path)
+{
+    String name = path[ASSET_FOLDER.len + 1..];
+    foreach (&file : self.files) if (file.name == name) return file;
     return NOT_FOUND~;
 }
 
@@ -418,18 +464,26 @@ fn chrono::Millis timestamp(platform::Clock* clock)
 }
 
 <* @param [&in] files *>
-fn chrono::Nanos modified_time(platform::Files* files, String path)
+fn chrono::Nanos modified_time(platform::FileSystem* files, String path)
 {
     if (try library = machine_of(files).try_library_at(path)) return library.stamp;
     return 0;
 }
 
+<* @param [&in] files *>
+fn bool has_file(platform::FileSystem* files, String path)
+{
+    Machine* machine = files.backend;
+    if (!machine.did("has_file %s", path)) return false;
+    return !path.starts_with(ASSET_FOLDER) || @ok(machine.try_file_at(path));
+}
+
 <*
- The gem folder's files.
+ The files of the asset folder, or of the gem folder for a different path.
 
  @param [&in] files
 *>
-fn String[] read_dir(platform::Files* files, Allocator allocator, String path, bool recursive)
+fn String[] read_dir(platform::FileSystem* files, Allocator allocator, String path, bool recursive)
 {
     Machine* machine = files.backend;
     if (!machine.did("read_dir %s%s", path, recursive ? " and below" : ""))
@@ -438,6 +492,14 @@ fn String[] read_dir(platform::Files* files, Allocator allocator, String path, b
     }
     String[] names = alloc::new_array(allocator, String, MAX_LIBRARIES);
     usz count;
+    if (path == ASSET_FOLDER)
+    {
+        foreach (file : machine.files)
+        {
+            if (file.name) names[count++] = file.name.copy(allocator);
+        }
+        return names[:count];
+    }
     foreach (library : machine.libraries)
     {
         if (library.file) names[count++] = library.file.copy(allocator);
@@ -446,11 +508,17 @@ fn String[] read_dir(platform::Files* files, Allocator allocator, String path, b
 }
 
 <* @param [&in] files *>
-fn char[]? try_read_file(platform::Files* files, Allocator allocator, String path)
+fn char[]? try_read_file(platform::FileSystem* files, Allocator allocator, String path)
 {
     if (!machine_of(files).did("try_read_file %s", path))
     {
         return platform::FILE_NOT_FOUND~;
+    }
+    if (path.starts_with(ASSET_FOLDER))
+    {
+        FakeFile* file = machine_of(files).try_file_at(path) ?? null;
+        if (!file) return platform::FILE_NOT_FOUND~;
+        return (char[])file.text.copy(allocator);
     }
     return (char[])string::format(allocator, "the text of %s", path);
 }
