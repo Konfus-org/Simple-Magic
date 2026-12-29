@@ -24,6 +24,13 @@ struct Beast
     Mood mood;
     bool is_tame;
     void* brain; // Not owned.
+    Trait[] traits; // Owned.
+}
+
+struct Trait
+{
+    String name; // Owned.
+    float[] numbers; // Owned.
 }
 
 // --- Public API ---
@@ -72,6 +79,50 @@ fn void a_json_field_keeps_the_text_of_its_value() @test
 
     test::eq((String)beast.memory, `{ "food": ["}"] }`);
     test::eq(beast.speed, 2.0f);
+}
+
+fn void an_object_fills_in_a_slice_of_things_with_a_name() @test
+{
+    Beast beast;
+    defer free(&beast);
+
+    bool is_read = @ok(try_read(`{ "traits": { "size": [2, 3], "age": 7 }, "speed": 2 }`, &beast));
+    test::eq(is_read, true);
+
+    test::eq(beast.traits.len, 2);
+    test::eq(beast.traits[0].name, "size");
+    test::eq(beast.traits[0].numbers[1], 3.0f);
+    test::eq(beast.traits[1].name, "age");
+    test::eq(beast.traits[1].numbers[0], 7.0f);
+    test::eq(beast.speed, 2.0f);
+}
+
+fn void an_empty_object_makes_an_empty_slice() @test
+{
+    Beast beast;
+    defer free(&beast);
+
+    test::eq(@ok(try_read(`{ "traits": {}, "speed": 2 }`, &beast)), true);
+
+    test::eq(beast.traits.len, 0);
+    test::eq(beast.speed, 2.0f);
+}
+
+fn void a_wrong_value_in_an_object_of_things_gives_a_fault() @test
+{
+    test::eq(fault_of(`{ "traits": { "size": 1, "age": "old" } }`), json::INVALID_NUMBER);
+    test::eq(@ok(fault_or_ok(`{ "traits": { "size": 1`)), false);
+}
+
+fn void a_slice_with_one_item_can_be_the_item() @test
+{
+    Beast beast;
+    defer free(&beast);
+
+    test::eq(@ok(try_read(`{ "eggs": 4 }`, &beast)), true);
+
+    test::eq(beast.eggs.len, 1);
+    test::eq(beast.eggs[0], 4u);
 }
 
 fn void a_name_that_is_no_field_is_ignored() @test
@@ -142,6 +193,12 @@ fn void free(Beast* beast)
     alloc::free(mem, beast.name);
     alloc::free(mem, (String)beast.memory);
     alloc::free(mem, beast.eggs);
+    foreach (trait : beast.traits)
+    {
+        alloc::free(mem, trait.name);
+        alloc::free(mem, trait.numbers);
+    }
+    alloc::free(mem, beast.traits);
 }
 
 fn void? fault_or_ok(String text)

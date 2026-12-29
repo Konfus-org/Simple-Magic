@@ -129,13 +129,15 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-# Builds one sample beside the QA app, so that it uses the same gems, and copies its assets. <sample>
+# Builds one sample beside the QA app, so that it uses the same gems, and copies its assets. The shaders in the copy are
+# compiled. <sample>
 build_sample() {
     build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
     # First without the assets of an older build, because one that has a new name would be there two times.
     rm -rf "${out:?}/Assets/$1"
     mkdir -p "$out/Assets/$1"
     cp -R "samples/$1/Assets/." "$out/Assets/$1/"
+    if [[ "$filament" == yes ]]; then bash src/gems/filament/deps.sh --shaders "$out/Assets/$1"; fi
 }
 
 samples=(cubes)

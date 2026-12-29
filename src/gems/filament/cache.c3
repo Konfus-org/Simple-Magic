@@ -5,8 +5,8 @@ import std::collections::map, filament_c, magic;
 // --- Types ---
 
 <*
- The models, the materials and the textures on the GPU, by the id of their asset. Each one is there from the first draw
- to the first frame in which its asset is gone or has a new version.
+ The models, the materials, the shaders and the textures on the GPU, by the id of their asset. Each one is there from
+ the first draw to the first frame in which its asset is gone or has a new version.
 *>
 struct Cache
 {
@@ -15,6 +15,7 @@ struct Cache
     filament_c::State state; // Not owned.
     HashMap{ulong, filament::GpuModel} models;
     HashMap{ulong, filament::GpuMaterial} materials;
+    HashMap{ulong, filament::GpuShader} shaders;
     HashMap{ulong, filament::GpuTexture} textures;
     filament_c::Material default_material; // Null until the first use. Owned.
 }
@@ -34,8 +35,13 @@ struct GpuMesh
 struct GpuMaterial
 {
     filament_c::Material instance; // Owned.
-    assets::Handle{assets::Texture} color_map;
-    ulong color_map_version; // 0 if the texture is not there.
+    ulong uses; // A hash of the versions of the assets that the material uses.
+    ulong version; // Of the asset.
+}
+
+struct GpuShader
+{
+    filament_c::Shader program; // Null if Filament cannot use the shader. Owned.
     ulong version; // Of the asset.
 }
 
@@ -56,6 +62,7 @@ fn void Cache.init(&self, Allocator allocator, assets::Registry* assets)
     *self = { .allocator = allocator, .assets = assets };
     self.models.init(allocator);
     self.materials.init(allocator);
+    self.shaders.init(allocator);
     self.textures.init(allocator);
 }
 
@@ -68,6 +75,7 @@ fn void Cache.free(&self)
 {
     self.models.free();
     self.materials.free();
+    self.shaders.free();
     self.textures.free();
     *self = {};
 }
@@ -118,8 +126,7 @@ fn filament_c::Material Cache.material(&self, assets::Handle{assets::Material} h
     assets::Material*? material = assets::try_get(self.assets, handle);
     if (catch material) return self.plain();
     filament::GpuMaterial made = {
-        .color_map = material.color_map,
-        .color_map_version = self.version_of(material.color_map),
+        .uses = self.uses_of(material),
         .version = self.version_of(handle),
         .instance = self.create_material(material),
     };
@@ -148,14 +155,86 @@ fn filament_c::Material Cache.plain(&self)
 *>
 fn filament_c::Material Cache.create_material(&self, assets::Material* material)
 {
-    return filament_c::create_material(
+    filament_c::Shader shader = self.shader(material.shader);
+    filament_c::Material made = filament_c::create_material(
         self.state,
+        shader,
         (float*)&material.color,
         material.metallic,
         material.roughness,
         self.texture(material.color_map)
     );
+    if (material.shader.id && !shader) return made; // The log says why there is no shader.
+    foreach (value : material.values) @pool()
+    {
+        if (filament_c::set_value(made, value.name.zstr_tcopy(), value.numbers.ptr, (uint)value.numbers.len)) continue;
+        self.assets.log.warn(
+            "The shader %d has no parameter '%s' with %d number(s).",
+            material.shader.id,
+            value.name,
+            value.numbers.len
+        );
+    };
+    foreach (picture : material.textures) @pool()
+    {
+        filament_c::Texture pixels = self.texture(picture.texture);
+        if (filament_c::set_texture(self.state, made, picture.name.zstr_tcopy(), pixels)) continue;
+        self.assets.log.warn("The shader %d has no texture '%s'.", material.shader.id, picture.name);
+    };
+    return made;
 }
+
+<*
+ Gives the shader, or null for the one of the gem.
+
+ @param [&inout] self
+*>
+fn filament_c::Shader Cache.shader(&self, assets::Handle{assets::Shader} handle)
+{
+    if (try known = self.shaders.get_ref(handle.id)) return known.program;
+
+    assets::Shader*? shader = assets::try_get(self.assets, handle);
+    if (catch shader) return {};
+    @pool()
+    {
+        ZString name = string::tformat_zstr("%d", handle.id);
+        filament::GpuShader made = {
+            .program = filament_c::create_shader(self.state, name, shader.code.ptr, shader.code.len),
+            .version = self.version_of(handle),
+        };
+        self.shaders.set(handle.id, made);
+        return made.program;
+    };
+}
+
+<*
+ Says if the material is made from the assets as they are now.
+
+ @param [&inout] self
+*>
+fn bool Cache.is_new(&self, filament::GpuMaterial material, assets::Handle{assets::Material} handle)
+{
+    if (material.version != self.version_of(handle)) return false;
+    assets::Material*? asset = assets::try_get(self.assets, handle);
+    if (catch asset) return false;
+    return material.uses == self.uses_of(asset);
+}
+
+<*
+ Gives a hash of the versions of the assets that the material uses. It changes when one of them goes or loads again.
+
+ @param [&inout] self
+ @param [&in] material
+*>
+fn ulong Cache.uses_of(&self, assets::Material* material)
+{
+    ulong uses = add_use(self.version_of(material.color_map), self.version_of(material.shader));
+    foreach (picture : material.textures) uses = add_use(uses, self.version_of(picture.texture));
+    return uses;
+}
+
+<* The step of the hash FNV-1a, with a version in place of a byte. *>
+fn ulong add_use(ulong uses, ulong version) => (uses ^ version) * 0x100_0000_01b3;
 
 <*
  Gives the texture, or null if the asset is not there.
@@ -190,15 +269,20 @@ fn void Cache.drop_old(&self) => @pool()
         self.destroy_model(model);
         self.models.remove(id);
     }
-    // Before the textures, which they use.
+    // Before the shaders and the textures, which they use.
     foreach (id : self.materials.tkeys())
     {
         filament::GpuMaterial material = self.materials.get(id) ?? {};
-        bool is_new = material.version == self.version_of((assets::Handle{assets::Material}){ id })
-            && material.color_map_version == self.version_of(material.color_map);
-        if (is_new) continue;
+        if (self.is_new(material, { id })) continue;
         self.destroy_material(material.instance);
         self.materials.remove(id);
+    }
+    foreach (id : self.shaders.tkeys())
+    {
+        filament::GpuShader shader = self.shaders.get(id) ?? {};
+        if (shader.version == self.version_of((assets::Handle{assets::Shader}){ id })) continue;
+        filament_c::destroy_shader(self.state, shader.program);
+        self.shaders.remove(id);
     }
     foreach (id : self.textures.tkeys())
     {
@@ -219,12 +303,17 @@ fn void Cache.clear(&self)
     self.models.@each(; ulong id, filament::GpuModel model) { self.destroy_model(model); };
     self.materials.@each(; ulong id, filament::GpuMaterial material) { self.destroy_material(material.instance); };
     if (self.default_material) self.destroy_material(self.default_material);
+    self.shaders.@each(; ulong id, filament::GpuShader shader)
+    {
+        filament_c::destroy_shader(self.state, shader.program);
+    };
     self.textures.@each(; ulong id, filament::GpuTexture texture)
     {
         filament_c::destroy_texture(self.state, texture.pixels);
     };
     self.models.clear();
     self.materials.clear();
+    self.shaders.clear();
     self.textures.clear();
     self.default_material = {};
 }

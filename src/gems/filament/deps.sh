@@ -4,6 +4,7 @@
 # and gives it the folder of the app. The library goes into that folder.
 #
 #   deps.sh [folder of the app]
+#   deps.sh --shaders <folder>    # only compile each .shader file in the folder, in its place
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -54,16 +55,35 @@ if [[ "$(cat "$package/version" 2>/dev/null || true)" != "$FILAMENT_VERSION" ]];
     echo "$FILAMENT_VERSION" > "$package/version"
 fi
 
+# What `matc` needs for each shader. The UV 0, 0 of Magic is the top left corner, and so is the first pixel of a texture.
+# The renderer uses none of the variants of the filter.
+matc_args=(-p desktop "${apis[@]}" -PflipUV=false -V skinning,vsm,ssr,stereo)
+
+if [[ "${1:-}" == --shaders ]]; then
+    # A shader takes a second or more, so the ones that did not change come from the last time.
+    mkdir -p "$dir/shaders"
+    find "$2" -type f -name '*.shader' | while IFS= read -r shader; do
+        key="$({ echo "$FILAMENT_VERSION ${matc_args[*]}"; cat "$shader"; } | git hash-object --stdin)"
+        compiled="$dir/shaders/$key"
+        if [[ ! -f "$compiled" ]]; then
+            echo "Compiling $shader" >&2
+            "$package/$matc" "${matc_args[@]}" -o "$compiled.tmp" "$shader" >&2
+            mv "$compiled.tmp" "$compiled"
+        fi
+        cp "$compiled" "$shader"
+    done
+    exit 0
+fi
+
 # A change of the wrapper builds the library again, as a new version of Filament does.
-version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,layer.mm,surface.mat,CMakeLists.txt} | cksum)"
+version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,layer.mm,surface.mat,CMakeLists.txt} | cksum) ${matc_args[*]}"
 if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$version" ]]; then
     echo "Building the wrapper of Filament" >&2
     rm -rf "${dir:?}/lib" "$dir/version" "$tmp"
     mkdir -p "$tmp" "$dir/lib"
     # `masked` cuts out the parts that a texture leaves empty, such as the ones between leaves.
-    "$package/$matc" -p desktop "${apis[@]}" -f header -TBLENDING=masked -o "$tmp/opaque.inc" "$source_dir/surface.mat"
-    "$package/$matc" -p desktop "${apis[@]}" -f header -TBLENDING=fade \
-        -o "$tmp/transparent.inc" "$source_dir/surface.mat"
+    "$package/$matc" "${matc_args[@]}" -f header -TBLENDING=masked -o "$tmp/opaque.inc" "$source_dir/surface.mat"
+    "$package/$matc" "${matc_args[@]}" -f header -TBLENDING=fade -o "$tmp/transparent.inc" "$source_dir/surface.mat"
     paths=
     for lib in "${libs[@]}"; do
         # shellcheck disable=SC2059
