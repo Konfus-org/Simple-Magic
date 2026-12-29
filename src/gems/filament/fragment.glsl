@@ -80,6 +80,6 @@ void material(inout MaterialInputs material) {
 #if defined(BLEND_MODE_FADE)
     material.baseColor = vec4(made.color, 1.0) * made.opacity;
 #endif
-    // The 0 keeps the exposure out of it, so 1 is as bright as the screen can be.
+    // The 0 keeps the exposure out of it, so 1 is a little more than a white surface in the sun.
     material.emissive = vec4(made.emission, 0.0);
 }

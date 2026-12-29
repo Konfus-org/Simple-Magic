@@ -62,21 +62,25 @@ matc_args=(-p desktop "${apis[@]}" -PflipUV=false -V skinning,vsm,ssr,stereo)
 if [[ "${1:-}" == --shaders ]]; then
     # A shader takes a second or more, so the ones that did not change come from the last time.
     mkdir -p "$dir/shaders"
-    translator=("$source_dir"/{glsl_to_mat.awk,vertex.glsl,fragment.glsl})
     # Only one with a sidecar is a shader: the others are for `#include`.
     find "$2" -type f -name '*.glsl' | while IFS= read -r shader; do
         [[ -f "$shader.meta" ]] || continue
-        key="$({ echo "$FILAMENT_VERSION ${matc_args[*]}"; cat "${translator[@]}" "$shader"; } | git hash-object --stdin)"
+        # Before a shader is compiled in its place, because it can also be one that a different shader includes.
+        awk -v prelude="$source_dir" -f "$source_dir/glsl_to_mat.awk" "$shader" > "$shader.mat"
+    done
+    find "$2" -type f -name '*.glsl.mat' | while IFS= read -r material; do
+        shader="${material%.mat}"
+        key="$({ echo "$FILAMENT_VERSION ${matc_args[*]}"; cat "$material"; } | git hash-object --stdin)"
         compiled="$dir/shaders/$key"
-        # The key does not have the text of an included file, so such a shader compiles each time.
-        if [[ ! -f "$compiled" ]] || grep -q '#include' "$shader"; then
+        if [[ ! -f "$compiled" ]]; then
             echo "Compiling $shader" >&2
-            # Beside the shader, because `matc` looks there for an included file.
-            awk -v prelude="$source_dir" -f "$source_dir/glsl_to_mat.awk" "$shader" > "$shader.mat"
-            "$package/$matc" "${matc_args[@]}" -o "$compiled.tmp" "$shader.mat" >&2
+            if ! "$package/$matc" "${matc_args[@]}" -o "$compiled.tmp" "$material" >&2; then
+                echo "$shader does not compile." >&2
+                exit 1
+            fi
             mv "$compiled.tmp" "$compiled"
-            rm "$shader.mat"
         fi
+        rm "$material"
         cp "$compiled" "$shader"
     done
     exit 0

@@ -402,24 +402,37 @@ std::vector<short4> make_tangents(const Vertex* vertices, uint32_t vertex_count,
         normals[i] = to_filament(vertices[i].normal);
         uvs[i] = vertices[i].uv;
     }
+    // Filament gives a triangle with no area in the texture a direction that is not related to the others.
+    std::vector<uint3> triangles;
+    for (uint32_t i = 0; i < index_count; i += 3) {
+        uint3 triangle = {indices[i], indices[i + 1], indices[i + 2]};
+        float2 a = uvs[triangle.y] - uvs[triangle.x];
+        float2 b = uvs[triangle.z] - uvs[triangle.x];
+        if (a.x * b.y != a.y * b.x) triangles.push_back(triangle);
+    }
+
     using Builder = geometry::SurfaceOrientation::Builder;
+    std::unique_ptr<geometry::SurfaceOrientation> with_normals(
+        Builder().vertexCount(vertex_count).normals(normals.data()).build());
+    std::vector<short4> tangents(vertex_count);
+    with_normals->getQuats(tangents.data(), vertex_count);
+    if (triangles.empty()) return tangents;
+
     std::unique_ptr<geometry::SurfaceOrientation> with_uvs(Builder()
                                                                .vertexCount(vertex_count)
                                                                .normals(normals.data())
                                                                .positions(positions.data())
                                                                .uvs(uvs.data())
-                                                               .triangleCount(index_count / 3)
-                                                               .triangles((const uint3*)indices)
+                                                               .triangleCount(triangles.size())
+                                                               .triangles(triangles.data())
                                                                .build());
-    std::unique_ptr<geometry::SurfaceOrientation> with_normals(
-        Builder().vertexCount(vertex_count).normals(normals.data()).build());
     std::vector<quatf> found(vertex_count);
-    std::vector<short4> tangents(vertex_count);
     with_uvs->getQuats(found.data(), vertex_count);
-    with_normals->getQuats(tangents.data(), vertex_count);
     for (uint32_t i = 0; i < vertex_count; i++) {
-        // It is not a number where the triangles of a vertex have opposite textures. Any direction is then as good.
-        if (std::isfinite(dot(found[i], found[i]))) tangents[i] = packSnorm16(found[i].xyzw);
+        // The result has a wrong normal where the triangles of a vertex have opposite textures, as in the middle of a
+        // mirrored model. Any direction in the surface is then as good.
+        float3 normal = found[i] * float3(0, 0, 1);
+        if (dot(normal, normals[i]) > 0.99f * length(normals[i])) tangents[i] = packSnorm16(found[i].xyzw);
     }
     return tangents;
 }
