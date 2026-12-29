@@ -28,7 +28,14 @@ typedef struct OpenFile {
     char* data;
     size_t size;
     size_t at;
+    struct OpenFile* next;
 } OpenFile;
+
+// The files of one import. Assimp leaves a file open if the file is shorter than the scene says.
+typedef struct Files {
+    Reader reader;
+    OpenFile* first;
+} Files;
 
 static size_t read_file(struct aiFile* file, char* to, size_t size, size_t count) {
     OpenFile* open = (OpenFile*)file;
@@ -62,7 +69,8 @@ static aiReturn seek_file(struct aiFile* file, size_t offset, enum aiOrigin orig
 }
 
 static struct aiFile* open_file(struct aiFileIO* io, const char* path, const char* mode) {
-    Reader* reader = (Reader*)io->UserData;
+    Files* files = (Files*)io->UserData;
+    Reader* reader = &files->reader;
     if (strpbrk(mode, "wa+")) return NULL;
     size_t size = 0;
     char* data = reader->open(reader->context, path, &size);
@@ -80,20 +88,26 @@ static struct aiFile* open_file(struct aiFileIO* io, const char* path, const cha
     open->file.FlushProc = flush_file;
     open->data = data;
     open->size = size;
+    open->next = files->first;
+    files->first = open;
     return &open->file;
 }
 
 static void close_file(struct aiFileIO* io, struct aiFile* file) {
-    Reader* reader = (Reader*)io->UserData;
+    Files* files = (Files*)io->UserData;
     OpenFile* open = (OpenFile*)file;
     if (!open) return;
-    reader->close(reader->context, open->data, open->size);
+    OpenFile** link = &files->first;
+    while (*link != open) link = &(*link)->next;
+    *link = open->next;
+    files->reader.close(files->reader.context, open->data, open->size);
     free(open);
 }
 
 // Gives null if the file is not a model. `mg_assimp_error` then says why.
 EXPORT const struct aiScene* mg_assimp_open_scene(const char* path, Reader reader) {
-    struct aiFileIO io = {.OpenProc = open_file, .CloseProc = close_file, .UserData = (char*)&reader};
+    Files files = {.reader = reader};
+    struct aiFileIO io = {.OpenProc = open_file, .CloseProc = close_file, .UserData = (char*)&files};
     struct aiPropertyStore* options = aiCreatePropertyStore();
     if (!options) return NULL;
     aiSetImportPropertyInteger(options, AI_CONFIG_PP_SBP_REMOVE, aiPrimitiveType_POINT | aiPrimitiveType_LINE);
@@ -103,6 +117,7 @@ EXPORT const struct aiScene* mg_assimp_open_scene(const char* path, Reader reade
                          // FBX files have centimetres, and the scale to metres in the file.
                          aiProcess_GlobalScale;
     const struct aiScene* scene = aiImportFileExWithProperties(path, steps, &io, options);
+    while (files.first) close_file(&io, &files.first->file);
     aiReleasePropertyStore(options);
     return scene;
 }

@@ -137,6 +137,16 @@ module magic::assets @private;
 import std::collections::object, magic;
 
 <*
+ @param [&in] self
+ @param [&in] other
+*>
+fn bool Loader.is_same(&self, assets::Loader* other)
+{
+    foreach (i, extension : self.extensions) if (extension != other.extensions[i]) return false;
+    return self.name == other.name && self.load == other.load;
+}
+
+<*
  @param [&in] source
  @param [&inout] asset
 *>
