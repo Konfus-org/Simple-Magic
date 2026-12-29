@@ -6,7 +6,8 @@ description: Use when the user says "finish", or asks to merge a branch or to op
 # Finish
 
 Do these steps one time for the work branch ([Branches](../../../docs/CI.md#branches)), in this order. A feature branch
-only needs `./build.sh` to pass, and then merges into its work branch.
+needs only two of them before it merges into its work branch: `./build.sh` must pass, and the user must approve
+[the review](#open-the-review).
 
 1. **Pull.** Commit your work. Merge each feature branch into the work branch, then merge `dev` into it.
 2. **Clean up.** Do the cleanup skill on the diff of the branch, and commit.
