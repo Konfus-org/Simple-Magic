@@ -196,12 +196,14 @@ module magic::gems @private;
 import std::collections::list, magic;
 
 <*
- Reloads the gem whose file is at `path`. The folder also has files that are no gem, such as the copies.
+ Reloads the gem whose file is at `path`. The folder also has files that are no gem, such as the copies. A gem whose
+ file is gone stays, because a slow build can delete the file a long time before it writes the new one.
 
  @param [&inout] app
 *>
-fn void reload_changed(app::Application* app, String path)
+fn void reload_changed(app::Application* app, String path, platform::FileChange change)
 {
+    if (change == REMOVED) return;
     foreach (gem : app.gems.loaded)
     {
         if (gem.path != path) continue;

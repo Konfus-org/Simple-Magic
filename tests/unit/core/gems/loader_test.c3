@@ -828,6 +828,21 @@ fn void an_unchanged_gem_does_not_reload() @test
     };
 }
 
+fn void a_gem_whose_file_is_gone_stays_until_there_is_a_new_one() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        machine.library(HOT_FILE).stamp = 0;
+        watch_at(app, { 0, 250, 500 });
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+        machine.library(HOT_FILE).stamp = 2;
+
+        watch_at(app, { 750, 1000 });
+
+        test::eq(machine.heard.count("hot: loaded, load 2"), 1);
+    };
+}
+
 fn void a_changed_gem_reloads_once_it_settles() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)

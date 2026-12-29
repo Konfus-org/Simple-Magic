@@ -74,6 +74,7 @@ const graphics::Api RENDERER = {
 struct Heard (debug::LogSink)
 {
     List{String} messages;
+    sz problems; // How many lines were a warning or worse.
 }
 
 <* The heap, counting the blocks it has out. *>
@@ -211,7 +212,11 @@ fn void Heard.init(&self) => self.messages.init(mem);
  @param [&inout] self
  @param [&in] line
 *>
-fn void Heard.write(&self, debug::Line* line) @dynamic => self.add(line.message);
+fn void Heard.write(&self, debug::Line* line) @dynamic
+{
+    self.add(line.message);
+    if (line.level >= WARN) self.problems++;
+}
 
 <*
  Keep a copy: the log hands its sinks a message from its own @pool.
@@ -439,7 +444,7 @@ fn FakeLibrary*? Machine.try_library_at(&self, String path) => @pool()
 fn FakeFile*? Machine.try_file_at(&self, String path)
 {
     String name = path[ASSET_FOLDER.len + 1..];
-    foreach (&file : self.files) if (file.name == name) return file;
+    foreach (i, &file : self.files) if (file.name == name && self.file_stamps[i]) return file;
     return NOT_FOUND~;
 }
 

@@ -88,7 +88,8 @@ fn void World.unload_all(&self)
 
 <*
  Makes the entities of each domain again whose asset loaded again. The domain keeps its id and its place, and a change
- that the game made to its entities is lost. The app calls it at the end of each frame.
+ that the game made to its entities is lost. A domain whose file is gone has no entities until the file is there again.
+ The app calls it at the end of each frame.
 
  @param [&inout] self
 *>
@@ -97,12 +98,13 @@ fn void World.reload_changed(&self)
     foreach (&loaded : self.domains)
     {
         ulong version = assets::try_version(self.assets, loaded.asset) ?? 0;
-        if (!version || version == loaded.version) continue;
+        if (version == loaded.version) continue;
         ecs::DomainEntities old = *loaded;
-        self.make_entities(loaded, assets::try_get(self.assets, loaded.asset)!!);
+        assets::Domain empty;
+        self.make_entities(loaded, assets::try_get(self.assets, loaded.asset) ?? &empty);
         // After the new ones, so that an asset that both use stays loaded.
         self.free_entities(&old);
-        self.log.info("Made the entities of the domain %d again.", loaded.asset.id);
+        self.log.info("The domain %d has %d entities now.", loaded.asset.id, loaded.entities.len);
     }
 }
 

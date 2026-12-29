@@ -29,7 +29,7 @@ fn void watch_calls_the_hook_once_the_file_settles() @test
         update_at(files, { 500, 750, 1000 });
 
         test::eq(watching.changes.len(), 1);
-        test::eq(watching.changes.at(0), "Assets/a.txt");
+        test::eq(watching.changes.at(0), "CHANGED Assets/a.txt");
     };
 }
 
@@ -79,7 +79,7 @@ fn void a_watch_of_a_folder_hears_a_new_file() @test
         update_at(files, { 250, 500, 750 });
 
         test::eq(watching.changes.len(), 1);
-        test::eq(watching.changes.at(0), "Assets/new.txt");
+        test::eq(watching.changes.at(0), "ADDED Assets/new.txt");
     };
 }
 
@@ -110,15 +110,65 @@ fn void a_change_waits_for_the_settle_time() @test
     };
 }
 
-fn void a_file_that_is_gone_gives_no_call() @test
+fn void a_file_that_stays_gone_is_removed_one_time() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.file_stamps[0] = 0;
+
+        update_at(files, { 0 });
+        test::eq(watching.changes.len(), 0);
+        update_at(files, { 250, 500, 750 });
+
+        test::eq(watching.changes.len(), 1);
+        test::eq(watching.changes.at(0), "REMOVED Assets/a.txt");
+    };
+}
+
+fn void a_watch_of_one_file_hears_that_it_goes_and_comes() @test
 {
     @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
     {
         machine.file_stamps[0] = 0;
+        update_at(files, { 0, 250 });
+        machine.file_stamps[0] = 1;
 
-        update_at(files, { 0, 250, 500 });
+        update_at(files, { 500, 750 });
+
+        test::eq(watching.changes.at(0), "REMOVED Assets/a.txt");
+        test::eq(watching.changes.at(1), "ADDED Assets/a.txt");
+        test::eq(watching.changes.len(), 2);
+    };
+}
+
+fn void a_file_that_is_written_again_in_time_changed() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.file_stamps[0] = 0;
+        update_at(files, { 0 });
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 250, 500, 750 });
+
+        test::eq(watching.changes.len(), 1);
+        test::eq(watching.changes.at(0), "CHANGED Assets/a.txt");
+    };
+}
+
+fn void a_file_that_is_gone_before_it_settles_leaves_no_trace() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.files[2] = { "new.txt", "" };
+        update_at(files, { 0 });
+        test::eq(files.watcher.files.len(), 3);
+        machine.files[2] = {};
+
+        update_at(files, { 250, 500 });
 
         test::eq(watching.changes.len(), 0);
+        test::eq(files.watcher.files.len(), 2);
     };
 }
 
@@ -281,10 +331,16 @@ fn void update_at(platform::FileSystem* files, chrono::Millis[] times)
 }
 
 <* @param [&inout] self *>
-fn void Watching.on_change(&self, String path) => self.changes.add(path);
+fn void Watching.on_change(&self, String path, platform::FileChange change) => @pool()
+{
+    self.changes.add(string::tformat("%s %s", change, path));
+}
 
 <* @param [&inout] self *>
-fn void Watching.stop(&self, String path) => self.files.unwatch("Assets/a.txt", self, &Watching.stop);
+fn void Watching.stop(&self, String path, platform::FileChange change)
+{
+    self.files.unwatch("Assets/a.txt", self, &Watching.stop);
+}
 
 <*
  Gives stamps that the first function does not give.

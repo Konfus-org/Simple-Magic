@@ -250,7 +250,7 @@ fn void a_changed_domain_makes_its_entities_again_at_its_place() @test
         machine.files[2].text = `{ "entities": [
             { "Transform": { "position": [4, 0, 0] }, "Mark": { "number": 21 } }, { "Mark": { "number": 22 } }] }`;
 
-        app.assets.on_file_changed("Assets/b.domain");
+        app.assets.on_file_changed("Assets/b.domain", CHANGED);
         world.reload_changed();
 
         test::eq((ulong)marked(world, 8), 0UL);
@@ -285,10 +285,31 @@ fn void a_changed_domain_that_is_broken_keeps_its_entities() @test
         ecs::Entity made = marked(world, 7);
         machine.files[0].text = `{ "entities": [`;
 
-        app.assets.on_file_changed("Assets/a.domain");
+        app.assets.on_file_changed("Assets/a.domain", CHANGED);
         world.reload_changed();
 
         test::eq((ulong)marked(world, 7), (ulong)made);
+    };
+}
+
+fn void a_domain_whose_file_is_gone_has_no_entities_until_it_is_back() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::LoadedDomain domain = world.try_load(FIRST) ?? 0;
+        machine.file_stamps[0] = 0;
+        app.assets.on_file_changed("Assets/a.domain", REMOVED);
+        world.reload_changed();
+        test::eq((ulong)marked(world, 7), 0UL);
+        test::eq(world.is_loaded(domain), true);
+        machine.file_stamps[0] = 2;
+
+        app.assets.on_file_changed("Assets/a.domain", ADDED);
+        world.reload_changed();
+
+        test::ne((ulong)marked(world, 7), 0UL);
+        world.unload(domain);
+        test::eq((ulong)marked(world, 7), 0UL);
     };
 }
 
@@ -299,7 +320,7 @@ fn void a_changed_domain_keeps_an_asset_that_it_still_uses() @test
         ecs::LoadedDomain third = world.try_load(THIRD) ?? 0;
         ulong version = assets::try_version(&app.assets, PAINT) ?? 0;
 
-        app.assets.on_file_changed("Assets/c.domain");
+        app.assets.on_file_changed("Assets/c.domain", CHANGED);
         world.reload_changed();
 
         test::ne(version, 0UL);
@@ -319,7 +340,7 @@ fn void an_entity_keeps_the_id_of_an_asset_that_is_broken() @test
         test::eq(@catch(assets::try_get(&app.assets, PAINT)), assets::NOT_LOADED);
         machine.files[6].text = "{}";
 
-        app.assets.on_file_changed("Assets/c.material");
+        app.assets.on_file_changed("Assets/c.material", CHANGED);
 
         test::eq(@ok(assets::try_get(&app.assets, PAINT)), true);
     };

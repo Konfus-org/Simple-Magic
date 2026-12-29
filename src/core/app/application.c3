@@ -118,7 +118,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         // Before the search, so that a file that changes during it is a change.
         self.files.watch(self.dirs.asset_folder, &self.assets, &assets::Registry.on_file_changed);
     }
-    self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
+    self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder, &self.events);
     // Before the gems, which can register a component type.
     self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
     self.gems.init(self);
