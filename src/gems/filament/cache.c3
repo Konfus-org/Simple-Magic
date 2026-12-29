@@ -2,6 +2,11 @@
 module filament @private;
 import std::collections::map, filament_c, magic;
 
+// --- Constants and faults ---
+
+<* The name of the texture of a shader that has directions and not colours. *>
+const ZString NORMAL_MAP = "normal_map";
+
 // --- Types ---
 
 <*
@@ -47,8 +52,11 @@ struct GpuShader
 
 struct GpuTexture
 {
-    filament_c::Texture pixels; // Null if the GPU cannot have the picture. Owned.
+    filament_c::Texture colors; // Null if the GPU cannot have the picture, or if nothing uses it so. Owned.
+    filament_c::Texture normals; // The same for a normal map, whose numbers are not colours. Owned.
     ulong version; // Of the asset.
+    bool has_colors; // False before the first use as colours.
+    bool has_normals;
 }
 
 // --- Private API ---
@@ -164,6 +172,10 @@ fn filament_c::Material Cache.create_material(&self, assets::Material* material)
         material.roughness,
         self.texture(material.color_map)
     );
+    if (material.normal_map.id) // A shader does not need to have it.
+    {
+        filament_c::set_texture(self.state, made, NORMAL_MAP, self.texture(material.normal_map, false));
+    }
     if (material.shader.id && !shader) return made; // The log says why there is no shader.
     foreach (value : material.values) @pool()
     {
@@ -177,7 +189,7 @@ fn filament_c::Material Cache.create_material(&self, assets::Material* material)
     };
     foreach (picture : material.textures) @pool()
     {
-        filament_c::Texture pixels = self.texture(picture.texture);
+        filament_c::Texture pixels = self.texture(picture.texture, picture.name != NORMAL_MAP);
         if (filament_c::set_texture(self.state, made, picture.name.zstr_tcopy(), pixels)) continue;
         self.assets.log.warn("The shader %d has no texture '%s'.", material.shader.id, picture.name);
     };
@@ -230,6 +242,7 @@ fn ulong Cache.uses_of(&self, assets::Material* material)
 {
     // One at a time: two versions that go up together can have the same XOR as before.
     ulong uses = add_use(0, self.version_of(material.color_map));
+    uses = add_use(uses, self.version_of(material.normal_map));
     uses = add_use(uses, self.version_of(material.shader));
     foreach (picture : material.textures) uses = add_use(uses, self.version_of(picture.texture));
     return uses;
@@ -243,18 +256,28 @@ fn ulong add_use(ulong uses, ulong version) => (uses ^ version) * 0x100_0000_01b
 
  @param [&inout] self
 *>
-fn filament_c::Texture Cache.texture(&self, assets::Handle{assets::Texture} handle)
+fn filament_c::Texture Cache.texture(&self, assets::Handle{assets::Texture} handle, bool is_color = true)
 {
-    if (try known = self.textures.get_ref(handle.id)) return known.pixels;
+    filament::GpuTexture known = self.textures.get(handle.id) ?? {};
+    if (is_color ? known.has_colors : known.has_normals) return is_color ? known.colors : known.normals;
 
     assets::Texture*? texture = assets::try_get(self.assets, handle);
     if (catch texture) return {};
-    filament::GpuTexture made = {
-        .pixels = filament_c::create_texture(self.state, texture.pixels.ptr, texture.width, texture.height),
-        .version = self.version_of(handle),
-    };
-    self.textures.set(handle.id, made);
-    return made.pixels;
+    filament_c::Texture made =
+        filament_c::create_texture(self.state, texture.pixels.ptr, texture.width, texture.height, is_color);
+    known.version = self.version_of(handle);
+    if (is_color)
+    {
+        known.colors = made;
+        known.has_colors = true;
+    }
+    else
+    {
+        known.normals = made;
+        known.has_normals = true;
+    }
+    self.textures.set(handle.id, known);
+    return made;
 }
 
 <*
@@ -290,7 +313,7 @@ fn void Cache.drop_old(&self) => @pool()
     {
         filament::GpuTexture texture = self.textures.get(id) ?? {};
         if (texture.version == self.version_of((assets::Handle{assets::Texture}){ id })) continue;
-        filament_c::destroy_texture(self.state, texture.pixels);
+        self.destroy_texture(texture);
         self.textures.remove(id);
     }
 }
@@ -309,10 +332,7 @@ fn void Cache.clear(&self)
     {
         filament_c::destroy_shader(self.state, shader.program);
     };
-    self.textures.@each(; ulong id, filament::GpuTexture texture)
-    {
-        filament_c::destroy_texture(self.state, texture.pixels);
-    };
+    self.textures.@each(; ulong id, filament::GpuTexture texture) { self.destroy_texture(texture); };
     self.models.clear();
     self.materials.clear();
     self.shaders.clear();
@@ -329,6 +349,13 @@ fn void Cache.destroy_model(&self, filament::GpuModel model)
         if (mesh.buffers) filament_c::destroy_mesh(self.state, mesh.buffers);
     }
     alloc::free(self.allocator, model.meshes);
+}
+
+<* @param [&inout] self *>
+fn void Cache.destroy_texture(&self, filament::GpuTexture texture)
+{
+    filament_c::destroy_texture(self.state, texture.colors);
+    filament_c::destroy_texture(self.state, texture.normals);
 }
 
 <* @param [&inout] self *>

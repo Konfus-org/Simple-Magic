@@ -84,7 +84,7 @@ fn void a_material_loads_and_unloads_its_shader_and_its_textures() @test
     };
 }
 
-fn void a_material_loads_its_color_map() @test
+fn void a_material_loads_its_color_map_and_its_normal_map() @test
 {
     @with_textured_material(TEXTURE_META; assets::Registry* registry)
     {
@@ -93,6 +93,7 @@ fn void a_material_loads_its_color_map() @test
         test::ne(material, null);
         assets::Texture* texture = assets::try_get(registry, material.color_map) ?? null;
         test::ne(texture, null);
+        test::eq(material.normal_map.id, TEXTURE.id);
     };
 }
 
@@ -130,11 +131,11 @@ macro @with_material(String text; @body(assets::Material* material))
     };
 }
 
-<* Runs the body with the file of a material that has `TEXTURE` as its color map, and a loader of textures. *>
+<* Runs the body with the file of a material that has `TEXTURE` as each of its maps, and a loader of textures. *>
 macro @with_textured_material(String texture_meta; @body(assets::Registry* registry))
 {
     FakeFile[*] files = {
-        { "a.material", `{ "color_map": 9 }` },
+        { "a.material", `{ "color_map": 9, "normal_map": 9 }` },
         { "a.material.meta", `{ "id": 8, "type": "Material" }` },
         { "a.png", "pixels" },
         { "a.png.meta", texture_meta },

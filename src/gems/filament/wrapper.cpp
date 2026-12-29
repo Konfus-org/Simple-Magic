@@ -25,6 +25,7 @@
 #include <filament/Viewport.h>
 #include <geometry/SurfaceOrientation.h>
 #include <math/mat4.h>
+#include <math/norm.h>
 #include <math/quat.h>
 #include <utils/EntityManager.h>
 #include <utils/Log.h>
@@ -182,6 +183,7 @@ struct State {
     Material* opaque;
     Material* transparent;
     Texture* white;
+    Texture* flat; // The normal map of a surface with no bumps.
 
     std::vector<Lamp> lamps;
     size_t lit; // The lamps that this frame uses.
@@ -369,14 +371,14 @@ void log_panic(void* context, const utils::Panic& panic) {
     }
 }
 
-Texture* make_texture(Engine& engine, const uint8_t* pixels, uint32_t width, uint32_t height) {
+Texture* make_texture(Engine& engine, const uint8_t* pixels, uint32_t width, uint32_t height, bool is_color) {
     uint8_t levels = (uint8_t)(std::floor(std::log2((double)std::max(width, height))) + 1);
     Texture* texture = Texture::Builder()
                            .width(width)
                            .height(height)
                            .levels(levels)
                            .sampler(Texture::Sampler::SAMPLER_2D)
-                           .format(Texture::InternalFormat::SRGB8_A8)
+                           .format(is_color ? Texture::InternalFormat::SRGB8_A8 : Texture::InternalFormat::RGBA8)
                            .usage(Texture::Usage::DEFAULT | Texture::Usage::GEN_MIPMAPPABLE)
                            .build(engine);
     size_t size = (size_t)width * height * 4;
@@ -387,6 +389,39 @@ Texture* make_texture(Engine& engine, const uint8_t* pixels, uint32_t width, uin
                                                      free_array<uint8_t>));
     if (levels > 1) texture->generateMipmaps(engine);
     return texture;
+}
+
+// Gives the space of the surface at each vertex: X is to the right in the texture, Y is up in it, and Z is the normal.
+std::vector<short4> make_tangents(const Vertex* vertices, uint32_t vertex_count, const uint32_t* indices,
+                                  uint32_t index_count) {
+    std::vector<float3> positions(vertex_count);
+    std::vector<float3> normals(vertex_count);
+    std::vector<float2> uvs(vertex_count);
+    for (uint32_t i = 0; i < vertex_count; i++) {
+        positions[i] = to_filament(vertices[i].position);
+        normals[i] = to_filament(vertices[i].normal);
+        uvs[i] = vertices[i].uv;
+    }
+    using Builder = geometry::SurfaceOrientation::Builder;
+    std::unique_ptr<geometry::SurfaceOrientation> with_uvs(Builder()
+                                                               .vertexCount(vertex_count)
+                                                               .normals(normals.data())
+                                                               .positions(positions.data())
+                                                               .uvs(uvs.data())
+                                                               .triangleCount(index_count / 3)
+                                                               .triangles((const uint3*)indices)
+                                                               .build());
+    std::unique_ptr<geometry::SurfaceOrientation> with_normals(
+        Builder().vertexCount(vertex_count).normals(normals.data()).build());
+    std::vector<quatf> found(vertex_count);
+    std::vector<short4> tangents(vertex_count);
+    with_uvs->getQuats(found.data(), vertex_count);
+    with_normals->getQuats(tangents.data(), vertex_count);
+    for (uint32_t i = 0; i < vertex_count; i++) {
+        // It is not a number where the triangles of a vertex have opposite textures. Any direction is then as good.
+        if (std::isfinite(dot(found[i], found[i]))) tangents[i] = packSnorm16(found[i].xyzw);
+    }
+    return tangents;
 }
 
 // The colour of the sky in a direction, from 0 to 1 as a screen has it: the ground, the horizon and the top.
@@ -459,7 +494,9 @@ void make_scene(State* state) {
     state->opaque = Material::Builder().package(OPAQUE_PACKAGE, sizeof(OPAQUE_PACKAGE)).build(engine);
     state->transparent = Material::Builder().package(TRANSPARENT_PACKAGE, sizeof(TRANSPARENT_PACKAGE)).build(engine);
     const uint8_t white[4] = {255, 255, 255, 255};
-    state->white = make_texture(engine, white, 1, 1);
+    state->white = make_texture(engine, white, 1, 1, true);
+    const uint8_t flat[4] = {128, 128, 255, 255};
+    state->flat = make_texture(engine, flat, 1, 1, false);
 }
 
 // Gives null if `code` is a shader that `matc` made for this version of Filament and for a surface, or else what is wrong.
@@ -536,6 +573,11 @@ bool set_value(MaterialInstance* instance, const char* name, const float* number
     return false;
 }
 
+// A normal map that is not there leaves the surface flat.
+const Texture* default_texture(const State* state, const char* name) {
+    return strcmp(name, "normal_map") ? state->white : state->flat;
+}
+
 bool set_texture(MaterialInstance* instance, const char* name, const Texture* texture) {
     for (const Material::ParameterInfo& parameter : parameters_of(instance->getMaterial())) {
         if (strcmp(parameter.name, name) || !parameter.isSampler) continue;
@@ -564,6 +606,7 @@ void close(State* state) {
         engine->destroy(state->sun);
         utils::EntityManager::get().destroy(state->sun);
         engine->destroy(state->white);
+        engine->destroy(state->flat);
         engine->destroy(state->opaque);
         engine->destroy(state->transparent);
         engine->destroy(state->sky);
@@ -669,12 +712,7 @@ EXPORT Mesh* mg_filament_create_mesh(State* state, const Vertex* vertices, uint3
         }
     }
     Engine& engine = *state->engine;
-    std::vector<float3> normals(vertex_count);
-    for (uint32_t i = 0; i < vertex_count; i++) normals[i] = to_filament(vertices[i].normal);
-    std::unique_ptr<geometry::SurfaceOrientation> orientation(
-        geometry::SurfaceOrientation::Builder().vertexCount(vertex_count).normals(normals.data()).build());
-    std::vector<short4> tangents(vertex_count);
-    orientation->getQuats(tangents.data(), vertex_count);
+    std::vector<short4> tangents = make_tangents(vertices, vertex_count, indices, index_count);
 
     GpuVertex* gpu_vertices = new GpuVertex[vertex_count];
     float3 low = to_filament(vertices[0].position);
@@ -725,14 +763,15 @@ EXPORT void mg_filament_destroy_mesh(State* state, Mesh* mesh) {
 }
 
 // Gives null if the GPU cannot have the picture.
-EXPORT Texture* mg_filament_create_texture(State* state, const uint8_t* pixels, uint32_t width, uint32_t height) {
+EXPORT Texture* mg_filament_create_texture(State* state, const uint8_t* pixels, uint32_t width, uint32_t height,
+                                           bool is_color) {
     size_t most = Texture::getMaxTextureSize(*state->engine, Texture::Sampler::SAMPLER_2D);
     if (!width || !height || width > most || height > most) {
         std::string size = std::to_string(width) + " x " + std::to_string(height);
         state->lines.add(true, ("The GPU cannot have a picture of " + size + ", so it is not drawn.").c_str());
         return nullptr;
     }
-    return make_texture(*state->engine, pixels, width, height);
+    return make_texture(*state->engine, pixels, width, height, is_color);
 }
 
 EXPORT void mg_filament_destroy_texture(State* state, Texture* texture) {
@@ -774,7 +813,8 @@ EXPORT MaterialInstance* mg_filament_create_material(State* state, Material* sha
     if (!shader) shader = color[3] < 1 ? state->transparent : state->opaque;
     MaterialInstance* instance = shader->createInstance();
     for (const Material::ParameterInfo& parameter : parameters_of(shader)) {
-        if (parameter.isSampler) instance->setParameter(parameter.name, state->white, smooth_sampler());
+        if (!parameter.isSampler) continue;
+        instance->setParameter(parameter.name, default_texture(state, parameter.name), smooth_sampler());
     }
     // A shader does not need to have these.
     if (color_map) set_texture(instance, "color_map", color_map);
@@ -789,9 +829,10 @@ EXPORT bool mg_filament_set_value(MaterialInstance* material, const char* name, 
     return set_value(material, name, numbers, count);
 }
 
-// Gives false if the shader of the material has no texture with this name. A null texture is white.
+// Gives false if the shader of the material has no texture with this name. A null texture is white, or
+// flat for a normal map.
 EXPORT bool mg_filament_set_texture(State* state, MaterialInstance* material, const char* name, Texture* texture) {
-    return set_texture(material, name, texture ? texture : state->white);
+    return set_texture(material, name, texture ? texture : default_texture(state, name));
 }
 
 EXPORT void mg_filament_destroy_material(State* state, MaterialInstance* material) {
