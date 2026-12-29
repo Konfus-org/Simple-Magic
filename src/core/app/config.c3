@@ -26,8 +26,6 @@ struct Config
     String name;
     app::Dirs dirs; // The defaults apply only when `root` is empty.
     Allocator backing; // Gives all the memory of the ledger. The heap if it is empty.
-    debug::Logger logger; // Gets each line from the first one.
-    void* logger_context;
     app::Platform* platform; // Replaces each default of the engine, such as with a fake for a test.
     bool headless; // With no window and no renderer.
 }

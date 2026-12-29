@@ -670,7 +670,7 @@ fn void an_unloaded_gem_does_not_poll_its_events() @test
     };
 }
 
-fn void the_logger_of_a_gem_gets_each_line() @test
+fn void the_log_sink_of_a_gem_gets_each_line() @test
 {
     @with_gems({ HEARER }; app::Application* app, Machine* machine)
     {

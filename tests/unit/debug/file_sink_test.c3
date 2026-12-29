@@ -1,4 +1,4 @@
-<* Tests of the log file: its name has the date, and the app keeps only the newest files. *>
+<* Tests of the file sink: its name has the date, and the app keeps only the newest files. *>
 module magic::tests::debug;
 import magic;
 
@@ -94,41 +94,18 @@ fn void a_file_that_refuses_a_line_gets_no_more_lines() @test
     };
 }
 
-fn void a_closed_file_gets_no_more_lines() @test
+fn void the_other_sinks_get_one_warning_when_the_file_refuses_a_line() @test
 {
     @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
     {
-        log.close_file();
+        log.add_sink(&machine.heard);
+        machine.refuses = true;
 
-        log.at(INFO, "a.c3", 7, "hi");
+        log.at(INFO, "a.c3", 7, "one");
+        log.at(INFO, "a.c3", 7, "two");
 
-        test::eq(machine.calls.count("write_file"), 0);
-    };
-}
-
-fn void a_file_that_opens_replaces_the_file_that_was_open() @test
-{
-    @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
-    {
-        platform::FileSystem files = { .api = support::FILES, .backend = machine };
-        log.open_file(&files, clock, "root", "second");
-
-        log.at(INFO, "a.c3", 7, "hi");
-
-        test::eq(machine.calls.count("write_file"), 1);
-        test::eq(machine.calls.count("write_file root/logs/second_2024-02-29.log"), 1);
-    };
-}
-
-fn void a_logger_hears_each_line_that_goes_to_the_file() @test
-{
-    @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
-    {
-        log.register(&support::hear, &machine.heard);
-
-        log.at(INFO, "a.c3", 7, "hi");
-
-        test::eq(machine.heard.at(0), "hi");
+        test::eq(machine.heard.count("Writing in 'root/logs' failed"), 1);
+        test::eq(machine.heard.count("two"), 1);
     };
 }
 
@@ -137,7 +114,10 @@ fn void the_file_name_has_no_character_that_a_file_name_cannot_have() @test
     @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
     {
         platform::FileSystem files = { .api = support::FILES, .backend = machine };
-        log.open_file(&files, clock, "root", "a/b: c");
+        debug::FileSink sink;
+        sink.init(mem, log, &files, clock, "root", "a/b: c");
+        defer sink.free();
+        log.add_sink(&sink);
 
         log.at(INFO, "a.c3", 7, "hi");
 
@@ -157,7 +137,10 @@ macro @with_log_file(FakeLibrary[] held = {}; @body(debug::Log* log, platform::C
         debug::Log log;
         log.init(mem);
         defer log.free();
-        log.open_file(&files, &clock, "root", "app");
+        debug::FileSink sink;
+        sink.init(mem, &log, &files, &clock, "root", "app");
+        defer sink.free();
+        log.add_sink(&sink);
         @body(&log, &clock, machine);
     };
 }

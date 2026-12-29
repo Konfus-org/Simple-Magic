@@ -587,6 +587,20 @@ fn void a_warm_reload_initializes_the_program_again() @test
     };
 }
 
+fn void a_sink_from_on_open_gets_the_lines_of_a_warm_reload() @test
+{
+    support::@with_app(; app::Application* app, Machine* machine)
+    {
+        app.warm_reload();
+        sz before = machine.heard.len();
+
+        app.log.info("again");
+
+        // One time, because the log of the new app has only the sinks that it got.
+        test::eq(machine.heard.len(), before + 1);
+    };
+}
+
 fn void a_warm_reload_leaks_nothing() @test
 {
     support::@with_app(NO_OPTIONS, { gems::HOT }; app::Application* app, Machine* machine)

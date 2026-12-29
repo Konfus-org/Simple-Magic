@@ -1,6 +1,6 @@
 ---
 name: new-gem
-description: Use when the work needs a new gem: a platform layer, a renderer, a logger or a different part that a project adds or replaces.
+description: Use when the work needs a new gem: a platform layer, a renderer, a log sink or a different part that a project adds or replaces.
 ---
 
 # New gem
