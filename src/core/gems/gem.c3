@@ -19,7 +19,6 @@ struct Gem
     gems::Desc desc;
     String path; // The file of the gem. Owned.
     String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
-    gems::FileWatch watch;
 
     // The state that the gem describes with `gems::@state`, zero at the first `on_load`. It stays across a hot reload,
     // so it must not hold what closes with the library: a function, a constant text or type data of the gem. An `any`,
@@ -89,12 +88,14 @@ fn void Gem.free(&self)
 }
 
 <*
- Gives the gem a new library from its file, with a hot reload if that is possible.
+ Gives the gem a new library from its file, with a hot reload if that is possible. If the new library does not open,
+ the gem stays as it is.
 
  @param [&inout] self
  @return "WARM if the reload waits for a warm reload of the app at the end of the frame"
+ @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn gems::ReloadKind Gem.reload(&self) => @pool()
+fn gems::ReloadKind? Gem.try_reload(&self) => @pool()
 {
     app::Application* app = self.owner;
     // A warm reload that is already due reloads this gem too.
@@ -112,7 +113,7 @@ fn gems::ReloadKind Gem.reload(&self) => @pool()
         app.request_warm_reload(string::tformat("gem '%s' is required by '%s'", self.desc.name, dependent.desc.name));
         return WARM;
     }
-    return self.hot_reload();
+    return self.try_hot_reload();
 }
 
 <*
@@ -132,6 +133,20 @@ macro void Gem.listen(&self, listener, hook, events::Code code = ...)
         self.owner.events.listen(listener, hook);
         self.registrations.push({ .kind = LISTENING, .listening = { listener, untyped, {}, true } });
     $endif
+}
+
+<*
+ Runs `hook` after each change of the file `path`, or of a file in the folder `path`, until the gem unloads.
+
+ @param [&inout] self
+ @param listener : "given to the hook with each change; must stay in memory until the gem unloads"
+ @param hook : "a `platform::FileListenerHook` for the type of `listener`"
+*>
+macro void Gem.watch(&self, String path, listener, hook)
+{
+    platform::FileHook untyped = platform::untyped_file_hook(listener, hook);
+    String kept = self.owner.files.add_watch(path, listener, untyped);
+    self.registrations.push({ .kind = FILE_WATCH, .file_watch = { kept, listener, untyped } });
 }
 
 <*
@@ -198,13 +213,13 @@ module magic::gems @private;
 import std::collections::list, magic;
 
 <*
- Swaps the library of the gem for the new one while the app runs, and keeps the state. If the new library does not
- open, the gem stays as it is.
+ Swaps the library of the gem for the new one while the app runs, and keeps the state.
 
  @param [&inout] self
  @return "WARM if the old state does not fit the new library"
+ @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
+fn gems::ReloadKind? Gem.try_hot_reload(&self) => @pool()
 {
     debug::Log* log = &self.owner.log;
     gems::Gem next = { .owner = self.owner, .path = self.path };
@@ -213,7 +228,7 @@ fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
     {
         next.release_lib(); // The copy of the file is there, also when the library did not open.
         log.error("Gem '%s' did not reload, so the old one stays: %s", self.path, err);
-        return HOT;
+        return err~;
     }
     if (next.desc.state.size != self.desc.state.size)
     {
@@ -229,7 +244,6 @@ fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
     self.lib = next.lib;
     self.desc = next.desc;
     self.loaded_from = next.loaded_from;
-    self.watch = next.watch;
     self.load("Hot reloaded");
     return HOT;
 }
@@ -243,8 +257,6 @@ fn gems::ReloadKind Gem.hot_reload(&self) => @pool()
 *>
 fn void? Gem.try_open_lib(&self, bool from_copy = HOT_RELOAD) => @pool()
 {
-    // The stamp comes before the copy and the open, so that a later build is a change.
-    self.watch = { .seen = self.owner.files.modified_time(self.path) };
     String opened = self.path;
     if (from_copy)
     {

@@ -237,7 +237,7 @@ fn void unloading_a_gem_closes_its_library() @test
         gems::Gem* gem = loaded(app, "hot");
 
         app.gems.unload(gem);
-        app.gems.update(app, 0);
+        app.gems.update(app);
 
         test::eq(machine.calls.count("close_library hot"), 1);
     };
@@ -258,10 +258,10 @@ fn void the_old_library_of_a_hot_reload_stays_open_until_the_end_of_the_frame() 
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
         test::eq(machine.calls.count("close_library hot"), 0);
 
-        app.gems.update(app, 0);
+        app.gems.update(app);
 
         test::eq(machine.calls.count("close_library hot"), 1);
     };
@@ -301,7 +301,7 @@ fn void the_memory_of_a_gem_stays_across_a_hot_reload() @test
         void* block = alloc::malloc(gem.memory.allocator(TEXTURE), 8);
         defer alloc::free(gem.memory.allocator(TEXTURE), block);
 
-        gem.reload();
+        (void)gem.try_reload();
 
         test::eq(gem.memory.usage_for(TEXTURE).live(), 8);
     };
@@ -338,9 +338,9 @@ fn void a_gem_hot_reloads_unless_it_says_otherwise() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        gems::ReloadKind kind = loaded(app, "hot").reload();
+        gems::ReloadKind? kind = loaded(app, "hot").try_reload();
 
-        test::eq(kind, gems::ReloadKind.HOT);
+        test::eq(kind!!, gems::ReloadKind.HOT);
     };
 }
 
@@ -348,7 +348,7 @@ fn void a_hot_reload_keeps_the_app_running() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         test::eq(app.state, app::State.RUNNING);
     };
@@ -358,7 +358,7 @@ fn void a_hot_reload_unloads_the_old_library() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         test::eq(machine.heard.count("hot: unloaded"), 1);
     };
@@ -368,7 +368,7 @@ fn void a_hot_reload_loads_the_new_library() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         test::eq(machine.heard.count("hot: loaded"), 2);
     };
@@ -378,7 +378,7 @@ fn void a_hot_reload_opens_the_library_again() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         test::eq(machine.calls.count("try_open_library hot"), 2);
     };
@@ -390,7 +390,7 @@ fn void a_hot_reload_opens_a_copy() @test
     {
         gems::Gem* gem = loaded(app, "hot");
 
-        gem.reload();
+        (void)gem.try_reload();
 
         test::eq(gem.loaded_from.len > 0, true);
     };
@@ -410,7 +410,7 @@ fn void a_hot_reload_hands_the_new_library_the_state_the_old_one_left() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         test::eq(machine.heard.count("hot: loaded, load 2"), 1);
     };
@@ -420,7 +420,7 @@ fn void a_hot_reload_keeps_what_the_gem_implements() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         test::eq((void*)app.window.api.apply, (void*)&hot_apply);
     };
@@ -430,7 +430,7 @@ fn void a_hot_reload_stops_the_listeners_of_the_old_library() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         app.events.fire(null, { .code = WINDOW_RESIZED });
 
@@ -444,8 +444,8 @@ fn void a_hot_reload_that_fails_leaves_the_old_library_loaded() @test
     {
         machine.library(HOT_FILE).stamp = 0;
 
-        loaded(app, "hot").reload();
-        app.gems.update(app, 0);
+        (void)loaded(app, "hot").try_reload();
+        app.gems.update(app);
 
         test::eq(machine.heard.count("hot: unloaded"), 0);
         test::eq(machine.calls.count("close_library hot"), 0);
@@ -458,7 +458,7 @@ fn void a_hot_reload_that_fails_is_logged_with_its_cause() @test
     {
         machine.library(HOT_FILE).stamp = 0;
 
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         test::eq(machine.heard.count("did not reload, so the old one stays: platform::LIBRARY_NOT_OPENED"), 1);
     };
@@ -470,10 +470,10 @@ fn void a_hot_reload_works_after_one_that_failed() @test
     {
         gems::Gem* gem = loaded(app, "hot");
         machine.library(HOT_FILE).stamp = 0;
-        gem.reload();
+        (void)gem.try_reload();
         machine.library(HOT_FILE).stamp = 2;
 
-        gem.reload();
+        (void)gem.try_reload();
 
         test::eq(machine.heard.count("hot: loaded, load 2"), 1);
     };
@@ -484,12 +484,12 @@ fn void each_copy_of_a_library_is_deleted() @test
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
         gems::Gem* gem = loaded(app, "hot");
-        gem.reload();
+        (void)gem.try_reload();
         machine.library(HOT_FILE).stamp = 0;
-        gem.reload();
+        (void)gem.try_reload();
 
         app.gems.unload(gem);
-        app.gems.update(app, 0);
+        app.gems.update(app);
 
         test::eq(machine.calls.count("delete_file"), machine.calls.count("copy_file"));
     };
@@ -499,7 +499,7 @@ fn void a_hot_reload_does_not_free_the_state() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         test::eq(machine.heard.count("hot: freed"), 0);
     };
@@ -510,7 +510,7 @@ fn void unloading_a_gem_frees_its_state() @test
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
         gems::Gem* gem = loaded(app, "hot");
-        gem.reload();
+        (void)gem.try_reload();
 
         app.gems.unload(gem);
 
@@ -524,9 +524,9 @@ fn void a_state_of_a_new_size_asks_for_a_warm_reload() @test
     {
         machine.library(HOT_FILE).describe = &describe_grown_hot;
 
-        gems::ReloadKind kind = loaded(app, "hot").reload();
+        gems::ReloadKind? kind = loaded(app, "hot").try_reload();
 
-        test::eq(kind, gems::ReloadKind.WARM);
+        test::eq(kind!!, gems::ReloadKind.WARM);
         test::eq(app.state, app::State.RELOADING);
     };
 }
@@ -535,9 +535,9 @@ fn void a_gem_that_cannot_hot_reload_asks_for_a_warm_reload() @test
 {
     @with_gems({ WARM }; app::Application* app, Machine* machine)
     {
-        gems::ReloadKind kind = loaded(app, "warm").reload();
+        gems::ReloadKind? kind = loaded(app, "warm").try_reload();
 
-        test::eq(kind, gems::ReloadKind.WARM);
+        test::eq(kind!!, gems::ReloadKind.WARM);
     };
 }
 
@@ -545,7 +545,7 @@ fn void a_gem_that_cannot_hot_reload_leaves_the_app_reloading() @test
 {
     @with_gems({ WARM }; app::Application* app, Machine* machine)
     {
-        loaded(app, "warm").reload();
+        (void)loaded(app, "warm").try_reload();
 
         test::eq(app.state, app::State.RELOADING);
     };
@@ -555,9 +555,9 @@ fn void a_gem_another_requires_asks_for_a_warm_reload() @test
 {
     @with_gems({ HOT, DEPENDENT }; app::Application* app, Machine* machine)
     {
-        gems::ReloadKind kind = loaded(app, "hot").reload();
+        gems::ReloadKind? kind = loaded(app, "hot").try_reload();
 
-        test::eq(kind, gems::ReloadKind.WARM);
+        test::eq(kind!!, gems::ReloadKind.WARM);
     };
 }
 
@@ -567,7 +567,7 @@ fn void a_reload_while_a_warm_reload_is_due_waits_for_it() @test
     {
         app.request_warm_reload("the test asked for one");
 
-        loaded(app, "hot").reload();
+        (void)loaded(app, "hot").try_reload();
 
         test::eq(machine.heard.count("hot: unloaded"), 0);
     };
@@ -577,7 +577,7 @@ fn void asking_for_a_warm_reload_leaves_the_gems_until_the_frame_ends() @test
 {
     @with_gems({ WARM }; app::Application* app, Machine* machine)
     {
-        loaded(app, "warm").reload();
+        (void)loaded(app, "warm").try_reload();
 
         test::eq(machine.heard.count("warm: unloaded"), 0);
     };
@@ -704,6 +704,31 @@ fn void unloading_a_gem_stops_its_listener_of_each_event() @test
     };
 }
 
+fn void a_gem_hears_each_change_of_a_folder_that_it_watches() @test
+{
+    support::@with_app(libraries: { HEARER }, files: { { "a.txt", "" } }; app::Application* app, Machine* machine)
+    {
+        machine.file_stamps[0] = 2;
+
+        watch_at(app, { 0, 1, 250, 251 });
+
+        test::eq(machine.calls.count("hearer: changed Assets/a.txt"), 1);
+    };
+}
+
+fn void unloading_a_gem_stops_its_watch() @test
+{
+    support::@with_app(libraries: { HEARER }, files: { { "a.txt", "" } }; app::Application* app, Machine* machine)
+    {
+        machine.file_stamps[0] = 2;
+
+        app.gems.unload(loaded(app, "hearer"));
+        watch_at(app, { 0, 1, 250, 251 });
+
+        test::eq(machine.calls.count("hearer: changed"), 0);
+    };
+}
+
 fn void unloading_a_gem_removes_its_log_sink() @test
 {
     @with_gems({ HEARER }; app::Application* app, Machine* machine)
@@ -720,7 +745,7 @@ fn void a_hot_reload_adds_a_log_sink_one_time() @test
 {
     @with_gems({ HEARER }; app::Application* app, Machine* machine)
     {
-        loaded(app, "hearer").reload();
+        (void)loaded(app, "hearer").try_reload();
 
         app.log.info("a line");
 
@@ -732,7 +757,7 @@ fn void a_hot_reload_registers_a_command_again() @test
 {
     @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
     {
-        loaded(app, "commander").reload();
+        (void)loaded(app, "commander").try_reload();
 
         test::eq(@ok(app.commands.registry.try_find("shout")), true);
         test::eq(machine.heard.count("is not registered"), 0);
@@ -786,9 +811,113 @@ fn void a_reload_of_a_gem_does_not_run_its_option_again() @test
         machine.running = true;
         (void)app.try_update();
 
-        loaded(app, "commander").reload();
+        (void)loaded(app, "commander").try_reload();
         (void)app.try_update();
 
         test::eq(machine.heard.count("commander: shout hey"), 1);
     };
+}
+
+fn void an_unchanged_gem_does_not_reload() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        watch_at(app, { 0, 250, 500, 750, 1000 });
+
+        test::eq(machine.heard.count("hot: unloaded"), 0);
+    };
+}
+
+fn void a_changed_gem_reloads_once_it_settles() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(HOT_FILE).stamp = 2;
+
+        watch_at(app, { 250, 500 });
+
+        test::eq(machine.heard.count("hot: loaded, load 2"), 1);
+    };
+}
+
+fn void a_changed_gem_that_needs_a_warm_reload_asks_for_it() @test
+{
+    @with_gems({ WARM }; app::Application* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(WARM_FILE).stamp = 2;
+
+        watch_at(app, { 250, 500 });
+
+        test::eq(app.state, app::State.RELOADING);
+    };
+}
+
+fn void a_gem_that_reloads_can_unload_a_different_gem() @test
+{
+    @with_gems({ UNLOADER, WARM }; app::Application* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        machine.library(UNLOADER_FILE).stamp = 2;
+
+        watch_at(app, { 250, 500 });
+
+        test::eq(machine.heard.count("warm: unloaded"), 1);
+        test::eq(app.gems.loaded.len(), 1);
+    };
+}
+
+fn void the_app_watches_its_gems_every_frame() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1);
+        machine.library(HOT_FILE).stamp = 2;
+
+        support::frame_at(app, machine, 300);
+        support::frame_at(app, machine, 600);
+
+        test::eq(machine.heard.count("hot: loaded, load 2"), 1);
+    };
+}
+
+fn void a_change_before_the_first_poll_is_a_change() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        machine.library(HOT_FILE).stamp = 2;
+
+        watch_at(app, { 0, 250 });
+
+        test::eq(machine.heard.count("hot: loaded, load 2"), 1);
+    };
+}
+
+fn void a_change_while_the_gem_opens_is_a_change() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        watch_at(app, { 0 });
+        app.files.api.copy_file = &copy_during_a_build;
+        (void)loaded(app, "hot").try_reload();
+
+        watch_at(app, { 250, 500 });
+
+        test::eq(machine.heard.count("hot: loaded, load 3"), 1);
+    };
+}
+
+// --- Private API ---
+
+<*
+ A copy during which a build writes the file again.
+
+ @param [&in] files
+*>
+fn bool copy_during_a_build(platform::FileSystem* files, String from, String to)
+{
+    ((Machine*)files.backend).library(HOT_FILE).stamp++;
+    return true;
 }

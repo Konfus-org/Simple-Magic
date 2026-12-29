@@ -1,0 +1,299 @@
+<* Tests of the watches of a `FileSystem`: when a hook runs, and for which files. *>
+module magic::tests::platform;
+import std::collections::list, magic;
+
+// --- Constants and faults ---
+
+const FakeFile[] TWO_FILES = { { "a.txt", "" }, { "b.txt", "" } };
+
+// --- Types ---
+
+<* A listener that keeps the path of each change. *>
+struct Watching
+{
+    Heard changes;
+    platform::FileSystem* files; // Not owned.
+}
+
+// --- Public API ---
+
+fn void watch_calls_the_hook_once_the_file_settles() @test
+{
+    @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        update_at(files, { 0 });
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 250 });
+        test::eq(watching.changes.len(), 0);
+        update_at(files, { 500, 750, 1000 });
+
+        test::eq(watching.changes.len(), 1);
+        test::eq(watching.changes.at(0), "Assets/a.txt");
+    };
+}
+
+fn void a_file_that_does_not_change_gives_no_call() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        update_at(files, { 0, 250, 500, 750 });
+
+        test::eq(watching.changes.len(), 0);
+    };
+}
+
+fn void a_watch_of_one_file_does_not_hear_the_others() @test
+{
+    @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.file_stamps[1] = 2;
+
+        update_at(files, { 0, 250, 500 });
+
+        test::eq(watching.changes.len(), 0);
+    };
+}
+
+fn void a_watch_of_a_folder_hears_each_file_in_it() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.file_stamps[0] = 2;
+        machine.file_stamps[1] = 2;
+
+        update_at(files, { 0, 250, 500 });
+
+        test::eq(watching.changes.count("Assets/a.txt"), 1);
+        test::eq(watching.changes.count("Assets/b.txt"), 1);
+    };
+}
+
+fn void a_watch_of_a_folder_hears_a_new_file() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        update_at(files, { 0 });
+        machine.files[2] = { "new.txt", "" };
+
+        update_at(files, { 250, 500, 750 });
+
+        test::eq(watching.changes.len(), 1);
+        test::eq(watching.changes.at(0), "Assets/new.txt");
+    };
+}
+
+fn void a_change_waits_while_the_file_keeps_changing() @test
+{
+    @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.file_stamps[0] = 2;
+        update_at(files, { 0 });
+        machine.file_stamps[0] = 3;
+
+        update_at(files, { 250 });
+
+        test::eq(watching.changes.len(), 0);
+    };
+}
+
+fn void a_change_waits_for_the_settle_time() @test
+{
+    @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        files.watcher.settle_time = 1000; // Longer than a poll, so polling alone would not wait.
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 0, 250, 500, 750 });
+
+        test::eq(watching.changes.len(), 0);
+    };
+}
+
+fn void a_file_that_is_gone_gives_no_call() @test
+{
+    @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.file_stamps[0] = 0;
+
+        update_at(files, { 0, 250, 500 });
+
+        test::eq(watching.changes.len(), 0);
+    };
+}
+
+fn void a_file_back_as_it_was_is_not_a_change() @test
+{
+    @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.file_stamps[0] = 2;
+        update_at(files, { 0 });
+        machine.file_stamps[0] = 1;
+
+        update_at(files, { 250, 500 });
+
+        test::eq(watching.changes.len(), 0);
+    };
+}
+
+fn void update_looks_no_sooner_than_the_interval() @test
+{
+    @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        files.watcher.settle_time = 0;
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 0, 100, 200 });
+        test::eq(watching.changes.len(), 0);
+        update_at(files, { 250 });
+
+        test::eq(watching.changes.len(), 1);
+    };
+}
+
+fn void update_looks_at_one_place() @test
+{
+    @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        files.watch("Assets/b.txt", watching, &Watching.on_change);
+        files.watcher.settle_time = 0;
+        machine.file_stamps[0] = 2;
+        machine.file_stamps[1] = 2;
+        update_at(files, { 0, 1 });
+
+        update_at(files, { 250 });
+        test::eq(watching.changes.len(), 1);
+        update_at(files, { 251 });
+
+        test::eq(watching.changes.len(), 2);
+    };
+}
+
+fn void a_second_watch_does_not_hide_a_new_file() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.files[2] = { "new.txt", "" };
+
+        files.watch("Assets", watching, &Watching.on_change);
+        update_at(files, { 0, 250, 500 });
+
+        test::eq(watching.changes.count("Assets/new.txt"), 2);
+    };
+}
+
+fn void two_equal_watches_go_one_at_a_time() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        files.watch("Assets", watching, &Watching.on_change);
+
+        files.unwatch("Assets", watching, &Watching.on_change);
+        test::eq(files.watcher.watches.len(), 1);
+        files.unwatch("Assets", watching, &Watching.on_change);
+
+        test::eq(files.watcher.watches.len(), 0);
+    };
+}
+
+fn void a_new_clock_is_not_a_change() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        update_at(files, { 0 });
+        files.api.stat_dir = &another_clock; // As a platform gem coming up would.
+
+        update_at(files, { 250, 500, 750 });
+
+        test::eq(watching.changes.len(), 0);
+    };
+}
+
+fn void unwatch_stops_the_calls() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.file_stamps[0] = 2;
+
+        files.unwatch("Assets", watching, &Watching.on_change);
+        update_at(files, { 0, 250, 500 });
+
+        test::eq(watching.changes.len(), 0);
+        test::eq(files.watcher.places.len(), 0);
+    };
+}
+
+fn void unwatch_keeps_the_files_of_the_other_watches() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        files.watch("Assets/a.txt", watching, &Watching.on_change);
+        machine.file_stamps[0] = 2;
+
+        files.unwatch("Assets", watching, &Watching.on_change);
+        update_at(files, { 0, 250, 500 });
+
+        test::eq(watching.changes.len(), 1);
+    };
+}
+
+fn void a_hook_can_remove_its_own_watch() @test
+{
+    @with_watched("Assets/b.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        files.unwatch("Assets/b.txt", watching, &Watching.on_change);
+        files.watch("Assets/a.txt", watching, &Watching.stop);
+        files.watch("Assets/a.txt", watching, &Watching.on_change);
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 0, 250, 500 });
+
+        test::eq(files.watcher.watches.len(), 1);
+        test::eq(watching.changes.len(), 1);
+    };
+}
+
+// --- Private API ---
+
+<* Runs the body with the files of a machine that holds `TWO_FILES`, and a watch of `path`. *>
+macro @with_watched(String path; @body(platform::FileSystem* files, Machine* machine, Watching* watching))
+{
+    support::@with_machine(files: TWO_FILES; Machine* machine)
+    {
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
+        files.init(mem);
+        defer files.free();
+        Watching watching = { .files = &files };
+        watching.changes.init();
+        defer watching.changes.free();
+        files.watch(path, &watching, &Watching.on_change);
+        @body(&files, machine, &watching);
+    };
+}
+
+<*
+ @param [&inout] files
+ @param [in] times
+*>
+fn void update_at(platform::FileSystem* files, chrono::Millis[] times)
+{
+    foreach (now : times) files.update(now);
+}
+
+<* @param [&inout] self *>
+fn void Watching.on_change(&self, String path) => self.changes.add(path);
+
+<* @param [&inout] self *>
+fn void Watching.stop(&self, String path) => self.files.unwatch("Assets/a.txt", self, &Watching.stop);
+
+<*
+ Gives stamps that the first function does not give.
+
+ @param [&inout] files
+*>
+fn FileStat[] another_clock(platform::FileSystem* files, Allocator allocator, String path)
+{
+    FileStat[] found = support::FILES.stat_dir(files, allocator, path);
+    foreach (&file : found) file.modified += 99;
+    return found;
+}

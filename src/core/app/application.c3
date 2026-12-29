@@ -105,6 +105,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     // Each line uses what the lines before it set. The log keeps the lines of the parts before it for its init.
     if (config.hooks && &config.hooks.on_open) config.hooks.on_open(self);
     self.memory.init(config.backing);
+    self.files.init(self.memory.allocator(PLATFORM));
     self.commands.init(self, args);
     self.log.init(&self.files, &self.clock, self.dirs.root, self.name);
     self.events.init(self.memory.allocator(EVENT));
@@ -160,6 +161,7 @@ fn void Application.close(&self)
     self.commands.free();
     self.apis.free();
     self.events.free();
+    self.files.free();
 
     self.memory.free(&self.log, "the app");
     self.log.free();
@@ -270,8 +272,9 @@ fn bool? Application.try_update(&self)
 
     if (is_live) self.refresh_title(now);
 
-    // Last, so that a gem reloads between two frames.
-    self.gems.update(self, now);
+    // Last, so that a gem or an asset reloads between two frames.
+    self.files.update(now);
+    self.gems.update(self);
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
     uint cap = is_live ? self.frame_cap : 0;

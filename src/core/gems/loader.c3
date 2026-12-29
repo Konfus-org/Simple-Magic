@@ -6,7 +6,7 @@ import std::collections::list, magic;
 
 $featdef MAGIC_HOT_RELOAD_GEMS;
 
-<* True if a gem loads from a copy and the watcher is on: in a debug build, or with MAGIC_HOT_RELOAD_GEMS. *>
+<* True if a gem loads from a copy and reloads when its file changes: with the compiler checks, or with the flag. *>
 const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
 
 // --- Types ---
@@ -16,7 +16,6 @@ struct Loader
 {
     List{gems::Gem*} loaded; // In the order of the loads.
     List{gems::UnusedLibrary} unused; // They close at the end of the frame.
-    gems::Watcher watcher;
     uint copies; // The number of the next hot reload copy, so that each copy has a different name.
 }
 
@@ -37,17 +36,12 @@ struct UnusedLibrary @private
 *>
 fn void Loader.init(&self, app::Application* app)
 {
-    *self = {
-        .watcher = {
-            .enabled = HOT_RELOAD,
-            .poll_interval = WATCH_POLL_INTERVAL,
-            .settle_time = WATCH_SETTLE_TIME,
-            .clock = app.files.api.modified_time,
-        },
-    };
+    *self = {};
     self.loaded.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
     self.unused.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
 
+    // Before the gems open, so that a build that writes one of them now is a change.
+    if (HOT_RELOAD && app.dirs.gem_folder.len) app.files.watch(app.dirs.gem_folder, app, &reload_changed);
     self.load_all(app, app.dirs.gem_folder);
     self.close_unused(app);
 }
@@ -194,21 +188,33 @@ fn void Loader.update_gems(&self)
 }
 
 <*
- Lets the watcher look for a gem file that changed, then closes each library that no gem uses, one time each frame.
+ Closes each library that no gem uses, one time each frame.
 
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Loader.update(&self, app::Application* app, chrono::Millis now)
-{
-    self.watcher.update(app, now);
-    self.close_unused(app);
-}
+fn void Loader.update(&self, app::Application* app) => self.close_unused(app);
 
 // --- Private API ---
 
 module magic::gems @private;
 import std::collections::list, magic;
+
+<*
+ Reloads the gem whose file is at `path`. The folder also has files that are no gem, such as the copies.
+
+ @param [&inout] app
+*>
+fn void reload_changed(app::Application* app, String path)
+{
+    foreach (gem : app.gems.loaded)
+    {
+        if (gem.path != path) continue;
+        app.log.info("Gem file '%s' changed.", path);
+        (void)gem.try_reload(); // The log says why it did not reload.
+        return;
+    }
+}
 
 <*
  @param [&inout] self

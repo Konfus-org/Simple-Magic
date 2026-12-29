@@ -142,6 +142,7 @@ fn void Qa.on_init(&self, app::Application* app) @dynamic
     // One more, which the query of the first frame deletes.
     app.world.add(app.world.create(), Counter);
     self.check_gems(app);
+    self.check_stamps(app);
     self.check_loaders(app);
     if (app.gems.find("flecs")) self.check_tags(app);
 }
@@ -166,6 +167,39 @@ fn void Qa.check_gems(&self, app::Application* app) => @pool()
         "the gem folder has %d gems, and %d of them loaded",
         files,
         app.gems.loaded.len()
+    );
+}
+
+<*
+ Makes sure that the two ways to read the stamp of a file give the same one, because a watch uses both.
+
+ @param [&in] self
+ @param [&inout] app
+*>
+fn void Qa.check_stamps(&self, app::Application* app) => @pool()
+{
+    String folder = app.dirs.gem_folder;
+    sz files;
+    foreach (file : app.files.stat_dir(tmem, folder))
+    {
+        String path = string::tformat("%s/%s", folder, file.name);
+        chrono::Nanos modified = app.files.modified_time(path);
+        debug::@assert_true(
+            &app.log,
+            modified != 0 && modified == file.modified && file.is_folder == app.files.has_dir(path),
+            "'%s' has the stamps %d and %d",
+            path,
+            modified,
+            file.modified
+        );
+        files++;
+    }
+    debug::@assert_true(
+        &app.log,
+        files == app.files.read_dir(tmem, folder).len,
+        "stat_dir found %d entries in '%s', and read_dir did not",
+        files,
+        folder
     );
 }
 

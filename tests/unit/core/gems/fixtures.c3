@@ -282,6 +282,9 @@ fn bool hearer_event(Machine* machine, void* sender, events::Event* evt)
     return false;
 }
 
+<* @param [&inout] machine *>
+fn void hearer_file_changed(Machine* machine, String path) => (void)machine.did("hearer: changed %s", path);
+
 <* @param [&inout] gem *>
 fn void hearer_on_load(gems::Gem* gem)
 {
@@ -289,6 +292,7 @@ fn void hearer_on_load(gems::Gem* gem)
     self.machine = gem.owner.window.backend;
     gem.add_log_sink(self);
     gem.listen(self.machine, &hearer_event);
+    gem.watch(support::ASSET_FOLDER, self.machine, &hearer_file_changed);
 }
 
 <* @param [&out] desc *>
@@ -339,8 +343,6 @@ macro @with_gems(FakeLibrary[] libraries; @body(app::Application* app, Machine* 
 {
     support::@with_app(support::NO_OPTIONS, libraries; app::Application* app, Machine* machine)
     {
-        // The watcher is on in each build, because the tests that change a file update it directly.
-        app.gems.watcher.enabled = true;
         @body(app, machine);
     };
 }
@@ -358,14 +360,14 @@ fn gems::Gem* loaded(app::Application* app, String name)
 }
 
 <*
- Update the watcher at each of `times`, in milliseconds since the app opened.
+ Update the watches of the files at each of `times`, in milliseconds since the app opened.
 
  @param [&inout] app
  @param [in] times
 *>
 fn void watch_at(app::Application* app, chrono::Millis[] times)
 {
-    foreach (now : times) app.gems.update(app, now);
+    foreach (now : times) app.files.update(now);
 }
 
 // --- Private API ---
