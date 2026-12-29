@@ -30,7 +30,11 @@ module magic::assets;
 
  - `#pragma lit` is for a surface with light on it, and `#pragma unlit` for one that has only its color. The default is
    `lit`.
+ - `#pragma cloth` is in place of `lit`, for a surface with fine fibres.
  - `#pragma transparent` is for a surface that uses its opacity.
+ - `#pragma clear_coat` adds a clear layer on top, as on the paint of a car.
+ - `#pragma refraction` shows what is behind the surface, bent as by glass or water. It is for a `lit` surface that is
+   not `transparent`. It does not show a different surface with refraction.
  - The uniforms are one block and any number of `sampler2D`. A material sets them by name. A number in the block has a
    type such as `float`, `vec3` or `int`.
  - A texture with the name `normal_map` gives its numbers as the file has them. Each other one gives linear light.
@@ -56,6 +60,15 @@ module magic::assets;
  - `float metallic`, from 0 to 1. The default is 0.
  - `float roughness`, from 0 to 1. The default is 1.
  - `vec3 emission`, the light that the surface gives. 1 is as bright as the screen can be. The default is 0.
+
+ The fields of `Surface` that only a shader with their pragma uses:
+
+ - `cloth`: `vec3 sheen_color`, the light on the fibres at a low angle, and `vec3 subsurface_color`, the light that goes
+   through the cloth. The defaults are white and 0. A cloth has no `metallic`.
+ - `clear_coat`: `float clear_coat`, from 0 to 1, and `float clear_coat_roughness`. The defaults are 1 and 0.
+ - `refraction`: `float transmission`, how much of the light goes through, `float refraction_index`,
+   `float thickness`, in metres, and `vec3 absorption`, how much of each color goes away in a metre. The defaults are
+   1, 1.5, 0.5 and 0.
 
  The space of the surface has +X to the right in the texture, +Y up in the texture and +Z out of the surface, as a
  normal map has it. So `surface.normal = texture(normal_map, surface.uv).xyz * 2.0 - 1.0` reads one.
