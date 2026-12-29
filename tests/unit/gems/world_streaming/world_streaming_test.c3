@@ -392,6 +392,21 @@ fn void a_file_can_name_a_chunk() @test
     };
 }
 
+fn void a_camera_at_the_exact_distance_loads_and_keeps_a_domain() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity camera = add_camera(world, -8);
+        app.gems.update_gems();
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+
+        world.get(camera, components::Transform).position.x = -10;
+        app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+    };
+}
+
 // --- Private API ---
 
 <* Runs the body with the gem and three chunks in a row along X, each with a side of 10 and a distance of 8. *>

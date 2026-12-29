@@ -24,3 +24,11 @@ fn void the_frames_option_with_no_number_sets_no_limit() @test
 
     test::eq(app.frame_limit, 0UL);
 }
+
+fn void the_frames_option_warns_about_no_value() @test
+{
+    @with_commands({ "app", "--frames" }; app::Application* app, Heard* heard)
+    {
+        test::eq(heard.count("--frames needs a number of frames"), 1);
+    };
+}
