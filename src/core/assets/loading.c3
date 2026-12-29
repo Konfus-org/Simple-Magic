@@ -221,6 +221,7 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     void* asset = alloc::calloc(self.allocator, loader.size);
+    if (loader.defaults) mem::copy(asset, loader.defaults, loader.size);
     assets::Source source = { .registry = self, .path = file.path, .meta = meta, .data = (char[])data };
     if (catch err = loader.load(&source, asset))
     {

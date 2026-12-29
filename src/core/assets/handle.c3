@@ -1,5 +1,6 @@
 <* The name of an asset, for a component or a file to hold. *>
 module magic::assets;
+import magic;
 
 // --- Types ---
 
@@ -14,6 +15,20 @@ struct Handle <Asset>
     ulong id;
 }
 
+<*
+ For a field that the loader of its struct leaves alone. The loader of JSON loads the asset of each other handle:
+
+     assets::Handle{assets::Domain} domain @Lazy;
+*>
+attrdef @Lazy = @tag("lazy", true);
+
+<*
+ @param [inout] context
+ @param [&inout] id : "of the handle"
+ @param type_name : "of the asset type of the handle, with its module"
+*>
+alias VisitHandleFn = fn void(void* context, ulong* id, String type_name);
+
 // --- Public API ---
 
 <* Gives the name of the asset type with its module, such as `magic.assets.Material`. No other type has this name. *>
@@ -25,3 +40,106 @@ macro String Handle.type_name(self) => Asset::cname;
  @param [in] asset
 *>
 macro Asset* Handle.typed(self, void* asset) => (Asset*)asset;
+
+// --- Private API ---
+
+module magic::assets @private;
+import magic;
+
+<* What `load_handle` and `unload_handle` work with. *>
+struct HandleUser
+{
+    assets::Registry* registry; // Not owned.
+    uint failures; // The number of assets that did not load.
+}
+
+<*
+ Adds a user to the asset of each handle in `value`. A handle whose asset does not load gets the id 0.
+
+ @param [&inout] registry
+ @param [&inout] value
+ @return "the number of assets that did not load"
+*>
+fn uint load_handles(assets::Registry* registry, Holder* value) <Holder>
+{
+    HandleUser user = { .registry = registry };
+    visit_handles{Holder}(value, &load_handle, &user);
+    return user.failures;
+}
+
+<*
+ Removes the users that `load_handles` added.
+
+ @param [&inout] registry
+ @param [&inout] value
+*>
+fn void unload_handles(assets::Registry* registry, Holder* value) <Holder>
+{
+    HandleUser user = { .registry = registry };
+    visit_handles{Holder}(value, &unload_handle, &user);
+}
+
+<*
+ Calls `visit` for each handle in `value` that names an asset and is not `@Lazy`.
+
+ @param [&inout] value
+ @param [inout] context
+*>
+fn void visit_handles(Holder* value, assets::VisitHandleFn visit, void* context) <Holder>
+{
+    // The check keeps a loop over the vertices of a mesh, which have no handle, out of the app.
+    $if has_handles(Holder):
+        $switch:
+            $case is_handle(Holder):
+                if (value.id) visit(context, &value.id, value.type_name());
+            $case Holder::kind == STRUCT:
+                $foreach $member : Holder::members:
+                    $if !$member.has_tag("lazy"):
+                        visit_handles{$member.type}(&value.$member, visit, context);
+                    $endif
+                $endforeach
+            $default:
+                foreach (&item : *value) visit_handles{Holder::inner}(item, visit, context);
+        $endswitch
+    $endif
+}
+
+macro bool is_handle($Type) @const => $Type::kind == STRUCT &&& $defined(($Type){}.type_name());
+
+macro bool has_handles($Type) @const
+{
+    $switch $Type::kind:
+        $case ARRAY:
+        $case SLICE:
+            return has_handles($Type::inner);
+        $case STRUCT:
+            $if is_handle($Type): return true; $endif
+            $foreach $member : $Type::members:
+                $if !$member.has_tag("lazy") &&& has_handles($member.type): return true; $endif
+            $endforeach
+            return false;
+        $default:
+            return false;
+    $endswitch
+}
+
+<*
+ @param [&inout] context : "the `HandleUser`"
+ @param [&inout] id
+*>
+fn void load_handle(void* context, ulong* id, String type_name)
+{
+    HandleUser* user = context;
+    if (@ok(user.registry.try_add_user(*id, type_name))) return;
+    *id = 0;
+    user.failures++;
+}
+
+<*
+ @param [&inout] context : "the `HandleUser`"
+ @param [&in] id
+*>
+fn void unload_handle(void* context, ulong* id, String type_name)
+{
+    ((HandleUser*)context).registry.remove_user(*id, type_name);
+}

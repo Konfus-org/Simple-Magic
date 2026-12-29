@@ -1,0 +1,160 @@
+<* Reads a value from JSON: each field of a struct gets the value with its name. *>
+module magic::assets;
+import std::collections::object, std::core::dstring, std::encoding, std::encoding::json @public, magic;
+
+// --- Types ---
+
+<* JSON that a field keeps as text, for a part of the app that knows its type and reads it later. *>
+typedef Json = inline String;
+
+// --- Public API ---
+
+<*
+ Fills in `out` from `text`. A part that the text leaves out keeps its value, and a name that is not a field is ignored.
+
+ A handle is the id of its asset, an enum is the name of its value, and a vector is an array.
+
+     Spell spell = DEFAULT_SPELL;
+     assets::try_read_json{Spell}(allocator, `{ "damage": 8, "color": [1, 0, 0] }`, &spell)!;
+
+ @param allocator : "gives the memory of each slice and `String`, which the caller owns, also after a fault"
+ @param [&inout] out : "a slice or a `String` in it must be empty or from `allocator`"
+ @return? encoding::MALFORMED_DATA, json::UNEXPECTED_CHARACTER, json::INVALID_NUMBER, json::INVALID_ESCAPE_SEQUENCE
+*>
+fn void? try_read_json(Allocator allocator, String text, Type* out) <Type>
+{
+    @stack_mem(256; Allocator stack)
+    {
+        json::JsonDeserializer reader = {
+            .source = text,
+            .allocator = allocator,
+            .last_string = dstring::new_with_capacity(stack, 64),
+            .flavor = JSONC,
+        };
+        try_read_value{Type}(&reader, out)!;
+        json::skip_whitespace(&reader);
+        if (reader.cursor < text.len) return json::UNEXPECTED_CHARACTER~;
+    };
+}
+
+// --- Private API ---
+
+module magic::assets @private;
+import std::collections::object, std::encoding, std::encoding::json @public, std::math, magic;
+
+<*
+ The same as `json::deserialize_value` of C3, which cannot read a handle or a `Json`, and leaks the first of two values
+ with one name.
+
+ @param [&inout] reader
+ @param [&inout] out
+*>
+fn void? try_read_value(json::JsonDeserializer* reader, Value* out) <Value>
+{
+    json::skip_whitespace(reader);
+    $switch:
+        $case is_handle(Value):
+            try_read_value{ulong}(reader, &out.id)!;
+        $case Value == String:
+            String text = json::parse_string(reader)!;
+            replace_text(reader.allocator, out, text);
+        $case Value == assets::Json:
+            replace_text(reader.allocator, (String*)out, try_skip_value(reader)!);
+        $default:
+            $switch Value::kind:
+                $case STRUCT:
+                    try_read_struct{Value}(reader, out)!;
+                $case SLICE:
+                    object::recursively_free{Value}(reader.allocator, out);
+                    *out = alloc::new_array(reader.allocator, Value::inner, json::scan_array_len(reader)!);
+                    try_read_items{Value}(reader, out)!;
+                $case ARRAY:
+                $case VECTOR:
+                    json::expect_char(reader, '[')!;
+                    try_read_items{Value}(reader, out)!;
+                $case TYPEDEF:
+                $case CONSTDEF:
+                    var $Inner = Value::inner;
+                    try_read_value{$Inner}(reader, ($Inner*)out)!;
+                $case BOOL:
+                    *out = json::parse_bool(reader)!;
+                $case ENUM:
+                    *out = enum_by_name(Value, json::parse_string(reader)!) ?? encoding::MALFORMED_DATA~!;
+                $case SIGNED_INT:
+                $case UNSIGNED_INT:
+                    bool is_float;
+                    String digits = json::scan_number(reader, &is_float)!;
+                    *out = string::to_integer{Value}(digits) ?? json::INVALID_NUMBER~!;
+                $case FLOAT:
+                    Value number = (Value)json::parse_double(reader)!;
+                    if (!math::is_finite(number)) return json::INVALID_NUMBER~;
+                    *out = number;
+                $default:
+                    return encoding::MALFORMED_DATA~; // Such as a pointer, which has no JSON.
+            $endswitch
+    $endswitch
+}
+
+<*
+ @param [&inout] reader
+ @param [&inout] out
+*>
+fn void? try_read_struct(json::JsonDeserializer* reader, Struct* out) <Struct>
+{
+    json::@read_entries(reader; String key)
+    {
+        bool is_field;
+        $foreach $member : Struct::members:
+            // The key is gone after the read.
+            if (!is_field && key == $member.name)
+            {
+                is_field = true;
+                try_read_value{$member.type}(reader, &out.$member)!;
+            }
+        $endforeach
+        if (!is_field) try_skip_value(reader)!;
+    }!;
+}
+
+<*
+ Reads the items of an array and its end.
+
+ @param [&inout] reader : "after the `[`"
+ @param [&inout] out
+ @return? encoding::MALFORMED_DATA : "the text has more items than `out`"
+*>
+fn void? try_read_items(json::JsonDeserializer* reader, Array* out) <Array>
+{
+    for (usz i = 0; json::peek_char(reader) != ']'; i++)
+    {
+        if (i)
+        {
+            json::expect_char(reader, ',')!;
+            if (json::peek_char(reader) == ']') break;
+        }
+        if (i >= out.len) return encoding::MALFORMED_DATA~;
+        try_read_value{Array::inner}(reader, &out.[i])!;
+    }
+    json::expect_char(reader, ']')!;
+}
+
+<*
+ @param [&inout] reader
+ @return "the JSON of the value, a part of the text of the reader"
+*>
+fn String? try_skip_value(json::JsonDeserializer* reader)
+{
+    json::skip_whitespace(reader);
+    sz start = reader.cursor;
+    json::@skip_json_value(reader)!;
+    // The cursor is past the end when an array or an object has no end.
+    if (reader.cursor > reader.source.len || reader.cursor == start) return encoding::MALFORMED_DATA~;
+    return reader.source[start:reader.cursor - start];
+}
+
+<* @param [&inout] out *>
+fn void replace_text(Allocator allocator, String* out, String text)
+{
+    object::recursively_free{String}(allocator, out);
+    *out = text.copy(allocator);
+}
