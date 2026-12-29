@@ -228,7 +228,9 @@ fn bool Cache.is_new(&self, filament::GpuMaterial material, assets::Handle{asset
 *>
 fn ulong Cache.uses_of(&self, assets::Material* material)
 {
-    ulong uses = add_use(self.version_of(material.color_map), self.version_of(material.shader));
+    // One at a time: two versions that go up together can have the same XOR as before.
+    ulong uses = add_use(0, self.version_of(material.color_map));
+    uses = add_use(uses, self.version_of(material.shader));
     foreach (picture : material.textures) uses = add_use(uses, self.version_of(picture.texture));
     return uses;
 }
