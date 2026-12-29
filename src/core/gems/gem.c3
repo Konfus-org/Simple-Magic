@@ -28,20 +28,7 @@ struct Gem
     memory::Ledger memory; // What the gem allocates from. The gem must free all of it before it is gone.
 
     // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
-    List{gems::Listening} listenings;
-    List{debug::LogSink} log_sinks;
-    List{cli::Command} commands;
-    List{assets::Loader} asset_loaders;
-    List{ecs::ComponentType} component_types;
-}
-
-<* One registration for events. *>
-struct Listening @private
-{
-    void* listener;
-    events::AnyHook hook;
-    events::Code code;
-    bool hears_each_event; // `code` has no meaning.
+    List{gems::Registration} registrations;
 }
 
 // --- Public API ---
@@ -72,11 +59,11 @@ fn void Gem.load(&self, String verb = "Loaded")
 fn void Gem.unload(&self)
 {
     // Before `on_unload`, which can close the library that frees the assets.
-    foreach (loader : self.asset_loaders) self.owner.assets.unregister(loader);
-    self.asset_loaders.clear();
+    foreach_r (&made : self.registrations) if (made.kind == ASSET_LOADER) made.undo(self.owner);
     if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
     self.unbind();
-    self.unregister();
+    foreach_r (&made : self.registrations) if (made.kind != ASSET_LOADER) made.undo(self.owner);
+    self.registrations.clear();
 }
 
 <*
@@ -96,11 +83,7 @@ fn void Gem.free(&self)
     Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
     self.release_lib();
     self.memory.free(&self.owner.log, self.path);
-    self.listenings.free();
-    self.log_sinks.free();
-    self.commands.free();
-    self.asset_loaders.free();
-    self.component_types.free();
+    self.registrations.free();
     self.path.free(allocator);
     alloc::free(allocator, self);
 }
@@ -144,10 +127,10 @@ macro void Gem.listen(&self, listener, hook, events::Code code = ...)
     events::AnyHook any_hook = events::any_hook(listener, hook);
     $if $defined(code):
         self.owner.events.listen(listener, hook, code);
-        self.listenings.push({ .listener = listener, .hook = any_hook, .code = code });
+        self.registrations.push({ .kind = LISTENING, .listening = { listener, any_hook, code, false } });
     $else
         self.owner.events.listen(listener, hook);
-        self.listenings.push({ .listener = listener, .hook = any_hook, .hears_each_event = true });
+        self.registrations.push({ .kind = LISTENING, .listening = { listener, any_hook, {}, true } });
     $endif
 }
 
@@ -161,7 +144,7 @@ macro void Gem.listen(&self, listener, hook, events::Code code = ...)
 fn void Gem.add_log_sink(&self, debug::LogSink sink)
 {
     self.owner.log.add_sink(sink);
-    self.log_sinks.push(sink);
+    self.registrations.push({ .kind = LOG_SINK, .log_sink = sink });
 }
 
 <*
@@ -178,7 +161,7 @@ fn bool Gem.register_command(&self, cli::Command command)
     {
         return false;
     }
-    self.commands.push(command);
+    self.registrations.push({ .kind = COMMAND, .command = command });
     return true;
 }
 
@@ -192,7 +175,7 @@ fn bool Gem.register_command(&self, cli::Command command)
 fn bool Gem.register_asset_loader(&self, assets::Loader loader)
 {
     if (!self.owner.assets.register(loader)) return false;
-    self.asset_loaders.push(loader);
+    self.registrations.push({ .kind = ASSET_LOADER, .asset_loader = loader });
     return true;
 }
 
@@ -205,7 +188,7 @@ fn bool Gem.register_asset_loader(&self, assets::Loader loader)
 fn bool Gem.register_component(&self, ecs::ComponentType type)
 {
     if (!self.owner.world.register(type)) return false;
-    self.component_types.push(type);
+    self.registrations.push({ .kind = COMPONENT_TYPE, .component_type = type });
     return true;
 }
 
@@ -371,36 +354,4 @@ fn void Gem.unbind(&self)
             *api_fn.address = api_fn.fallback;
         }
     }
-}
-
-<*
- Removes each thing that the gem registered with its `Gem`, apart from its asset loaders.
-
- @param [&inout] self
-*>
-fn void Gem.unregister(&self)
-{
-    app::Application* app = self.owner;
-    foreach (listening : self.listenings)
-    {
-        app.events.remove(listening.listener, listening.hook, listening.hears_each_event, listening.code);
-    }
-
-    foreach (sink : self.log_sinks) app.log.remove_sink(sink);
-    foreach (command : self.commands)
-    {
-        // The gem can remove its command early, and then the name can belong to a different command.
-        cli::Command*? registered = app.commands.registry.try_find(command.name);
-        if (try registered && registered.has_same_action(&command))
-        {
-            app.commands.registry.unregister(command.name);
-        }
-    }
-
-    foreach (type : self.component_types) app.world.unregister(type);
-
-    self.listenings.clear();
-    self.log_sinks.clear();
-    self.component_types.clear();
-    self.commands.clear();
 }
