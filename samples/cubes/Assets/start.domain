@@ -1,0 +1,5 @@
+{
+    "entities": [
+        { "Transform": { "rotation": [48, 42, 0] }, "Light": { "kind": "SUN", "color": [1, 0.96, 0.88] } }
+    ]
+}

@@ -96,8 +96,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
             if (!gem || !self.has_requirements_of(gem)) continue;
             pool[i] = null; // Before on_load, which can look for the gem.
             took_one = true;
-            gem.load();
-            self.loaded.push(gem);
+            self.start(gem);
         }
     }
 
@@ -131,8 +130,7 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
 fn gems::Gem*? Loader.try_load(&self, app::Application* app, String path)
 {
     gems::Gem* gem = try_open_gem(app, path)!;
-    gem.load();
-    self.loaded.push(gem);
+    self.start(gem);
     return gem;
 }
 
@@ -152,6 +150,7 @@ fn void Loader.unload(&self, gems::Gem* gem)
         break;
     }
     gem.owner.log.info("Unloading gem '%s' %s by %s.", gem.desc.name, gem.desc.version, gem.desc.author);
+    if (gem.has_the_entities()) gem.owner.world.unload_all();
     gem.unload();
     gem.free();
 }
@@ -210,6 +209,17 @@ fn void Loader.update(&self, app::Application* app, chrono::Millis now)
 
 module magic::gems @private;
 import std::collections::list, magic;
+
+<*
+ @param [&inout] self
+ @param [&inout] gem
+*>
+fn void Loader.start(&self, gems::Gem* gem)
+{
+    if (gem.has_the_entities()) gem.owner.world.unload_all();
+    gem.load();
+    self.loaded.push(gem);
+}
 
 <*
  Closes each library that no gem uses, and deletes its copy. No code of a gem can be running.

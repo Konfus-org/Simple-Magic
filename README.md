@@ -49,7 +49,7 @@ To write a program, start from the sample in `samples/cubes`. To write a gem, co
 ```
 
 The build gets the compiler and the libraries, builds the engine, its gems and its samples, and runs the tests. Its last
-line has the commands that start `cubes`, a small realm to walk through, and `magic-qa`, the QA app.
+line has the commands that start `cubes`, a small town to walk through, and `magic-qa`, the QA app.
 
 - To see the options of the command line, run `magic-qa --help`. A gem adds an option when it registers a command.
 - To see a hot reload, change a gem and build it while the QA app runs: `./build.sh template`.

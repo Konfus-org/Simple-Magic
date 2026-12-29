@@ -50,7 +50,7 @@ struct EntitiesApi
 }
 
 <*
- The entities of an app, and the realm that some of them come from. A warm reload empties it, so fill it in the
+ The entities of an app, and the domains that some of them come from. A warm reload empties it, so fill it in the
  `on_init` hook of the program.
 *>
 struct World
@@ -60,12 +60,8 @@ struct World
     assets::Registry* assets; // Not owned.
     debug::Log* log; // Not owned.
 
-    // The entities that go when the realm goes: the ones that its file names, and the ones that the game adds.
-    List{ecs::Entity} globals;
-    assets::Handle{assets::Realm} realm; // The world is its user. The id is 0 if there is none.
-    ulong realm_version; // Of the realm that `realm_globals` and `domains` come from.
-    ecs::FileEntities realm_globals;
-    List{ecs::LoadedDomain} domains;
+    List{ecs::DomainEntities} domains;
+    ulong loads; // The number of domains that loaded, which gives the next one its id.
     List{ecs::ComponentType} types; // The ones that a file can name.
 }
 
@@ -130,18 +126,16 @@ fn void World.init(&self, Allocator allocator, assets::Registry* assets, debug::
 {
     self.assets = assets;
     self.log = log;
-    self.globals.init(allocator, 0);
     self.domains.init(allocator, 0);
     self.types.init(allocator, 0);
 }
 
 <*
  @param [&inout] self
- @require !self.realm.id : "the realm must be unloaded, while the gem of the entities is there"
+ @require self.domains.is_empty() : "each domain must be unloaded, while the gem of the entities is there"
 *>
 fn void World.free(&self)
 {
-    self.globals.free();
     self.domains.free();
     self.types.free();
 }

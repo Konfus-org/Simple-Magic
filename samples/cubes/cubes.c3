@@ -1,5 +1,5 @@
 <*
- A sample: a small realm of cubes to walk through. The garden is to the right of the town, and loads as you come near.
+ A sample: a town and a garden of cubes to walk through. The garden is to the right of the town.
 
  Build it with `./build.sh`, and run `./cubes` in the folder of the build output.
 *>
@@ -8,8 +8,14 @@ import std::math, magic;
 
 // --- Constants and faults ---
 
-// The id is the one in `cubes.realm.meta`.
-const assets::Handle{assets::Realm} REALM = { 100 };
+// Each id is the one in the `.meta` file of the domain.
+
+<* What is always there. *>
+const assets::Handle{assets::Domain} START = { 100 };
+
+const assets::Handle{assets::Domain} TOWN = { 101 };
+
+const assets::Handle{assets::Domain} GARDEN = { 102 };
 
 const float WALK_SPEED = 6; // In metres for each second.
 
@@ -67,13 +73,12 @@ fn int main(String[] args)
 fn void Cubes.on_init(&self, app::Application* app) @dynamic
 {
     app.log.info("Walk with W, A, S and D. Look with the arrow keys. Escape exits.");
-    // Before the realm, which has entities that turn.
+    // Before the town, which has an entity that turns.
     app.world.register(ecs::component_type{Spin}());
-    if (catch err = app.world.try_load(REALM))
-    {
-        app.log.error("The realm did not load: %s.", err);
-        return;
-    }
+    // The log of the assets says why a domain does not load.
+    (void)app.world.try_load(START);
+    (void)app.world.try_load(TOWN);
+    (void)app.world.try_load(GARDEN, { 50, 0, 0 });
 
     self.player = app.world.create();
     app.world.set(self.player, components::DEFAULT_CAMERA);
