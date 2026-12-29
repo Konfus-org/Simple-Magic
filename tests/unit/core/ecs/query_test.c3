@@ -61,6 +61,26 @@ fn void a_component_with_no_id_matches_no_entity() @test
     };
 }
 
+fn void each_gives_every_row_of_a_chunk() @test
+{
+    @with_world(; ecs::World* world, FakeWorld* fake)
+    {
+        fake.has_one_chunk = true;
+        float sum;
+        ulong entities;
+
+        world.@each(Placed; ecs::Entity entity, Placed it)
+        {
+            sum = sum * 10 + it.position.x;
+            entities = entities * 10 + (ulong)entity;
+        };
+
+        test::eq(sum, 13.0f);
+        test::eq(entities, 78UL);
+        test::eq(fake.machine.calls.count("query_start"), 1);
+    };
+}
+
 // --- Private API ---
 
 <* @param [&inout] world *>

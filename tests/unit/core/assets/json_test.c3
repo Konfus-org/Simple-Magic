@@ -210,6 +210,7 @@ fn void json_that_is_cut_off_gives_a_fault() @test
     test::eq(@ok(fault_or_ok(`{ "memory": { "food": [`)), false);
     test::eq(@ok(fault_or_ok(`{ "eggs": [1, `)), false);
     test::eq(@ok(fault_or_ok(`{ "eggs": [1]`)), false);
+    test::eq(@ok(fault_or_ok(`{ "eggs": [1], "eggs": "x" }`)), false); // The first value is gone before the second.
     test::eq(@ok(fault_or_ok(`{ "speed":`)), false);
     test::eq(@ok(fault_or_ok("")), false);
 }

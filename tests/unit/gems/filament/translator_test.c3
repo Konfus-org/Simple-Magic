@@ -370,6 +370,42 @@ fn void a_part_needs_its_function_with_the_right_form() @test
     check_refused("#pragma vertex\n" +++ SURFACE, "This part needs `void vertex(inout Vertex vertex) { ... }`.", 1);
 }
 
+fn void a_shader_with_windows_lines_has_no_carriage_return() @test
+{
+    @with_material("float one;\r\n#pragma unlit\r\n" +++ SURFACE; String material)
+    {
+        check_has(material, "float userone;\n");
+        check_has(material, "shadingModel : unlit,");
+        check_has_not(material, "\r\nfloat");
+        check_has_not(material, "userone;\r");
+    };
+}
+
+fn void each_part_starts_with_its_prelude() @test
+{
+    @with_material("#pragma vertex\nvoid vertex(inout Vertex vertex) { }\n" +++ SURFACE; String material)
+    {
+        check_has(material, "void materialVertex(");
+        check_has(material, "void material(");
+    };
+}
+
+fn void a_parameter_of_one_macro_is_a_name_in_the_next() @test
+{
+    const String SHADER = "#pragma fragment\nfloat size;\n#define FIRST(size) size\n#define SECOND size\n"
+        +++ "#define highp\n" +++ SURFACE[17..];
+    @with_material(SHADER; String material)
+    {
+        check_has(material, "#define userFIRST(size) size\n#define userSECOND usersize\n#define highp\n");
+    };
+}
+
+fn void a_vertex_part_needs_its_own_function() @test
+{
+    const String REASON = "This part needs `void vertex(inout Vertex vertex) { ... }`.";
+    check_refused("#pragma vertex\nvoid other() { }\n" +++ SURFACE, REASON, 1);
+}
+
 // --- Private API ---
 
 <* A sink that keeps the line number and the text. *>

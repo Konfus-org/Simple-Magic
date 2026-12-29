@@ -206,6 +206,31 @@ fn void read_dir_passes_on_a_request_for_subfolders() @test => @pool()
     };
 }
 
+fn void read_dir_with_a_filter_gives_the_names_that_have_it_and_frees_the_others() @test
+{
+    @with_files(THREE_FILES; platform::FileSystem* files, Machine* machine)
+    {
+        files.api.read_dir = fn(f, allocator, path, recursive)
+        {
+            String[] names = alloc::new_array(allocator, String, 3);
+            names[0] = "a.txt".copy(allocator);
+            names[1] = (env::WIN32 ? "deep\\a.meta" : "deep/a.meta").copy(allocator);
+            names[2] = "b.txt".copy(allocator);
+            return names;
+        };
+        memory::Ledger ledger;
+        Allocator allocator = ledger.allocator(STRING);
+
+        String[] names = files.read_dir(allocator, "folder", ".meta");
+
+        test::eq(names.len, 1);
+        test::eq(names[0], "deep/a.meta");
+        names[0].free(allocator);
+        alloc::free(allocator, names.ptr);
+        test::eq(ledger.usage_for(STRING).live(), 0);
+    };
+}
+
 // --- Private API ---
 
 <* Run the body with the files on a machine that holds `held`. *>

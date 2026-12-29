@@ -164,3 +164,18 @@ fn void a_block_is_released_the_way_it_was_acquired_whatever_the_caller_says() @
 
     test::eq(backing.released_aligned, 0);
 }
+
+fn void a_block_that_moves_out_of_a_large_alignment_is_released_as_what_it_is_now() @test
+{
+    Backing backing;
+    memory::Ledger ledger;
+    ledger.init(&backing);
+    Allocator texture = ledger.allocator(TEXTURE);
+    char* block = @take(texture, 4, 128);
+
+    block = @grow(texture, block, 1000);
+    test::eq(backing.released_aligned, 1); // The old block.
+    texture.release(block, false);
+
+    test::eq(backing.released_aligned, 1);
+}

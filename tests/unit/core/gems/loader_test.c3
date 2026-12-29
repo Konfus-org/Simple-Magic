@@ -835,6 +835,7 @@ fn void a_gem_whose_file_is_gone_stays_until_there_is_a_new_one() @test
         machine.library(HOT_FILE).stamp = 0;
         watch_at(app, { 0, 250, 500 });
         test::eq(machine.heard.count("hot: unloaded"), 0);
+        test::eq(machine.heard.problems, 0);
         machine.library(HOT_FILE).stamp = 2;
 
         watch_at(app, { 750, 1000 });
@@ -971,6 +972,39 @@ fn void a_gem_that_takes_a_function_of_a_different_gem_is_warned_about() @test
     };
 }
 
+fn void a_changed_file_reloads_only_its_gem() @test
+{
+    @with_gems({ HOT, UNLOADER }; app::Application* app, Machine* machine)
+    {
+        machine.library(HOT_FILE).stamp = 2;
+
+        watch_at(app, { 0, 250, 500 });
+
+        test::eq(machine.heard.count("Gem file 'Gems/hot"), 1);
+        test::eq(machine.heard.count("Hot reloaded gem 'hot'"), 1);
+        test::eq(machine.heard.count("Hot reloaded gem 'unloader'"), 0);
+    };
+}
+
+fn void the_log_names_only_the_requirement_that_is_missing() @test
+{
+    const FakeLibrary GREEDY = { .file = "greedy" +++ platform::LIBRARY_EXT, .describe = &describe_greedy };
+    @with_gems({ GREEDY, HOT }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("Gem 'greedy' is not loaded: it requires 'none', which no gem in the folder"), 1);
+        test::eq(machine.heard.count("Gem 'greedy' is not loaded"), 1);
+    };
+}
+
+fn void the_log_says_that_a_gem_waits_for_itself() @test
+{
+    const FakeLibrary WAITING = { .file = "waiting" +++ platform::LIBRARY_EXT, .describe = &describe_waiting };
+    @with_gems({ WAITING }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("requires 'waiting', which is itself waiting on a dependency cycle."), 1);
+    };
+}
+
 // --- Private API ---
 
 <*
@@ -1006,4 +1040,10 @@ fn uint describe_taker(void* desc, uint abi)
         "The tests",
         implements: gems::@implements((platform::WindowApi){ .apply = &taker_apply })
     );
+}
+
+<* @param [&out] desc *>
+fn uint describe_greedy(void* desc, uint abi)
+{
+    return gems::describe(desc, abi, "greedy", "1.0", "Requires two gems", "The tests", requires: { "hot", "none" });
 }

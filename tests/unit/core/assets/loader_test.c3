@@ -2,6 +2,21 @@
 module magic::tests::assets;
 import magic;
 
+// --- Types ---
+
+<* An asset that needs two assets. *>
+struct Pair
+{
+    assets::Handle{Note} a;
+    assets::Handle{Note} b;
+}
+
+<* An asset that can need itself. *>
+struct Ring
+{
+    assets::Handle{Ring} next;
+}
+
 // --- Public API ---
 
 fn void can_read_takes_each_extension_of_the_loader() @test
@@ -83,6 +98,37 @@ fn void can_read_needs_a_name_before_the_extension() @test
     test::eq(loader.can_read("txt"), false);
     test::eq(loader.can_read("a."), false);
     test::eq(loader.can_read("a.txt"), true);
+}
+
+fn void a_json_asset_that_needs_an_asset_that_is_not_there_keeps_no_user() @test
+{
+    FakeFile[*] files = {
+        FIRST_FILE,
+        FIRST_META,
+        { "a.pair", `{ "a": 1, "b": 5 }` },
+        { "a.pair.meta", `{ "id": 9 }` },
+    };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register(assets::json_loader{Pair}());
+
+        test::eq(@catch(assets::try_load(registry, (assets::Handle{Pair}){ 9 })), assets::NOT_LOADED);
+
+        test::eq(text_of(registry, FIRST), "");
+    };
+}
+
+fn void a_json_asset_that_needs_itself_does_not_load() @test
+{
+    FakeFile[*] files = { { "a.ring", `{ "next": 9 }` }, { "a.ring.meta", `{ "id": 9 }` } };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register(assets::json_loader{Ring}());
+
+        test::eq(@catch(assets::try_load(registry, (assets::Handle{Ring}){ 9 })), assets::NOT_LOADED);
+
+        test::eq(machine.heard.count("'Assets/a.ring' did not load: it needs itself."), 1);
+    };
 }
 
 // --- Private API ---
