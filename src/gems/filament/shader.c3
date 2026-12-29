@@ -1,6 +1,6 @@
 <*
  The loader of the `.glsl` files, which have the format of `assets::Shader`. `deps.sh` makes a material definition of
- Filament from each one with `glsl_to_mat.awk`, and compiles it: https://google.github.io/filament/Materials.html.
+ Filament from each one with `tools/glsl_to_mat`, and compiles it: https://google.github.io/filament/Materials.html.
  The loader gets the result.
 *>
 module filament @private;

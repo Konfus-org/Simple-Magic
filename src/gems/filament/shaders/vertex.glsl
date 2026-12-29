@@ -1,4 +1,4 @@
-// The contract of src/core/assets/shader.c3 for the corners, on top of Filament. glsl_to_mat.awk puts it before the shader.
+// The contract of src/core/assets/shader.c3 for the corners, on top of Filament. The translator puts it before the shader.
 struct Vertex {
     highp vec3 position;
     vec3 normal;
