@@ -10,6 +10,9 @@ struct Filament @private
     app::Application* app; // Not owned.
     filament_c::State state; // Null while no window is open. Owned.
     filament::Cache cache; // What the GPU has of the assets.
+    graphics::Backend backend; // The one that the app asked for.
+    uint losses; // How many times the GPU was gone, each less than `LOSS_PERIOD` after the one before.
+    chrono::Millis last_loss;
 }
 
 <* An entity that the gem draws. *>
@@ -58,6 +61,13 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
 
 module filament @private;
 import filament_c, magic;
+
+// --- Constants and faults ---
+
+<* With this many losses of the GPU one after the other, a new start does not help. *>
+const uint MAX_LOSSES = 3;
+
+const chrono::Millis LOSS_PERIOD = 60_000;
 
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
@@ -115,6 +125,7 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
         return false;
     }
     self.cache.state = self.state;
+    self.backend = backend;
     log.info("Filament draws with %s.", filament_c::backend_name(self.state));
     return true;
 }
@@ -130,7 +141,32 @@ fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
 {
     Filament* self = renderer.backend;
     if (!self.state) return false; // The init failed.
+    if (filament_c::is_lost(self.state) && !self.start_again(window)) return false;
     return filament_c::begin_frame(self.state, window.size.width, window.size.height);
+}
+
+<*
+ Opens Filament again after the GPU is gone, such as after a reset of its driver. The cache then fills itself again
+ from the assets, which are in memory.
+
+ @param [&inout] self
+ @param [&in] window
+ @return "false if there is nothing to draw with"
+*>
+fn bool Filament.start_again(&self, platform::Window* window)
+{
+    debug::Log* log = &self.app.log;
+    chrono::Millis now = self.app.clock.timestamp();
+    self.losses = now - self.last_loss < LOSS_PERIOD ? self.losses + 1 : 1;
+    self.last_loss = now;
+    self.close();
+    if (self.losses >= MAX_LOSSES)
+    {
+        log.error("The GPU stopped %d times in a short time, so the app draws no more.", self.losses);
+        return false;
+    }
+    log.error("The GPU stopped. The renderer starts again.");
+    return init(&self.app.renderer, self.backend, window);
 }
 
 <* @param [&inout] renderer *>

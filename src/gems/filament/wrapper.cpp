@@ -29,6 +29,7 @@
 #include <utils/Panic.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -58,6 +59,29 @@ extern "C" __declspec(dllimport) void* __stdcall LoadLibraryA(const char* name);
 extern "C" __declspec(dllimport) void* __stdcall GetProcAddress(void* library, const char* name);
 #elif !defined(__APPLE__)
 #include <dlfcn.h>
+#endif
+
+#if !defined(__APPLE__)
+// The functions of Vulkan that Filament calls. The package does not have their header, so this is a part of it.
+struct VkDevice_T;
+struct VkFence_T;
+struct VkQueue_T;
+struct VkSemaphore_T;
+struct VkSwapchainKHR_T;
+struct VkSubmitInfo;
+struct VkPresentInfoKHR;
+enum VkResult { VK_SUCCESS = 0, VK_TIMEOUT = 2, VK_ERROR_DEVICE_LOST = -4 };
+
+namespace bluevk {
+extern VkResult (*vkQueueSubmit)(VkQueue_T*, uint32_t, const VkSubmitInfo*, VkFence_T*);
+extern VkResult (*vkQueueWaitIdle)(VkQueue_T*);
+extern VkResult (*vkDeviceWaitIdle)(VkDevice_T*);
+extern VkResult (*vkWaitForFences)(VkDevice_T*, uint32_t, VkFence_T* const*, uint32_t, uint64_t);
+extern VkResult (*vkGetFenceStatus)(VkDevice_T*, VkFence_T*);
+extern VkResult (*vkAcquireNextImageKHR)(VkDevice_T*, VkSwapchainKHR_T*, uint64_t, VkSemaphore_T*, VkFence_T*,
+                                         uint32_t*);
+extern VkResult (*vkQueuePresentKHR)(VkQueue_T*, const VkPresentInfoKHR*);
+} // namespace bluevk
 #endif
 
 using namespace filament;
@@ -195,6 +219,70 @@ bool has_vulkan() {
     destroy(instance, nullptr);
     return is_found;
 }
+#endif
+
+#if !defined(__APPLE__)
+// Filament does not look at the error of a GPU that is gone, and then waits for it with no end. These functions stand
+// between Filament and Vulkan. When the GPU is gone they say that all is well, so that Filament can close, and the gem
+// then opens it again. Filament calls them on its own thread.
+namespace watch {
+
+constexpr uint64_t LONGEST_WAIT = 5'000'000'000; // In nanoseconds. Windows resets a GPU that is stuck after 2 seconds.
+
+std::atomic<bool> is_lost;
+
+decltype(bluevk::vkQueueSubmit) submit;
+decltype(bluevk::vkQueueWaitIdle) wait_queue;
+decltype(bluevk::vkDeviceWaitIdle) wait_device;
+decltype(bluevk::vkWaitForFences) wait_fences;
+decltype(bluevk::vkGetFenceStatus) fence_status;
+decltype(bluevk::vkAcquireNextImageKHR) acquire;
+decltype(bluevk::vkQueuePresentKHR) present;
+
+VkResult check(VkResult result) {
+    if (result == VK_ERROR_DEVICE_LOST) is_lost = true;
+    return is_lost ? VK_SUCCESS : result;
+}
+
+// Puts the functions in place. Each new engine sets the pointers again.
+void start() {
+    is_lost = false;
+    submit = bluevk::vkQueueSubmit;
+    wait_queue = bluevk::vkQueueWaitIdle;
+    wait_device = bluevk::vkDeviceWaitIdle;
+    wait_fences = bluevk::vkWaitForFences;
+    fence_status = bluevk::vkGetFenceStatus;
+    acquire = bluevk::vkAcquireNextImageKHR;
+    present = bluevk::vkQueuePresentKHR;
+    bluevk::vkQueueSubmit = [](VkQueue_T* queue, uint32_t count, const VkSubmitInfo* infos, VkFence_T* fence) {
+        return is_lost ? VK_SUCCESS : check(submit(queue, count, infos, fence));
+    };
+    bluevk::vkQueueWaitIdle = [](VkQueue_T* queue) { return is_lost ? VK_SUCCESS : check(wait_queue(queue)); };
+    bluevk::vkDeviceWaitIdle = [](VkDevice_T* device) { return is_lost ? VK_SUCCESS : check(wait_device(device)); };
+    bluevk::vkWaitForFences = [](VkDevice_T* device, uint32_t count, VkFence_T* const* fences, uint32_t all,
+                                 uint64_t time) {
+        if (is_lost) return VK_SUCCESS;
+        VkResult result = wait_fences(device, count, fences, all, std::min(time, LONGEST_WAIT));
+        if (result == VK_TIMEOUT && time > LONGEST_WAIT) result = VK_ERROR_DEVICE_LOST;
+        return check(result);
+    };
+    bluevk::vkGetFenceStatus = [](VkDevice_T* device, VkFence_T* fence) {
+        return is_lost ? VK_SUCCESS : check(fence_status(device, fence));
+    };
+    bluevk::vkAcquireNextImageKHR = [](VkDevice_T* device, VkSwapchainKHR_T* swap_chain, uint64_t time,
+                                       VkSemaphore_T* semaphore, VkFence_T* fence, uint32_t* index) {
+        *index = 0;
+        if (is_lost) return VK_SUCCESS;
+        VkResult result = acquire(device, swap_chain, std::min(time, LONGEST_WAIT), semaphore, fence, index);
+        if (result == VK_TIMEOUT && time > LONGEST_WAIT) result = VK_ERROR_DEVICE_LOST;
+        return check(result);
+    };
+    bluevk::vkQueuePresentKHR = [](VkQueue_T* queue, const VkPresentInfoKHR* info) {
+        return is_lost ? VK_SUCCESS : check(present(queue, info));
+    };
+}
+
+} // namespace watch
 #endif
 
 float3 to_filament(float3 v) { return {v.x, v.y, -v.z}; }
@@ -396,6 +484,10 @@ EXPORT State* mg_filament_open(void* window, int backend, LogFn log, void* log_c
         return nullptr;
     }
 
+#if !defined(__APPLE__)
+    if (state->engine->getBackend() == Engine::Backend::VULKAN) watch::start();
+#endif
+
     void* target = window;
 #if defined(__APPLE__)
     target = make_layer(window, state->engine->getBackend() == Engine::Backend::OPENGL);
@@ -407,6 +499,15 @@ EXPORT State* mg_filament_open(void* window, int backend, LogFn log, void* log_c
 }
 
 EXPORT void mg_filament_close(State* state) { close(state); }
+
+// Says if the GPU is gone, such as after a reset of its driver. Only a close is then of use.
+EXPORT bool mg_filament_is_lost(State* state) {
+#if defined(__APPLE__)
+    return false;
+#else
+    return state->engine->getBackend() == Engine::Backend::VULKAN && watch::is_lost;
+#endif
+}
 
 EXPORT const char* mg_filament_backend_name(State* state) {
     switch (state->engine->getBackend()) {

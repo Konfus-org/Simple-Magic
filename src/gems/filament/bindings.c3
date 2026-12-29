@@ -21,6 +21,7 @@ alias LogFn = fn void(void* context, CInt is_error, ZString message);
 
 extern fn State open(void* window, Backend backend, LogFn log, void* log_context) @cname("mg_filament_open");
 extern fn void close(State state) @cname("mg_filament_close");
+extern fn bool is_lost(State state) @cname("mg_filament_is_lost");
 extern fn ZString backend_name(State state) @cname("mg_filament_backend_name");
 extern fn Mesh create_mesh(
     State state,
