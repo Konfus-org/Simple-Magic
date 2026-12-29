@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -98,7 +99,7 @@ using namespace filament::math;
 
 namespace {
 
-// `matc` made these files from surface.mat.
+// `matc` made these files from the shaders in src/core/resources.
 const uint8_t OPAQUE_PACKAGE[] = {
 #include "opaque.inc"
 };
@@ -189,6 +190,7 @@ struct State {
     size_t lit; // The lamps that this frame uses.
     std::vector<Drawable> drawables;
     size_t drawn; // The drawables that this frame uses.
+    bool is_behind; // The GPU did not take a frame in the last wait.
 };
 
 #if !defined(__APPLE__)
@@ -967,21 +969,41 @@ EXPORT void mg_filament_end_draws(State* state) {
     }
 }
 
-// With no camera, the frame is black. False if the frame was skipped.
-EXPORT bool mg_filament_end_frame(State* state, bool has_camera) {
-    // False if the GPU is behind, and then the next frame shows what changed. OpenGL says that a frame is complete only
-    // after later commands, so with no new frame it would skip each one. It waits for the GPU and draws.
-    bool is_ready = state->renderer->beginFrame(state->swap_chain);
-    if (!is_ready && state->engine->getBackend() == Engine::Backend::OPENGL) {
-        state->engine->flushAndWait();
-        is_ready = true;
+// The app must stay alive when the GPU is stuck. After one long wait the later ones are short, so that the app still
+// reads its input.
+constexpr std::chrono::milliseconds LONGEST_FRAME(1000);
+constexpr std::chrono::milliseconds FRAME_WHEN_BEHIND(16);
+
+// Waits until the GPU can take a frame, but not longer than the limits above.
+static void wait_for_gpu(State* state) {
+    using namespace std::chrono;
+    bool is_opengl = state->engine->getBackend() == Engine::Backend::OPENGL;
+    auto end = steady_clock::now() + (state->is_behind ? FRAME_WHEN_BEHIND : LONGEST_FRAME);
+    while (!state->renderer->shouldRenderFrame() && !mg_filament_is_lost(state)) {
+        nanoseconds left = end - steady_clock::now();
+        if (left.count() <= 0) {
+            if (!state->is_behind) {
+                state->lines.add(true, "The GPU took no frame for a long time, such as at a slow first start.");
+            }
+            state->is_behind = true;
+            return;
+        }
+        // OpenGL says that a frame is complete only after later commands, and there are none during a wait.
+        if (is_opengl && state->engine->flushAndWait((uint64_t)left.count())) continue;
+        std::this_thread::sleep_for(microseconds(500));
     }
-    if (is_ready) {
+    state->is_behind = false;
+}
+
+// Shows the frame and waits until the GPU can take the next one. With no camera, the frame is black.
+EXPORT void mg_filament_present(State* state, bool has_camera) {
+    // False if the GPU is still behind after the longest wait, and then the next frame shows what changed.
+    if (state->renderer->beginFrame(state->swap_chain)) {
         // With no layer the view has nothing, not even the sky. It still clears the old picture.
         state->view->setVisibleLayers(0xFF, has_camera ? 0xFF : 0);
         state->renderer->render(state->view);
         state->renderer->endFrame();
     }
+    wait_for_gpu(state);
     write_lines(state);
-    return is_ready;
 }

@@ -49,7 +49,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
                 .shutdown = &shutdown,
                 .begin_frame = &begin_frame,
                 .draw_frame = &draw_frame,
-                .end_frame = &end_frame,
+                .present = &present,
             }
         ),
         state: gems::@state(Filament),
@@ -212,11 +212,15 @@ fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
 }
 
 <* @param [&inout] renderer *>
-fn bool end_frame(graphics::Renderer* renderer)
+fn void present(graphics::Renderer* renderer)
 {
     Filament* self = renderer.backend;
     ecs::Eye? eye = self.app.world.try_find_eye();
-    if (catch eye) return filament_c::end_frame(self.state, false);
+    if (catch eye)
+    {
+        filament_c::present(self.state, false);
+        return;
+    }
     filament_c::set_camera(
         self.state,
         (float*)&eye.transform.position,
@@ -225,7 +229,7 @@ fn bool end_frame(graphics::Renderer* renderer)
         eye.camera.near,
         eye.camera.far
     );
-    return filament_c::end_frame(self.state, true);
+    filament_c::present(self.state, true);
 }
 
 <*

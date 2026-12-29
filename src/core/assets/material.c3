@@ -32,7 +32,7 @@ struct Material
     assets::Handle{assets::Texture} normal_map;
     float metallic; // 0 for a material such as wood, and 1 for a metal.
     float roughness; // 0 for a mirror, and 1 for a surface with no reflection.
-    assets::Handle{assets::Shader} shader; // The id 0 is for the shader of the renderer.
+    assets::Handle{assets::Shader} shader; // The id 0 is for the one in `src/core/resources`.
     assets::ShaderValue[] values; // Owned.
     assets::ShaderTexture[] textures; // Owned.
 }

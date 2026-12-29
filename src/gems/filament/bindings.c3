@@ -97,4 +97,4 @@ extern fn void draw(
     float* scale
 ) @cname("mg_filament_draw");
 extern fn void end_draws(State state) @cname("mg_filament_end_draws");
-extern fn bool end_frame(State state, bool has_camera) @cname("mg_filament_end_frame");
+extern fn void present(State state, bool has_camera) @cname("mg_filament_present");

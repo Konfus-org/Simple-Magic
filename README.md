@@ -34,8 +34,9 @@ and its model gem uses [Assimp](https://www.assimp.org).
   it uses as a parameter.
 - **An Api is a table of functions,** such as the window or the renderer. A gem replaces the functions that it
   implements. The other functions keep their defaults, so the engine also runs with no gems.
-- **Each frame,** the app reads the clock, gets the events of the gems, updates the input and draws. Then it
-  calls your hooks, sends the events and looks for gem files that changed.
+- **Each frame,** the app reads the clock, gets the events of the gems and updates the input. Then it calls your hooks,
+  sends the events and draws. The renderer waits for the GPU, so each turn of the loop is one frame on the screen. Last,
+  the app looks for gem files that changed.
 - **A hot reload** swaps one gem while the app runs. The state of the gem stays.
 - **A warm reload** is for a gem that holds a thing outside the engine, such as a window. The engine closes the app
   and opens it again in the same process. A gem whose state has a new size also gets a warm reload, and its state

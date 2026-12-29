@@ -4,8 +4,9 @@ GitHub runs `.github/workflows/ci.yml` on each push. The macOS job can wait a lo
 
 The workflow has one job for each of Linux, macOS and Windows. Each job does these steps:
 
-1. It gets the libraries of the gems with each `src/gems/*/deps.sh`, in a step of its own. The Linux job gets clang first.
-2. It runs `./build.sh`: it gets the pinned `c3c`, builds the QA app and the samples, runs the unit tests and builds each gem.
+1. It gets the libraries of the gems with each `src/gems/*/deps.sh`, in a step of its own. The one of Filament also
+   gets the pinned `c3c`, for its shader tool. The Linux job gets clang first.
+2. It runs `./build.sh`: it builds the QA app and the samples, runs the unit tests and builds each gem.
 3. It runs `magic-qa` and `cubes`, each with `--headless --frames 600`, in `build/bin/<platform>/`, with no library path set.
 
 GitHub runs `.github/workflows/branch.yml` on each pull request into `dev` or `main`. It has the Branch job, which
@@ -55,11 +56,11 @@ The rulesets name their checks by the names of the jobs. If you rename a job, ch
 
 ## Versions
 
-`build.sh` sets the version of `c3c`. The `deps.sh` of a gem sets the version of its library. `ci.yml` uses these
+`tools/c3c.sh` sets the version of `c3c`. The `deps.sh` of a gem sets the version of its library. `ci.yml` uses these
 scripts, so it has no version of its own.
 
 `ci.yml` keeps `deps/` in a cache. The key of the cache changes when `ci.yml` changes, or a file that makes a library
-of a gem: its `deps.sh`, its `CMakeLists.txt` or its wrapper.
+of a gem: its `deps.sh`, its `CMakeLists.txt`, its wrapper or the shaders in it.
 
 ## Time limit
 

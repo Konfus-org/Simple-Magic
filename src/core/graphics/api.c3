@@ -9,7 +9,7 @@ const graphics::Api DEFAULTS = {
     .shutdown = fn(renderer) {},
     .begin_frame = fn(renderer, window) => false,
     .draw_frame = fn(renderer, dt) {},
-    .end_frame = fn(renderer) => false,
+    .present = fn(renderer) {},
 };
 
 // --- Types ---
@@ -35,7 +35,7 @@ struct Api
     graphics::ShutdownFn shutdown;
     graphics::BeginFrameFn begin_frame;
     graphics::DrawFrameFn draw_frame;
-    graphics::EndFrameFn end_frame;
+    graphics::PresentFn present;
 }
 
 <* The `Api` of a renderer and the data of its implementation. *>
@@ -65,7 +65,9 @@ alias BeginFrameFn = fn bool(graphics::Renderer* renderer, platform::Window* win
 alias DrawFrameFn = fn void(graphics::Renderer* renderer, chrono::Millis dt);
 
 <*
+ Shows the frame, then waits until the GPU can take the next one. The main loop thus runs one time for each frame that a
+ person sees. The wait must end, also when the GPU is gone.
+
  @param [&inout] renderer
- @return "true if the window gets this frame, false if the renderer skipped it, such as when the GPU is behind"
 *>
-alias EndFrameFn = fn bool(graphics::Renderer* renderer);
+alias PresentFn = fn void(graphics::Renderer* renderer);

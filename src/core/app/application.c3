@@ -10,6 +10,12 @@ const String BUILD_MODE = env::COMPILER_OPT_LEVEL == O0 ? "Debug" : "Optimized";
 <* The app is in the ERROR state. *>
 excuse FAILED;
 
+<* The largest number of turns in one second of an app that has a window and draws nothing, such as a minimized one. *>
+const uint IDLE_FRAME_CAP = 60;
+
+<* The time between two frame rates in the title, so that a person can read them. *>
+const chrono::Millis TITLE_PERIOD = 1000;
+
 // --- Types ---
 
 <* The step of the lifecycle that the app is in. *>
@@ -48,7 +54,6 @@ struct Application
 
     // Where the app is in its run.
     chrono::Frame frame;
-    chrono::DrawRate draw_rate;
     app::State state;
 
     // The parts of the engine.
@@ -63,6 +68,7 @@ struct Application
     // The parts that a gem can replace.
     platform::Window window;
     String window_title; // What `window.title` points at after `write_title`. Owned.
+    chrono::Millis next_title; // When the title gets a new frame rate. 0 before the first frame.
     platform::Input input;
     platform::Clock clock;
     platform::FileSystem files;
@@ -199,7 +205,7 @@ fn void Application.write_title(&self)
     Allocator allocator = self.memory.allocator(APPLICATION);
     self.window_title.free(allocator);
     self.window_title = env::COMPILER_SAFE_MODE
-        ? string::format(allocator, "%s | %s | %.0f FPS", self.name, BUILD_MODE, self.draw_rate.per_second)
+        ? string::format(allocator, "%s | %s | %.0f FPS", self.name, BUILD_MODE, self.frame.rate())
         : self.name.copy(allocator);
     self.window.title = self.window_title;
 }
@@ -238,18 +244,6 @@ fn bool? Application.try_update(&self)
 
     self.input.update(self.window.size);
 
-    // The backend returns false to skip a frame, such as when the window is minimized.
-    if (!self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window))
-    {
-        self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
-        if (self.renderer.api.end_frame(&self.renderer)) self.draw_rate.add();
-    }
-    if (self.draw_rate.update(now) && env::COMPILER_SAFE_MODE && !self.headless)
-    {
-        self.write_title();
-        self.window.apply();
-    }
-
     app::Hooks hooks = self.config.hooks;
     if (hooks && &hooks.on_update) hooks.on_update(self, self.frame.dt);
 
@@ -265,13 +259,30 @@ fn bool? Application.try_update(&self)
     // After the hooks and the events, which can queue a command. Before the gems, so that a command runs in the
     // gem that was loaded when the frame queued it.
     self.commands.process_queue(self);
+
+    // After each change of this turn, because `present` waits for the GPU: the next turn then starts with new input.
+    // An app that exits or reloads draws no more, so that it does not wait for the GPU first.
+    bool is_live = self.state == RUNNING || self.state == SUSPENDED;
+    // The backend returns false to skip a frame, such as when the window is minimized.
+    bool is_drawn = is_live && !self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window);
+    if (is_drawn)
+    {
+        self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
+        self.renderer.api.present(&self.renderer);
+    }
+
+    if (is_live) self.refresh_title(now);
+
     // Last, so that a gem reloads between two frames.
     self.gems.update(self, now);
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
-    if (self.frame_cap)
+    uint cap = is_live ? self.frame_cap : 0;
+    // With no `present`, nothing else holds the loop back.
+    if (is_live && !is_drawn && !self.headless) cap = cap ? min(cap, IDLE_FRAME_CAP) : IDLE_FRAME_CAP;
+    if (cap)
     {
-        chrono::Millis left = 1000.0 / self.frame_cap - (self.clock.timestamp() - now);
+        chrono::Millis left = 1000.0 / cap - (self.clock.timestamp() - now);
         if (left > 0) self.clock.sleep(left);
     }
     return true;
@@ -352,4 +363,19 @@ fn bool on_request_exit(app::Application* app, void* sender, events::Event* evt)
 {
     app.state = EXITING;
     return true;
+}
+
+<*
+ Gives the title the frame rate of now, one time in each `TITLE_PERIOD`. A release does not show the rate.
+
+ @param [&inout] self
+*>
+fn void Application.refresh_title(&self, chrono::Millis now)
+{
+    if (self.headless || !env::COMPILER_SAFE_MODE || now < self.next_title) return;
+    bool is_first = self.next_title == 0;
+    self.next_title = now + TITLE_PERIOD;
+    if (is_first) return; // One frame has no rate.
+    self.write_title();
+    self.window.apply();
 }

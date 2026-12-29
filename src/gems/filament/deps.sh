@@ -59,14 +59,30 @@ fi
 # The renderer uses none of the variants of the filter.
 matc_args=(-p desktop "${apis[@]}" -PflipUV=false -V skinning,vsm,ssr,stereo)
 
+# Builds the tool that makes the input of `matc` from a shader, unless nothing that it is made of changed.
+tool="$dir/tool/glsl_to_mat"
+build_tool() {
+    local c3c version
+    c3c="$(bash tools/c3c.sh)"
+    version="$c3c $(cat deps/c3c/version 2>/dev/null || true) \
+        $(find project.json src/core tools/glsl_to_mat "$source_dir/shaders" -type f -exec cat {} + | cksum)"
+    [[ "$(cat "$dir/tool/version" 2>/dev/null || true)" == "$version" ]] && return 0
+    echo "Building glsl_to_mat" >&2
+    rm -rf "$dir/tool"
+    mkdir -p "$dir/tool"
+    "$c3c" build glsl_to_mat --output-dir "$dir/tool" --build-dir "$dir/tool" --no-headers -O1 >&2
+    echo "$version" > "$dir/tool/version"
+}
+
 if [[ "${1:-}" == --shaders ]]; then
+    build_tool
     # A shader takes a second or more, so the ones that did not change come from the last time.
     mkdir -p "$dir/shaders"
     # Only one with a sidecar is a shader: the others are for `#include`.
     find "$2" -type f -name '*.glsl' | while IFS= read -r shader; do
         [[ -f "$shader.meta" ]] || continue
         # Before a shader is compiled in its place, because it can also be one that a different shader includes.
-        awk -v prelude="$source_dir" -f "$source_dir/glsl_to_mat.awk" "$shader" > "$shader.mat"
+        "$tool" "$shader" "$shader.mat" >&2
     done
     find "$2" -type f -name '*.glsl.mat' | while IFS= read -r material; do
         shader="${material%.mat}"
@@ -88,15 +104,18 @@ if [[ "${1:-}" == --shaders ]]; then
     exit 0
 fi
 
-# A change of the wrapper builds the library again, as a new version of Filament does.
-version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,layer.mm,surface.mat,CMakeLists.txt} | cksum) ${matc_args[*]}"
+# A change of the wrapper or of what makes its materials builds the library again, as a new version of Filament does.
+resources=src/core/resources
+version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
 if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$version" ]]; then
     echo "Building the wrapper of Filament" >&2
     rm -rf "${dir:?}/lib" "$dir/version" "$tmp"
     mkdir -p "$tmp" "$dir/lib"
-    # `masked` cuts out the parts that a texture leaves empty, such as the ones between leaves.
-    "$package/$matc" "${matc_args[@]}" -f header -TBLENDING=masked -o "$tmp/opaque.inc" "$source_dir/surface.mat"
-    "$package/$matc" "${matc_args[@]}" -f header -TBLENDING=fade -o "$tmp/transparent.inc" "$source_dir/surface.mat"
+    build_tool
+    for look in opaque transparent; do
+        "$tool" "$resources/$look.glsl" "$tmp/$look.mat" >&2
+        "$package/$matc" "${matc_args[@]}" -f header -o "$tmp/$look.inc" "$tmp/$look.mat" >&2
+    done
     paths=
     for lib in "${libs[@]}"; do
         # shellcheck disable=SC2059
