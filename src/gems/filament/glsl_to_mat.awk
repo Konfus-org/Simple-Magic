@@ -186,13 +186,16 @@ function declare(name) {
     if (!(name in taken) && (nest == 0 || name !~ /[a-z]/)) own[name] = 1
 }
 
-function read_directive(i, is_first,    n, token, before, word) {
+function read_directive(i, is_first,    n, token, before, word, in_parameters) {
+    # The parameters of a macro keep their names, because one can stand for a field.
+    if (is_first) split("", is_macro_parameter)
     for (n = 1; n <= token_count[i]; n++) {
         token = tokens[i, n]
         if (token ~ /^[ \t]/) continue
         if ((i, n) in is_name) {
             word++
-            if (before == ".") is_field[i, n] = 1
+            if (in_parameters) is_macro_parameter[token] = 1
+            if (before == "." || (token in is_macro_parameter)) is_field[i, n] = 1
             if (is_first && word == 1) {
                 # Each branch of an `#if` starts at the same depth.
                 if (token ~ /^if/) nest_of[++if_count] = nest
@@ -201,9 +204,13 @@ function read_directive(i, is_first,    n, token, before, word) {
             } else if (is_first && word == 2 && before == "define") {
                 if (token in taken) fail(i, "`" token "` is a name of the contract of the shaders.")
                 if (token in macro) fail(i, "`" token "` is also the name of a uniform.")
-                own[token] = 1
-                is_define[token] = 1
+                # An old shader can define `highp` as nothing.
+                if (!(token in words)) own[token] = is_define[token] = 1
+                # Only a `(` with no space before it starts the parameters.
+                in_parameters = tokens[i, n + 1] == "("
             }
+        } else if (token == ")") {
+            in_parameters = 0
         }
         before = token
     }
