@@ -28,12 +28,24 @@ const String QA_MIRROR = `{
     ]
 }`;
 
+<* A model whose second file has fewer bytes than it says. *>
+const String QA_SHORT = `{
+    "asset": { "version": "2.0" }, "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
+    "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
+    "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3" }],
+    "bufferViews": [{ "buffer": 0, "byteLength": 36 }],
+    "buffers": [{ "byteLength": 36, "uri": "short.bin" }]
+}`;
+
 <* The files that QA loads with the loaders of the gems. They are here, so that the build output has only the app. *>
 const QaFile[*] QA_FILES = {
     { "QA/triangle.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n" },
     { "QA/triangle.obj.meta", `{ "id": 1, "type": "Model", "origin": [0, 1, 0] }` },
     { "QA/mirror.gltf", QA_MIRROR },
     { "QA/mirror.gltf.meta", `{ "id": 3, "type": "Model" }` },
+    { "QA/short.gltf", QA_SHORT },
+    { "QA/short.gltf.meta", `{ "id": 4, "type": "Model" }` },
+    { "QA/short.bin", "cut" },
     { "QA/colors.bmp", (String)&QA_BMP },
     { "QA/colors.bmp.meta", `{ "id": 2, "type": "Texture" }` },
 };
@@ -215,6 +227,10 @@ fn void Qa.check_loaders(&self, app::Application* app)
         assets::Handle{assets::Model} mirror = { 3 };
         model = assets::try_load(&registry, mirror) ?? null;
         debug::@assert_true(&app.log, model && is_qa_mirror(model), "the assimp gem loaded a mirror inside out");
+        // The ledger of the app stops it at the end if the gem kept a file of the model open.
+        assets::Handle{assets::Model} cut = { 4 };
+        model = assets::try_load(&registry, cut) ?? null;
+        debug::@assert_true(&app.log, !model, "the assimp gem loaded a model with a file that is cut off");
     }
     if (app.gems.find("SDL_textures"))
     {

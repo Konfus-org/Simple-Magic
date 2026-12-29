@@ -133,10 +133,7 @@ fn void Registry.unregister(&self, assets::Loader loader)
 {
     foreach_r (i, &registered : self.loaders)
     {
-        if (registered.name != loader.name || registered.load != loader.load)
-        {
-            continue;
-        }
+        if (!registered.is_same(&loader)) continue;
         self.by_id.@each_entry(; entry)
         {
             entry.value.has_failed = false;

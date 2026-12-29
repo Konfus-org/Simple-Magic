@@ -271,6 +271,21 @@ fn void unregister_gives_the_type_the_loader_that_it_had() @test
     };
 }
 
+fn void unregister_removes_the_loader_with_the_same_extensions() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        assets::Loader older = assets::loader{Note}({ "old" }, &try_load_meta, &free_note);
+        registry.register(older);
+        registry.register(meta_loader());
+
+        registry.unregister(older);
+
+        (void)assets::try_load(registry, FIRST);
+        test::eq(text_of(registry, FIRST), FIRST_META.text);
+    };
+}
+
 fn void unregister_of_a_loader_that_is_not_in_use_keeps_the_assets() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)

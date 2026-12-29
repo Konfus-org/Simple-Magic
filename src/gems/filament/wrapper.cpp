@@ -57,7 +57,7 @@ void fit_layer(void* window, unsigned int* width, unsigned int* height);
 extern "C" __declspec(dllimport) int __stdcall IsIconic(void* window);
 extern "C" __declspec(dllimport) void* __stdcall LoadLibraryA(const char* name);
 extern "C" __declspec(dllimport) void* __stdcall GetProcAddress(void* library, const char* name);
-#elif !defined(__APPLE__)
+#else
 #include <dlfcn.h>
 #endif
 
@@ -516,8 +516,14 @@ EXPORT State* mg_filament_open(void* window, int backend, LogFn log, void* log_c
     if (!getenv("VK_LOADER_DRIVERS_DISABLE")) _putenv_s("VK_LOADER_DRIVERS_DISABLE", "*dzn*");
 #endif
     Engine::Backend wanted = (Engine::Backend)backend;
-#if !defined(__APPLE__)
-    // The default of macOS is Metal, which each Mac has.
+#if defined(__APPLE__)
+    // The default is Metal, which each Mac has. Filament stops the app if this library is not there.
+    if (wanted == Engine::Backend::VULKAN && !dlopen("libvulkan.1.dylib", RTLD_NOW)) {
+        state->lines.add(true, "This Mac has no Vulkan. Install the Vulkan SDK, or draw with Metal.");
+        close(state);
+        return nullptr;
+    }
+#else
     bool can_use_vulkan = has_vulkan();
     if (wanted == Engine::Backend::DEFAULT) wanted = can_use_vulkan ? Engine::Backend::VULKAN : Engine::Backend::OPENGL;
     if (wanted == Engine::Backend::VULKAN && !can_use_vulkan) {
@@ -542,6 +548,7 @@ EXPORT State* mg_filament_open(void* window, int backend, LogFn log, void* log_c
 #endif
     state->swap_chain = state->engine->createSwapChain(target);
     state->renderer = state->engine->createRenderer();
+    state->renderer->setClearOptions({.clear = true}); // To black, for a frame with no camera.
     make_scene(state);
     return state;
 }
@@ -777,7 +784,9 @@ EXPORT void mg_filament_end_draws(State* state) {
 EXPORT void mg_filament_end_frame(State* state, bool has_camera) {
     // False if the GPU is behind, and then the next frame shows what changed.
     if (state->renderer->beginFrame(state->swap_chain)) {
-        if (has_camera) state->renderer->render(state->view);
+        // With no layer the view has nothing, not even the sky. It still clears the old picture.
+        state->view->setVisibleLayers(0xFF, has_camera ? 0xFF : 0);
+        state->renderer->render(state->view);
         state->renderer->endFrame();
     }
     write_lines(state);
