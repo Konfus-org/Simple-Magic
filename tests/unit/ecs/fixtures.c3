@@ -12,6 +12,7 @@ const ecs::EntitiesApi WORLD = {
         calls_of(w).did("register %s %d %d", name, size, alignment) ? 3 : 0,
     .add = fn(w, entity, component) => position_of(w, "add", entity, component),
     .get = fn(w, entity, component) => position_of(w, "get", entity, component),
+    .has = fn(w, entity, component) => calls_of(w).did("has %d %d", (ulong)entity, (ulong)component),
     .remove = fn(w, entity, component) => (void)calls_of(w).did("remove %d %d", (ulong)entity, (ulong)component),
     .query_start = fn(w, query) => (void)calls_of(w).did("query_start"),
     .query_next = &query_next,

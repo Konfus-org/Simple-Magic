@@ -54,7 +54,6 @@ struct Application
     cli::Runner commands;
     gems::Apis apis;
     assets::Registry assets;
-    scene::Scene scene;
     gems::Loader gems;
 
     // The parts that a gem can replace.
@@ -113,7 +112,11 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.assets.register(assets::material_loader());
     self.assets.register(assets::domain_loader());
     self.assets.register(assets::realm_loader());
-    self.scene.init(self.memory.allocator(ENTITY), &self.assets, &self.world);
+    // Before the gems, which can register a component type.
+    self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
+    self.world.register(ecs::component_type{components::Transform}(&components::DEFAULT_TRANSFORM));
+    self.world.register(ecs::component_type{components::Renderer}());
+    self.world.register(ecs::component_type{components::Camera}(&components::DEFAULT_CAMERA));
     self.gems.init(self);
 
     if (!self.headless)
@@ -150,9 +153,10 @@ fn void Application.close(&self)
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
     self.close_window();
-    // Its entities are in the world of a gem.
-    self.scene.free();
+    // The entities of the realm are in a gem.
+    self.world.unload();
     self.gems.unload_all(self);
+    self.world.free();
     self.assets.free();
     self.commands.free();
     self.apis.free();
@@ -234,7 +238,7 @@ fn bool? Application.try_update(&self)
     // Last, so that a gem reloads between two frames.
     self.gems.update(self, now);
     // After the gems, because one that reloads can load the domains again.
-    self.scene.update();
+    self.world.update();
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
     if (self.frame_cap)

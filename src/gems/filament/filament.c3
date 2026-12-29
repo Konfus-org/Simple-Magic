@@ -175,8 +175,8 @@ fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
     Filament* self = renderer.backend;
     self.cache.drop_old();
 
-    assets::Realm* realm = self.app.scene.current();
-    assets::Sun sun = realm ? realm.sun : assets::DEFAULT_SUN;
+    assets::Realm*? realm = assets::try_get(&self.app.assets, self.app.world.realm);
+    assets::Sun sun = realm.sun ?? assets::DEFAULT_SUN;
     filament_c::set_sun(self.state, (float*)&sun.direction, (float*)&sun.color, sun.intensity);
 
     filament_c::start_draws(self.state);

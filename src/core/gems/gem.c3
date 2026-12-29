@@ -32,6 +32,7 @@ struct Gem
     List{debug::Logger} loggers;
     List{cli::Command} commands;
     List{assets::Loader} asset_loaders;
+    List{ecs::ComponentType} component_types;
 }
 
 <* One registration for events. *>
@@ -99,6 +100,7 @@ fn void Gem.free(&self)
     self.loggers.free();
     self.commands.free();
     self.asset_loaders.free();
+    self.component_types.free();
     self.path.free(allocator);
     alloc::free(allocator, self);
 }
@@ -190,6 +192,19 @@ fn bool Gem.register_asset_loader(&self, assets::Loader loader)
 {
     if (!self.owner.assets.register(loader)) return false;
     self.asset_loaders.push(loader);
+    return true;
+}
+
+<*
+ Lets a file name the component type until the gem unloads.
+
+ @param [&inout] self
+ @return "false if a type with the same name in a different module is there"
+*>
+fn bool Gem.register_component(&self, ecs::ComponentType type)
+{
+    if (!self.owner.world.register(type)) return false;
+    self.component_types.push(type);
     return true;
 }
 
@@ -374,7 +389,10 @@ fn void Gem.unregister(&self)
         }
     }
 
+    foreach (type : self.component_types) app.world.unregister(type);
+
     self.listenings.clear();
     self.loggers.clear();
+    self.component_types.clear();
     self.commands.clear();
 }

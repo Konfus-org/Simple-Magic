@@ -1,18 +1,27 @@
 <* Reads a value from JSON: each field of a struct gets the value with its name. *>
 module magic::assets;
-import std::collections::object, std::core::dstring, std::encoding, std::encoding::json @public, magic;
+import std::collections::list, std::collections::object, std::core::dstring, std::encoding;
+import std::encoding::json @public, magic;
 
 // --- Types ---
 
 <* JSON that a field keeps as text, for a part of the app that knows its type and reads it later. *>
 typedef Json = inline String;
 
+<* One name of a JSON object and its value. *>
+struct JsonEntry
+{
+    String name; // Not owned.
+    assets::Json value; // Not owned.
+}
+
 // --- Public API ---
 
 <*
  Fills in `out` from `text`. A part that the text leaves out keeps its value, and a name that is not a field is ignored.
 
- A handle is the id of its asset, an enum is the name of its value, and a vector is an array.
+ A handle is the id of its asset, an enum is the name of its value, a vector is an array, and a rotation is the three
+ angles of `maths::rotation`.
 
      Spell spell = DEFAULT_SPELL;
      assets::try_read_json{Spell}(allocator, `{ "damage": 8, "color": [1, 0, 0] }`, &spell)!;
@@ -37,6 +46,31 @@ fn void? try_read_json(Allocator allocator, String text, Type* out) <Type>
     };
 }
 
+<*
+ Gives the names and the values of the JSON object in `text`, in the order of the text.
+
+ @return "in temporary memory, with values that are parts of `text`"
+ @return? encoding::MALFORMED_DATA, json::UNEXPECTED_CHARACTER, json::INVALID_ESCAPE_SEQUENCE
+*>
+fn assets::JsonEntry[]? try_split_json(String text)
+{
+    json::JsonDeserializer reader = {
+        .source = text,
+        .allocator = tmem,
+        .last_string = dstring::new_with_capacity(tmem, 64),
+        .flavor = JSONC,
+    };
+    List{assets::JsonEntry} entries;
+    entries.tinit();
+    json::@read_entries(&reader; String key)
+    {
+        // A copy, because the key is gone after the next text that the reader reads.
+        String name = key.tcopy();
+        entries.push({ .name = name, .value = (assets::Json)try_skip_value(&reader)! });
+    }!;
+    return entries.array_view();
+}
+
 // --- Private API ---
 
 module magic::assets @private;
@@ -55,6 +89,10 @@ fn void? try_read_value(json::JsonDeserializer* reader, Value* out) <Value>
     $switch:
         $case is_handle(Value):
             try_read_value{ulong}(reader, &out.id)!;
+        $case Value == maths::Quaternion:
+            maths::Vector3 angles;
+            try_read_value{maths::Vector3}(reader, &angles)!;
+            *out = maths::rotation(...angles);
         $case Value == String:
             String text = json::parse_string(reader)!;
             replace_text(reader.allocator, out, text);

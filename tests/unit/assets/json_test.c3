@@ -19,6 +19,7 @@ struct Beast
     assets::Handle{Note} song;
     maths::Vector3 place;
     char[2] legs;
+    maths::Quaternion head;
     float speed;
     Mood mood;
     bool is_tame;
@@ -33,7 +34,8 @@ fn void json_fills_in_each_kind_of_field() @test
     defer free(&beast);
 
     bool is_read = @ok(try_read(`{
-        "name": "Rex", "eggs": [1, 2], "song": 7, "place": [1, 2.5, -3], "legs": [4, 5], "speed": 1e1,
+        "name": "Rex", "eggs": [1, 2], "song": 7,
+        "place": [1, 2.5, -3], "legs": [4, 5], "head": [10, 20, 30], "speed": 1e1,
         "mood": "ANGRY", "is_tame": true
     }`, &beast));
     test::eq(is_read, true);
@@ -43,6 +45,7 @@ fn void json_fills_in_each_kind_of_field() @test
     test::eq(beast.song.id, 7UL);
     test::eq(beast.place, (maths::Vector3){ 1, 2.5, -3 });
     test::eq(beast.legs[1], (char)5);
+    test::eq(beast.head.v, maths::rotation(10, 20, 30).v);
     test::eq(beast.speed, 10.0f);
     test::eq(beast.mood, Mood.ANGRY);
     test::eq(beast.is_tame, true);
@@ -102,6 +105,16 @@ fn void a_value_that_does_not_fit_its_field_gives_a_fault() @test
     test::eq(fault_of(`{ "mood": "HUNGRY" }`), encoding::MALFORMED_DATA);
     test::eq(fault_of(`{ "brain": 1 }`), encoding::MALFORMED_DATA);
     test::eq(fault_of(`{ "name": 1 }`), json::UNEXPECTED_CHARACTER);
+}
+
+fn void split_json_gives_each_name_with_its_value() @test => @pool()
+{
+    assets::JsonEntry[] entries = assets::try_split_json(`{ "a\u0062": "x", "b": [1, 2] }`) ?? {};
+
+    test::eq(entries.len, 2);
+    test::eq(entries[0].name, "ab");
+    test::eq((String)entries[0].value, `"x"`);
+    test::eq((String)entries[1].value, `[1, 2]`);
 }
 
 fn void json_that_is_cut_off_gives_a_fault() @test

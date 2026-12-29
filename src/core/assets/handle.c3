@@ -1,6 +1,6 @@
 <* The name of an asset, for a component or a file to hold. *>
 module magic::assets;
-import magic;
+import std::collections::list, magic;
 
 // --- Types ---
 
@@ -22,13 +22,6 @@ struct Handle <Asset>
 *>
 attrdef @Lazy = @tag("lazy", true);
 
-<*
- @param [inout] context
- @param [&inout] id : "of the handle"
- @param type_name : "of the asset type of the handle, with its module"
-*>
-alias VisitHandleFn = fn void(void* context, ulong* id, String type_name);
-
 // --- Public API ---
 
 <* Gives the name of the asset type with its module, such as `magic.assets.Material`. No other type has this name. *>
@@ -41,34 +34,24 @@ macro String Handle.type_name(self) => Asset::cname;
 *>
 macro Asset* Handle.typed(self, void* asset) => (Asset*)asset;
 
-// --- Private API ---
-
-module magic::assets @private;
-import magic;
-
-<* What `load_handle` and `unload_handle` work with. *>
-struct HandleUser
-{
-    assets::Registry* registry; // Not owned.
-    uint failures; // The number of assets that did not load.
-}
-
 <*
- Adds a user to the asset of each handle in `value`. A handle whose asset does not load gets the id 0.
+ Adds a user to the asset of each handle in `value` that is not `@Lazy`. A handle whose asset does not load gets the
+ id 0.
 
  @param [&inout] registry
  @param [&inout] value
+ @param [inout] loaded : "gets the id of each asset, for `unload_ids`; null if the handles stay in `value`"
  @return "the number of assets that did not load"
 *>
-fn uint load_handles(assets::Registry* registry, Holder* value) <Holder>
+fn uint load_handles(assets::Registry* registry, Holder* value, List{ulong}* loaded = null) <Holder>
 {
-    HandleUser user = { .registry = registry };
+    HandleUser user = { .registry = registry, .loaded = loaded };
     visit_handles{Holder}(value, &load_handle, &user);
     return user.failures;
 }
 
 <*
- Removes the users that `load_handles` added.
+ Removes a user from the asset of each handle in `value` that is not `@Lazy`.
 
  @param [&inout] registry
  @param [&inout] value
@@ -80,12 +63,43 @@ fn void unload_handles(assets::Registry* registry, Holder* value) <Holder>
 }
 
 <*
+ Removes a user from each asset, for a part that no longer has the handles or their types.
+
+ @param [&inout] registry
+ @param [in] ids : "one for each user to remove"
+*>
+fn void unload_ids(assets::Registry* registry, ulong[] ids)
+{
+    foreach (id : ids) registry.remove_user(id, registry.type_of(id));
+}
+
+// --- Private API ---
+
+module magic::assets @private;
+import std::collections::list, magic;
+
+<* What `load_handle` and `unload_handle` work with. *>
+struct HandleUser
+{
+    assets::Registry* registry; // Not owned.
+    List{ulong}* loaded; // Null if the caller does not need the ids. Not owned.
+    uint failures; // The number of assets that did not load.
+}
+
+<*
+ @param [inout] context
+ @param [&inout] id : "of the handle"
+ @param type_name : "of the asset type of the handle, with its module"
+*>
+alias VisitHandleFn = fn void(void* context, ulong* id, String type_name);
+
+<*
  Calls `visit` for each handle in `value` that names an asset and is not `@Lazy`.
 
  @param [&inout] value
  @param [inout] context
 *>
-fn void visit_handles(Holder* value, assets::VisitHandleFn visit, void* context) <Holder>
+fn void visit_handles(Holder* value, VisitHandleFn visit, void* context) <Holder>
 {
     // The check keeps a loop over the vertices of a mesh, which have no handle, out of the app.
     $if has_handles(Holder):
@@ -130,7 +144,11 @@ macro bool has_handles($Type) @const
 fn void load_handle(void* context, ulong* id, String type_name)
 {
     HandleUser* user = context;
-    if (@ok(user.registry.try_add_user(*id, type_name))) return;
+    if (@ok(user.registry.try_add_user(*id, type_name)))
+    {
+        if (user.loaded) user.loaded.push(*id);
+        return;
+    }
     *id = 0;
     user.failures++;
 }

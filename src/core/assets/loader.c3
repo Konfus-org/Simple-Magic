@@ -38,7 +38,7 @@ struct Loader
 }
 
 <*
- Fills in `asset`, which is the defaults of the loader or all zero, from the file. It frees what it allocated if it gives a fault.
+ Fills in `asset`, which has the defaults of the loader, from the file. It frees what it allocated if it gives a fault.
 
  @param [&in] source
  @param [&inout] asset
