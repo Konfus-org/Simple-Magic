@@ -67,13 +67,25 @@ fn void the_rate_is_the_number_of_frames_in_one_second() @test
     test::eq(frame.rate(), 62.5);
 }
 
-fn void one_long_frame_changes_the_rate_only_a_little() @test
+fn void the_rate_is_the_one_of_the_last_full_period() @test
 {
     chrono::Frame frame;
     frame.next(1000);
-    frame.next(1010);
+    frame.next(1500);
+    frame.next(2000);
 
-    frame.next(1110); // The mean goes from 10 to 14.5 milliseconds.
+    frame.next(2010);
 
-    test::gt(frame.rate(), 60.0);
+    test::eq(frame.rate(), 2.0);
+}
+
+fn void a_long_frame_is_not_in_the_rate_of_the_next_period() @test
+{
+    chrono::Frame frame;
+    frame.next(1000);
+    frame.next(2000);
+
+    for (int i = 1; i <= 50; i++) frame.next(2000.0 + i * 20.0);
+
+    test::eq(frame.rate(), 50.0);
 }

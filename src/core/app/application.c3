@@ -13,9 +13,6 @@ excuse FAILED;
 <* The largest number of turns in one second of an app that has a window and draws nothing, such as a minimized one. *>
 const uint IDLE_FRAME_CAP = 60;
 
-<* The time between two frame rates in the title, so that a person can read them. *>
-const chrono::Millis TITLE_PERIOD = 1000;
-
 // --- Types ---
 
 <* The step of the lifecycle that the app is in. *>
@@ -366,7 +363,7 @@ fn bool on_request_exit(app::Application* app, void* sender, events::Event* evt)
 }
 
 <*
- Gives the title the frame rate of now, one time in each `TITLE_PERIOD`. A release does not show the rate.
+ Gives the title the frame rate of now, one time in each `RATE_PERIOD`. A release does not show the rate.
 
  @param [&inout] self
 *>
@@ -374,7 +371,7 @@ fn void Application.refresh_title(&self, chrono::Millis now)
 {
     if (self.headless || !env::COMPILER_SAFE_MODE || now < self.next_title) return;
     bool is_first = self.next_title == 0;
-    self.next_title = now + TITLE_PERIOD;
+    self.next_title = now + chrono::RATE_PERIOD;
     if (is_first) return; // One frame has no rate.
     self.write_title();
     self.window.apply();
