@@ -139,7 +139,7 @@ build_sample() {
 }
 
 samples=(cubes)
-gems=(template flecs assimp)
+gems=(template world_streaming flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
 

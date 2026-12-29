@@ -212,7 +212,7 @@ fn bool? Application.try_update(&self)
     self.frame.next(now);
 
     // Before the pump, which says if one of the events closed the window.
-    self.gems.poll_events();
+    self.gems.update_gems();
 
     // A headless app has no window that can close.
     if (!self.window.pump() && !self.headless) self.state = EXITING;

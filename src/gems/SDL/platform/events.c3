@@ -9,7 +9,7 @@ import sdl3, magic;
 
  @param [&inout] gem
 *>
-fn void on_poll_events(gems::Gem* gem)
+fn void on_update(gems::Gem* gem)
 {
     Sdl* sdl = gem.state; // Not the backend of the window, which a different gem can replace.
     sdl3::Event event;

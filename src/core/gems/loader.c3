@@ -181,15 +181,15 @@ fn gems::Gem* Loader.find(&self, String name)
 }
 
 <*
- Lets each loaded gem queue its events, in the order of the loads.
+ Runs the `on_update` of each loaded gem, in the order of the loads.
 
  @param [&inout] self
 *>
-fn void Loader.poll_events(&self)
+fn void Loader.update_gems(&self)
 {
     foreach (gem : self.loaded)
     {
-        if (gem.desc.hooks.on_poll_events) gem.desc.hooks.on_poll_events(gem);
+        if (gem.desc.hooks.on_update) gem.desc.hooks.on_update(gem);
     }
 }
 
