@@ -16,11 +16,10 @@ module magic::cli::frame_limit_cmd @private;
 import magic;
 
 <*
- @param [in] context
  @param [&inout] app
  @param [in] args : "the arguments that came after the option"
 *>
-fn void run(void* context, app::Application* app, String[] args)
+fn void run(app::Application* app, String[] args)
 {
     ulong? count = args.len ? args[0].to_ulong() : NOT_FOUND~;
     if (catch count)

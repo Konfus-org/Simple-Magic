@@ -53,7 +53,7 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
         cli::Command*? command = self.registry.try_find(name);
         if (try command)
         {
-            command.action(command.context, app, args);
+            command.run(app, args);
             continue;
         }
         self.queue.push(name, args);
@@ -101,7 +101,7 @@ fn void Runner.process_queue(&self, app::Application* app)
             app.log.warn("unknown option: %s", request.name);
             continue;
         }
-        command.action(command.context, app, request.args);
+        command.run(app, request.args);
     }
 }
 

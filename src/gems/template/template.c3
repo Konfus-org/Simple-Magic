@@ -51,11 +51,10 @@ fn void on_load(gems::Gem* gem)
 }
 
 <*
- @param [in] context
  @param [&inout] app
  @param [in] args : "the name to greet, if there is one"
 *>
-fn void hello(void* context, app::Application* app, String[] args)
+fn void hello(app::Application* app, String[] args)
 {
     app.log.info("Hello, %s, from the template gem.", args.len ? args[0] : "world");
 }

@@ -65,9 +65,27 @@ struct Event
 }
 
 <*
- @param [in] listener : "the value that the hook was registered with"
+ @param [&inout] listener : "the value that the hook was registered with"
  @param [in] sender
  @param [&in] evt
  @return "true if the hook handled the event, which stops the event"
 *>
-alias Hook = fn bool(void* listener, void* sender, events::Event* evt);
+alias Hook <Listener> = fn bool(Listener* listener, void* sender, events::Event* evt);
+
+<*
+ A `Hook` with no type, because one list holds the hooks of all the listeners. `Registry.listen` makes it.
+
+ @param [&inout] listener
+ @param [in] sender
+ @param [&in] evt
+*>
+alias AnyHook = fn bool(void* listener, void* sender, events::Event* evt);
+
+// --- Public API ---
+
+<* Gives `hook` no type, after the compiler made sure that it takes `listener`. *>
+macro events::AnyHook any_hook(listener, hook)
+{
+    events::Hook{$Typeof(*listener)} typed = hook;
+    return (events::AnyHook)typed;
+}

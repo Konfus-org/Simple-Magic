@@ -145,7 +145,7 @@ fn void the_option_of_a_registered_command_is_not_warned_about() @test
     @with_commands({ "app", "--greet" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
         app.commands.process_queue(app);
 
         test::eq(heard.count("unknown option"), 0);
@@ -157,7 +157,7 @@ fn void a_command_does_not_run_when_it_is_registered() @test
     @with_commands({ "app", "--greet" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
 
         test::eq(r.runs, 0);
     };
@@ -168,7 +168,7 @@ fn void the_option_of_a_command_runs_at_the_update() @test
     @with_commands({ "app", "--greet" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
 
         app.commands.process_queue(app);
 
@@ -182,7 +182,7 @@ fn void the_option_of_a_command_runs_by_its_short_name() @test
     {
         Recorder r;
         app.commands.registry.register(
-            { .name = "greet", .short_name = "g", .action = &record, .context = &r },
+            (cli::Command){ .name = "greet", .short_name = "g" }.bind(&r, &record),
             &app.log
         );
 
@@ -197,7 +197,7 @@ fn void a_command_gets_the_arguments_of_its_option() @test
     @with_commands({ "app", "--greet", "Ada", "--name", "Tested" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
 
         app.commands.process_queue(app);
 
@@ -210,7 +210,7 @@ fn void a_command_takes_no_arguments_past_the_next_option() @test
     @with_commands({ "app", "--greet", "Ada", "--name", "Tested" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
 
         app.commands.process_queue(app);
 
@@ -223,7 +223,7 @@ fn void a_command_runs_one_time_for_each_of_its_options() @test
     @with_commands({ "app", "--greet", "Ada", "--greet", "Grace" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
 
         app.commands.process_queue(app);
 
@@ -236,7 +236,7 @@ fn void a_command_does_not_run_when_its_option_is_absent() @test
     @with_commands({ "app", "--name", "Tested" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
 
         app.commands.process_queue(app);
 
@@ -249,7 +249,7 @@ fn void a_queued_command_does_not_run_before_the_update() @test
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
 
         app.commands.queue.push("greet", { "Ada" });
 
@@ -262,7 +262,7 @@ fn void a_queued_command_runs_at_the_update() @test
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
         app.commands.queue.push("greet", { "Ada" });
 
         app.commands.process_queue(app);
@@ -276,7 +276,7 @@ fn void a_queued_command_runs_one_time() @test
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
         app.commands.queue.push("greet", {});
         app.commands.process_queue(app);
 
@@ -291,7 +291,7 @@ fn void the_queue_keeps_its_own_copy_of_the_arguments() @test
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
         char[3] text = { 'A', 'd', 'a' };
         app.commands.queue.push("greet", { (String)&text });
         text[0] = 'I';
@@ -307,7 +307,7 @@ fn void queued_commands_run_in_the_order_of_the_queue() @test
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
         app.commands.queue.push("greet", { "Ada" });
         app.commands.queue.push("greet", { "Grace" });
 
@@ -334,7 +334,7 @@ fn void a_command_that_was_unregistered_before_the_update_does_not_run() @test
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "greet", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "greet" }.bind(&r, &record), &app.log);
         app.commands.queue.push("greet", {});
         app.commands.registry.unregister("greet");
 
@@ -349,7 +349,7 @@ fn void a_command_that_a_command_queues_waits_for_the_next_update() @test
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "again", .action = &run_and_queue_again, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "again" }.bind(&r, &run_and_queue_again), &app.log);
         app.commands.queue.push("again", {});
 
         app.commands.process_queue(app);
@@ -363,7 +363,7 @@ fn void a_command_that_a_command_queues_runs_at_the_next_update() @test
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "again", .action = &run_and_queue_again, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "again" }.bind(&r, &run_and_queue_again), &app.log);
         app.commands.queue.push("again", {});
         app.commands.process_queue(app);
 
@@ -377,7 +377,7 @@ fn void a_command_with_the_name_of_a_core_option_is_refused() @test
 {
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
-        bool registered = app.commands.registry.register({ .name = "name", .action = &record }, &app.log);
+        bool registered = app.commands.registry.register({ .name = "name", .action = &ignore }, &app.log);
 
         test::eq(registered, false);
     };
@@ -388,7 +388,7 @@ fn void a_command_with_the_short_name_of_a_core_option_is_refused() @test
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
         bool registered = app.commands.registry.register(
-            { .name = "nickname", .short_name = "n", .action = &record },
+            { .name = "nickname", .short_name = "n", .action = &ignore },
             &app.log
         );
 
@@ -400,7 +400,7 @@ fn void a_command_with_the_name_of_a_core_option_is_warned_about() @test
 {
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
-        app.commands.registry.register({ .name = "name", .action = &record }, &app.log);
+        app.commands.registry.register({ .name = "name", .action = &ignore }, &app.log);
 
         test::eq(heard.count("Command 'name' is not registered"), 1);
     };
@@ -411,7 +411,7 @@ fn void a_command_that_is_refused_does_not_run() @test
     @with_commands({ "app", "--name", "Tested" }; app::Application* app, Heard* heard)
     {
         Recorder r;
-        app.commands.registry.register({ .name = "name", .action = &record, .context = &r }, &app.log);
+        app.commands.registry.register((cli::Command){ .name = "name" }.bind(&r, &record), &app.log);
 
         app.commands.process_queue(app);
 
@@ -423,7 +423,7 @@ fn void a_command_is_not_listed_with_no_help_on_the_command_line() @test
 {
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
-        app.commands.registry.register({ .name = "greet", .desc = "Say hello", .action = &record }, &app.log);
+        app.commands.registry.register({ .name = "greet", .desc = "Say hello", .action = &ignore }, &app.log);
 
         app.commands.process_queue(app);
 
@@ -435,7 +435,7 @@ fn void an_unregistered_command_is_no_longer_found() @test
 {
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
-        app.commands.registry.register({ .name = "greet", .action = &record }, &app.log);
+        app.commands.registry.register({ .name = "greet", .action = &ignore }, &app.log);
 
         app.commands.registry.unregister("greet");
 
@@ -488,13 +488,12 @@ macro @with_commands(String[] args; @body(app::Application* app, Heard* heard))
 <*
  A hook that counts its run and queues its own command again.
 
- @param [&inout] context : "a Recorder"
+ @param [&inout] r
  @param [&inout] app
  @param [in] args
 *>
-fn void run_and_queue_again(void* context, app::Application* app, String[] args)
+fn void run_and_queue_again(Recorder* r, app::Application* app, String[] args)
 {
-    Recorder* r = context;
     r.runs++;
     app.commands.queue.push("again", {});
 }

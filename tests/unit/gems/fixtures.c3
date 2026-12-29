@@ -104,13 +104,13 @@ macro @with_apis(; @body(gems::Apis* registry, debug::Log* log, Heard* heard))
 }
 
 <*
- @param [&in] listener : "the app"
+ @param [&inout] app
  @param [in] sender
  @param [&in] evt
 *>
-fn bool hear_resize(void* listener, void* sender, events::Event* evt)
+fn bool hear_resize(app::Application* app, void* sender, events::Event* evt)
 {
-    ((app::Application*)listener).log.info("hot: heard %s", evt.code);
+    app.log.info("hot: heard %s", evt.code);
     return false;
 }
 
@@ -234,21 +234,19 @@ fn uint describe_dependent(void* desc, uint abi)
 }
 
 <*
- @param [in] context
  @param [&inout] app
  @param [in] args
 *>
-fn void shout(void* context, app::Application* app, String[] args)
+fn void shout(app::Application* app, String[] args)
 {
     app.log.info("commander: shout %s", args.len ? args[0] : "nothing");
 }
 
 <*
- @param [in] context
  @param [&inout] app
  @param [in] args
 *>
-fn void whisper(void* context, app::Application* app, String[] args) => app.log.info("whisper");
+fn void whisper(app::Application* app, String[] args) => app.log.info("whisper");
 
 <* @param [&inout] gem *>
 fn void commander_on_load(gems::Gem* gem) => (void)gem.register_command({ .name = "shout", .action = &shout });
@@ -274,13 +272,13 @@ fn uint describe_commander(void* desc, uint abi)
 fn void Hearer.write(&self, debug::Line* line) @dynamic => (void)self.machine.did("hearer: logged %s", line.message);
 
 <*
- @param [&inout] listener : "the machine, which keeps the event in its calls"
+ @param [&inout] machine : "keeps the event in its calls"
  @param [in] sender
  @param [&in] evt
 *>
-fn bool hearer_event(void* listener, void* sender, events::Event* evt)
+fn bool hearer_event(Machine* machine, void* sender, events::Event* evt)
 {
-    ((Machine*)listener).did("hearer: heard %s", evt.code);
+    machine.did("hearer: heard %s", evt.code);
     return false;
 }
 
@@ -290,7 +288,7 @@ fn void hearer_on_load(gems::Gem* gem)
     Hearer* self = gem.state;
     self.machine = gem.owner.window.backend;
     gem.add_log_sink(self);
-    gem.listen(gem.owner.window.backend, &hearer_event);
+    gem.listen(self.machine, &hearer_event);
 }
 
 <* @param [&out] desc *>

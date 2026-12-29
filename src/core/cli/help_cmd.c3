@@ -17,11 +17,10 @@ module magic::cli::help_cmd @private;
 import magic;
 
 <*
- @param [in] context
  @param [&inout] app
  @param [in] args : "the arguments that came after the option"
 *>
-fn void run(void* context, app::Application* app, String[] args)
+fn void run(app::Application* app, String[] args)
 {
     if (app.state == UNINITIALIZED)
     {

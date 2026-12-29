@@ -16,6 +16,20 @@ struct Recorder
 
 // --- Public API ---
 
+fn void a_method_can_be_a_hook() @test
+{
+    @with_registry(; events::Registry* registry)
+    {
+        Recorder r;
+        defer r.free();
+        registry.listen(&r, &Recorder.keep, WINDOW_RESIZED);
+
+        registry.fire(null, { .code = WINDOW_RESIZED });
+
+        test::eq(r.heard.len(), 1);
+    };
+}
+
 fn void a_listener_hears_its_code() @test
 {
     @with_registry(; events::Registry* registry)
@@ -291,13 +305,19 @@ fn void events_queued_while_processing_are_delivered_too() @test
 fn void Recorder.free(&self) => self.heard.free();
 
 <*
- @param [&inout] listener : "a Recorder"
+ @param [&inout] self
  @param [in] sender
  @param [&in] evt
 *>
-fn bool record(void* listener, void* sender, events::Event* evt)
+fn bool Recorder.keep(&self, void* sender, events::Event* evt) => record(self, sender, evt);
+
+<*
+ @param [&inout] r
+ @param [in] sender
+ @param [&in] evt
+*>
+fn bool record(Recorder* r, void* sender, events::Event* evt)
 {
-    Recorder* r = listener;
     r.heard.push(*evt);
     if (r.order) r.order.push(r.name);
     if (r.requeue && evt.code == APP_INITIALIZED)

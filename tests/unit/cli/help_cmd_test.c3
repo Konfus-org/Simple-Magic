@@ -9,7 +9,7 @@ fn void the_help_option_lists_a_registered_command() @test
     cli::@with_commands({ "app", "--help" }; app::Application* app, Heard* heard)
     {
         app.commands.registry.register(
-            { .name = "greet", .short_name = "g", .desc = "Say hello: --greet [name]", .action = &cli::record },
+            { .name = "greet", .short_name = "g", .desc = "Say hello: --greet [name]", .action = &cli::ignore },
             &app.log
         );
         app.state = RUNNING;
