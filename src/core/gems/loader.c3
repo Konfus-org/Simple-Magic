@@ -281,11 +281,7 @@ fn gems::Gem*? try_open_gem(app::Application* app, String path)
     Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
     gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
     gem.memory.init(allocator, allocator.type);
-    gem.listenings.init(allocator, 0);
-    gem.log_sinks.init(allocator, 0);
-    gem.commands.init(allocator, 0);
-    gem.asset_loaders.init(allocator, 0);
-    gem.component_types.init(allocator, 0);
+    gem.registrations.init(allocator, 0);
 
     defer catch gem.free();
     if (catch err = gem.try_open_lib())

@@ -704,7 +704,7 @@ fn void unloading_a_gem_stops_its_listener_of_each_event() @test
     };
 }
 
-fn void unloading_a_gem_removes_its_logger() @test
+fn void unloading_a_gem_removes_its_log_sink() @test
 {
     @with_gems({ HEARER }; app::Application* app, Machine* machine)
     {
@@ -716,7 +716,7 @@ fn void unloading_a_gem_removes_its_logger() @test
     };
 }
 
-fn void a_hot_reload_registers_a_logger_one_time() @test
+fn void a_hot_reload_adds_a_log_sink_one_time() @test
 {
     @with_gems({ HEARER }; app::Application* app, Machine* machine)
     {

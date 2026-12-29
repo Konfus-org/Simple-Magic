@@ -10,7 +10,8 @@ Write the engine as data that flows through functions.
 - **Top to bottom.** A reader starts at `main` and follows direct calls down. Do not chain events into more events.
 - **Nothing is global.** Do not write a module-level variable. Pass in each thing that a function uses.
 - **State is in structs.** The app owns its memory, its log, its platform and its renderer.
-- **Direct calls.** Use a function pointer only for a hook or an `Api` entry.
+- **Direct calls.** Use a function pointer only for a hook or an `Api` entry, and an interface only for a thing with
+  data of its own that a gem or a program adds, such as a `debug::LogSink`.
 - **Shallow.** Keep functions flat, folders flat and call chains short.
 - **One function for one job.** Two places that do the same thing call one function.
 - **No dead code.** Delete it. Do not keep it in a comment.
@@ -48,13 +49,14 @@ Write the engine as data that flows through functions.
   memory functions of SDL and flecs get no context.
 - Do not keep in the state what closes with the library: a function, a constant text, an `any`, a `typeid` or an
   allocator that the gem makes. If you must, use `reload: WARM`.
-- Do not pass an `Object` or an `any` between a gem and the engine. Each has its own type ids.
+- Do not pass an `Object` or an `any` between a gem and the engine. Each has its own type ids. An interface can pass,
+  because its methods come with it.
 - Allocate from `gem.memory`, not from `gem.owner.memory`. If a gem does not free all of it, the app stops.
 
 ### Load and unload
 
-- Register a listener, a log sink, a command or an asset loader with the `Gem`, such as `gem.register_command`. Do not
-  use `gem.owner` for this. The engine then does not know of it, and calls a function of a closed library.
+- Register a listener, a log sink, a command, an asset loader or a component type with the `Gem`, such as
+  `gem.register_command`. Do not use `gem.owner` for this. The engine then does not know of it, and calls a function of a closed library.
 - In `on_unload`, give back each thing that `on_load` took, but not what the state keeps. Both run in each hot reload.
 
 ## Failures and null
@@ -66,7 +68,7 @@ Write the engine as data that flows through functions.
   and handle the null.
 - Say `Owned` or `Not owned` in the comment of each pointer or slice in a struct. The owner frees it.
 - Use a generic or a typed macro, not a `void*`. The exception is data for a gem or a C library, because a function
-  pointer cannot be generic. Give the caller a typed function around it, such as `World.@each`.
+  pointer cannot be generic. Give the caller a typed function around it, such as `World.@each` or `events.listen`.
 - Do not guard against a case that cannot occur.
 - Log what occurred and to what, one time. A line that repeats each frame is `trace`.
 - Use `log.debug` only for a temporary line, and delete it before you commit.
