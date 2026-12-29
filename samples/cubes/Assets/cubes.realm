@@ -1,5 +1,6 @@
 {
     "domain_size": 50,
+    "stream_distance": 20,
     "domains": [
         { "domain": 101, "cell": [0, 0, 0] },
         { "domain": 102, "cell": [1, 0, 0] }

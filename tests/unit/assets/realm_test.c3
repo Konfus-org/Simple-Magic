@@ -6,6 +6,8 @@ import magic;
 
 const assets::Handle{assets::Realm} REALM = { 6 };
 
+const assets::Handle{assets::Domain} DOMAIN = { 7 };
+
 // --- Public API ---
 
 fn void a_realm_has_the_places_of_its_file() @test
@@ -65,6 +67,23 @@ fn void a_realm_whose_sun_has_no_direction_does_not_load() @test
     {
         test::eq(realm, null);
     };
+}
+
+fn void a_realm_with_a_negative_stream_distance_does_not_load() @test
+{
+    @with_realm(`{ "domain_size": 50, "stream_distance": -1 }`; assets::Registry* registry, assets::Realm* realm)
+    {
+        test::eq(realm, null);
+    };
+}
+
+fn void the_distance_to_a_cell_is_the_one_to_its_nearest_place() @test
+{
+    assets::Realm realm = { .domain_size = 10 };
+
+    test::eq(realm.distance_to({ 1, 0, 0 }, { 15, 5, 5 }), 0.0f);
+    test::eq(realm.distance_to({ 1, 0, 0 }, { 6, 5, 5 }), 4.0f);
+    test::eq(realm.distance_to({ -1, 0, 0 }, { 3, 14, 5 }), 5.0f);
 }
 
 // --- Private API ---

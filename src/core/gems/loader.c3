@@ -275,6 +275,7 @@ fn gems::Gem*? try_open_gem(app::Application* app, String path)
     gem.loggers.init(allocator, 0);
     gem.commands.init(allocator, 0);
     gem.asset_loaders.init(allocator, 0);
+    gem.component_types.init(allocator, 0);
 
     defer catch gem.free();
     if (catch err = gem.try_open_lib())

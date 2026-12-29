@@ -78,10 +78,18 @@ EXPORT void mg_flecs_delete(World *world, ecs_entity_t entity)
     if (mg_flecs_is_alive(world, entity)) ecs_delete(target_of(world), entity);
 }
 
-// Gives 0 if the name has a type of a different size or alignment.
+// Gives the size of a component, or 0 for a tag, which has no data.
+static size_t size_of(World *world, ecs_entity_t component)
+{
+    const ecs_type_info_t *type = ecs_get_type_info(world->flecs, component);
+    return type ? (size_t)type->size : 0;
+}
+
+// Gives 0 if the name has a type of a different size or alignment. The size 0 makes a tag.
 EXPORT ecs_entity_t mg_flecs_register_component(World *world, const char *name, int32_t size, int32_t alignment)
 {
     ecs_entity_t known = ecs_lookup_child(world->flecs, 0, name);
+    if (known && !size) return known;
     if (known) {
         const ecs_type_info_t *type = ecs_get_type_info(world->flecs, known);
         if (type->size == size && type->alignment == alignment) return known;
@@ -97,7 +105,8 @@ EXPORT ecs_entity_t mg_flecs_register_component(World *world, const char *name, 
         return 0;
     }
     // An empty separator, because the name of a C3 type has a "." and flecs makes a path of it.
-    ecs_entity_desc_t entity = { .name = name, .sep = "", .use_low_id = true };
+    ecs_entity_desc_t entity = { .name = name, .sep = "", .use_low_id = size > 0 };
+    if (!size) return ecs_entity_init(world->flecs, &entity);
     ecs_component_desc_t desc = {
         .entity = ecs_entity_init(world->flecs, &entity),
         .type = { .size = size, .alignment = alignment, .hooks = { .ctor = flecs_default_ctor } },
@@ -108,14 +117,23 @@ EXPORT ecs_entity_t mg_flecs_register_component(World *world, const char *name, 
 EXPORT void *mg_flecs_add(World *world, ecs_entity_t entity, ecs_entity_t component)
 {
     if (!component || !mg_flecs_is_alive(world, entity)) return NULL;
-    size_t size = (size_t)ecs_get_type_info(world->flecs, component)->size;
+    size_t size = size_of(world, component);
+    if (!size) {
+        ecs_add_id(target_of(world), entity, component);
+        return NULL;
+    }
     return ecs_ensure_id(target_of(world), entity, component, size);
 }
 
 EXPORT void *mg_flecs_get(World *world, ecs_entity_t entity, ecs_entity_t component)
 {
-    if (!component || !mg_flecs_is_alive(world, entity)) return NULL;
+    if (!component || !mg_flecs_is_alive(world, entity) || !size_of(world, component)) return NULL;
     return ecs_get_mut_id(world->flecs, entity, component);
+}
+
+EXPORT bool mg_flecs_has(World *world, ecs_entity_t entity, ecs_entity_t component)
+{
+    return component && mg_flecs_is_alive(world, entity) && ecs_has_id(world->flecs, entity, component);
 }
 
 EXPORT void mg_flecs_remove(World *world, ecs_entity_t entity, ecs_entity_t component)
@@ -150,7 +168,10 @@ EXPORT int32_t mg_flecs_query_next(Cursor *cursor, const ecs_entity_t **entities
     while (ecs_query_next(iter)) {
         if (!iter->count) continue;
         *entities = iter->entities;
-        for (int8_t i = 0; i < iter->field_count; i++) columns[i] = ecs_field_w_size(iter, ecs_field_size(iter, i), i);
+        for (int8_t i = 0; i < iter->field_count; i++) {
+            size_t size = ecs_field_size(iter, i);
+            columns[i] = size ? ecs_field_w_size(iter, size, i) : NULL;
+        }
         return iter->count;
     }
     // flecs frees the iterator at its end, so mg_flecs_query_end must not free it again.

@@ -131,6 +131,7 @@ fn void Qa.on_init(&self, app::Application* app) @dynamic
     app.world.add(app.world.create(), Counter);
     self.check_gems(app);
     self.check_loaders(app);
+    if (app.gems.find("flecs")) self.check_tags(app);
 }
 
 <*
@@ -153,6 +154,35 @@ fn void Qa.check_gems(&self, app::Application* app) => @pool()
         "the gem folder has %d gems, and %d of them loaded",
         files,
         app.gems.loaded.len()
+    );
+}
+
+<*
+ Puts tags on two entities, one of them during a loop, and takes them away.
+
+ @param [&in] self
+ @param [&inout] app
+*>
+fn void Qa.check_tags(&self, app::Application* app)
+{
+    const String TAG = "1.north"; // flecs reads a number at the start of a name, and a dot, in its own way.
+    ecs::World* world = &app.world;
+    ecs::Entity first = world.create();
+    ecs::Entity second = world.create();
+    defer world.delete(first);
+    defer world.delete(second);
+
+    world.add_tag(first, TAG);
+    world.@each_tagged(TAG; ecs::Entity entity) { world.add_tag(second, TAG); };
+    usz tagged;
+    world.@each_tagged(TAG; ecs::Entity entity) { tagged++; };
+    debug::@assert_true(&app.log, tagged == 2, "%d entities have the tag and not 2", tagged);
+
+    world.remove_tag(first, TAG);
+    debug::@assert_true(
+        &app.log,
+        !world.has_tag(first, TAG) && world.has_tag(second, TAG) && !world.has_tag(second, "north"),
+        "an entity has a tag that it must not have, or lost one"
     );
 }
 

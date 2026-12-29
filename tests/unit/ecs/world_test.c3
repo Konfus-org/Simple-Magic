@@ -119,3 +119,39 @@ fn void the_world_of_an_app_with_no_gem_makes_no_entity() @test
         test::eq((ulong)entity, (ulong)ecs::NO_ENTITY);
     };
 }
+
+fn void a_tag_is_a_component_with_no_data() @test
+{
+    @with_world(; ecs::World* world, FakeWorld* fake)
+    {
+        world.add_tag(7, "enemy");
+
+        test::eq(fake.machine.calls.at(0), "register tag enemy 0 0");
+        test::eq(fake.machine.calls.at(1), "add 7 3");
+    };
+}
+
+fn void has_tag_and_remove_tag_ask_the_table() @test
+{
+    @with_world(; ecs::World* world, FakeWorld* fake)
+    {
+        test::eq(world.has_tag(7, "enemy"), true);
+        world.remove_tag(7, "enemy");
+
+        test::eq(fake.machine.calls.at(1), "has 7 3");
+        test::eq(fake.machine.calls.at(3), "remove 7 3");
+    };
+}
+
+fn void each_tagged_gives_each_entity_with_the_tag() @test
+{
+    @with_world(; ecs::World* world, FakeWorld* fake)
+    {
+        ulong sum;
+
+        world.@each_tagged("enemy"; ecs::Entity entity) { sum += (ulong)entity; };
+
+        test::eq(sum, 15UL);
+        test::eq(fake.machine.calls.count("query_end"), 1);
+    };
+}

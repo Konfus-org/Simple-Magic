@@ -35,6 +35,7 @@ fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
                 .register_component = &register_component,
                 .add = &add,
                 .get = &get,
+                .has = &has,
                 .remove = &remove,
                 .query_start = &query_start,
                 .query_next = &query_next,
@@ -99,6 +100,10 @@ fn void* add(ecs::World* world, ecs::Entity entity, ecs::ComponentId component) 
 <* @param [&inout] world *>
 fn void* get(ecs::World* world, ecs::Entity entity, ecs::ComponentId component) =>
     flecs_c::get(flecs_of(world), entity, component);
+
+<* @param [&inout] world *>
+fn bool has(ecs::World* world, ecs::Entity entity, ecs::ComponentId component) =>
+    flecs_c::has(flecs_of(world), entity, component);
 
 <* @param [&inout] world *>
 fn void remove(ecs::World* world, ecs::Entity entity, ecs::ComponentId component) =>
