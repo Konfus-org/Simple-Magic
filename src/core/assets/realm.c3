@@ -39,8 +39,8 @@ struct DomainPlace
 <* A light that comes from one direction in all the realm. *>
 struct Sun
 {
-    float[<3>] direction; // Where the light goes, such as 0, -1, 0 at noon.
-    float[<3>] color; // Red, green and blue, from 0 to 1, with linear light.
+    maths::Vector3 direction; // Where the light goes, such as 0, -1, 0 at noon.
+    maths::Vector3 color; // Red, green and blue, from 0 to 1, with linear light.
     float intensity; // In lux. 100000 is a bright day, and 0 is a realm with no sun.
 }
 
@@ -73,8 +73,8 @@ struct PlaceFile @private
 
 struct SunFile @private
 {
-    float[<3>]* direction; // Not owned.
-    float[<3>]* color; // Not owned.
+    maths::Vector3* direction; // Not owned.
+    maths::Vector3* color; // Not owned.
     float* intensity; // Not owned.
 }
 

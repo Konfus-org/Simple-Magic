@@ -11,7 +11,7 @@ fn void load_puts_an_entity_at_its_place_in_the_realm() @test
         test::@check(@ok(scene.try_load(SECOND)));
 
         components::Transform* transform = app.world.get(1, components::Transform);
-        test::eq(transform.position, (float[<3>]){ 11, 2, -17 });
+        test::eq(transform.position, (maths::Vector3){ 11, 2, -17 });
     };
 }
 
@@ -128,7 +128,7 @@ fn void a_domain_that_loads_again_makes_its_entities_again() @test
         (void)app.try_update();
 
         test::eq(app.world.is_alive(1), false);
-        test::eq(app.world.get(2, components::Transform).position, (float[<3>]){ 11, 2, -17 });
+        test::eq(app.world.get(2, components::Transform).position, (maths::Vector3){ 11, 2, -17 });
     };
 }
 
@@ -143,7 +143,7 @@ fn void a_realm_that_loads_again_moves_its_domains() @test
         (void)app.try_update();
 
         test::eq(app.world.is_alive(1), false);
-        test::eq(app.world.get(2, components::Transform).position, (float[<3>]){ 51, 2, 3 });
+        test::eq(app.world.get(2, components::Transform).position, (maths::Vector3){ 51, 2, 3 });
     };
 }
 

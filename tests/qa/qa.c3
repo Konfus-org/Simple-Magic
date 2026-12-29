@@ -208,7 +208,7 @@ fn bool is_qa_triangle(assets::Model* model)
 {
     if (model.meshes.len != 1 || model.meshes[0].vertices.len != 3 || model.meshes[0].indices.len != 3) return false;
     assets::Vertex[] vertices = model.meshes[0].vertices;
-    float[<3>][3] corners;
+    maths::Vector3[3] corners;
     foreach (i, index : model.meshes[0].indices)
     {
         corners[i] = vertices[index].position;
@@ -239,7 +239,7 @@ fn bool is_qa_mirror(assets::Model* model)
         assets::Vertex a = mesh.vertices[mesh.indices[i]];
         assets::Vertex b = mesh.vertices[mesh.indices[i + 1]];
         assets::Vertex c = mesh.vertices[mesh.indices[i + 2]];
-        float[<3>] front = (b.position - a.position).cross(c.position - a.position);
+        maths::Vector3 front = (b.position - a.position).cross(c.position - a.position);
         if (front.dot(a.normal) <= 0) return false;
     }
     return true;

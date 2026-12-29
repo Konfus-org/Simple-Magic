@@ -18,7 +18,7 @@ fn void a_model_has_the_vertices_of_its_file() @test
         assets::Model* model = assets::try_load(registry, MODEL) ?? null;
 
         test::ne(model, null);
-        test::eq(model.meshes[0].vertices[0].position, (float[<3>]){ 1, 2, 3 });
+        test::eq(model.meshes[0].vertices[0].position, (maths::Vector3){ 1, 2, 3 });
         test::eq(model.meshes[0].indices[2], 2U);
     };
 }

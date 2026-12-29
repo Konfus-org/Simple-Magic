@@ -140,27 +140,27 @@ fn void the_mouse_position_is_in_window_pixels() @test
 {
     platform::Input history = after_frames({ mouse_at(30, 12) });
 
-    float[<2>] position = history.mouse_position();
+    maths::Vector2 position = history.mouse_position();
 
-    test::eq(position, (float[<2>]){ 30, 12 });
+    test::eq(position, (maths::Vector2){ 30, 12 });
 }
 
 fn void the_mouse_delta_is_the_move_since_last_frame() @test
 {
     platform::Input history = after_frames({ mouse_at(10, 10), mouse_at(15, 8) });
 
-    float[<2>] delta = history.mouse_delta();
+    maths::Vector2 delta = history.mouse_delta();
 
-    test::eq(delta, (float[<2>]){ 5, -2 });
+    test::eq(delta, (maths::Vector2){ 5, -2 });
 }
 
 fn void a_window_with_no_width_puts_the_mouse_at_the_origin() @test
 {
     platform::Input history = after_frames({ mouse_at(30, 12) }, {});
 
-    float[<2>] position = history.mouse_position();
+    maths::Vector2 position = history.mouse_position();
 
-    test::eq(position, (float[<2>]){ 0, 0 });
+    test::eq(position, (maths::Vector2){ 0, 0 });
 }
 
 fn void the_mouse_wheel_reads_its_axis_this_frame() @test
