@@ -31,7 +31,7 @@ struct Registration
 struct Listening
 {
     void* listener;
-    events::AnyHook hook;
+    events::Hook hook;
     events::Code code;
     bool hears_each_event; // `code` has no meaning.
 }

@@ -15,7 +15,7 @@ struct Registry
 struct Registration @private
 {
     void* listener;
-    events::AnyHook hook;
+    events::Hook hook;
 }
 
 struct Queued @private
@@ -52,15 +52,15 @@ fn void Registry.free(&self)
 
  @param [&inout] self
  @param listener : "given to the hook with each event; must stay in memory until `stop_listening`"
- @param hook : "an `events::Hook` for the type of `listener`"
+ @param hook : "an `events::ListenerHook` for the type of `listener`"
 *>
 macro void Registry.listen(&self, listener, hook, events::Code code = ...)
 {
-    events::AnyHook any_hook = events::any_hook(listener, hook);
+    events::Hook untyped = events::untyped_hook(listener, hook);
     $if $defined(code):
-        self.by_code[code.ordinal].push({ listener, any_hook });
+        self.by_code[code.ordinal].push({ listener, untyped });
     $else
-        self.catch_all.push({ listener, any_hook });
+        self.catch_all.push({ listener, untyped });
     $endif
 }
 
@@ -71,11 +71,11 @@ macro void Registry.listen(&self, listener, hook, events::Code code = ...)
 *>
 macro void Registry.stop_listening(&self, listener, hook, events::Code code = ...)
 {
-    events::AnyHook any_hook = events::any_hook(listener, hook);
+    events::Hook untyped = events::untyped_hook(listener, hook);
     $if $defined(code):
-        self.remove(listener, any_hook, hears_each_event: false, code: code);
+        self.remove(listener, untyped, hears_each_event: false, code: code);
     $else
-        self.remove(listener, any_hook, hears_each_event: true);
+        self.remove(listener, untyped, hears_each_event: true);
     $endif
 }
 
@@ -89,7 +89,7 @@ macro void Registry.stop_listening(&self, listener, hook, events::Code code = ..
 fn void Registry.remove(
     &self,
     void* listener,
-    events::AnyHook hook,
+    events::Hook hook,
     bool hears_each_event,
     events::Code code = {})
 {
