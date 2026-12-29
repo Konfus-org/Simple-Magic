@@ -92,3 +92,14 @@ fn bool World.is_loaded(&self, ecs::LoadedDomain domain)
     foreach (loaded : self.domains) if (loaded.id == domain) return true;
     return false;
 }
+
+<*
+ Says if the domain is loaded with its start at exactly `position`.
+
+ @param [&in] self
+*>
+fn bool World.is_loaded_at(&self, assets::Handle{assets::Domain} domain, maths::Vector3 position)
+{
+    foreach (loaded : self.domains) if (loaded.asset.id == domain.id && loaded.position == position) return true;
+    return false;
+}

@@ -180,6 +180,39 @@ fn void a_second_chunk_of_a_domain_loads_when_the_first_one_is_far() @test
     };
 }
 
+fn void domains_that_name_each_other_go_with_the_first_chunk() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.files[0].text = `{ "entities": [{ "Transform": {}, "Chunk": { "domain": 8, "size": 10 } }] }`;
+        machine.files[2].text = `{ "entities": [{ "Transform": {}, "Chunk": { "domain": 7, "size": 10 } }] }`;
+        add_camera(world, 505);
+        ecs::Entity first = add_chunk(world, domains::FIRST, 500);
+        app.gems.update_gems();
+        app.gems.update_gems();
+        test::eq(world.domains.len(), 2);
+
+        world.delete(first);
+        for (usz i; i < 10; i++) app.gems.update_gems();
+
+        test::eq(world.domains.len(), 0);
+    };
+}
+
+fn void a_domain_that_the_game_loaded_does_not_load_two_times() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        test::eq(@ok(world.try_load(domains::SECOND, { 500, 0, 0 })), true);
+        add_chunk(world, domains::SECOND, 500);
+        add_camera(world, 505);
+
+        for (usz i; i < 5; i++) app.gems.update_gems();
+
+        test::eq(world.domains.len(), 1);
+    };
+}
+
 fn void a_chunk_that_changes_loads_again() @test
 {
     @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
