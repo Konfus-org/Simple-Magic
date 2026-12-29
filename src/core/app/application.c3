@@ -1,8 +1,11 @@
 <* The app: one instance of the engine, with its main loop and its lifecycle. *>
 module magic::app;
-import magic;
+import std::core::env, magic;
 
 // --- Constants and faults ---
+
+<* The build configuration in the title of the window. *>
+const String BUILD_MODE @private = env::COMPILER_OPT_LEVEL == O0 ? "Debug" : "Optimized";
 
 <* The app is in the ERROR state. *>
 excuse FAILED;
@@ -45,6 +48,7 @@ struct Application
 
     // Where the app is in its run.
     chrono::Frame frame;
+    chrono::DrawRate draw_rate;
     app::State state;
 
     // The parts of the engine.
@@ -58,6 +62,7 @@ struct Application
 
     // The parts that a gem can replace.
     platform::Window window;
+    String window_title; // What `window.title` points at after `write_title`. Owned.
     platform::Input input;
     platform::Clock clock;
     platform::FileSystem files;
@@ -124,7 +129,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
 
     if (!self.headless)
     {
-        self.window.title = self.name;
+        self.write_title();
         self.window.open();
         self.renderer.api.init(&self.renderer, self.render_backend, &self.window);
     }
@@ -156,6 +161,7 @@ fn void Application.close(&self)
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
     self.close_window();
+    self.window_title.free(self.memory.allocator(APPLICATION));
     // The entities are in a gem.
     self.world.unload_all();
     self.gems.unload_all(self);
@@ -180,6 +186,22 @@ fn void Application.close_window(&self)
 {
     self.renderer.api.shutdown(&self.renderer);
     self.window.close();
+}
+
+<*
+ Gives the window its title: the name of the app, and also the build configuration and the frame rate if the build is
+ not a release. `Window.apply` shows it.
+
+ @param [&inout] self
+*>
+fn void Application.write_title(&self)
+{
+    Allocator allocator = self.memory.allocator(APPLICATION);
+    self.window_title.free(allocator);
+    self.window_title = env::COMPILER_SAFE_MODE
+        ? string::format(allocator, "%s | %s | %.0f FPS", self.name, BUILD_MODE, self.draw_rate.per_second)
+        : self.name.copy(allocator);
+    self.window.title = self.window_title;
 }
 
 <*
@@ -220,7 +242,12 @@ fn bool? Application.try_update(&self)
     if (!self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window))
     {
         self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
-        self.renderer.api.end_frame(&self.renderer);
+        if (self.renderer.api.end_frame(&self.renderer)) self.draw_rate.add();
+    }
+    if (self.draw_rate.update(now) && env::COMPILER_SAFE_MODE && !self.headless)
+    {
+        self.write_title();
+        self.window.apply();
     }
 
     app::Hooks hooks = self.config.hooks;

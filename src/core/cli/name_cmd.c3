@@ -29,6 +29,6 @@ fn void run(app::Application* app, String[] args)
     }
     app.name = app.commands.keep(args[0]);
     if (app.state != RUNNING) return; // The window is not open yet, and it opens with this name.
-    app.window.title = app.name;
+    app.write_title();
     app.window.apply();
 }

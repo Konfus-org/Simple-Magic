@@ -967,8 +967,8 @@ EXPORT void mg_filament_end_draws(State* state) {
     }
 }
 
-// With no camera, the frame is black.
-EXPORT void mg_filament_end_frame(State* state, bool has_camera) {
+// With no camera, the frame is black. False if the frame was skipped.
+EXPORT bool mg_filament_end_frame(State* state, bool has_camera) {
     // False if the GPU is behind, and then the next frame shows what changed. OpenGL says that a frame is complete only
     // after later commands, so with no new frame it would skip each one. It waits for the GPU and draws.
     bool is_ready = state->renderer->beginFrame(state->swap_chain);
@@ -983,4 +983,5 @@ EXPORT void mg_filament_end_frame(State* state, bool has_camera) {
         state->renderer->endFrame();
     }
     write_lines(state);
+    return is_ready;
 }
