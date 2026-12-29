@@ -8,6 +8,14 @@ const FakeFile[*] NOTE_FILES = { tests::assets::FIRST_FILE, tests::assets::FIRST
 
 const FakeLibrary[*] ARCHIVE = { { .file = "archive" +++ platform::LIBRARY_EXT, .describe = &describe_archive } };
 
+// --- Types ---
+
+<* A component of the gem. *>
+struct Dust @private
+{
+    float depth;
+}
+
 // --- Public API ---
 
 fn void a_gem_replaces_the_loader_of_an_asset_type() @test
@@ -56,10 +64,26 @@ fn void a_hot_reload_of_a_gem_keeps_the_users_of_its_assets() @test
     };
 }
 
+fn void the_component_types_of_a_gem_go_when_it_unloads() @test
+{
+    support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
+    {
+        sz types = app.world.types.len();
+
+        app.gems.unload(loaded(app, "archive"));
+
+        test::eq(app.world.types.len(), types - 1);
+    };
+}
+
 // --- Private API ---
 
 <* @param [&inout] gem *>
-fn void archive_on_load(gems::Gem* gem) => (void)gem.register_asset_loader(tests::assets::meta_loader());
+fn void archive_on_load(gems::Gem* gem)
+{
+    gem.register_asset_loader(tests::assets::meta_loader());
+    gem.register_component(ecs::component_type{Dust}());
+}
 
 <*
  Says if the assets of the gem are gone. A gem can close here the library that frees them.

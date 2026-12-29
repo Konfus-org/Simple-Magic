@@ -35,6 +35,7 @@ extern fn ulong register_component(
 ) @cname("mg_flecs_register_component");
 extern fn void* add(World world, ulong entity, ulong component) @cname("mg_flecs_add");
 extern fn void* get(World world, ulong entity, ulong component) @cname("mg_flecs_get");
+extern fn bool has(World world, ulong entity, ulong component) @cname("mg_flecs_has");
 extern fn void remove(World world, ulong entity, ulong component) @cname("mg_flecs_remove");
 extern fn Cursor query_start(World world, ulong* components, usz count) @cname("mg_flecs_query_start");
 extern fn int query_next(Cursor cursor, ulong** entities, void** columns) @cname("mg_flecs_query_next");

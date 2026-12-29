@@ -1,6 +1,6 @@
 <* The world: the entities of the app and their components, and the functions that an ECS gem can replace. *>
 module magic::ecs;
-import magic;
+import std::collections::list, magic;
 
 // --- Constants and faults ---
 
@@ -12,6 +12,7 @@ const ecs::EntitiesApi DEFAULTS = {
     .register_component = fn(world, name, size, alignment) => 0,
     .add = fn(world, entity, component) => null,
     .get = fn(world, entity, component) => null,
+    .has = fn(world, entity, component) => false,
     .remove = fn(world, entity, component) {},
     .query_start = fn(world, query) {},
     .query_next = fn(world, query) => false,
@@ -29,7 +30,7 @@ const ecs::Entity NO_ENTITY = 0;
 <* One thing in the world. The id of a deleted entity can come back, but only after very many new entities. *>
 typedef Entity @constinit = inline ulong;
 
-<* The id that a world gives a component type. A different world can give the type a different id. *>
+<* The id that a world gives a component type or a tag. A different world can give a different id. *>
 typedef ComponentId @constinit = inline ulong;
 
 <* The functions that work on the entities of a world. *>
@@ -41,17 +42,31 @@ struct EntitiesApi
     ecs::RegisterComponentFn register_component;
     ecs::ComponentFn add; // Give the component that the entity has, or a new one that is all zero.
     ecs::ComponentFn get;
+    ecs::HasFn has;
     ecs::RemoveFn remove;
     ecs::QueryFn query_start;
     ecs::QueryNextFn query_next; // Put the next entities and their components into the query.
     ecs::QueryFn query_end; // The caller can end a query that has chunks left.
 }
 
-<* The entities of an app. A warm reload empties it, so fill it in the `on_init` hook of the program. *>
+<*
+ The entities of an app, and the realm that some of them come from. A warm reload empties it, so fill it in the
+ `on_init` hook of the program.
+*>
 struct World
 {
     ecs::EntitiesApi entities;
     void* backend; // The data of the implementation. Not owned.
+    assets::Registry* assets; // Not owned.
+    debug::Log* log; // Not owned.
+
+    // The entities that go when the realm goes: the ones that its file names, and the ones that the game adds.
+    List{ecs::Entity} globals;
+    assets::Handle{assets::Realm} realm; // The world is its user. The id is 0 if there is none.
+    ulong realm_version; // Of the realm that `realm_globals` and `domains` come from.
+    ecs::FileEntities realm_globals;
+    List{ecs::LoadedDomain} domains;
+    List{ecs::ComponentType} types; // The ones that a file can name.
 }
 
 <* @param [&inout] world *>
@@ -65,15 +80,19 @@ alias IsAliveFn = fn bool(ecs::World* world, ecs::Entity entity);
 
 <*
  @param [&inout] world
+ @param size : "0 for a tag, which has no data"
  @return "the id that the name has already, or a new one; 0 if the name has a type of a different size"
 *>
 alias RegisterComponentFn = fn ecs::ComponentId(ecs::World* world, String name, sz size, sz alignment);
 
 <*
  @param [&inout] world
- @return "the component of the entity, or null"
+ @return "the component of the entity, or null, which a tag always gives"
 *>
 alias ComponentFn = fn void*(ecs::World* world, ecs::Entity entity, ecs::ComponentId component);
+
+<* @param [&inout] world *>
+alias HasFn = fn bool(ecs::World* world, ecs::Entity entity, ecs::ComponentId component);
 
 <* @param [&inout] world *>
 alias RemoveFn = fn void(ecs::World* world, ecs::Entity entity, ecs::ComponentId component);
@@ -99,6 +118,33 @@ alias QueryFn = fn void(ecs::World* world, ecs::Query* query);
 alias QueryNextFn = fn bool(ecs::World* world, ecs::Query* query);
 
 // --- Public API ---
+
+<*
+ Gives the world the parts of the app that it uses. The functions of the world stay as they are.
+
+ @param [&inout] self
+ @param [&inout] assets : "must stay in memory until the world is free"
+ @param [&inout] log : "must stay in memory until the world is free"
+*>
+fn void World.init(&self, Allocator allocator, assets::Registry* assets, debug::Log* log)
+{
+    self.assets = assets;
+    self.log = log;
+    self.globals.init(allocator, 0);
+    self.domains.init(allocator, 0);
+    self.types.init(allocator, 0);
+}
+
+<*
+ @param [&inout] self
+ @require !self.realm.id : "the realm must be unloaded, while the gem of the entities is there"
+*>
+fn void World.free(&self)
+{
+    self.globals.free();
+    self.domains.free();
+    self.types.free();
+}
 
 <*
  Makes an entity with no components.
@@ -167,6 +213,65 @@ macro World.get(&self, ecs::Entity entity, $Type) => ($Type*)self.entities.get(s
 
 <* @param [&inout] self *>
 macro void World.remove(&self, ecs::Entity entity, $Type) => self.entities.remove(self, entity, self.component($Type));
+
+<*
+ Puts the tag on the entity. The name has no meaning for the engine.
+
+     app.world.add_tag(wolf, "enemy");
+     app.world.@each_tagged("enemy"; ecs::Entity entity) { wake(entity); };
+
+ @param [&inout] self
+ @require tag.len > 0
+*>
+fn void World.add_tag(&self, ecs::Entity entity, String tag)
+{
+    self.entities.add(self, entity, self.tag_id(tag));
+}
+
+<*
+ @param [&inout] self
+ @require tag.len > 0
+*>
+fn void World.remove_tag(&self, ecs::Entity entity, String tag)
+{
+    self.entities.remove(self, entity, self.tag_id(tag));
+}
+
+<*
+ @param [&inout] self
+ @require tag.len > 0
+*>
+fn bool World.has_tag(&self, ecs::Entity entity, String tag)
+{
+    return self.entities.has(self, entity, self.tag_id(tag));
+}
+
+<*
+ Runs the body for each entity that has the tag. The rules of `@each` are true here too.
+
+ @param [&inout] self
+*>
+macro World.@each_tagged(&self, String tag; @body(entity))
+{
+    ecs::ComponentId[1] components = { self.tag_id(tag) };
+    ecs::Query query = { .components = &components };
+    self.entities.query_start(self, &query);
+    defer self.entities.query_end(self, &query);
+    while (self.entities.query_next(self, &query))
+    {
+        foreach (entity : query.entities) @body(entity);
+    }
+}
+
+<*
+ Gives the id of a tag. The space keeps the name of a tag away from the names of the component types.
+
+ @param [&inout] self
+*>
+fn ecs::ComponentId World.tag_id(&self, String tag) => @pool()
+{
+    return self.entities.register_component(self, string::tformat("tag %s", tag), 0, 0);
+}
 
 <*
  Runs the body for each entity that has all the components that the struct `$Row` points at.

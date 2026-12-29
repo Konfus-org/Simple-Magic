@@ -126,6 +126,17 @@ fn void*? Registry.try_use(&self, ulong id, String name)
     return file.asset;
 }
 
+<*
+ @param [&in] self
+ @return "the asset type of the handles of the users of `id`, with its module"
+*>
+fn String Registry.type_of(&self, ulong id)
+{
+    assets::File*? file = self.by_id.get_ref(id);
+    if (catch file) return "";
+    return file.loaded_as;
+}
+
 <* @param [&in] self *>
 fn ulong Registry.version_of(&self, ulong id)
 {
