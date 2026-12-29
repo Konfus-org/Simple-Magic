@@ -1,8 +1,14 @@
 <* The lines of a shader, and the tokens in them. *>
-module filament::shaders;
+module filament::shaders @private;
 import std::collections::list;
 
+// --- Constants and faults ---
+
+const String BLANKS = " \t";
+
 // --- Types ---
+
+alias CharTest = fn bool(char c);
 
 <* The part of a shader that a line is for. *>
 enum Stage : char
@@ -37,7 +43,7 @@ struct Line
     Stage stage;
 }
 
-// --- Public API ---
+// --- Private API ---
 
 <*
  Gives `text` with a space in the place of each comment, from the temp allocator.
@@ -134,14 +140,6 @@ fn bool has_word(String text, String word)
 
 <* Says if `text` can be the name of a variable. *>
 fn bool is_name(String text) => text.len > 0 && is_name_start(text[0]) && leading(text, &is_name_part).len == text.len;
-
-// --- Private API ---
-
-module filament::shaders @private;
-
-const String BLANKS = " \t";
-
-alias CharTest = fn bool(char c);
 
 fn bool is_blank(char c) => c == ' ' || c == '\t';
 

@@ -258,6 +258,18 @@ fn void a_line_that_waits_keeps_its_call_site() @test
     };
 }
 
+fn void the_waiting_text_has_each_line_that_waits() @test => @pool()
+{
+    debug::Log log;
+    defer log.free();
+    log.at(ERROR, "app.c3", 7, "one");
+    log.at(WARN, "app.c3", 9, "two %d", 2);
+
+    String text = log.waiting_text(tmem);
+
+    test::eq(text, "[ERROR] app.c3:7: one\n[WARN] app.c3:9: two 2\n");
+}
+
 <* The test runner finds the memory that `free` leaves. *>
 fn void a_log_with_no_init_frees_the_lines_that_wait() @test
 {

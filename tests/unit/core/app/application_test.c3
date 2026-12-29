@@ -373,6 +373,21 @@ fn void a_frame_shows_the_update_of_its_turn() @test
     };
 }
 
+fn void an_app_that_exits_in_a_turn_draws_no_more() @test
+{
+    support::@with_app(; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        app.events.queue(null, { .code = APP_REQUEST_EXIT });
+
+        support::frame_at(app, machine, 1000);
+
+        test::eq(app.state, app::State.EXITING);
+        test::eq(machine.updates_at_draw, (usz)0);
+        test::eq(machine.calls.count("sleep"), 0);
+    };
+}
+
 fn void an_uncapped_frame_does_not_sleep() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)

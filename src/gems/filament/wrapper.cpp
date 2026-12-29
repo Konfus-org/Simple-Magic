@@ -190,6 +190,7 @@ struct State {
     size_t lit; // The lamps that this frame uses.
     std::vector<Drawable> drawables;
     size_t drawn; // The drawables that this frame uses.
+    bool is_behind; // The GPU did not take a frame in the last wait.
 };
 
 #if !defined(__APPLE__)
@@ -968,20 +969,28 @@ EXPORT void mg_filament_end_draws(State* state) {
     }
 }
 
-constexpr std::chrono::seconds LONGEST_FRAME(1); // The app must stay alive when the GPU is stuck.
+// The app must stay alive when the GPU is stuck. After one long wait the later ones are short, so that the app still
+// reads its input.
+constexpr std::chrono::milliseconds LONGEST_FRAME(1000);
+constexpr std::chrono::milliseconds FRAME_WHEN_BEHIND(16);
 
-// Waits until the GPU can take a frame, for `LONGEST_FRAME` at most.
+// Waits until the GPU can take a frame, but not longer than the limits above.
 static void wait_for_gpu(State* state) {
-    // OpenGL says that a frame is complete only after later commands, and there are none during a wait.
-    if (state->engine->getBackend() == Engine::Backend::OPENGL) {
-        if (!state->renderer->shouldRenderFrame()) state->engine->flushAndWait();
-        return;
-    }
-    auto end = std::chrono::steady_clock::now() + LONGEST_FRAME;
+    using namespace std::chrono;
+    bool is_opengl = state->engine->getBackend() == Engine::Backend::OPENGL;
+    auto end = steady_clock::now() + (state->is_behind ? FRAME_WHEN_BEHIND : LONGEST_FRAME);
     while (!state->renderer->shouldRenderFrame() && !mg_filament_is_lost(state)) {
-        if (std::chrono::steady_clock::now() > end) return;
-        std::this_thread::sleep_for(std::chrono::microseconds(500));
+        nanoseconds left = end - steady_clock::now();
+        if (left.count() <= 0) {
+            if (!state->is_behind) state->lines.add(true, "The GPU took no frame for a long time, such as at a slow first start.");
+            state->is_behind = true;
+            return;
+        }
+        // OpenGL says that a frame is complete only after later commands, and there are none during a wait.
+        if (is_opengl && state->engine->flushAndWait((uint64_t)left.count())) continue;
+        std::this_thread::sleep_for(microseconds(500));
     }
+    state->is_behind = false;
 }
 
 // Shows the frame and waits until the GPU can take the next one. With no camera, the frame is black.
