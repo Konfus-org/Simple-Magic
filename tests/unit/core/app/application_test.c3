@@ -152,7 +152,7 @@ fn void close_shuts_the_renderer_down_before_the_platform() @test
     };
 }
 
-fn void a_frame_is_drawn_between_its_begin_and_end() @test
+fn void a_frame_is_drawn_between_its_begin_and_present() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
@@ -162,7 +162,7 @@ fn void a_frame_is_drawn_between_its_begin_and_end() @test
 
         test::eq(machine.calls.at(2), "begin_frame");
         test::eq(machine.calls.at(3), "draw_frame 0.000000");
-        test::eq(machine.calls.at(4), "end_frame");
+        test::eq(machine.calls.at(4), "present");
     };
 }
 
@@ -188,7 +188,7 @@ fn void a_frame_the_renderer_skips_is_not_drawn() @test
 
         support::frame_at(app, machine, 1000);
 
-        test::eq(machine.calls.count("draw_frame") + machine.calls.count("end_frame"), 0);
+        test::eq(machine.calls.count("draw_frame") + machine.calls.count("present"), 0);
     };
 }
 
@@ -322,6 +322,54 @@ fn void a_capped_frame_that_ran_long_does_not_sleep() @test
         support::frame_at(app, machine, 1000);
 
         test::eq(machine.calls.count("sleep"), 0);
+    };
+}
+
+fn void a_frame_that_is_not_drawn_sleeps() @test
+{
+    support::@with_app(; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        machine.skips_frames = true;
+
+        support::frame_at(app, machine, 1000);
+
+        test::eq(machine.calls.count("sleep 16.666667"), 1);
+    };
+}
+
+fn void a_frame_that_is_not_drawn_keeps_a_lower_cap() @test
+{
+    support::@with_app({ "app", "--frame-cap", "10" }; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        machine.skips_frames = true;
+
+        support::frame_at(app, machine, 1000);
+
+        test::eq(machine.calls.count("sleep 100.000000"), 1);
+    };
+}
+
+fn void a_headless_frame_does_not_sleep() @test
+{
+    support::@with_app({ "app", "--headless" }; app::Application* app, Machine* machine)
+    {
+        support::frame_at(app, machine, 1000);
+
+        test::eq(machine.calls.count("sleep"), 0);
+    };
+}
+
+fn void a_frame_shows_the_update_of_its_turn() @test
+{
+    support::@with_app(; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+
+        support::frame_at(app, machine, 1000);
+
+        test::eq(machine.updates_at_draw, (usz)1);
     };
 }
 

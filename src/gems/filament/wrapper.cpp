@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -967,20 +968,31 @@ EXPORT void mg_filament_end_draws(State* state) {
     }
 }
 
-// With no camera, the frame is black.
-EXPORT void mg_filament_end_frame(State* state, bool has_camera) {
-    // False if the GPU is behind, and then the next frame shows what changed. OpenGL says that a frame is complete only
-    // after later commands, so with no new frame it would skip each one. It waits for the GPU and draws.
-    bool is_ready = state->renderer->beginFrame(state->swap_chain);
-    if (!is_ready && state->engine->getBackend() == Engine::Backend::OPENGL) {
-        state->engine->flushAndWait();
-        is_ready = true;
+constexpr std::chrono::seconds LONGEST_FRAME(1); // The app must stay alive when the GPU is stuck.
+
+// Waits until the GPU can take a frame, for `LONGEST_FRAME` at most.
+static void wait_for_gpu(State* state) {
+    // OpenGL says that a frame is complete only after later commands, and there are none during a wait.
+    if (state->engine->getBackend() == Engine::Backend::OPENGL) {
+        if (!state->renderer->shouldRenderFrame()) state->engine->flushAndWait();
+        return;
     }
-    if (is_ready) {
+    auto end = std::chrono::steady_clock::now() + LONGEST_FRAME;
+    while (!state->renderer->shouldRenderFrame() && !mg_filament_is_lost(state)) {
+        if (std::chrono::steady_clock::now() > end) return;
+        std::this_thread::sleep_for(std::chrono::microseconds(500));
+    }
+}
+
+// Shows the frame and waits until the GPU can take the next one. With no camera, the frame is black.
+EXPORT void mg_filament_present(State* state, bool has_camera) {
+    // False if the GPU is still behind after the longest wait, and then the next frame shows what changed.
+    if (state->renderer->beginFrame(state->swap_chain)) {
         // With no layer the view has nothing, not even the sky. It still clears the old picture.
         state->view->setVisibleLayers(0xFF, has_camera ? 0xFF : 0);
         state->renderer->render(state->view);
         state->renderer->endFrame();
     }
+    wait_for_gpu(state);
     write_lines(state);
 }

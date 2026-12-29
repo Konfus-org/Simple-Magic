@@ -5,7 +5,7 @@ import std::collections::list;
 // --- Constants and faults ---
 
 <* The version of what a gem and the engine share: `Desc`, `Hooks`, the `Api` tables and the layout of `Application`. *>
-const uint ABI_VERSION = 39;
+const uint ABI_VERSION = 40;
 
 <* The name of the function that each gem exports. *>
 const ZString ENTRY_POINT @private = "mg_gem_describe";

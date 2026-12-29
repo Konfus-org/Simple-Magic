@@ -7,6 +7,9 @@ import magic;
 <* The app is in the ERROR state. *>
 excuse FAILED;
 
+<* The largest number of turns in one second of an app that has a window and draws nothing, such as a minimized one. *>
+const uint IDLE_FRAME_CAP = 60;
+
 // --- Types ---
 
 <* The step of the lifecycle that the app is in. *>
@@ -203,13 +206,6 @@ fn bool? Application.try_update(&self)
 
     self.input.update(self.window.size);
 
-    // The backend returns false to skip a frame, such as when the window is minimized.
-    if (!self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window))
-    {
-        self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
-        self.renderer.api.end_frame(&self.renderer);
-    }
-
     app::Hooks hooks = self.config.hooks;
     if (hooks && &hooks.on_update) hooks.on_update(self, self.frame.dt);
 
@@ -225,13 +221,26 @@ fn bool? Application.try_update(&self)
     // After the hooks and the events, which can queue a command. Before the gems, so that a command runs in the
     // gem that was loaded when the frame queued it.
     self.commands.process_queue(self);
+
+    // After each change of this turn, because `present` waits for the GPU: the next turn then starts with new input.
+    // The backend returns false to skip a frame, such as when the window is minimized.
+    bool is_drawn = !self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window);
+    if (is_drawn)
+    {
+        self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
+        self.renderer.api.present(&self.renderer);
+    }
+
     // Last, so that a gem reloads between two frames.
     self.gems.update(self, now);
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
-    if (self.frame_cap)
+    uint cap = self.frame_cap;
+    // With no `present`, nothing else holds the loop back.
+    if (!is_drawn && !self.headless) cap = cap ? min(cap, IDLE_FRAME_CAP) : IDLE_FRAME_CAP;
+    if (cap)
     {
-        chrono::Millis left = 1000.0 / self.frame_cap - (self.clock.timestamp() - now);
+        chrono::Millis left = 1000.0 / cap - (self.clock.timestamp() - now);
         if (left > 0) self.clock.sleep(left);
     }
     return true;
