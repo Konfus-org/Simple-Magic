@@ -35,13 +35,13 @@ macro String Handle.type_name(self) => Asset::cname;
 macro Asset* Handle.typed(self, void* asset) => (Asset*)asset;
 
 <*
- Adds a user to the asset of each handle in `value` that is not `@Lazy`. A handle whose asset does not load gets the
- id 0.
+ Adds a user to the asset of each handle in `value` that is not `@Lazy`. An asset that does not load gets its user too,
+ so that it is there after a person made its file right. A handle that names no asset of its type gets the id 0.
 
  @param [&inout] registry
  @param [&inout] value
  @param [inout] loaded : "gets the id of each asset, for `unload_ids`; null if the handles stay in `value`"
- @return "the number of assets that did not load"
+ @return "the number of handles that name no asset of their type"
 *>
 fn uint load_handles(assets::Registry* registry, Holder* value, List{ulong}* loaded = null) <Holder>
 {
@@ -83,7 +83,7 @@ struct HandleUser
 {
     assets::Registry* registry; // Not owned.
     List{ulong}* loaded; // Null if the caller does not need the ids. Not owned.
-    uint failures; // The number of assets that did not load.
+    uint failures; // The number of handles that name no asset of their type.
 }
 
 <*
@@ -144,7 +144,7 @@ macro bool has_handles($Type) @const
 fn void load_handle(void* context, ulong* id, String type_name)
 {
     HandleUser* user = context;
-    if (@ok(user.registry.try_add_user(*id, type_name)))
+    if (@ok(user.registry.try_link(*id, type_name)))
     {
         if (user.loaded) user.loaded.push(*id);
         return;

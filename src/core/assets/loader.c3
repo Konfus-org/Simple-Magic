@@ -100,8 +100,9 @@ fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets
      app.assets.register(assets::json_loader{Spell}()); // Reads `fireball.spell`:
      // { "name": "Fireball", "damage": 8, "icon": 12 }
 
- The asset is a user of the asset of each of its handles, and does not load if one of them does not. If the type has a
- method `fn void? try_check(&self)`, an asset for which it gives a fault does not load.
+ The asset is a user of the asset of each of its handles, also of one that does not load. It does not load if a handle
+ names no asset of its type. If the type has a method `fn void? try_check(&self)`, an asset for which it gives a fault
+ does not load.
 
  @param [in] defaults : "the value of each field that a file leaves out, with no slice and no text; null for zero"
 *>

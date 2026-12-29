@@ -19,7 +19,7 @@ The filament gem uses the prebuilt libraries of Filament:
 - On Linux, the gem needs `clang`, `libc++-dev` and `libc++abi-dev`. It draws on X11 and not on Wayland, so set
   `SDL_VIDEO_DRIVER=x11` when you run the app on Wayland.
 - `build.sh` compiles each `.glsl` file of a sample in the build output, so a mistake in a shader fails the build. To
-  see a change, run `./build.sh cubes` and start the sample again. For a program in another folder, run
+  see a change, run `./build.sh --assets cubes` while the sample runs. For a program in another folder, run
   `src/gems/filament/deps.sh --shaders <folder>` on a copy of its assets. `src/core/assets/shader.c3` says what a shader has in it.
 - They have no Direct3D. `--render-backend` takes `opengl`, `vulkan` and `metal`.
 
@@ -30,6 +30,7 @@ The filament gem uses the prebuilt libraries of Filament:
 ./build.sh --no-filament                   # skip the renderer
 ./build.sh template                        # rebuild just that gem
 ./build.sh cubes                           # rebuild just that sample
+./build.sh --assets cubes                  # give the running sample its changed assets
 ```
 
 `build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app,
@@ -65,8 +66,8 @@ makes its code with LLVM.
 - A release app on Windows needs `VCRUNTIME140.dll`, which the Visual C++ Redistributable of Microsoft installs.
 - A release app has no console, so it shows no log. Read its log in the `logs` folder of the app.
 - The log has one file for each day, and the app keeps the last 10 files.
-- The compiler checks are the contracts, the bounds checks and the null checks. Hot reload is on with them, or
-  with the `MAGIC_HOT_RELOAD_GEMS` flag.
+- The compiler checks are the contracts, the bounds checks and the null checks. The reload of gems and assets is on
+  with them, or with the `MAGIC_HOT_RELOAD_GEMS` flag.
 - `build.sh` sets the subsystem of Windows at the link step. Do not use `@winmain`: it removes the name of the
   program from the arguments, and the engine then ignores the first option.
 - The unit tests always run with the compiler checks on.
@@ -103,7 +104,7 @@ Give a flag to `c3c` as `-D NAME`.
 | Flag | Effect |
 | --- | --- |
 | `MAGIC_LOG_DEBUG`, `MAGIC_LOG_VERBOSE`, `MAGIC_LOG_TRACE`, `MAGIC_LOG_QUIET` | Sets the level of the log. |
-| `MAGIC_HOT_RELOAD_GEMS` | Keeps the reload of gems on in a release build. A debug build always has it on. |
+| `MAGIC_HOT_RELOAD_GEMS` | Keeps the reload of gems and assets on in a release build. The other builds always have it on. |
 
 ## Make a change
 

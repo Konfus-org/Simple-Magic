@@ -4,11 +4,6 @@ import std::collections::list, magic;
 
 // --- Constants and faults ---
 
-$featdef MAGIC_HOT_RELOAD_GEMS;
-
-<* True if a gem loads from a copy and reloads when its file changes: with the compiler checks, or with the flag. *>
-const bool HOT_RELOAD @private = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
-
 // --- Types ---
 
 <* The gems of one app. *>
@@ -41,7 +36,7 @@ fn void Loader.init(&self, app::Application* app)
     self.unused.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
 
     // Before the gems open, so that a build that writes one of them now is a change.
-    if (HOT_RELOAD && app.dirs.gem_folder.len) app.files.watch(app.dirs.gem_folder, app, &reload_changed);
+    if (platform::HOT_RELOAD && app.dirs.gem_folder.len) app.files.watch(app.dirs.gem_folder, app, &reload_changed);
     self.load_all(app, app.dirs.gem_folder);
     self.close_unused(app);
 }
