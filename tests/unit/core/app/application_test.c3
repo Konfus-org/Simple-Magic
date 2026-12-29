@@ -691,7 +691,9 @@ fn void the_log_file_gets_a_warning_about_an_option_before_the_name() @test
 {
     support::@with_app({ "app", "--dirs", "x", "--name", "Tested" }; app::Application* app, Machine* machine)
     {
-        test::eq(machine.calls.count("--dirs needs 3 values"), 1); // Only a write to the file has the text.
+        // Only a write to the file has the text. The app keeps its root, so the file must be there too.
+        test::eq(machine.calls.count("--dirs needs 3 values"), 1);
+        test::@check(machine.calls.count("write_file ./logs/Tested_") > 0, "the file is in a different folder");
         test::eq(machine.calls.count("logs/Magic"), 0);
     };
 }
