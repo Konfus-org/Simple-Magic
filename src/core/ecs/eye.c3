@@ -37,7 +37,10 @@ fn ecs::Eye? World.try_find_eye(&self)
 
 // --- Private API ---
 
-fn bool can_see(ecs::Seeing it) @private
+module magic::ecs @private;
+import std::math, magic, magic::ecs::components;
+
+fn bool can_see(ecs::Seeing it)
 {
     components::Camera* camera = it.camera;
     maths::Vector3 place = it.transform.position;

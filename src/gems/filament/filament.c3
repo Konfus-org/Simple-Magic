@@ -11,9 +11,9 @@ struct Filament @private
     filament_c::State state; // Null while no window is open. Owned.
     filament::Cache cache; // What the GPU has of the assets.
     graphics::Backend backend; // The one that the app asked for.
-    bool must_open; // The window had no area at the init, so the first frame with an area opens Filament.
     uint losses; // How many times the GPU was gone, each less than `LOSS_PERIOD` after the one before.
     chrono::Millis last_loss;
+    bool must_open; // The window had no area at the init, so the first frame with an area opens Filament.
 }
 
 <* An entity that the gem draws. *>

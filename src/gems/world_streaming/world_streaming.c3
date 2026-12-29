@@ -21,7 +21,8 @@ const Chunk DEFAULT_CHUNK @private = { .distance = 100 };
      { "Transform": { "position": [50, 0, 0] }, "Chunk": { "domain": 102, "size": 50, "distance": 20 } }
 
  Put the chunks in a domain that the game loads. When it unloads, the domains of its chunks unload too. A chunk that
- moves or gets a different domain loads again. A change of the entities of a chunk is lost when the chunk unloads.
+ moves or gets a different domain loads again, so do not move one in each frame. A change of the entities of a chunk is
+ lost when the chunk unloads.
 *>
 struct Chunk
 {
@@ -121,7 +122,7 @@ fn void on_update(gems::Gem* gem)
         {
             loaded.stays = loaded.asset.id == it.chunk.domain.id && loaded.corner == corner
                 && (!has_eye || distance <= it.chunk.distance * UNLOAD_FACTOR)
-                && (!loaded.is_double || self.has_same_place(*loaded));
+                && (!loaded.is_double || self.world.is_loaded_at(loaded.asset, corner));
         }
         else if (has_eye && distance <= it.chunk.distance && distance < least)
         {
@@ -130,14 +131,17 @@ fn void on_update(gems::Gem* gem)
         }
     };
 
+    bool has_unloaded;
     foreach_r (i, loaded : self.chunks)
     {
         if (loaded.stays) continue;
+        has_unloaded = true;
         self.world.unload(loaded.domain);
         self.chunks.remove_at(i);
     }
-    // The chunk can be an entity of a domain that is gone now.
-    if (self.world.is_alive(nearest.entity)) self.load(nearest);
+    // The nearest chunk can be in a domain that is gone now, or that goes in the next frame. Domains that name each
+    // other would else load again and again.
+    if (nearest.entity && !has_unloaded) self.load(nearest);
 }
 
 <*
@@ -150,7 +154,7 @@ fn void Streaming.load(&self, LoadedChunk chunk)
     {
         self.world.log.error("The chunk at %s names no domain.", chunk.corner);
     }
-    else if (self.has_same_place(chunk))
+    else if (self.world.is_loaded_at(chunk.asset, chunk.corner))
     {
         // A domain with a chunk of itself would load again and again.
         self.world.log.error("The domain %d is not loaded two times at %s.", chunk.asset.id, chunk.corner);
@@ -162,16 +166,6 @@ fn void Streaming.load(&self, LoadedChunk chunk)
         chunk.domain = self.world.try_load(chunk.asset, chunk.corner) ?? 0;
     }
     self.chunks.push(chunk);
-}
-
-<* @param [&in] self *>
-fn bool Streaming.has_same_place(&self, LoadedChunk chunk)
-{
-    foreach (loaded : self.chunks)
-    {
-        if (loaded.domain && loaded.asset.id == chunk.asset.id && loaded.corner == chunk.corner) return true;
-    }
-    return false;
 }
 
 <*
