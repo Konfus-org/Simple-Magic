@@ -299,6 +299,64 @@ fn void events_queued_while_processing_are_delivered_too() @test
     };
 }
 
+fn void an_event_that_a_catch_all_listener_handles_goes_no_further() @test
+{
+    @with_registry(; events::Registry* registry)
+    {
+        Recorder first = { .handles = true };
+        defer first.free();
+        Recorder second;
+        defer second.free();
+        registry.listen(&first, &record);
+        registry.listen(&second, &record, WINDOW_RESIZED);
+
+        test::eq(registry.fire(null, { .code = WINDOW_RESIZED }), true);
+
+        test::eq(second.heard.len(), 0);
+    };
+}
+
+fn void stop_listening_needs_the_listener_and_the_hook() @test
+{
+    @with_registry(; events::Registry* registry)
+    {
+        Recorder first;
+        defer first.free();
+        Recorder second;
+        defer second.free();
+        registry.listen(&first, &Recorder.keep, WINDOW_RESIZED);
+        registry.listen(&second, &record, WINDOW_RESIZED);
+
+        registry.stop_listening(&second, &Recorder.keep, WINDOW_RESIZED);
+        registry.fire(null, { .code = WINDOW_RESIZED });
+
+        test::eq(first.heard.len(), 1);
+        test::eq(second.heard.len(), 1);
+    };
+}
+
+fn void each_list_gets_its_memory_from_the_allocator() @test
+{
+    memory::Ledger ledger;
+    events::Registry registry;
+    registry.init(ledger.allocator(EVENT));
+    Recorder r;
+    defer r.free();
+
+    registry.listen(&r, &record);
+    sz each_event = ledger.usage_for(EVENT).live();
+    registry.listen(&r, &record, WINDOW_RESIZED);
+    sz one_code = ledger.usage_for(EVENT).live();
+    registry.queue(null, { .code = WINDOW_RESIZED });
+    sz queued = ledger.usage_for(EVENT).live();
+    registry.free();
+
+    test::gt(each_event, 0);
+    test::gt(one_code, each_event);
+    test::gt(queued, one_code);
+    test::eq(ledger.usage_for(EVENT).live(), 0);
+}
+
 // --- Private API ---
 
 <* @param [&inout] self *>

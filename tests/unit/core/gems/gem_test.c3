@@ -1,6 +1,6 @@
 <* Tests of the asset loader of a gem: it goes with the gem, and so do the assets that it loaded. *>
 module magic::tests::gems;
-import magic, magic::tests::assets;
+import magic, magic::tests::assets, magic::tests::gems::other;
 
 // --- Constants and faults ---
 
@@ -14,6 +14,11 @@ const FakeLibrary[*] ARCHIVE = { { .file = "archive" +++ platform::LIBRARY_EXT, 
 struct Dust @private
 {
     float depth;
+}
+
+struct Taken @private
+{
+    int size;
 }
 
 // --- Public API ---
@@ -76,6 +81,24 @@ fn void the_component_types_of_a_gem_go_when_it_unloads() @test
     };
 }
 
+fn void a_gem_is_told_if_its_component_type_is_registered() @test
+{
+    support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
+    {
+        test::eq(loaded(app, "archive").register_component(ecs::component_type{Dust}()), true);
+        test::eq(loaded(app, "archive").register_component(ecs::component_type{Taken}()), true);
+        test::eq(loaded(app, "archive").register_component(ecs::component_type{other::Taken}()), false);
+    };
+}
+
+fn void a_gem_is_told_if_its_asset_loader_is_registered() @test
+{
+    support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
+    {
+        test::eq(loaded(app, "archive").register_asset_loader(tests::assets::note_loader()), true);
+    };
+}
+
 // --- Private API ---
 
 <* @param [&inout] gem *>
@@ -107,4 +130,12 @@ fn uint describe_archive(void* desc, uint abi)
         "The tests",
         hooks: { .on_load = &archive_on_load, .on_unload = &archive_on_unload }
     );
+}
+
+<* A component whose name a different module has too. *>
+module magic::tests::gems::other;
+
+struct Taken
+{
+    int size;
 }

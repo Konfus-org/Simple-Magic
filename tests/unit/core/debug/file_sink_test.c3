@@ -130,6 +130,8 @@ fn void the_app_makes_the_folder_one_time_each_day() @test
     @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
     {
         log.at(INFO, "a.c3", 7, "one");
+        test::eq(machine.calls.count("create_dir root/logs"), 1);
+
         log.at(INFO, "a.c3", 7, "two");
 
         test::eq(machine.calls.count("create_dir root/logs"), 1);

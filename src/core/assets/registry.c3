@@ -203,7 +203,6 @@ fn void Registry.on_file_changed(&self, String path, platform::FileChange change
         id = self.add_file(sidecar);
         if (!id) return;
         self.log.info("Found the asset '%s'.", asset_path);
-        self.retry_failed(); // One of them can need the new asset.
         if (self.try_refresh(id)) self.report(id, ADDED);
         return;
     }

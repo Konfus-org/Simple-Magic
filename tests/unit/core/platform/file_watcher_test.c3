@@ -303,6 +303,26 @@ fn void a_hook_can_remove_its_own_watch() @test
     };
 }
 
+fn void a_file_in_a_folder_below_the_watch_is_not_gone() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
+        files.api.stat_dir = &stat_two_folders;
+        files.init(mem);
+        defer files.free();
+        Watching watching = { .files = &files };
+        watching.changes.init();
+        defer watching.changes.free();
+        files.watch("Assets", &watching, &Watching.on_change);
+
+        update_at(&files, { 0, 1, 250, 251, 500, 501, 750, 751 });
+
+        test::eq(watching.changes.len(), 0);
+        test::eq(files.watcher.files.len(), 2);
+    };
+}
+
 // --- Private API ---
 
 <* Runs the body with the files of a machine that holds `TWO_FILES`, and a watch of `path`. *>
@@ -352,4 +372,22 @@ fn FileStat[] another_clock(platform::FileSystem* files, Allocator allocator, St
     FileStat[] found = support::FILES.stat_dir(files, allocator, path);
     foreach (&file : found) file.modified += 99;
     return found;
+}
+
+<*
+ Gives the file `a.txt` in the folder `Assets`, and `b.txt` in the folder `sub` below it.
+
+ @param [&inout] files
+*>
+fn FileStat[] stat_two_folders(platform::FileSystem* files, Allocator allocator, String path)
+{
+    FileStat[] found = alloc::new_array(allocator, FileStat, 2);
+    if (path == "Assets")
+    {
+        found[0] = { "sub".copy(allocator), 0, true };
+        found[1] = { "a.txt".copy(allocator), 1, false };
+        return found;
+    }
+    found[0] = { "b.txt".copy(allocator), 1, false };
+    return found[:1];
 }

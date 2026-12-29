@@ -76,6 +76,15 @@ fn void a_json_file_that_is_cut_off_leaves_no_memory() @test
     };
 }
 
+fn void can_read_needs_a_name_before_the_extension() @test
+{
+    assets::Loader loader = assets::loader{Note}({ "txt", "" }, &try_load_note, &free_note);
+
+    test::eq(loader.can_read("txt"), false);
+    test::eq(loader.can_read("a."), false);
+    test::eq(loader.can_read("a.txt"), true);
+}
+
 // --- Private API ---
 
 <* Runs the body with a registry that has a note in JSON. *>

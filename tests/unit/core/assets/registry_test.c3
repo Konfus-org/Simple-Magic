@@ -530,6 +530,7 @@ fn void unload_refuses_a_handle_of_a_different_type() @test
         Note* after = assets::try_get(registry, FIRST) ?? null;
         test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
         test::eq((uptr)after, (uptr)note);
+        test::eq(machine.heard.count("'Assets/first.txt' keeps its user: it is a 'Note'"), 1);
     };
 }
 
@@ -900,6 +901,18 @@ fn void the_app_loads_a_changed_asset_again() @test
         support::frame_at(app, machine, 600);
 
         test::eq(text_of(&app.assets, FIRST), "two");
+    };
+}
+
+fn void a_file_that_does_not_read_is_an_error() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        machine.file_stamps[0] = 0;
+
+        test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
+
+        test::eq(machine.heard.count("did not load: the file or its sidecar did not read"), 1);
     };
 }
 

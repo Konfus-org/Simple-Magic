@@ -924,6 +924,53 @@ fn void a_change_while_the_gem_opens_is_a_change() @test
     };
 }
 
+fn void the_log_names_each_gem_that_loads_and_reloads() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("Loaded gem 'hot' 1.0 by The tests."), 1);
+
+        (void)loaded(app, "hot").try_reload();
+
+        test::eq(machine.heard.count("Hot reloaded gem 'hot' 1.0 by The tests."), 1);
+    };
+}
+
+fn void a_library_that_is_not_a_gem_is_an_error_with_the_cause() @test
+{
+    const FakeLibrary SILENT = { .file = "silent" +++ platform::LIBRARY_EXT, .describe = &describe_nothing };
+    @with_gems({ NOT_A_GEM, SILENT }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("' is not a gem: no "), 1);
+        test::eq(machine.heard.count(" described nothing."), 1);
+        test::eq(app.gems.loaded.len(), 0);
+    };
+}
+
+fn void the_log_says_why_a_gem_needs_a_warm_reload() @test
+{
+    @with_gems({ HOT, DEPENDENT }; app::Application* app, Machine* machine)
+    {
+        (void)loaded(app, "hot").try_reload();
+
+        test::eq(machine.heard.count("Warm reload requested: gem 'hot' is required by 'dependent'."), 1);
+    };
+}
+
+fn void a_gem_that_takes_a_function_of_a_different_gem_is_warned_about() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        (void)loaded(app, "hot").try_reload();
+        test::eq(machine.heard.count("is taking over"), 0);
+        machine.libraries[1] = { .file = "taker" +++ platform::LIBRARY_EXT, .describe = &describe_taker, .stamp = 1 };
+
+        (void)app.gems.try_load(app, "Gems/taker" +++ platform::LIBRARY_EXT);
+
+        test::eq(machine.heard.count("Gem 'taker' is taking over 'magic::platform::WindowApi.apply'"), 1);
+    };
+}
+
 // --- Private API ---
 
 <*
@@ -935,4 +982,28 @@ fn bool copy_during_a_build(platform::FileSystem* files, String from, String to)
 {
     ((Machine*)files.backend).library(HOT_FILE).stamp++;
     return true;
+}
+
+<* @param [&out] desc *>
+fn uint describe_nothing(void* desc, uint abi)
+{
+    *(gems::Desc*)desc = {};
+    return abi;
+}
+
+<* @param [&inout] window *>
+fn bool taker_apply(platform::Window* window) => true;
+
+<* @param [&out] desc *>
+fn uint describe_taker(void* desc, uint abi)
+{
+    return gems::describe(
+        desc,
+        abi,
+        "taker",
+        "1.0",
+        "Takes a function of the gem hot",
+        "The tests",
+        implements: gems::@implements((platform::WindowApi){ .apply = &taker_apply })
+    );
 }
