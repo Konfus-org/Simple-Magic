@@ -135,7 +135,7 @@ macro @with_log_file(FakeLibrary[] held = {}; @body(debug::Log* log, platform::C
         platform::FileSystem files = { .api = support::FILES, .backend = machine };
         platform::Clock clock = { .api = support::CLOCK, .backend = machine };
         debug::Log log;
-        log.init(mem);
+        log.sinks.init(mem, 0); // Not `init`, so that the test does not write to the console.
         defer log.free();
         debug::FileSink sink;
         sink.init(mem, &log, &files, &clock, "root", "app");

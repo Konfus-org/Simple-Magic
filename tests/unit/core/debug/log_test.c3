@@ -194,6 +194,25 @@ fn void at_logs_at_the_level_it_is_given() @test
     };
 }
 
+<* The test runner finds the memory that `free` leaves. *>
+fn void a_log_starts_with_the_console_and_the_file() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
+        platform::Clock clock = { .api = support::CLOCK, .backend = machine };
+        debug::Log log;
+        log.init(mem, &files, &clock, "root", "app");
+        defer log.free();
+
+        log.info("hi");
+
+        test::eq(log.sinks.len(), 2);
+        test::@check(log.sinks[0].ptr == &log.console, "the first sink is not the console");
+        test::eq(machine.calls.count("write_file root/logs/app_"), 1);
+    };
+}
+
 // --- Private API ---
 
 <*
@@ -227,7 +246,7 @@ macro @with_log(; @body(debug::Log* log, Heard* heard))
     heard.init();
     defer heard.free();
     debug::Log log;
-    log.init(mem);
+    log.sinks.init(mem, 0); // Not `init`, so that the test does not write to the console.
     defer log.free();
     @body(&log, &heard);
 }

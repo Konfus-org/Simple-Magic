@@ -50,8 +50,6 @@ struct Application
     // The parts of the engine.
     memory::Ledger memory; // The record of each engine allocation.
     debug::Log log;
-    debug::ConsoleSink console;
-    debug::FileSink log_file;
     events::Registry events;
     cli::Runner commands;
     gems::Apis apis;
@@ -96,10 +94,12 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .world = { .entities = platform.entities, .backend = platform.backend },
     };
 
+    // The log starts before the runner reads the command line, but its file has the name and the folder from there.
+    String[] name = cli::find_args(args, name_cmd::COMMAND, 1);
+    String[] dirs = cli::find_args(args, dirs_cmd::COMMAND, 3);
+    String root = dirs.len ? dirs[0] : self.dirs.root;
     // On the heap and not in the ledger, so that the log can report the leaks after all else is free.
-    self.log.init(mem);
-    self.console.clock = &self.clock;
-    self.log.add_sink(&self.console);
+    self.log.init(mem, &self.files, &self.clock, root, name.len ? name[0] : self.name);
     if (config.hooks && &config.hooks.on_open) config.hooks.on_open(self);
     self.memory.init(config.backing);
     self.events.init(self.memory.allocator(EVENT));
@@ -107,8 +107,6 @@ fn void Application.open(&self, String[] args, app::Config config = {})
 
     // Each line uses what the lines before it set.
     self.commands.init(self, args);
-    self.log_file.init(mem, &self.log, &self.files, &self.clock, self.dirs.root, self.name);
-    self.log.add_sink(&self.log_file);
     self.apis.init(self);
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
@@ -169,7 +167,6 @@ fn void Application.close(&self)
 
     self.memory.free(&self.log, "the app");
     self.log.free();
-    self.log_file.free();
 
     *self = {};
 }

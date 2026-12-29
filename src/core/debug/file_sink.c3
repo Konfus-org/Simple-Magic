@@ -14,7 +14,7 @@ const usz KEPT_LOG_FILES @private = 10;
 <* Writes to `<root>/logs/<app name>_<date>.log`. *>
 struct FileSink (debug::LogSink)
 {
-    debug::Log* log; // Gets a warning when the file does not take a line. Not owned.
+    debug::Log* log; // Gets a warning when the file does not take a line. Null before the init. Not owned.
     platform::FileSystem* files; // Not owned.
     platform::Clock* clock; // Not owned.
     Allocator allocator;
@@ -55,11 +55,17 @@ fn void FileSink.init(
     };
 }
 
-<* @param [&inout] self *>
+<*
+ Does nothing before the init.
+
+ @param [&inout] self
+*>
 fn void FileSink.free(&self)
 {
+    if (!self.log) return;
     self.folder.free(self.allocator);
     self.name.free(self.allocator);
+    *self = {};
 }
 
 <*
