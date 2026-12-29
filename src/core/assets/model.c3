@@ -1,6 +1,6 @@
 <* The model asset: the meshes of a thing in the world. *>
 module magic::assets;
-import std::encoding::json, magic;
+import magic;
 
 // --- Constants and faults ---
 
@@ -39,7 +39,18 @@ struct Vertex
 <* Makes the loader of `.model` files, which each app has. *>
 fn assets::Loader model_loader()
 {
-    return loader{Model}({ "model" }, &try_load_model, &free_model);
+    return json_loader{Model}();
+}
+
+<*
+ Makes sure that a renderer can draw each mesh.
+
+ @param [&in] self
+ @return? BAD_MESH
+*>
+fn void? Model.try_check(&self)
+{
+    foreach (&mesh : self.meshes) mesh.try_check()!;
 }
 
 <*
@@ -60,26 +71,6 @@ fn void? Mesh.try_check(&self)
 // --- Private API ---
 
 module magic::assets @private;
-import std::encoding::json, magic;
+import magic;
 
 $assert assets::Vertex::size == 32 : "A renderer gives the vertices to the GPU as they are.";
-
-<*
- @param [&in] source
- @param [&inout] model
-*>
-fn void? try_load_model(assets::Source* source, assets::Model* model)
-{
-    *model = json::unmarshal(source.registry.allocator, (String)source.data, assets::Model)!;
-    defer catch free_model(source.registry, model);
-    foreach (&mesh : model.meshes) mesh.try_check()!;
-}
-
-<*
- @param [&in] registry
- @param [&inout] model
-*>
-fn void free_model(assets::Registry* registry, assets::Model* model)
-{
-    free_json{assets::Model}(registry, model);
-}

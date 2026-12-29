@@ -1,0 +1,141 @@
+<* Tests of `assets::try_read_json`: how each kind of field gets its value. *>
+module magic::tests::assets;
+import std::encoding, std::encoding::json, magic;
+
+// --- Types ---
+
+enum Mood
+{
+    CALM,
+    ANGRY,
+}
+
+<* A struct with a field of each kind. *>
+struct Beast
+{
+    String name; // Owned.
+    assets::Json memory; // Owned.
+    uint[] eggs; // Owned.
+    assets::Handle{Note} song;
+    maths::Vector3 place;
+    char[2] legs;
+    float speed;
+    Mood mood;
+    bool is_tame;
+    void* brain; // Not owned.
+}
+
+// --- Public API ---
+
+fn void json_fills_in_each_kind_of_field() @test
+{
+    Beast beast;
+    defer free(&beast);
+
+    bool is_read = @ok(try_read(`{
+        "name": "Rex", "eggs": [1, 2], "song": 7, "place": [1, 2.5, -3], "legs": [4, 5], "speed": 1e1,
+        "mood": "ANGRY", "is_tame": true
+    }`, &beast));
+    test::eq(is_read, true);
+
+    test::eq(beast.name, "Rex");
+    test::eq(beast.eggs[1], 2u);
+    test::eq(beast.song.id, 7UL);
+    test::eq(beast.place, (maths::Vector3){ 1, 2.5, -3 });
+    test::eq(beast.legs[1], (char)5);
+    test::eq(beast.speed, 10.0f);
+    test::eq(beast.mood, Mood.ANGRY);
+    test::eq(beast.is_tame, true);
+}
+
+fn void a_field_that_json_leaves_out_keeps_its_value() @test
+{
+    Beast beast = { .speed = 3, .place = { 1, 1, 1 } };
+
+    bool is_read = @ok(try_read(`{ "place": [5] }`, &beast));
+    test::eq(is_read, true);
+
+    test::eq(beast.speed, 3.0f);
+    test::eq(beast.place, (maths::Vector3){ 5, 1, 1 });
+}
+
+fn void a_json_field_keeps_the_text_of_its_value() @test
+{
+    Beast beast;
+    defer free(&beast);
+
+    bool is_read = @ok(try_read(`{ "memory": { "food": ["}"] }, "speed": 2 }`, &beast));
+    test::eq(is_read, true);
+
+    test::eq((String)beast.memory, `{ "food": ["}"] }`);
+    test::eq(beast.speed, 2.0f);
+}
+
+fn void a_name_that_is_no_field_is_ignored() @test
+{
+    Beast beast;
+
+    bool is_read = @ok(try_read(`{ "wings": [{}, 2], "speed": 2 }`, &beast));
+    test::eq(is_read, true);
+
+    test::eq(beast.speed, 2.0f);
+}
+
+fn void the_last_of_two_values_with_one_name_wins() @test
+{
+    Beast beast;
+    defer free(&beast); // The test runner finds the memory of the first values if nothing frees it.
+
+    bool is_read = @ok(try_read(`{ "name": "Rex", "name": "Max", "eggs": [1], "eggs": [2, 3] }`, &beast));
+    test::eq(is_read, true);
+
+    test::eq(beast.name, "Max");
+    test::eq(beast.eggs.len, 2);
+}
+
+fn void a_value_that_does_not_fit_its_field_gives_a_fault() @test
+{
+    test::eq(fault_of(`{ "legs": [1, 2, 3] }`), encoding::MALFORMED_DATA);
+    test::eq(fault_of(`{ "legs": [256] }`), json::INVALID_NUMBER);
+    test::eq(fault_of(`{ "song": -1 }`), json::INVALID_NUMBER);
+    test::eq(fault_of(`{ "speed": 1e60 }`), json::INVALID_NUMBER);
+    test::eq(fault_of(`{ "mood": "HUNGRY" }`), encoding::MALFORMED_DATA);
+    test::eq(fault_of(`{ "brain": 1 }`), encoding::MALFORMED_DATA);
+    test::eq(fault_of(`{ "name": 1 }`), json::UNEXPECTED_CHARACTER);
+}
+
+fn void json_that_is_cut_off_gives_a_fault() @test
+{
+    test::eq(@ok(fault_or_ok(`{ "memory": { "food": [`)), false);
+    test::eq(@ok(fault_or_ok(`{ "eggs": [1, `)), false);
+    test::eq(@ok(fault_or_ok(`{ "eggs": [1]`)), false);
+    test::eq(@ok(fault_or_ok(`{ "speed":`)), false);
+    test::eq(@ok(fault_or_ok("")), false);
+}
+
+fn void text_after_the_json_gives_a_fault() @test
+{
+    test::eq(fault_of(`{} {}`), json::UNEXPECTED_CHARACTER);
+}
+
+// --- Private API ---
+
+<* @param [&inout] beast *>
+fn void? try_read(String text, Beast* beast) => assets::try_read_json{Beast}(mem, text, beast);
+
+<* @param [&inout] beast *>
+fn void free(Beast* beast)
+{
+    alloc::free(mem, beast.name);
+    alloc::free(mem, (String)beast.memory);
+    alloc::free(mem, beast.eggs);
+}
+
+fn void? fault_or_ok(String text)
+{
+    Beast beast;
+    defer free(&beast);
+    try_read(text, &beast)!;
+}
+
+fn fault fault_of(String text) => @catch(fault_or_ok(text));

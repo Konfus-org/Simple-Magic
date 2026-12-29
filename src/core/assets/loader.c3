@@ -1,6 +1,6 @@
 <* The loader of one asset type: how a file becomes an asset. *>
 module magic::assets;
-import std::collections::object, std::encoding::json, magic;
+import std::collections::object, magic;
 
 // --- Constants and faults ---
 
@@ -34,10 +34,11 @@ struct Loader
     // The functions of the typed loader, as `void*` because the registry keeps the loaders of all types in one list.
     assets::LoadAnyFn load;
     assets::FreeAnyFn free; // Null if the assets own nothing.
+    void* defaults; // What a new asset starts as. Null for an asset that is all zero. Not owned.
 }
 
 <*
- Fills in `asset`, which is all zero, from the file. It frees what it allocated if it gives a fault.
+ Fills in `asset`, which is the defaults of the loader or all zero, from the file. It frees what it allocated if it gives a fault.
 
  @param [&in] source
  @param [&inout] asset
@@ -91,16 +92,24 @@ fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets
 }
 
 <*
- Makes the loader of the struct `Asset` for JSON, from the files that have the name of the type as the extension. Each
- field gets the value with its name. A field with no value is zero, and a value with no field is ignored.
+ Makes the loader of the struct `Asset` for JSON, from the files that have the name of the type as the extension.
+ `assets::try_read_json` says how a field gets its value.
 
-     struct Spell { String name; float damage; }
+     struct Spell { String name; float damage; assets::Handle{assets::Texture} icon; }
 
-     app.assets.register(assets::json_loader{Spell}()); // Reads `fireball.spell`: { "name": "Fireball", "damage": 8 }
+     app.assets.register(assets::json_loader{Spell}()); // Reads `fireball.spell`:
+     // { "name": "Fireball", "damage": 8, "icon": 12 }
+
+ The asset is a user of the asset of each of its handles, and does not load if one of them does not. If the type has a
+ method `fn void? try_check(&self)`, an asset for which it gives a fault does not load.
+
+ @param [in] defaults : "the value of each field that a file leaves out, with no slice and no text; null for zero"
 *>
-fn assets::Loader json_loader() <Asset>
+fn assets::Loader json_loader(Asset* defaults = null) <Asset>
 {
-    return loader{Asset}({ Asset::name }, &try_load_json{Asset}, &free_json{Asset});
+    assets::Loader made = loader{Asset}({ Asset::name }, &try_load_json{Asset}, &free_json{Asset});
+    made.defaults = defaults;
+    return made;
 }
 
 <*
@@ -125,7 +134,7 @@ fn bool Loader.can_read(&self, String path)
 // --- Private API ---
 
 module magic::assets @private;
-import std::collections::object, std::encoding::json, magic;
+import std::collections::object, magic;
 
 <*
  @param [&in] source
@@ -133,14 +142,22 @@ import std::collections::object, std::encoding::json, magic;
 *>
 fn void? try_load_json(assets::Source* source, Asset* asset) <Asset>
 {
-    *asset = json::unmarshal(source.registry.allocator, (String)source.data, Asset)!;
+    defer catch object::recursively_free{Asset}(source.registry.allocator, asset);
+    try_read_json{Asset}(source.registry.allocator, (String)source.data, asset)!;
+    $if $defined((*asset).try_check()): asset.try_check()!; $endif
+    if (load_handles{Asset}(source.registry, asset))
+    {
+        unload_handles{Asset}(source.registry, asset);
+        return NOT_LOADED~;
+    }
 }
 
 <*
- @param [&in] registry
+ @param [&inout] registry
  @param [&inout] asset
 *>
 fn void free_json(assets::Registry* registry, Asset* asset) <Asset>
 {
+    unload_handles{Asset}(registry, asset);
     object::recursively_free{Asset}(registry.allocator, asset);
 }
