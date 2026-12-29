@@ -246,6 +246,22 @@ fn void the_eye_is_the_first_camera_that_can_see() @test
     };
 }
 
+fn void a_domain_is_loaded_only_at_its_place() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::LoadedDomain domain = world.try_load(SECOND, { 10, 0, -5 }) ?? 0;
+
+        test::eq(world.is_loaded_at(SECOND, { 10, 0, -5 }), true);
+        test::eq(world.is_loaded_at(SECOND, { 10.001, 0, -5 }), true);
+        test::eq(world.is_loaded_at(SECOND, { 11, 0, -5 }), false);
+        test::eq(world.is_loaded_at(FIRST, { 10, 0, -5 }), false);
+
+        world.unload(domain);
+        test::eq(world.is_loaded_at(SECOND, { 10, 0, -5 }), false);
+    };
+}
+
 fn void unregister_removes_the_component_type_with_the_same_defaults() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)

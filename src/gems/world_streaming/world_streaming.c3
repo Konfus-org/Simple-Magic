@@ -186,9 +186,13 @@ fn LoadedChunk* Streaming.find(&self, ecs::Entity entity)
     return null;
 }
 
-<* Gives the distance from `point` to the nearest place of the cube at `corner`, or 0 for a point in the cube. *>
+<*
+ Gives the distance from `point` to the nearest place of the cube at `corner`, or 0 for a point in the cube. A cube
+ whose corner is not a number is at no distance that is near.
+*>
 fn float distance_to(maths::Vector3 corner, float size, maths::Vector3 point)
 {
+    if (!math::is_finite(corner.x + corner.y + corner.z)) return float::inf;
     maths::Vector3 gap;
     foreach (i, side : corner)
     {

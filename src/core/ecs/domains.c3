@@ -2,6 +2,11 @@
 module magic::ecs;
 import std::collections::list, magic;
 
+// --- Constants and faults ---
+
+<* Nearer than this, in metres, two places are the same one. A place that is a sum of others is not exact. *>
+const float SAME_PLACE = 0.01;
+
 // --- Types ---
 
 <* One load of a domain. No other load of the app gets the same one. The id 0 names no load. *>
@@ -94,12 +99,15 @@ fn bool World.is_loaded(&self, ecs::LoadedDomain domain)
 }
 
 <*
- Says if the domain is loaded with its start at exactly `position`.
+ Says if the domain is loaded with its start at `position`, or nearer to it than `SAME_PLACE`.
 
  @param [&in] self
 *>
 fn bool World.is_loaded_at(&self, assets::Handle{assets::Domain} domain, maths::Vector3 position)
 {
-    foreach (loaded : self.domains) if (loaded.asset.id == domain.id && loaded.position == position) return true;
+    foreach (loaded : self.domains)
+    {
+        if (loaded.asset.id == domain.id && (loaded.position - position).length() < SAME_PLACE) return true;
+    }
     return false;
 }
