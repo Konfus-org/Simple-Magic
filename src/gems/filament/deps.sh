@@ -104,15 +104,18 @@ if [[ "${1:-}" == --shaders ]]; then
     exit 0
 fi
 
-# A change of the wrapper builds the library again, as a new version of Filament does.
-version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,layer.mm,surface.mat,CMakeLists.txt} | cksum) ${matc_args[*]}"
+# A change of the wrapper or of what makes its materials builds the library again, as a new version of Filament does.
+resources=src/core/resources
+version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
 if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$version" ]]; then
     echo "Building the wrapper of Filament" >&2
     rm -rf "${dir:?}/lib" "$dir/version" "$tmp"
     mkdir -p "$tmp" "$dir/lib"
-    # `masked` cuts out the parts that a texture leaves empty, such as the ones between leaves.
-    "$package/$matc" "${matc_args[@]}" -f header -TBLENDING=masked -o "$tmp/opaque.inc" "$source_dir/surface.mat"
-    "$package/$matc" "${matc_args[@]}" -f header -TBLENDING=fade -o "$tmp/transparent.inc" "$source_dir/surface.mat"
+    build_tool
+    for look in opaque transparent; do
+        "$tool" "$resources/$look.glsl" "$tmp/$look.mat" >&2
+        "$package/$matc" "${matc_args[@]}" -f header -o "$tmp/$look.inc" "$tmp/$look.mat" >&2
+    done
     paths=
     for lib in "${libs[@]}"; do
         # shellcheck disable=SC2059
