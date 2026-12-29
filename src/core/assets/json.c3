@@ -204,6 +204,7 @@ fn void? try_read_named(json::JsonDeserializer* reader, Named* out) <Named>
     sz i;
     json::@read_entries(reader; String name)
     {
+        if (i >= out.len) return encoding::MALFORMED_DATA~;
         out.[i].name = name.copy(reader.allocator);
         $foreach $member : $Item::members:
             $if $member.name != "name": try_read_value{$member.type}(reader, &out.[i].$member)!; $endif
@@ -240,12 +241,39 @@ fn void? try_read_items(json::JsonDeserializer* reader, Array* out) <Array>
 *>
 fn String? try_skip_value(json::JsonDeserializer* reader)
 {
-    json::skip_whitespace(reader);
+    char first = json::peek_char(reader);
     sz start = reader.cursor;
-    json::@skip_json_value(reader)!;
+    if (first == '"' || first == '[' || first == '{')
+    {
+        json::@skip_json_value(reader)!;
+    }
+    else
+    {
+        // C3 takes a comment directly after a number as a part of the number.
+        while (reader.cursor < reader.source.len && !is_end_of_word(reader.source[reader.cursor])) reader.cursor++;
+    }
     // The cursor is past the end when an array or an object has no end.
     if (reader.cursor > reader.source.len || reader.cursor == start) return encoding::MALFORMED_DATA~;
     return reader.source[start:reader.cursor - start];
+}
+
+<* Says if a number, `true`, `false` or `null` ends before this character. *>
+fn bool is_end_of_word(char c)
+{
+    switch (c)
+    {
+        case ',':
+        case '}':
+        case ']':
+        case '/':
+        case ' ':
+        case '\t':
+        case '\n':
+        case '\r':
+            return true;
+        default:
+            return false;
+    }
 }
 
 <* @param [&inout] out *>

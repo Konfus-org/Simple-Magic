@@ -114,6 +114,28 @@ fn void a_wrong_value_in_an_object_of_things_gives_a_fault() @test
     test::eq(@ok(fault_or_ok(`{ "traits": { "size": 1`)), false);
 }
 
+fn void a_comment_can_be_directly_after_a_value_in_an_object() @test
+{
+    Beast beast;
+    defer free(&beast);
+
+    test::eq(@ok(try_read("{ \"traits\": { \"size\": 1// small\n, \"age\": 7/* old */ } }", &beast)), true);
+
+    test::eq(beast.traits.len, 2);
+    test::eq(beast.traits[1].numbers[0], 7.0f);
+}
+
+fn void a_comment_that_looks_like_an_open_one_hides_no_entry() @test
+{
+    Beast beast;
+    defer free(&beast);
+
+    bool is_read = @ok(try_read("{ \"traits\": { \"a\": 1//, /*\n, \"b\": 2, \"c\": 3 /* */ } }", &beast));
+
+    test::eq(is_read, true);
+    test::eq(beast.traits.len, 3);
+}
+
 fn void a_slice_with_one_item_can_be_the_item() @test
 {
     Beast beast;
