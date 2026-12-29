@@ -673,16 +673,24 @@ EXPORT void mg_filament_destroy_material(State* state, MaterialInstance* materia
     state->engine->destroy(material);
 }
 
+// Says if there is something to draw on. A minimized window keeps its size in Magic, but Vulkan gets a size of 0, and
+// Filament stops the app if it cannot make a swap chain.
+EXPORT bool mg_filament_has_area(void* window) {
+#if defined(_WIN32)
+    return !IsIconic(window);
+#else
+    return true;
+#endif
+}
+
 // Gives false if the window has no area, such as when it is minimized. The frame of Filament starts at its end, because
 // Filament makes a material ready only for the frames that start after it.
 EXPORT bool mg_filament_begin_frame(State* state, uint32_t width, uint32_t height) {
     write_lines(state);
 #if defined(__APPLE__)
     fit_layer(state->window, &width, &height);
-#elif defined(_WIN32)
-    // A minimized window keeps its size in Magic, but Vulkan gets a size of 0 and cannot draw.
-    if (IsIconic(state->window)) return false;
 #endif
+    if (!mg_filament_has_area(state->window)) return false;
     if (!width || !height) return false;
     state->view->setViewport({0, 0, width, height});
     return true;

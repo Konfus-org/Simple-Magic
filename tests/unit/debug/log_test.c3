@@ -17,6 +17,13 @@ struct CallSites (debug::LogSink)
     Heard* heard; // Not owned.
 }
 
+<* A sink whose first field is a sink, so the two have one address. *>
+struct Outer (debug::LogSink)
+{
+    CallSites inner;
+    usz lines;
+}
+
 // --- Public API ---
 
 fn void a_sink_gets_the_level_and_message() @test
@@ -131,6 +138,22 @@ fn void removing_a_sink_keeps_the_others_in_order() @test
     };
 }
 
+fn void removing_a_sink_keeps_the_one_that_it_is_a_part_of() @test
+{
+    @with_log(; debug::Log* log, Heard* heard)
+    {
+        Outer outer = { .inner = { heard } };
+        log.add_sink(&outer);
+        log.add_sink(&outer.inner);
+
+        log.remove_sink(&outer.inner);
+        log.error("x");
+
+        test::eq(outer.lines, (usz)1);
+        test::eq(heard.len(), 0);
+    };
+}
+
 fn void the_level_macros_report_their_call_site() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
@@ -190,6 +213,12 @@ fn void CallSites.write(&self, debug::Line* line) @dynamic => @pool()
 {
     self.heard.add(string::tformat("%s:%d", line.file, line.line));
 }
+
+<*
+ @param [&inout] self
+ @param [&in] line
+*>
+fn void Outer.write(&self, debug::Line* line) @dynamic => self.lines++;
 
 <* Run the body with a log that has no sink, and a `heard` for the sinks to fill. *>
 macro @with_log(; @body(debug::Log* log, Heard* heard))

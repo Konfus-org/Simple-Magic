@@ -286,6 +286,24 @@ fn void unregister_removes_the_loader_with_the_same_extensions() @test
     };
 }
 
+fn void unregister_removes_the_loader_with_the_same_defaults() @test
+{
+    FakeFile[*] files = { { "a.tint", "{}" }, { "a.tint.meta", `{ "id": 9, "type": "Tint" }` } };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        Tint first = { 1 };
+        Tint second = { 2 };
+        registry.register(assets::json_loader{Tint}(&first));
+        registry.register(assets::json_loader{Tint}(&second));
+
+        registry.unregister(assets::json_loader{Tint}(&first));
+
+        Tint*? tint = assets::try_load(registry, (assets::Handle{Tint}){ 9 });
+        test::eq(tint.value ?? 0, 2);
+        registry.unregister(assets::json_loader{Tint}(&second));
+    };
+}
+
 fn void unregister_of_a_loader_that_is_not_in_use_keeps_the_assets() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)

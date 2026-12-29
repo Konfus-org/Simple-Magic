@@ -54,6 +54,7 @@ alias AnyBoundHook = fn void(void* owner, app::Application* app, String[] args);
 macro cli::Command Command.bind(self, owner, action)
 {
     cli::BoundHook{$Typeof(*owner)} typed = action;
+    self.action = null;
     self.bound_action = (cli::AnyBoundHook)typed;
     self.owner = owner;
     return self;

@@ -26,6 +26,12 @@ struct Note
     String text; // Owned.
 }
 
+<* An asset from JSON. *>
+struct Tint
+{
+    int value;
+}
+
 <* An asset that needs a `Note`. *>
 struct Page
 {

@@ -46,6 +46,7 @@ extern fn Material create_material(
     Texture color_map
 ) @cname("mg_filament_create_material");
 extern fn void destroy_material(State state, Material material) @cname("mg_filament_destroy_material");
+extern fn bool has_area(void* window) @cname("mg_filament_has_area");
 extern fn bool begin_frame(State state, uint width, uint height) @cname("mg_filament_begin_frame");
 extern fn void set_camera(
     State state,

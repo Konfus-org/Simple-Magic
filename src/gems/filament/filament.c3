@@ -11,6 +11,7 @@ struct Filament @private
     filament_c::State state; // Null while no window is open. Owned.
     filament::Cache cache; // What the GPU has of the assets.
     graphics::Backend backend; // The one that the app asked for.
+    bool must_open; // The window had no area at the init, so the first frame with an area opens Filament.
     uint losses; // How many times the GPU was gone, each less than `LOSS_PERIOD` after the one before.
     chrono::Millis last_loss;
 }
@@ -27,13 +28,6 @@ struct Shining @private
 {
     components::Transform* transform; // Not owned.
     components::Light* light; // Not owned.
-}
-
-<* An entity that the gem can look from. *>
-struct Eye @private
-{
-    components::Transform* transform; // Not owned.
-    components::Camera* camera; // Not owned.
 }
 
 // --- Public API ---
@@ -103,13 +97,12 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
 {
     Filament* self = renderer.backend;
     debug::Log* log = &self.app.log;
-    if (self.state)
+    if (self.state || self.must_open)
     {
         log.warn("Filament was initialized twice; ignoring the second time.");
         return true;
     }
-    filament_c::Backend? wanted = try_backend(backend);
-    if (catch wanted)
+    if (catch try_backend(backend))
     {
         log.error("Filament cannot draw with %s. It can draw with OPENGL, VULKAN and METAL.", backend);
         return false;
@@ -125,6 +118,21 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
         return false;
     }
 
+    self.backend = backend;
+    // Filament stops the app if it cannot make a swap chain, and a window that starts minimized can have no area.
+    self.must_open = !has_area(window);
+    return self.must_open || self.open(window);
+}
+
+<*
+ @param [&inout] self
+ @param [&in] window
+ @return "false if there is nothing to draw with"
+*>
+fn bool Filament.open(&self, platform::Window* window)
+{
+    debug::Log* log = &self.app.log;
+    filament_c::Backend wanted = try_backend(self.backend) ?? DEFAULT; // The init refused the others.
     self.state = filament_c::open(window.native.handle, wanted, &write_to_magic_log, log);
     if (!self.state)
     {
@@ -132,9 +140,14 @@ fn bool init(graphics::Renderer* renderer, graphics::Backend backend, platform::
         return false;
     }
     self.cache.state = self.state;
-    self.backend = backend;
     log.info("Filament draws with %s.", filament_c::backend_name(self.state));
     return true;
+}
+
+<* @param [&in] window *>
+fn bool has_area(platform::Window* window)
+{
+    return window.size.width && window.size.height && filament_c::has_area(window.native.handle);
 }
 
 <* @param [&inout] renderer *>
@@ -147,12 +160,15 @@ fn void shutdown(graphics::Renderer* renderer) => ((Filament*)renderer.backend).
 fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
 {
     Filament* self = renderer.backend;
-    if (!self.state) return false; // The init failed.
-    // Before the restart, because Filament stops the app if it opens on a window with no area.
-    if (!filament_c::begin_frame(self.state, window.size.width, window.size.height)) return false;
-    if (!filament_c::is_lost(self.state)) return true;
-    return self.start_again(window)
-        && filament_c::begin_frame(self.state, window.size.width, window.size.height);
+    if (!has_area(window)) return false;
+    if (self.must_open)
+    {
+        self.must_open = false;
+        self.open(window);
+    }
+    if (!self.state) return false; // Filament did not start.
+    if (filament_c::is_lost(self.state) && !self.start_again(window)) return false;
+    return filament_c::begin_frame(self.state, window.size.width, window.size.height);
 }
 
 <*
@@ -176,7 +192,7 @@ fn bool Filament.start_again(&self, platform::Window* window)
         return false;
     }
     log.error("The GPU stopped. The renderer starts again.");
-    return init(&self.app.renderer, self.backend, window);
+    return self.open(window);
 }
 
 <* @param [&inout] renderer *>
@@ -198,24 +214,21 @@ fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
 fn void end_frame(graphics::Renderer* renderer)
 {
     Filament* self = renderer.backend;
-    bool has_camera;
-    self.app.world.@each(Eye; ecs::Entity entity, Eye it)
+    ecs::Eye? eye = self.app.world.try_find_eye();
+    if (catch eye)
     {
-        // Only one entity can be the eye of the player, so the first one wins.
-        if (!has_camera && can_see(it.camera))
-        {
-            has_camera = true;
-            filament_c::set_camera(
-                self.state,
-                (float*)&it.transform.position,
-                (float*)&it.transform.rotation,
-                it.camera.field_of_view,
-                it.camera.near,
-                it.camera.far
-            );
-        }
-    };
-    filament_c::end_frame(self.state, has_camera);
+        filament_c::end_frame(self.state, false);
+        return;
+    }
+    filament_c::set_camera(
+        self.state,
+        (float*)&eye.transform.position,
+        (float*)&eye.transform.rotation,
+        eye.camera.field_of_view,
+        eye.camera.near,
+        eye.camera.far
+    );
+    filament_c::end_frame(self.state, true);
 }
 
 <*
@@ -296,20 +309,11 @@ fn void Filament.draw(&self, Drawn it)
 *>
 fn void Filament.close(&self)
 {
+    self.must_open = false;
     if (!self.state) return;
     self.cache.clear();
     filament_c::close(self.state);
     self.state = {};
-}
-
-<*
- Says if the numbers of the camera make a picture. Filament stops the app if they do not.
-
- @param [&in] camera
-*>
-fn bool can_see(components::Camera* camera)
-{
-    return camera.field_of_view > 0 && camera.field_of_view < 180 && camera.near > 0 && camera.far > camera.near;
 }
 
 <* @return? NOT_FOUND *>

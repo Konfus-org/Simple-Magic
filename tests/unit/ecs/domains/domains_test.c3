@@ -208,6 +208,44 @@ fn void the_domains_go_before_the_gem_of_their_entities() @test
     };
 }
 
+fn void a_hot_reload_that_adds_the_entities_gets_a_world_with_no_domain() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.libraries[0] = ENTITIES_GEM;
+        machine.libraries[0].describe = &describe_no_entities;
+        test::eq(@ok(app.gems.try_load(app, "Gems/" +++ ENTITIES_GEM_FILE)), true);
+        test::eq(@ok(world.try_load(FIRST)), true);
+
+        machine.libraries[0].describe = &describe_entities;
+        app.gems.find("entities").reload();
+
+        test::eq((ulong)marked(world, 7), 0UL);
+    };
+}
+
+fn void the_eye_is_the_first_camera_that_can_see() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        test::@error(world.try_find_eye(), NOT_FOUND);
+        ecs::Entity off = world.create();
+        world.set(off, components::DEFAULT_TRANSFORM);
+        world.set(off, (components::Camera){ .near = 1, .far = 10 });
+        ecs::Entity lost = world.create();
+        world.set(lost, (components::Transform){ .position = { float::nan, 0, 0 } });
+        world.set(lost, components::DEFAULT_CAMERA);
+        ecs::Entity seeing = world.create();
+        world.set(seeing, (components::Transform){ .position = { 4, 0, 0 } });
+        world.set(seeing, components::DEFAULT_CAMERA);
+
+        ecs::Eye? eye = world.try_find_eye();
+
+        test::eq(@ok(eye), true);
+        test::eq((eye ?? (ecs::Eye){}).transform.position.x, 4.0f);
+    };
+}
+
 fn void a_component_type_with_the_name_of_another_is_refused() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)

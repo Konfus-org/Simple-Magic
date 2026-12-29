@@ -64,7 +64,8 @@ fn void Log.remove_sink(&self, debug::LogSink sink)
 {
     foreach (i, added : self.sinks)
     {
-        if (added.ptr != sink.ptr) continue;
+        // Also the type, because a sink can be the first field of a different sink.
+        if (added.ptr != sink.ptr || added.type != sink.type) continue;
         self.sinks.remove_at(i);
         return;
     }
