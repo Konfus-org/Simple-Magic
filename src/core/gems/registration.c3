@@ -7,6 +7,7 @@ import magic;
 enum RegistrationKind : char
 {
     LISTENING,
+    FILE_WATCH,
     LOG_SINK,
     COMMAND,
     ASSET_LOADER,
@@ -20,6 +21,7 @@ struct Registration
     union
     {
         gems::Listening listening;
+        gems::WatchedFile file_watch;
         debug::LogSink log_sink;
         cli::Command command;
         assets::Loader asset_loader;
@@ -34,6 +36,14 @@ struct Listening
     events::Hook hook;
     events::Code code;
     bool hears_each_event; // `code` has no meaning.
+}
+
+<* One watch of a file or a folder. *>
+struct WatchedFile
+{
+    String path; // Not owned.
+    void* listener;
+    platform::FileHook hook;
 }
 
 // --- Private API ---
@@ -51,6 +61,8 @@ fn void Registration.undo(&self, app::Application* app)
         case LISTENING:
             gems::Listening listening = self.listening;
             app.events.remove(listening.listener, listening.hook, listening.hears_each_event, listening.code);
+        case FILE_WATCH:
+            app.files.remove_watch(self.file_watch.path, self.file_watch.listener, self.file_watch.hook);
         case LOG_SINK:
             app.log.remove_sink(self.log_sink);
         case COMMAND:

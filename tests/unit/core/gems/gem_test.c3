@@ -58,7 +58,7 @@ fn void a_hot_reload_of_a_gem_keeps_the_users_of_its_assets() @test
     {
         (void)assets::try_load(&app.assets, tests::assets::FIRST);
 
-        loaded(app, "archive").reload();
+        (void)loaded(app, "archive").try_reload();
 
         test::eq(tests::assets::text_of(&app.assets, tests::assets::FIRST), tests::assets::FIRST_META.text);
     };

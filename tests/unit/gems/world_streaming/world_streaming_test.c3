@@ -367,7 +367,8 @@ fn void a_hot_reload_keeps_the_domains() @test
         app.gems.update_gems();
         ecs::Entity made = domains::marked(world, 7);
 
-        test::eq(app.gems.find("world_streaming").reload(), gems::ReloadKind.HOT);
+        (void)app.gems.find("world_streaming").try_reload();
+        test::eq(app.state, app::State.RUNNING);
         app.gems.update_gems();
 
         test::eq((ulong)domains::marked(world, 7), (ulong)made);

@@ -39,11 +39,12 @@ const platform::FileSystemApi FILES = {
     .delete_file = fn(f, path) => machine_of(f).did("delete_file %s", path),
     .move_file = fn(f, from, to) => machine_of(f).did("move_file %s %s", from, to),
     .has_file = &has_file,
-    .has_dir = fn(f, path) => machine_of(f).did("has_dir %s", path),
+    .has_dir = fn(f, path) => machine_of(f).did("has_dir %s", path) && !path.contains("."),
     .create_dir = fn(f, path) => machine_of(f).did("create_dir %s", path),
     .delete_dir = fn(f, path) => machine_of(f).did("delete_dir %s", path),
     .modified_time = &modified_time,
     .read_dir = &read_dir,
+    .stat_dir = &stat_dir,
     .try_read_file = &try_read_file,
     .write_file = fn(f, path, data) => machine_of(f).did("write_file %s %s", path, (String)data),
 };
@@ -106,6 +107,7 @@ struct Machine (app::Hooks)
     Heard calls; // What the platform and renderer were asked to do.
     FakeLibrary[MAX_LIBRARIES] libraries;
     FakeFile[MAX_FILES] files; // What is in its asset folder.
+    chrono::Nanos[MAX_FILES] file_stamps; // The modification stamp of each one of `files`; 0 for a file that is gone.
     Backing backing; // Everything the app allocates comes from here.
 
     chrono::Millis now;
@@ -283,6 +285,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
 {
     *self = {};
     self.files[:files.len] = files[..];
+    foreach (&stamp : self.file_stamps) *stamp = 1;
     self.heard.init();
     self.calls.init();
     self.platform = {
@@ -466,7 +469,10 @@ fn chrono::Millis timestamp(platform::Clock* clock)
 <* @param [&in] files *>
 fn chrono::Nanos modified_time(platform::FileSystem* files, String path)
 {
-    if (try library = machine_of(files).try_library_at(path)) return library.stamp;
+    Machine* machine = files.backend;
+    if (try library = machine.try_library_at(path)) return library.stamp;
+    if (!path.starts_with(ASSET_FOLDER)) return 0;
+    if (try file = machine.try_file_at(path)) return machine.file_stamps[(FakeFile*)file - &machine.files[0]];
     return 0;
 }
 
@@ -505,6 +511,25 @@ fn String[] read_dir(platform::FileSystem* files, Allocator allocator, String pa
         if (library.file) names[count++] = library.file.copy(allocator);
     }
     return names[:count];
+}
+
+<* @param [&in] files *>
+fn FileStat[] stat_dir(platform::FileSystem* files, Allocator allocator, String path)
+{
+    Machine* machine = files.backend;
+    FileStat[] found = alloc::new_array(allocator, FileStat, MAX_LIBRARIES + MAX_FILES);
+    usz count;
+    foreach (library : machine.libraries)
+    {
+        if (path != GEM_FOLDER || !library.stamp) continue;
+        found[count++] = { library.file.copy(allocator), library.stamp, false };
+    }
+    foreach (i, file : machine.files)
+    {
+        if (path != ASSET_FOLDER || !file.name || !machine.file_stamps[i]) continue;
+        found[count++] = { file.name.copy(allocator), machine.file_stamps[i], false };
+    }
+    return found[:count];
 }
 
 <* @param [&in] files *>

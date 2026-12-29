@@ -36,7 +36,7 @@ and its model gem uses [Assimp](https://www.assimp.org).
   implements. The other functions keep their defaults, so the engine also runs with no gems.
 - **Each frame,** the app reads the clock, gets the events of the gems and updates the input. Then it calls your hooks,
   sends the events and draws. The renderer waits for the GPU, so each turn of the loop is one frame on the screen. Last,
-  the app looks for gem files that changed.
+  the app looks for files that changed, and calls the functions that watch them. A gem reloads this way.
 - **A hot reload** swaps one gem while the app runs. The state of the gem stays.
 - **A warm reload** is for a gem that holds a thing outside the engine, such as a window. The engine closes the app
   and opens it again in the same process. A gem whose state has a new size also gets a warm reload, and its state

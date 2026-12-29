@@ -218,7 +218,7 @@ fn void a_hot_reload_that_adds_the_entities_gets_a_world_with_no_domain() @test
         test::eq(@ok(world.try_load(FIRST)), true);
 
         machine.libraries[0].describe = &describe_entities;
-        app.gems.find("entities").reload();
+        (void)app.gems.find("entities").try_reload();
 
         test::eq((ulong)marked(world, 7), 0UL);
     };
