@@ -46,6 +46,12 @@ const FakeLibrary NOT_A_LIBRARY = { .file = "notes.txt", .describe = &describe_w
 
 // --- Types ---
 
+<* The state of the hearer. *>
+struct Hearer (debug::LogSink)
+{
+    Machine* machine; // Keeps each line in its calls. Not owned.
+}
+
 <* A table that has the name and an entry of `graphics::Api`, in a different module. *>
 struct Api
 {
@@ -261,11 +267,11 @@ fn uint describe_commander(void* desc, uint abi)
     );
 }
 
-<* @param [&inout] context : "the machine, which keeps the line in its calls" *>
-fn void hearer_log(void* context, debug::Level level, String file, int line, String message)
-{
-    ((Machine*)context).did("hearer: logged %s", message);
-}
+<*
+ @param [&in] self
+ @param [&in] line
+*>
+fn void Hearer.write(&self, debug::Line* line) @dynamic => (void)self.machine.did("hearer: logged %s", line.message);
 
 <*
  @param [&inout] listener : "the machine, which keeps the event in its calls"
@@ -281,7 +287,9 @@ fn bool hearer_event(void* listener, void* sender, events::Event* evt)
 <* @param [&inout] gem *>
 fn void hearer_on_load(gems::Gem* gem)
 {
-    gem.register_logger(&hearer_log, gem.owner.window.backend);
+    Hearer* self = gem.state;
+    self.machine = gem.owner.window.backend;
+    gem.add_log_sink(self);
     gem.listen(gem.owner.window.backend, &hearer_event);
 }
 
@@ -295,7 +303,8 @@ fn uint describe_hearer(void* desc, uint abi)
         "1.0",
         "Hears each log line and each event",
         "The tests",
-        hooks: { .on_load = &hearer_on_load }
+        hooks: { .on_load = &hearer_on_load },
+        state: gems::@state(Hearer)
     );
 }
 

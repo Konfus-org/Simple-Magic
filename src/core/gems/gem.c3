@@ -29,7 +29,7 @@ struct Gem
 
     // What the gem registered. The gem core removes it, because a call to a function of a closed library is a crash.
     List{gems::Listening} listenings;
-    List{debug::Logger} loggers;
+    List{debug::LogSink} log_sinks;
     List{cli::Command} commands;
     List{assets::Loader} asset_loaders;
     List{ecs::ComponentType} component_types;
@@ -97,7 +97,7 @@ fn void Gem.free(&self)
     self.release_lib();
     self.memory.free(&self.owner.log, self.path);
     self.listenings.free();
-    self.loggers.free();
+    self.log_sinks.free();
     self.commands.free();
     self.asset_loaders.free();
     self.component_types.free();
@@ -151,16 +151,16 @@ macro void Gem.listen(&self, void* listener, events::Hook hook, events::Code cod
 }
 
 <*
- Registers `logger` with the log of the app until the gem unloads.
+ Gives each log line of the app to `sink` until the gem unloads.
 
  @param [&inout] self
- @param [in] context : "given to the logger with each line"
- @require logger != null
+ @param sink : "must stay in memory until the gem unloads, such as in its state"
+ @require sink != null
 *>
-fn void Gem.register_logger(&self, debug::Logger logger, void* context = null)
+fn void Gem.add_log_sink(&self, debug::LogSink sink)
 {
-    self.owner.log.register(logger, context);
-    self.loggers.push(logger);
+    self.owner.log.add_sink(sink);
+    self.log_sinks.push(sink);
 }
 
 <*
@@ -378,7 +378,7 @@ fn void Gem.unregister(&self)
         app.events.stop_listening(listening.listener, listening.hook, listening.code);
     }
 
-    foreach (logger : self.loggers) app.log.unregister(logger);
+    foreach (sink : self.log_sinks) app.log.remove_sink(sink);
     foreach (command : self.commands)
     {
         // The gem can remove its command early, and then the name can belong to a different command.
@@ -392,7 +392,7 @@ fn void Gem.unregister(&self)
     foreach (type : self.component_types) app.world.unregister(type);
 
     self.listenings.clear();
-    self.loggers.clear();
+    self.log_sinks.clear();
     self.component_types.clear();
     self.commands.clear();
 }

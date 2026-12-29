@@ -53,7 +53,7 @@ Write the engine as data that flows through functions.
 
 ### Load and unload
 
-- Register a listener, a logger, a command or an asset loader with the `Gem`, such as `gem.register_command`. Do not
+- Register a listener, a log sink, a command or an asset loader with the `Gem`, such as `gem.register_command`. Do not
   use `gem.owner` for this. The engine then does not know of it, and calls a function of a closed library.
 - In `on_unload`, give back each thing that `on_load` took, but not what the state keeps. Both run in each hot reload.
 
@@ -84,7 +84,7 @@ All code runs on Linux, macOS and Windows.
 | For | Use | Do not use |
 | --- | --- | --- |
 | Disk, clock, dynamic libraries | `FileSystem`, `Clock`, `Libraries` | `std::io`, `std::os`, `std::time`, `libc` |
-| Output | The log of the app, such as `app.log.info` | A print. Only a logger calls `platform::write_console`. |
+| Output | The log of the app, such as `app.log.info` | A print. Only a log sink calls `platform::write_console`. |
 | Extension of a library | `platform::LIBRARY_EXT` | The text of the extension |
 | Code for one OS | `env::LINUX`, `env::DARWIN`, `env::WIN32` | The name of an OS |
 

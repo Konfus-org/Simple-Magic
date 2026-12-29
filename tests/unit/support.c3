@@ -65,7 +65,7 @@ const graphics::Api RENDERER = {
 // --- Types ---
 
 <* Lines kept for a test to look at: what a log heard, or what a `Machine` was asked to do. *>
-struct Heard
+struct Heard (debug::LogSink)
 {
     List{String} messages;
 }
@@ -134,16 +134,6 @@ alias Describe = fn uint(void* desc, uint abi);
 
 // --- Public API ---
 
-<*
- A logger that keeps every message in the `Heard` it was registered with.
-
- @param [&inout] context : "the Heard"
-*>
-fn void hear(void* context, debug::Level level, String file, int line, String message)
-{
-    ((Heard*)context).add(message);
-}
-
 <* Run the body with a log of the test's own and `heard` keeping every message written to it. *>
 macro @with_heard_log(; @body(debug::Log* log, Heard* heard))
 {
@@ -153,7 +143,7 @@ macro @with_heard_log(; @body(debug::Log* log, Heard* heard))
     debug::Log log;
     log.init(mem);
     defer log.free();
-    log.register(&hear, &heard);
+    log.add_sink(&heard);
     @body(&log, &heard);
 }
 
@@ -200,7 +190,13 @@ fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
 fn void Heard.init(&self) => self.messages.init(mem);
 
 <*
- Keep a copy: the log hands its loggers a message from its own @pool.
+ @param [&inout] self
+ @param [&in] line
+*>
+fn void Heard.write(&self, debug::Line* line) @dynamic => self.add(line.message);
+
+<*
+ Keep a copy: the log hands its sinks a message from its own @pool.
 
  @param [&inout] self
 *>
@@ -336,10 +332,14 @@ fn app::Config Machine.config(&self) => {
     .hooks = self,
     .dirs = { ".", self.libraries[0].file ? GEM_FOLDER : "", self.files[0].name ? ASSET_FOLDER : "" },
     .backing = &self.backing,
-    .logger = &hear,
-    .logger_context = &self.heard,
     .platform = &self.platform,
 };
+
+<*
+ @param [&inout] self
+ @param [&inout] app
+*>
+fn void Machine.on_open(&self, app::Application* app) @dynamic => app.log.add_sink(&self.heard);
 
 <*
  @param [&inout] self

@@ -272,7 +272,7 @@ fn gems::Gem*? try_open_gem(app::Application* app, String path)
     gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
     gem.memory.init(allocator, allocator.type);
     gem.listenings.init(allocator, 0);
-    gem.loggers.init(allocator, 0);
+    gem.log_sinks.init(allocator, 0);
     gem.commands.init(allocator, 0);
     gem.asset_loaders.init(allocator, 0);
     gem.component_types.init(allocator, 0);

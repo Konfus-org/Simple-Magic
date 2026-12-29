@@ -2,13 +2,29 @@
 module magic::tests::debug;
 import magic;
 
+// --- Types ---
+
+<* A sink that puts its name before each line. *>
+struct Named (debug::LogSink)
+{
+    String name;
+    Heard* heard; // Not owned.
+}
+
+<* A sink that keeps where each line comes from. *>
+struct CallSites (debug::LogSink)
+{
+    Heard* heard; // Not owned.
+}
+
 // --- Public API ---
 
-fn void a_logger_hears_the_level_and_message() @test
+fn void a_sink_gets_the_level_and_message() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
     {
-        log.register(&hear, heard);
+        Named first = { "first", heard };
+        log.add_sink(&first);
 
         log.error("value %d", 42);
 
@@ -20,7 +36,8 @@ fn void each_level_macro_logs_at_its_level() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
     {
-        log.register(&hear, heard);
+        Named first = { "first", heard };
+        log.add_sink(&first);
 
         log.info("i");
         log.warn("w");
@@ -36,7 +53,8 @@ fn void levels_a_build_leaves_out_log_nothing() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
     {
-        log.register(&hear, heard);
+        Named first = { "first", heard };
+        log.add_sink(&first);
 
         log.trace("t");
         log.verbose("v");
@@ -49,70 +67,67 @@ fn void levels_a_build_leaves_out_log_nothing() @test
     };
 }
 
-fn void loggers_hear_in_registration_order() @test
+fn void sinks_get_a_line_in_the_order_of_their_registration() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
     {
-        log.register(&hear, heard);
-        log.register(&hear_second, heard);
+        Named first = { "first", heard };
+        Named second = { "second", heard };
+        log.add_sink(&first);
+        log.add_sink(&second);
 
         log.error("x");
 
         test::eq(heard.at(0), "first ERROR:x");
-        test::eq(heard.at(1), "second x");
+        test::eq(heard.at(1), "second ERROR:x");
     };
 }
 
-fn void an_unregistered_logger_stops_hearing() @test
+fn void a_removed_sink_gets_no_more_lines() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
     {
-        log.register(&hear, heard);
+        Named first = { "first", heard };
+        log.add_sink(&first);
 
-        log.unregister(&hear);
+        log.remove_sink(&first);
         log.error("x");
 
         test::eq(heard.len(), 0);
     };
 }
 
-fn void unregistering_hands_back_what_the_logger_was_registered_with() @test
+fn void removing_a_sink_that_the_log_does_not_have_keeps_the_others() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
     {
-        log.register(&hear, heard);
+        Named first = { "first", heard };
+        Named second = { "second", heard };
+        log.add_sink(&first);
 
-        void* context = log.unregister(&hear);
-
-        test::eq(context, (void*)heard);
-    };
-}
-
-fn void unregistering_a_logger_that_is_not_registered_hands_back_nothing() @test
-{
-    @with_log(; debug::Log* log, Heard* heard)
-    {
-        log.register(&hear, heard);
-
-        void* context = log.unregister(&hear_second);
-
-        test::eq(context, null);
-    };
-}
-
-fn void unregistering_keeps_the_other_loggers_in_order() @test
-{
-    @with_log(; debug::Log* log, Heard* heard)
-    {
-        log.register(&hear, heard);
-        log.register(&hear_second, heard);
-        log.register(&hear_third, heard);
-
-        log.unregister(&hear);
+        log.remove_sink(&second);
         log.error("x");
 
-        test::eq(heard.at(0), "second x");
-        test::eq(heard.at(1), "third x");
+        test::eq(heard.len(), 1);
+    };
+}
+
+fn void removing_a_sink_keeps_the_others_in_order() @test
+{
+    @with_log(; debug::Log* log, Heard* heard)
+    {
+        Named first = { "first", heard };
+        Named second = { "second", heard };
+        Named third = { "third", heard };
+        log.add_sink(&first);
+        log.add_sink(&second);
+        log.add_sink(&third);
+
+        log.remove_sink(&first);
+        log.error("x");
+
+        test::eq(heard.at(0), "second ERROR:x");
+        test::eq(heard.at(1), "third ERROR:x");
     };
 }
 
@@ -120,7 +135,8 @@ fn void the_level_macros_report_their_call_site() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
     {
-        log.register(&hear_call_site, heard);
+        CallSites sites = { heard };
+        log.add_sink(&sites);
 
         int line = $$LINE + 1;
         log.error("here");
@@ -133,7 +149,8 @@ fn void at_reports_the_call_site_it_is_given() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
     {
-        log.register(&hear_call_site, heard);
+        CallSites sites = { heard };
+        log.add_sink(&sites);
 
         log.at(WARN, "elsewhere.c", 7, "relayed");
 
@@ -145,7 +162,8 @@ fn void at_logs_at_the_level_it_is_given() @test
 {
     @with_log(; debug::Log* log, Heard* heard)
     {
-        log.register(&hear, heard);
+        Named first = { "first", heard };
+        log.add_sink(&first);
 
         log.at(WARN, "elsewhere.c", 7, "[%s] %s", "SDL", "hi");
 
@@ -155,43 +173,25 @@ fn void at_logs_at_the_level_it_is_given() @test
 
 // --- Private API ---
 
-<* @param [&inout] context : "a Heard" *>
-fn void hear(void* context, debug::Level level, String file, int line, String message)
+<*
+ @param [&in] self
+ @param [&in] line
+*>
+fn void Named.write(&self, debug::Line* line) @dynamic => @pool()
 {
-    @pool()
-    {
-        ((Heard*)context).add(string::tformat("first %s:%s", level, message));
-    };
+    self.heard.add(string::tformat("%s %s:%s", self.name, line.level, line.message));
 }
 
-<* @param [&inout] context : "a Heard" *>
-fn void hear_second(void* context, debug::Level level, String file, int line, String message)
+<*
+ @param [&in] self
+ @param [&in] line
+*>
+fn void CallSites.write(&self, debug::Line* line) @dynamic => @pool()
 {
-    @pool()
-    {
-        ((Heard*)context).add(string::tformat("second %s", message));
-    };
+    self.heard.add(string::tformat("%s:%d", line.file, line.line));
 }
 
-<* @param [&inout] context : "a Heard" *>
-fn void hear_third(void* context, debug::Level level, String file, int line, String message)
-{
-    @pool()
-    {
-        ((Heard*)context).add(string::tformat("third %s", message));
-    };
-}
-
-<* @param [&inout] context : "a Heard" *>
-fn void hear_call_site(void* context, debug::Level level, String file, int line, String message)
-{
-    @pool()
-    {
-        ((Heard*)context).add(string::tformat("%s:%d", file, line));
-    };
-}
-
-<* Run the body with a log nothing is registered with yet, and a `heard` to register loggers with. *>
+<* Run the body with a log that has no sink, and a `heard` for the sinks to fill. *>
 macro @with_log(; @body(debug::Log* log, Heard* heard))
 {
     Heard heard;

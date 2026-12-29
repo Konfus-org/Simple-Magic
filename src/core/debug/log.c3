@@ -4,112 +4,81 @@ import std::collections::list, magic;
 
 // --- Types ---
 
-<* The log file and the loggers that get each log line, or the console if there are none. *>
-struct Log
+<* What a sink gets. It is gone when `write` returns, so copy what the sink keeps. *>
+struct Line
 {
-    List{debug::Sink} sinks;
-    debug::LogFile* file; // Owned. Null while no file is open.
+    debug::Level level;
+    String file; // Not owned.
+    int line;
+    String message; // Not owned.
 }
 
-<* @param [in] context : "the value that the logger was registered with" *>
-alias Logger = fn void(void* context, debug::Level level, String file, int line, String message);
+<*
+ A place that log lines go to, such as the console, a file or a window of an editor. The sink has its own data:
 
-struct Sink @private
+     struct ErrorCount (debug::LogSink) { usz errors; }
+
+     fn void ErrorCount.write(&self, debug::Line* line) @dynamic { if (line.level == ERROR) self.errors++; }
+
+     app.log.add_sink(&error_count);
+*>
+interface LogSink
 {
-    debug::Logger logger;
-    void* context;
+    <*
+     It must not add or remove a sink.
+
+     @param [&in] line
+    *>
+    fn void write(debug::Line* line);
+}
+
+<* The sinks that get each log line. With no sink, the lines go nowhere. *>
+struct Log
+{
+    List{debug::LogSink} sinks; // The log does not own the sinks.
 }
 
 // --- Public API ---
 
 <* @param [&inout] self *>
-fn void Log.init(&self, Allocator allocator)
-{
-    *self = {};
-    self.sinks.init(allocator, 0);
-}
+fn void Log.init(&self, Allocator allocator) => self.sinks.init(allocator, 0);
 
 <* @param [&inout] self *>
-fn void Log.free(&self)
-{
-    self.close_file();
-    self.sinks.free();
-}
+fn void Log.free(&self) => self.sinks.free();
 
 <*
- Writes each later line to the console and to `<root>/logs/<app_name>_<date>.log`. Closes the file that was open.
- The app calls this for its own log when it opens.
+ Gives each later line to `sink`, after the sinks before it. A gem calls `Gem.add_log_sink`.
 
  @param [&inout] self
- @param [&in] files
- @param [&in] clock
- @param root : "the folder that holds `logs`; the log copies it"
- @param app_name : "the log copies it"
+ @param sink : "must stay in memory until `remove_sink`, or until the log is free"
+ @require sink != null : "Tried to add a null sink"
 *>
-fn void Log.open_file(&self, platform::FileSystem* files, platform::Clock* clock, String root, String app_name)
-{
-    self.close_file();
-    Allocator allocator = self.sinks.allocator;
-    self.file = alloc::new(allocator, debug::LogFile);
-    self.file.init(allocator, files, clock, root, app_name);
-}
+fn void Log.add_sink(&self, debug::LogSink sink) => self.sinks.push(sink);
 
 <*
- Does nothing if no file is open.
+ Does nothing if the log does not have `sink`.
 
  @param [&inout] self
 *>
-fn void Log.close_file(&self)
+fn void Log.remove_sink(&self, debug::LogSink sink)
 {
-    if (!self.file) return;
-    self.file.free();
-    alloc::free(self.sinks.allocator, self.file);
-    self.file = null;
-}
-
-<*
- @param [&inout] self
- @param [in] context : "given to the logger with each line"
- @require logger != null : "Tried to register a null logger"
-*>
-fn void Log.register(&self, debug::Logger logger, void* context = null) => self.sinks.push({ logger, context });
-
-<*
- @param [&inout] self
- @return "the context that the logger was registered with; null if it was not registered"
-*>
-fn void* Log.unregister(&self, debug::Logger logger)
-{
-    foreach (i, sink : self.sinks)
+    foreach (i, added : self.sinks)
     {
-        if (sink.logger != logger) continue;
+        if (added.ptr != sink.ptr) continue;
         self.sinks.remove_at(i);
-        return sink.context;
+        return;
     }
-    return null;
 }
 
 <*
- Formats one line and gives it to the file and to each logger. A message from a different log gives its own place.
+ Formats one line and gives it to each sink. A message from a different log gives its own place.
 
  @param [&in] self
 *>
 fn void Log.at(&self, debug::Level level, String file, int line, String fmt, args...) => @pool()
 {
-    String message = string::tformat(fmt, ...args);
-    if (self.file)
-    {
-        self.file.write(level, file, line, message);
-    }
-    else if (self.sinks.is_empty())
-    {
-        platform::write_console(string::tformat("[%s] %s:%d: %s\n", level, file, line, message));
-    }
-
-    foreach (sink : self.sinks)
-    {
-        sink.logger(sink.context, level, file, line, message);
-    }
+    debug::Line made = { level, file, line, string::tformat(fmt, ...args) };
+    foreach (sink : self.sinks) sink.write(&made);
 }
 
 <* @param [&in] self *>
@@ -157,3 +126,25 @@ macro void Log.error(&self, String fmt, args...) => self.at(ERROR, $$FILE, $$LIN
 
 <* @param [&in] self *>
 macro void Log.fatal(&self, String fmt, args...) => self.at(FATAL, $$FILE, $$LINE, fmt, ...args);
+
+<*
+ Gives the text that the sinks of the engine write.
+
+ @param [&in] self
+ @return "owned by the caller"
+*>
+fn String Line.format(&self, Allocator allocator, chrono::DateTime now) => string::format(
+    allocator,
+    "[%04d-%02d-%02d %02d:%02d:%02d.%03d] [%s] %s:%d: %s\n",
+    now.year,
+    now.month,
+    now.day,
+    now.hour,
+    now.minute,
+    now.second,
+    now.millisecond,
+    self.level,
+    self.file,
+    self.line,
+    self.message
+);

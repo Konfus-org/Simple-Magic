@@ -478,7 +478,7 @@ macro @with_commands(String[] args; @body(app::Application* app, Heard* heard))
         app::Application app;
         app.log.init(mem);
         defer app.log.free();
-        app.log.register(&support::hear, heard);
+        app.log.add_sink(heard);
         app.commands.init(&app, args);
         defer app.commands.free();
         @body(&app, heard);
