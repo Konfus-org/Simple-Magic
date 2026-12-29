@@ -21,7 +21,8 @@ struct JsonEntry
  Fills in `out` from `text`. A part that the text leaves out keeps its value, and a name that is not a field is ignored.
 
  A handle is the id of its asset, an enum is the name of its value, a vector is an array, and a rotation is the three
- angles of `maths::rotation`.
+ angles of `maths::rotation`. A slice with one item can be the item. A slice of a struct that has only a `String name`
+ and one more field can be an object, such as `{ "speed": 2 }` for an item with the name `speed`.
 
      Spell spell = DEFAULT_SPELL;
      assets::try_read_json{Spell}(allocator, `{ "damage": 8, "color": [1, 0, 0] }`, &spell)!;
@@ -104,8 +105,8 @@ fn void? try_read_value(json::JsonDeserializer* reader, Value* out) <Value>
                     try_read_struct{Value}(reader, out)!;
                 $case SLICE:
                     object::recursively_free{Value}(reader.allocator, out);
-                    *out = alloc::new_array(reader.allocator, Value::inner, json::scan_array_len(reader)!);
-                    try_read_items{Value}(reader, out)!;
+                    *out = {};
+                    try_read_slice{Value}(reader, out)!;
                 $case ARRAY:
                 $case VECTOR:
                     json::expect_char(reader, '[')!;
@@ -151,6 +152,63 @@ fn void? try_read_struct(json::JsonDeserializer* reader, Struct* out) <Struct>
             }
         $endforeach
         if (!is_field) try_skip_value(reader)!;
+    }!;
+}
+
+<*
+ @param [&inout] reader
+ @param [&inout] out : "empty"
+*>
+fn void? try_read_slice(json::JsonDeserializer* reader, Slice* out) <Slice>
+{
+    var $Item = Slice::inner;
+    char first = json::peek_char(reader);
+    if (first == '[')
+    {
+        *out = alloc::new_array(reader.allocator, $Item, json::scan_array_len(reader)!);
+        return try_read_items{Slice}(reader, out);
+    }
+    $if is_named($Item):
+        if (first == '{') return try_read_named{Slice}(reader, out);
+    $endif
+    *out = alloc::new_array(reader.allocator, $Item, 1);
+    try_read_value{$Item}(reader, &out.[0])!;
+}
+
+<* Says if the type has only a `String name` and one more field. *>
+macro bool is_named($Type) @const
+{
+    return $Type::kind == STRUCT &&& !is_handle($Type) &&& $Type::members.len == 2
+        &&& $Type::members[0].name == "name" &&& $Type::members[0].type == String;
+}
+
+<*
+ Reads an object into items that have a name.
+
+ @param [&inout] reader
+ @param [&inout] out : "empty"
+*>
+fn void? try_read_named(json::JsonDeserializer* reader, Named* out) <Named>
+{
+    var $Item = Named::inner;
+    sz start = reader.cursor;
+    sz count;
+    json::@read_entries(reader; String ignored)
+    {
+        try_skip_value(reader)!;
+        count++;
+    }!;
+    reader.cursor = start;
+
+    *out = alloc::new_array(reader.allocator, $Item, count);
+    sz i;
+    json::@read_entries(reader; String name)
+    {
+        out.[i].name = name.copy(reader.allocator);
+        $foreach $member : $Item::members:
+            $if $member.name != "name": try_read_value{$member.type}(reader, &out.[i].$member)!; $endif
+        $endforeach
+        i++;
     }!;
 }
 

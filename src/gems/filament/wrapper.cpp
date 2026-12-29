@@ -9,6 +9,8 @@
 #include <filament/IndirectLight.h>
 #include <filament/LightManager.h>
 #include <filament/Material.h>
+#include <filament/MaterialChunkType.h>
+#include <filament/MaterialEnums.h>
 #include <filament/MaterialInstance.h>
 #include <filament/RenderableManager.h>
 #include <filament/Renderer.h>
@@ -460,6 +462,89 @@ void make_scene(State* state) {
     state->white = make_texture(engine, white, 1, 1);
 }
 
+// Gives null if `code` is a shader that `matc` made for this version of Filament and for a surface, or else what is wrong.
+// Filament stops the app if it gets anything else.
+const char* fault_of_shader(const uint8_t* code, size_t size) {
+    // Each part of the file has a tag of 8 bytes, a size of 4 bytes and its data.
+    const char* no_shader = "It is not compiled. ./build.sh compiles the shaders of a sample.";
+    bool has_version = false;
+    size_t at = 0;
+    while (at < size) {
+        uint64_t tag;
+        uint32_t length;
+        if (size - at < sizeof(tag) + sizeof(length)) return no_shader;
+        memcpy(&tag, code + at, sizeof(tag));
+        memcpy(&length, code + at + sizeof(tag), sizeof(length));
+        at += sizeof(tag) + sizeof(length);
+        if (length > size - at) return no_shader;
+        if (tag == filamat::ChunkType::MaterialVersion && length == sizeof(uint32_t)) {
+            uint32_t version;
+            memcpy(&version, code + at, sizeof(version));
+            if (version != MATERIAL_VERSION) return "It is compiled for a different version of Filament.";
+            has_version = true;
+        }
+        if (tag == filamat::ChunkType::MaterialDomain && length && code[at] != (uint8_t)MaterialDomain::SURFACE) {
+            return "Only a shader with the domain `surface` can draw a model.";
+        }
+        at += length;
+    }
+    return has_version ? nullptr : no_shader;
+}
+
+TextureSampler smooth_sampler() {
+    TextureSampler sampler(TextureSampler::MinFilter::LINEAR_MIPMAP_LINEAR, TextureSampler::MagFilter::LINEAR,
+                           TextureSampler::WrapMode::REPEAT);
+    sampler.setAnisotropy(8);
+    return sampler;
+}
+
+std::vector<Material::ParameterInfo> parameters_of(const Material* material) {
+    std::vector<Material::ParameterInfo> parameters(material->getParameterCount());
+    material->getParameters(parameters.data(), parameters.size());
+    return parameters;
+}
+
+template <typename T>
+void set_numbers(MaterialInstance* instance, const char* name, const float* numbers, uint32_t count) {
+    T n[4] = {};
+    for (uint32_t i = 0; i < count; i++) n[i] = (T)numbers[i];
+    switch (count) {
+        case 1: instance->setParameter(name, n[0]); break;
+        case 2: instance->setParameter(name, filament::math::details::TVec2<T>(n[0], n[1])); break;
+        case 3: instance->setParameter(name, filament::math::details::TVec3<T>(n[0], n[1], n[2])); break;
+        case 4: instance->setParameter(name, filament::math::details::TVec4<T>(n[0], n[1], n[2], n[3])); break;
+    }
+}
+
+// Gives false if the shader has no parameter with this name and this count of numbers.
+bool set_value(MaterialInstance* instance, const char* name, const float* numbers, uint32_t count) {
+    using Type = backend::UniformType;
+    for (const Material::ParameterInfo& parameter : parameters_of(instance->getMaterial())) {
+        if (strcmp(parameter.name, name)) continue;
+        if (parameter.isSampler || parameter.isSubpass || parameter.count != 1 || !count || count > 4) return false;
+        // Each kind has four types, for 1 to 4 numbers.
+        uint32_t type = (uint32_t)parameter.type;
+        if (parameter.type > Type::UINT4 || type % 4 != count - 1) return false;
+        switch ((Type)(type - type % 4)) {
+            case Type::BOOL: set_numbers<bool>(instance, name, numbers, count); break;
+            case Type::FLOAT: set_numbers<float>(instance, name, numbers, count); break;
+            case Type::INT: set_numbers<int32_t>(instance, name, numbers, count); break;
+            default: set_numbers<uint32_t>(instance, name, numbers, count); break;
+        }
+        return true;
+    }
+    return false;
+}
+
+bool set_texture(MaterialInstance* instance, const char* name, const Texture* texture) {
+    for (const Material::ParameterInfo& parameter : parameters_of(instance->getMaterial())) {
+        if (strcmp(parameter.name, name) || !parameter.isSampler) continue;
+        instance->setParameter(name, texture, smooth_sampler());
+        return true;
+    }
+    return false;
+}
+
 void remove_drawable(State* state, const Drawable& drawable) {
     state->scene->remove(drawable.entity);
     state->engine->destroy(drawable.entity);
@@ -654,19 +739,59 @@ EXPORT void mg_filament_destroy_texture(State* state, Texture* texture) {
     if (texture) state->engine->destroy(texture);
 }
 
-// `color_map` can be null.
-EXPORT MaterialInstance* mg_filament_create_material(State* state, const float* color, float metallic, float roughness,
-                                                     Texture* color_map) {
-    Material* material = color[3] < 1 ? state->transparent : state->opaque;
-    MaterialInstance* instance = material->createInstance();
-    TextureSampler sampler(TextureSampler::MinFilter::LINEAR_MIPMAP_LINEAR, TextureSampler::MagFilter::LINEAR,
-                           TextureSampler::WrapMode::REPEAT);
-    sampler.setAnisotropy(8);
-    instance->setParameter("colorMap", color_map ? color_map : state->white, sampler);
-    instance->setParameter("color", float4(color[0], color[1], color[2], color[3]));
-    instance->setParameter("metallic", metallic);
-    instance->setParameter("roughness", roughness);
+// `code` is what `matc` made from a `.shader` file. Gives null if Filament cannot draw a model with it. The log then says
+// why, with `name`.
+EXPORT Material* mg_filament_create_shader(State* state, const char* name, const uint8_t* code, size_t size) {
+    const char* fault = fault_of_shader(code, size);
+    Material* shader = fault ? nullptr : Material::Builder().package(code, size).build(*state->engine);
+    if (!fault && !shader) fault = "Filament does not accept it.";
+    if (shader) {
+        AttributeBitset missing = shader->getRequiredAttributes();
+        for (VertexAttribute there : {VertexAttribute::POSITION, VertexAttribute::TANGENTS, VertexAttribute::UV0}) {
+            missing.unset((size_t)there);
+        }
+        if (missing.any()) fault = "It requires more than `uv0` and `tangents`, and a model has no more.";
+        for (const Material::ParameterInfo& parameter : parameters_of(shader)) {
+            if (parameter.isSubpass || (parameter.isSampler && parameter.samplerType != backend::SamplerType::SAMPLER_2D))
+                fault = "Each texture of a shader must have the type `sampler2d`.";
+        }
+    }
+    if (!fault) return shader;
+    if (shader) state->engine->destroy(shader);
+    state->lines.add(true, (std::string("The shader ") + name + " is not used. " + fault).c_str());
+    write_lines(state);
+    return nullptr;
+}
+
+// No material can use the shader.
+EXPORT void mg_filament_destroy_shader(State* state, Material* shader) {
+    if (shader) state->engine->destroy(shader);
+}
+
+// `shader` is null for the one of this file, and `color_map` can be null.
+EXPORT MaterialInstance* mg_filament_create_material(State* state, Material* shader, const float* color, float metallic,
+                                                     float roughness, Texture* color_map) {
+    if (!shader) shader = color[3] < 1 ? state->transparent : state->opaque;
+    MaterialInstance* instance = shader->createInstance();
+    for (const Material::ParameterInfo& parameter : parameters_of(shader)) {
+        if (parameter.isSampler) instance->setParameter(parameter.name, state->white, smooth_sampler());
+    }
+    // A shader does not need to have these.
+    if (color_map) set_texture(instance, "color_map", color_map);
+    if (!set_value(instance, "color", color, 4)) set_value(instance, "color", color, 3);
+    set_value(instance, "metallic", &metallic, 1);
+    set_value(instance, "roughness", &roughness, 1);
     return instance;
+}
+
+// Gives false if the shader of the material has no parameter with this name and this count of numbers.
+EXPORT bool mg_filament_set_value(MaterialInstance* material, const char* name, const float* numbers, uint32_t count) {
+    return set_value(material, name, numbers, count);
+}
+
+// Gives false if the shader of the material has no texture with this name. A null texture is white.
+EXPORT bool mg_filament_set_texture(State* state, MaterialInstance* material, const char* name, Texture* texture) {
+    return set_texture(material, name, texture ? texture : state->white);
 }
 
 EXPORT void mg_filament_destroy_material(State* state, MaterialInstance* material) {

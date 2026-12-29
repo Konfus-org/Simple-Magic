@@ -8,6 +8,8 @@ const assets::Handle{assets::Material} MATERIAL = { 8 };
 
 const assets::Handle{assets::Texture} TEXTURE = { 9 };
 
+const assets::Handle{assets::Shader} SHADER = { 10 };
+
 const String TEXTURE_META = `{ "id": 9, "type": "Texture" }`;
 
 // --- Public API ---
@@ -28,6 +30,57 @@ fn void a_field_that_the_file_leaves_out_has_its_default() @test
     {
         test::eq(material.color, (maths::Vector4){ 1, 1, 1, 1 });
         test::eq(material.roughness, 1.0f);
+    };
+}
+
+fn void a_material_has_the_values_of_its_shader() @test
+{
+    @with_material(`{ "values": { "speed": 2, "tint": [0, 0.5, 1] } }`; assets::Material* material)
+    {
+        test::eq(material.values.len, 2);
+        test::eq(material.values[0].name, "speed");
+        test::eq(material.values[0].numbers[0], 2.0f);
+        test::eq(material.values[1].numbers[2], 1.0f);
+    };
+}
+
+fn void a_value_with_more_than_four_numbers_does_not_load() @test
+{
+    FakeFile[*] files = {
+        { "a.material", `{ "values": { "tint": [1, 2, 3, 4, 5] } }` },
+        { "a.material.meta", `{ "id": 8, "type": "Material" }` },
+    };
+    support::@with_app(files: files[..]; app::Application* app, Machine* machine)
+    {
+        test::eq(@ok(assets::try_load(&app.assets, MATERIAL)), false);
+
+        test::eq(machine.heard.count("BAD_SHADER_VALUE"), 1);
+    };
+}
+
+fn void a_material_loads_and_unloads_its_shader_and_its_textures() @test
+{
+    FakeFile[*] files = {
+        { "a.material", `{ "shader": 10, "textures": { "floor": 9 } }` },
+        { "a.material.meta", `{ "id": 8, "type": "Material" }` },
+        { "a.png", "pixels" },
+        { "a.png.meta", TEXTURE_META },
+        { "a.shader", "code" },
+        { "a.shader.meta", `{ "id": 10, "type": "Shader" }` },
+    };
+    support::@with_app(files: files[..]; app::Application* app, Machine* machine)
+    {
+        assets::Registry* registry = &app.assets;
+        registry.register(assets::loader{assets::Texture}({ "png" }, &try_load_texture));
+        registry.register(assets::loader{assets::Shader}({ "shader" }, &try_load_shader));
+
+        test::eq(@ok(assets::try_load(registry, MATERIAL)), true);
+        test::eq(@ok(assets::try_get(registry, TEXTURE)), true);
+        test::eq(@ok(assets::try_get(registry, SHADER)), true);
+
+        assets::unload(registry, MATERIAL);
+        test::eq(@catch(assets::try_get(registry, TEXTURE)), assets::NOT_LOADED);
+        test::eq(@catch(assets::try_get(registry, SHADER)), assets::NOT_LOADED);
     };
 }
 
@@ -101,3 +154,9 @@ fn void? try_load_texture(assets::Source* source, assets::Texture* texture)
 {
     texture.width = 1;
 }
+
+<*
+ @param [&in] source
+ @param [&inout] shader
+*>
+fn void? try_load_shader(assets::Source* source, assets::Shader* shader) {}

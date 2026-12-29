@@ -7,6 +7,8 @@ typedef Mesh = void*;
 
 typedef Texture = void*;
 
+typedef Shader = void*;
+
 typedef Material = void*;
 
 constset Backend : CInt
@@ -38,13 +40,28 @@ extern fn Texture create_texture(
     uint height
 ) @cname("mg_filament_create_texture");
 extern fn void destroy_texture(State state, Texture texture) @cname("mg_filament_destroy_texture");
+extern fn Shader create_shader(State state, ZString name, char* code, usz size) @cname("mg_filament_create_shader");
+extern fn void destroy_shader(State state, Shader shader) @cname("mg_filament_destroy_shader");
 extern fn Material create_material(
     State state,
+    Shader shader,
     float* color,
     float metallic,
     float roughness,
     Texture color_map
 ) @cname("mg_filament_create_material");
+extern fn bool set_value(
+    Material material,
+    ZString name,
+    float* numbers,
+    uint count
+) @cname("mg_filament_set_value");
+extern fn bool set_texture(
+    State state,
+    Material material,
+    ZString name,
+    Texture texture
+) @cname("mg_filament_set_texture");
 extern fn void destroy_material(State state, Material material) @cname("mg_filament_destroy_material");
 extern fn bool has_area(void* window) @cname("mg_filament_has_area");
 extern fn bool begin_frame(State state, uint width, uint height) @cname("mg_filament_begin_frame");
