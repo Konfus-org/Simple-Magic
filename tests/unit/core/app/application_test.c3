@@ -737,6 +737,7 @@ fn void the_log_file_gets_a_warning_about_an_option_before_the_name() @test
         test::eq(machine.calls.count("--dirs needs 3 values"), 1);
         test::@check(machine.calls.count("write_file ./logs/Tested_") > 0, "the file is in a different folder");
         test::eq(machine.calls.count("logs/Magic"), 0);
+        test::eq(machine.heard.count("--dirs needs 3 values"), 1); // The sink of `on_open` gets it too.
     };
 }
 
