@@ -915,10 +915,14 @@ EXPORT void mg_filament_end_draws(State* state) {
 
 // With no camera, the frame is black.
 EXPORT void mg_filament_end_frame(State* state, bool has_camera) {
-    // False if the GPU is behind, and then the next frame shows what changed. OpenGL draws also then: it says that a
-    // frame is complete only after later commands, so with no new frame it would skip each one.
+    // False if the GPU is behind, and then the next frame shows what changed. OpenGL says that a frame is complete only
+    // after later commands, so with no new frame it would skip each one. It waits for the GPU and draws.
     bool is_ready = state->renderer->beginFrame(state->swap_chain);
-    if (is_ready || state->engine->getBackend() == Engine::Backend::OPENGL) {
+    if (!is_ready && state->engine->getBackend() == Engine::Backend::OPENGL) {
+        state->engine->flushAndWait();
+        is_ready = true;
+    }
+    if (is_ready) {
         // With no layer the view has nothing, not even the sky. It still clears the old picture.
         state->view->setVisibleLayers(0xFF, has_camera ? 0xFF : 0);
         state->renderer->render(state->view);
