@@ -20,6 +20,7 @@ enum Code : uint
     INPUT_PRESSED,
     INPUT_RELEASED,
     INPUT_MOUSE_MOVED,
+    ASSET_CHANGED,
 }
 
 struct WindowResize
@@ -46,6 +47,13 @@ struct MouseMove
     float delta_y;
 }
 
+<* What happened to the file of an asset. The registry of the assets already has the new state. *>
+struct AssetChange
+{
+    ulong id;
+    platform::FileChange change;
+}
+
 <* The payload of an event, where the code of the event says which member is set. *>
 union Data
 {
@@ -53,6 +61,7 @@ union Data
     events::DeviceChange device;
     events::Press press;
     events::MouseMove move;
+    events::AssetChange asset;
     void* user;
 }
 

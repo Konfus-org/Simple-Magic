@@ -18,6 +18,14 @@ const chrono::Millis WATCH_SETTLE_TIME @private = 250;
 
 // --- Types ---
 
+<* What happened to a file. *>
+enum FileChange
+{
+    ADDED,
+    CHANGED,
+    REMOVED,
+}
+
 <* The watches, and the time stamp of each file that they need. *>
 struct FileWatcher
 {
@@ -30,6 +38,7 @@ struct FileWatcher
     chrono::Millis settle_time; // A file must stay the same for this time, so that a program can complete its write.
     chrono::Millis next_round;
     sz next_place; // The one that the next update looks at.
+    ulong looks; // The number of places that the updates looked at.
 }
 
 <* One call of `FileSystem.watch`. *>
@@ -51,23 +60,32 @@ struct WatchedPlace @private
 <* The stamps of one file. *>
 struct WatchedFile @private
 {
-    chrono::Nanos seen; // The stamp of the last change that the listeners know. 0 for a file that is new to them.
-    chrono::Nanos changed; // A newer stamp that has not settled. 0 if there is none.
+    chrono::Nanos seen; // The stamp of the last change that the listeners know. 0 for no file.
+    chrono::Nanos changed; // The stamp that has not settled, if `is_changing`. 0 for no file.
     chrono::Millis changed_since; // The time of the first look that gave `changed`.
+    ulong look; // The last look that found the file.
+    bool is_changing;
+}
+
+<* A change to give to the listeners. *>
+struct SettledFile @private
+{
+    String path; // Not owned.
+    platform::FileChange change;
 }
 
 <*
  @param [&inout] listener : "the value that the hook was registered with"
- @param path : "the file that changed; not there after the hook returns"
+ @param path : "the file; the text is not there after the hook returns"
 *>
-alias FileListenerHook <Listener> = fn void(Listener* listener, String path);
+alias FileListenerHook <Listener> = fn void(Listener* listener, String path, platform::FileChange change);
 
 <*
  A `FileListenerHook` with no type, because one list holds the hooks of all the listeners. `FileSystem.watch` makes it.
 
  @param [&inout] listener
 *>
-alias FileHook = fn void(void* listener, String path);
+alias FileHook = fn void(void* listener, String path, platform::FileChange change);
 
 // --- Public API ---
 
@@ -106,10 +124,10 @@ fn void FileSystem.free(&self)
 
 <*
  Runs `hook` after each change of the file `path`. If `path` is a folder, which must be there, `hook` runs for each file
- in it and below it, also for a new one. A deleted file gives no call, because a build deletes a file before it writes
- it again.
+ in it and below it. A file that is gone for less than the settle time gives CHANGED, because a program can delete a
+ file before it writes it again. After a longer time, it gives REMOVED and then ADDED.
 
-     fn void Game.on_config_changed(&self, String path) { ... }
+     fn void Game.on_config_changed(&self, String path, platform::FileChange change) { ... }
 
      app.files.watch("game.json", &game, &Game.on_config_changed);
 
@@ -285,17 +303,37 @@ fn FileStat[] FileSystem.files_of(&self, platform::WatchedPlace place)
 fn void FileSystem.check_place(&self, platform::WatchedPlace place, chrono::Millis now) => @pool()
 {
     platform::FileWatcher* watcher = &self.watcher;
-    List{String} settled;
+    List{SettledFile} settled;
     settled.tinit();
+    ulong look = ++watcher.looks;
     foreach (file : self.files_of(place))
     {
-        if (watcher.files.get_or_create_ref(file.name).has_settled(file.modified, now, watcher.settle_time))
-        {
-            settled.push(file.name);
-        }
+        platform::WatchedFile* watched = watcher.files.get_or_create_ref(file.name);
+        watched.look = look;
+        platform::FileChange? change = watched.try_settle(file.modified, now, watcher.settle_time);
+        if (try change) settled.push({ file.name, change });
     }
-    // After the loop, because a hook can add and remove watches.
-    foreach (path : settled) watcher.report(path);
+    foreach (path : watcher.files.tkeys())
+    {
+        platform::WatchedFile* watched = watcher.files.get_ref(path)!!;
+        if (watched.look == look || !place.has(path)) continue;
+        platform::FileChange? change = watched.try_settle(0, now, watcher.settle_time);
+        if (try change) settled.push({ path.tcopy(), change });
+        if (!watched.seen) watcher.files.remove(path); // Such as the copy of a gem, which gets a new name each time.
+    }
+    // After the loops, because a hook can add and remove watches.
+    foreach (file : settled) watcher.report(file);
+}
+
+<*
+ Says if the file is directly in the folder. A place that is one file always finds it.
+
+ @param [&in] self
+*>
+fn bool WatchedPlace.has(&self, String path)
+{
+    return self.is_folder && path.len > self.path.len && path.starts_with(self.path)
+        && (path.rindex_of_char('/') ?? -1) == self.path.len;
 }
 
 <*
@@ -303,42 +341,49 @@ fn void FileSystem.check_place(&self, platform::WatchedPlace place, chrono::Mill
 
  @param [&inout] self
 *>
-fn void FileWatcher.report(&self, String path)
+fn void FileWatcher.report(&self, SettledFile file)
 {
     for (sz i; i < self.watches.len();)
     {
         platform::FileWatch watch = self.watches[i];
-        if (watch.has(path)) watch.hook(watch.listener, path);
+        if (watch.has(file.path)) watch.hook(watch.listener, file.path, file.change);
         // The hook can remove its own watch, and then the next one is at this index.
         if (i < self.watches.len() && self.watches[i].path.ptr == watch.path.ptr) i++;
     }
 }
 
 <*
- Says if the stamp of the file changed and then stayed the same for `settle_time`.
+ Gives the change of the file after its stamp stayed the same for `settle_time`.
 
  @param [&inout] self
+ @param stamp : "0 if there is no file"
+ @return? NOT_FOUND : "nothing changed, or the change can go on"
 *>
-fn bool WatchedFile.has_settled(&self, chrono::Nanos stamp, chrono::Millis now, chrono::Millis settle_time)
+fn platform::FileChange? WatchedFile.try_settle(
+    &self,
+    chrono::Nanos stamp,
+    chrono::Millis now,
+    chrono::Millis settle_time
+)
 {
-    // A stamp of 0 is a file that is gone, such as one that a build writes again.
-    if (!stamp || stamp == self.seen)
+    if (stamp == self.seen)
     {
-        self.changed = 0;
-        return false;
+        self.is_changing = false;
+        return NOT_FOUND~;
     }
-
-    if (stamp != self.changed)
+    if (!self.is_changing || stamp != self.changed)
     {
+        self.is_changing = true;
         self.changed = stamp;
         self.changed_since = now;
-        return false;
+        return NOT_FOUND~;
     }
+    if (now - self.changed_since < settle_time) return NOT_FOUND~;
 
-    if (now - self.changed_since < settle_time) return false;
+    platform::FileChange change = !self.seen ? ADDED : !stamp ? REMOVED : CHANGED;
     self.seen = stamp;
-    self.changed = 0;
-    return true;
+    self.is_changing = false;
+    return change;
 }
 
 <*

@@ -444,7 +444,7 @@ fn FakeLibrary*? Machine.try_library_at(&self, String path) => @pool()
 fn FakeFile*? Machine.try_file_at(&self, String path)
 {
     String name = path[ASSET_FOLDER.len + 1..];
-    foreach (&file : self.files) if (file.name == name) return file;
+    foreach (i, &file : self.files) if (file.name == name && self.file_stamps[i]) return file;
     return NOT_FOUND~;
 }
 

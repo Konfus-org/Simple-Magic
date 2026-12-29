@@ -87,7 +87,7 @@ fn void*? Registry.try_add_user(&self, ulong id, String name)
 {
     assets::File* file = self.try_find_file(id, name)!;
     // A file that loads now can have failed before, and then the log must say that it needs itself.
-    if (!file.asset && !file.is_loading && file.has_failed()) return NOT_LOADED~;
+    if (!file.asset && !file.is_loading && !file.can_load()) return NOT_LOADED~;
 
     // The first user sets the type. A copy, because the text can be in the library of a gem.
     bool is_first = !file.users && !file.is_loading;
@@ -115,7 +115,7 @@ fn void? Registry.try_link(&self, ulong id, String name)
 
     if (!file.users) file.loaded_as = name.copy(self.allocator);
     // The log says why it did not load.
-    if (!file.asset && !file.has_failed()) (void)self.try_load_file(file);
+    if (!file.asset && file.can_load()) (void)self.try_load_file(file);
     file.users++;
 }
 
@@ -135,6 +135,7 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name)
         self.log.error("No asset has the id %d.", id);
         return NOT_LOADED~;
     }
+    if (!file.path.len) self.log.error("The file of the asset %d is gone.", id);
     if (!file.is_of_type(name))
     {
         self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.path, file.type, name);
@@ -156,7 +157,7 @@ fn void*? Registry.try_use(&self, ulong id, String name)
     if (!file.asset)
     {
         // A caller can ask in each frame, and the log needs the cause one time.
-        if (file.is_loading || file.has_failed()) return NOT_LOADED~;
+        if (file.is_loading || !file.can_load()) return NOT_LOADED~;
         self.try_load_file(file)!;
     }
     return file.asset;
@@ -191,7 +192,7 @@ fn void? Registry.try_replace(&self, ulong id, String name)
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
     self.retry_failed();
-    if (!file.users || !file.is_of_type(name)) return NOT_LOADED~;
+    if (!file.users || !file.is_of_type(name) || !file.can_load()) return NOT_LOADED~;
 
     void* old = file.asset;
     self.try_load_file(file)!;

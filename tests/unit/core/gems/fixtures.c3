@@ -283,7 +283,10 @@ fn bool hearer_event(Machine* machine, void* sender, events::Event* evt)
 }
 
 <* @param [&inout] machine *>
-fn void hearer_file_changed(Machine* machine, String path) => (void)machine.did("hearer: changed %s", path);
+fn void hearer_file_changed(Machine* machine, String path, platform::FileChange change)
+{
+    machine.did("hearer: changed %s", path);
+}
 
 <* @param [&inout] gem *>
 fn void hearer_on_load(gems::Gem* gem)
