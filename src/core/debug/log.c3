@@ -32,19 +32,45 @@ interface LogSink
     fn void write(debug::Line* line);
 }
 
-<* The sinks that get each log line. With no sink, the lines go nowhere. *>
+<* The sinks that get each log line. Do not copy it after the init, because `sinks` points at its console and file. *>
 struct Log
 {
-    List{debug::LogSink} sinks; // The log does not own the sinks.
+    List{debug::LogSink} sinks; // The log does not own the ones of `add_sink`. With no sink, the lines go nowhere.
+    debug::ConsoleSink console;
+    debug::FileSink file;
 }
 
 // --- Public API ---
 
-<* @param [&inout] self *>
-fn void Log.init(&self, Allocator allocator) => self.sinks.init(allocator, 0);
+<*
+ Starts the log with the console and the file `<root>/logs/<app name>_<date>.log`. Copies the names.
+
+ @param [&inout] self
+ @param [&in] files : "must stay in memory until the log is free"
+ @param [&in] clock : "must stay in memory until the log is free"
+ @param root : "the folder that holds `logs`"
+*>
+fn void Log.init(
+    &self,
+    Allocator allocator,
+    platform::FileSystem* files,
+    platform::Clock* clock,
+    String root,
+    String app_name)
+{
+    *self = { .console = { .clock = clock } };
+    self.sinks.init(allocator, 0);
+    self.add_sink(&self.console);
+    self.file.init(allocator, self, files, clock, root, app_name);
+    self.add_sink(&self.file);
+}
 
 <* @param [&inout] self *>
-fn void Log.free(&self) => self.sinks.free();
+fn void Log.free(&self)
+{
+    self.sinks.free();
+    self.file.free();
+}
 
 <*
  Gives each later line to `sink`, after the sinks before it. A gem calls `Gem.add_log_sink`.

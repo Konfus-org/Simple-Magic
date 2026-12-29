@@ -42,22 +42,34 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
     };
     foreach (command : commands) self.registry.register(command, &app.log);
 
-    // An option takes the arguments up to the next option. The first argument that is not an option ends the line.
-    for (usz i = 1; i < argv.len && is_option(argv[i]);)
+    for (usz at = 1; try option = try_read_option(argv, &at);)
     {
-        String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
-        usz first = ++i;
-        while (i < argv.len && !is_option(argv[i])) i++;
-        String[] args = argv[first:i - first];
-
-        cli::Command*? command = self.registry.try_find(name);
+        cli::Command*? command = self.registry.try_find(option.name);
         if (try command)
         {
-            command.run(app, args);
+            command.run(app, option.args);
             continue;
         }
-        self.queue.push(name, args);
+        self.queue.push(option.name, option.args);
     }
+}
+
+<*
+ Gives the arguments of the option of `command` in the command line `argv`, for what must be known before the runner.
+ The last such option wins, as when the runner runs them.
+
+ @param [in] argv : "the first entry is the program, which is not an option"
+ @param least : "an option with fewer arguments is not one, because the command refuses it"
+ @return "a part of `argv`, or nothing if there is no such option"
+*>
+fn String[] find_args(String[] argv, cli::Command command, usz least)
+{
+    String[] found;
+    for (usz at = 1; try option = try_read_option(argv, &at);)
+    {
+        if (command.is_named(option.name) && option.args.len >= least) found = option.args;
+    }
+    return found;
 }
 
 <* @param [&inout] self *>
@@ -108,5 +120,30 @@ fn void Runner.process_queue(&self, app::Application* app)
 // --- Private API ---
 
 module magic::cli @private;
+
+<* One option of a command line. *>
+struct Option
+{
+    String name; // With no `-`. Not owned.
+    String[] args; // Not owned.
+}
+
+<*
+ Reads the option at `at`, and moves `at` past it. An option takes the arguments up to the next option.
+
+ @param [in] argv
+ @param [&inout] at
+ @return? NOT_FOUND : "the line is done: the first argument that is not an option ends it"
+*>
+fn cli::Option? try_read_option(String[] argv, usz* at)
+{
+    usz i = *at;
+    if (i >= argv.len || !is_option(argv[i])) return NOT_FOUND~;
+    String name = argv[i][1] == '-' ? argv[i][2..] : argv[i][1..];
+    usz first = ++i;
+    while (i < argv.len && !is_option(argv[i])) i++;
+    *at = i;
+    return { .name = name, .args = argv[first:i - first] };
+}
 
 fn bool is_option(String arg) => arg.len > 1 && arg[0] == '-' && arg != "--";
