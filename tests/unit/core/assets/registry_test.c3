@@ -11,6 +11,24 @@ const FakeFile[*] PAGE_AND_NOTE = { PAGE_FILE, PAGE_META, FIRST_FILE, FIRST_META
 
 // --- Public API ---
 
+fn void init_registers_the_loaders_of_the_engine() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
+        debug::Log log;
+        defer log.free();
+        assets::Registry registry;
+        registry.init(mem, &files, &log, "");
+        defer registry.free();
+
+        test::eq(registry.loaders.len(), 3);
+        test::@check(registry.loaders[0].can_read("a.model"), "no loader reads a model");
+        test::@check(registry.loaders[1].can_read("a.material"), "no loader reads a material");
+        test::@check(registry.loaders[2].can_read("a.domain"), "no loader reads a domain");
+    };
+}
+
 fn void try_load_gives_the_asset_of_the_file() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)

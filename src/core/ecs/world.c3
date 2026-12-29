@@ -116,7 +116,8 @@ alias QueryNextFn = fn bool(ecs::World* world, ecs::Query* query);
 // --- Public API ---
 
 <*
- Gives the world the parts of the app that it uses. The functions of the world stay as they are.
+ Gives the world the parts of the app that it uses, and registers the component types of the engine. The functions
+ of the world stay as they are.
 
  @param [&inout] self
  @param [&inout] assets : "must stay in memory until the world is free"
@@ -128,6 +129,10 @@ fn void World.init(&self, Allocator allocator, assets::Registry* assets, debug::
     self.log = log;
     self.domains.init(allocator, 0);
     self.types.init(allocator, 0);
+    self.register(ecs::component_type{components::Transform}(&components::DEFAULT_TRANSFORM));
+    self.register(ecs::component_type{components::Renderer}());
+    self.register(ecs::component_type{components::Camera}(&components::DEFAULT_CAMERA));
+    self.register(ecs::component_type{components::Light}(&components::DEFAULT_LIGHT));
 }
 
 <*

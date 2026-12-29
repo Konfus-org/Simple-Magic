@@ -4,6 +4,22 @@ import magic, magic::tests::ecs::holder, magic::tests::ecs::other;
 
 // --- Public API ---
 
+fn void init_registers_the_components_of_the_engine() @test
+{
+    debug::Log log;
+    defer log.free();
+    assets::Registry assets;
+    ecs::World world;
+    world.init(mem, &assets, &log);
+    defer world.free();
+
+    test::eq(world.types.len(), 4);
+    test::eq(world.types[0].name, "Transform");
+    test::eq(world.types[1].name, "Renderer");
+    test::eq(world.types[2].name, "Camera");
+    test::eq(world.types[3].name, "Light");
+}
+
 fn void create_gives_the_entity_of_the_table() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
