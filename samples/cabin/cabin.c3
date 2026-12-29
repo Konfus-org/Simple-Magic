@@ -55,11 +55,12 @@ struct Cabin (app::Hooks)
 {
     ecs::Entity player; // The entity with the camera.
     ecs::Entity sun; // Also the moon, because the renderer shows one sun.
-    maths::Vector3 position; // Of the player.
+    // As `double`, because the app can run thousands of frames in one second. A `float` loses steps that are so small.
+    double[<3>] position; // Of the player.
+    double hour; // From 0 to 24.
+    double seconds; // Since the start.
     float pitch; // Where the player looks, in degrees.
     float yaw;
-    float hour; // From 0 to 24.
-    float seconds; // Since the start.
 }
 
 // --- Public API ---
@@ -106,16 +107,16 @@ fn void Cabin.on_init(&self, app::Application* app) @dynamic
 *>
 fn void Cabin.on_update(&self, app::Application* app, chrono::Millis dt) @dynamic
 {
-    float seconds = (float)(dt / 1000);
+    double seconds = dt / 1000;
     self.seconds += seconds;
     self.hour += seconds * HOURS_PER_SECOND;
     if (self.hour >= 24) self.hour -= 24;
-    self.move_player(app, seconds);
+    self.move_player(app, (float)seconds);
     self.place(app);
 
     // Three waves that do not line up, so that nobody sees the flicker repeat.
-    float t = self.seconds;
-    float wave = (math::sin(t * 7.1f) + math::sin(t * 13.3f) + math::sin(t * 23.7f)) / 3;
+    double t = self.seconds;
+    float wave = (float)(math::sin(t * 7.1) + math::sin(t * 13.3) + math::sin(t * 23.7)) / 3;
     app.world.@each(Flickering; ecs::Entity entity, Flickering it)
     {
         it.light.intensity = it.flicker.intensity * (1 + it.flicker.depth * wave);
@@ -145,7 +146,7 @@ fn void Cabin.move_player(&self, app::Application* app, float seconds)
 
     maths::Vector3 step = { push(input, D, A), 0, push(input, W, S) };
     float speed = input.is_key_pressed(LEFT_SHIFT) ? SPEED * FAST_FACTOR : SPEED;
-    self.position += maths::rotation(self.pitch, self.yaw).rotate_vec3(step) * speed * seconds;
+    self.position += (double[<3>])(maths::rotation(self.pitch, self.yaw).rotate_vec3(step) * speed * seconds);
 }
 
 <*
@@ -157,13 +158,13 @@ fn void Cabin.move_player(&self, app::Application* app, float seconds)
 fn void Cabin.place(&self, app::Application* app)
 {
     components::Transform eye = components::DEFAULT_TRANSFORM;
-    eye.position = self.position;
+    eye.position = (maths::Vector3)self.position;
     eye.rotation = maths::rotation(self.pitch, self.yaw);
     app.world.set(self.player, eye);
 
     bool is_day = self.hour > 6 && self.hour < 18;
     components::Transform sky = components::DEFAULT_TRANSFORM;
-    sky.rotation = sun_rotation(is_day ? self.hour : self.hour + 12);
+    sky.rotation = sun_rotation((float)(is_day ? self.hour : self.hour + 12));
     app.world.set(self.sun, sky);
     app.world.set(self.sun, is_day ? SUNLIGHT : MOONLIGHT);
 }
@@ -171,7 +172,7 @@ fn void Cabin.place(&self, app::Application* app)
 <* Gives the rotation of a sun that comes up at 6, is highest at 12 and goes down at 18. *>
 fn maths::Quaternion sun_rotation(float hour)
 {
-    // From the north to the south, level with the ground.
+    // To the north, level with the ground.
     maths::Vector3 axis = { WEST.z, 0, -WEST.x };
     // The light goes to the west as the sun comes up, and the +Z of the entity is where the light goes.
     maths::Quaternion west = maths::rotation(0, math::rad_to_deg(math::atan2(WEST.x, WEST.z)));

@@ -125,7 +125,7 @@ fn void open_gives_the_window_the_name_of_the_app() @test
 {
     support::@with_app({ "app", "--name", "Tested" }; app::Application* app, Machine* machine)
     {
-        test::eq(app.window.title, "Tested | Debug | 0 FPS");
+        support::check_title(app, "Tested", 0);
     };
 }
 
@@ -140,7 +140,7 @@ fn void the_title_gets_the_rate_of_the_drawn_frames() @test
 
         support::frame_at(app, machine, 2000);
 
-        test::eq(app.window.title, "Tested | Debug | 3 FPS");
+        support::check_title(app, "Tested", 2);
         test::eq(machine.calls.count("apply_window"), 1);
     };
 }
@@ -155,7 +155,7 @@ fn void the_title_does_not_count_a_frame_that_the_window_does_not_get() @test
 
         support::frame_at(app, machine, 2000);
 
-        test::eq(app.window.title, "Tested | Debug | 1 FPS");
+        support::check_title(app, "Tested", 0);
     };
 }
 

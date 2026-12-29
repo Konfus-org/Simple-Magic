@@ -182,4 +182,4 @@ for gem in ${gems[@]+"${gems[@]}"}; do
 done
 
 echo
-echo "Run it:  cd $out && ./cubes, or ./magic-qa"
+echo "Run it:  cd $out && ./cubes, ./cabin or ./magic-qa"

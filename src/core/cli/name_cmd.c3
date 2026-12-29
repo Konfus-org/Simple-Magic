@@ -27,8 +27,5 @@ fn void run(app::Application* app, String[] args)
         app.log.warn("--name needs a value");
         return;
     }
-    app.name = app.commands.keep(args[0]);
-    if (app.state != RUNNING) return; // The window is not open yet, and it opens with this name.
-    app.write_title();
-    app.window.apply();
+    app.rename(args[0]);
 }

@@ -38,7 +38,7 @@ fn bool DrawRate.update(&self, chrono::Millis now)
 {
     if (self.period_start == 0)
     {
-        self.period_start = now;
+        *self = { .period_start = now }; // The frame that starts a period is not in it.
         return false;
     }
     chrono::Millis period = now - self.period_start;
