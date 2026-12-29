@@ -105,15 +105,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
     self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
-    self.assets.register(assets::model_loader());
-    self.assets.register(assets::material_loader());
-    self.assets.register(assets::domain_loader());
     // Before the gems, which can register a component type.
     self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
-    self.world.register(ecs::component_type{components::Transform}(&components::DEFAULT_TRANSFORM));
-    self.world.register(ecs::component_type{components::Renderer}());
-    self.world.register(ecs::component_type{components::Camera}(&components::DEFAULT_CAMERA));
-    self.world.register(ecs::component_type{components::Light}(&components::DEFAULT_LIGHT));
     self.gems.init(self);
 
     if (!self.headless)

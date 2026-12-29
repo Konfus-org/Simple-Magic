@@ -45,7 +45,7 @@ struct File @private
 // --- Public API ---
 
 <*
- Finds each asset below `folder`, and loads none.
+ Registers the loaders of the engine and finds each asset below `folder`. It loads none.
 
  @param [&inout] self
  @param [&inout] files : "must stay in memory until the registry is free"
@@ -57,6 +57,10 @@ fn void Registry.init(&self, Allocator allocator, platform::FileSystem* files, d
     *self = { .allocator = allocator, .files = files, .log = log };
     self.by_id.init(allocator);
     self.loaders.init(allocator, 0);
+    // The first ones, so that a loader of a gem wins over them.
+    self.register(assets::model_loader());
+    self.register(assets::material_loader());
+    self.register(assets::domain_loader());
 
     if (!folder.len || !files.has_dir(folder)) return;
     @pool()
