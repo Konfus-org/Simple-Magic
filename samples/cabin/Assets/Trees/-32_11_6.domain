@@ -1,0 +1,8 @@
+{
+    "entities": [
+        {"Transform": {"position": [24.384, 35.497, 4.134], "rotation": [0, 68.91, 0], "scale": [1.07, 1.07, 1.07]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [59.112, 5.987, 6.136], "rotation": [0, -38.99, 0], "scale": [1.113, 1.113, 1.113]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [62.993, 3.843, 4.52], "rotation": [0, -109.29, 0], "scale": [1.332, 1.332, 1.332]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [68.159, 2.361, 3.912], "rotation": [0, 139.65, 0], "scale": [1.085, 1.085, 1.085]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}}
+    ]
+}

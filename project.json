@@ -24,6 +24,12 @@
         "samples/cubes/**"
       ]
     },
+    "cabin": {
+      "type": "executable",
+      "sources": [
+        "samples/cabin/**"
+      ]
+    },
     "magic-tests": {
       "type": "test",
       "test-sources": [

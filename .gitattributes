@@ -1,2 +1,7 @@
 # Each text file has Unix line endings, in the repository and in a checkout (docs/CODE_STANDARDS.md, Layout).
 * text=auto eol=lf
+
+# The large files of the cabin sample. Git LFS keeps them out of the history.
+samples/cabin/**/*.fbx filter=lfs diff=lfs merge=lfs -text
+samples/cabin/**/*.glb filter=lfs diff=lfs merge=lfs -text
+samples/cabin/**/*.png filter=lfs diff=lfs merge=lfs -text

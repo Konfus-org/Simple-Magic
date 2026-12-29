@@ -1,0 +1,16 @@
+{
+    "entities": [
+        {"Transform": {"position": [126.811, 26.977, 2.432], "rotation": [0, -97.79, 0], "scale": [1.141, 1.141, 1.141]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [126.689, 29.612, 11.441], "rotation": [0, -67.87, 0], "scale": [1.379, 1.379, 1.379]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [127.456, 43.938, 36.99], "rotation": [0, -139.05, 0], "scale": [0.947, 0.947, 0.947]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [58.01, 125.632, 40.917], "rotation": [0, -112.76, 0], "scale": [1.393, 1.393, 1.393]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [34.616, 114.107, 4.62], "rotation": [0, -33.48, 0], "scale": [1.279, 1.279, 1.279]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [41.444, 109.655, 4.36], "rotation": [0, 124.8, 0], "scale": [1.298, 1.298, 1.298]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [48.118, 104.933, 3.968], "rotation": [0, -47.05, 0], "scale": [0.834, 0.834, 0.834]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [51.548, 102.986, 4.928], "rotation": [0, 82.37, 0], "scale": [1.08, 1.08, 1.08]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [57.921, 97.711, 3.3], "rotation": [0, -76.15, 0], "scale": [0.895, 0.895, 0.895]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [123.776, 28.464, 3.196], "rotation": [0, 21.79, 0], "scale": [0.724, 0.724, 0.724]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [38.2, 115.188, 8.921], "rotation": [0, -16.58, 0], "scale": [0.823, 0.823, 0.823]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [49.582, 107.419, 9.461], "rotation": [0, -113.57, 0], "scale": [0.773, 0.773, 0.773]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}}
+    ]
+}
