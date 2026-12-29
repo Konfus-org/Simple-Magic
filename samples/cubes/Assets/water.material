@@ -3,5 +3,5 @@
     "color": [0.05, 0.35, 0.5, 0.4],
     "roughness": 0.08,
     "values": { "speed": 1.5, "height": 0.12 },
-    "textures": { "floor": 130 }
+    "textures": { "floor_map": 130 }
 }

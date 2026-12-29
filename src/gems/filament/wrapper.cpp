@@ -462,34 +462,9 @@ void make_scene(State* state) {
     state->white = make_texture(engine, white, 1, 1);
 }
 
-// Says if each texture of a shader has pixels that a texture of Magic can have. `at` is the list of the textures as
-// MaterialSamplerInterfaceBlockChunk::flatten of Filament writes it: a name, a count of 8 bytes, and for each texture
-// its name, its binding, type, format, precision, filterable and multisample of 1 byte each, and one more name.
-bool has_plain_textures(const uint8_t* at, size_t size) {
-    const uint8_t* end = at + size;
-    auto skip_text = [&] {
-        at = std::find(at, end, 0);
-        if (at == end) return false;
-        at++;
-        return true;
-    };
-    uint64_t count;
-    if (!skip_text() || (size_t)(end - at) < sizeof(count)) return false;
-    memcpy(&count, at, sizeof(count));
-    at += sizeof(count);
-    for (uint64_t i = 0; i < count; i++) {
-        if (!skip_text() || end - at < 6) return false;
-        bool is_plain = at[1] == (uint8_t)backend::SamplerType::SAMPLER_2D &&
-                        at[2] == (uint8_t)backend::SamplerFormat::FLOAT && !at[5];
-        at += 6;
-        if (!is_plain || !skip_text()) return false;
-    }
-    return true;
-}
-
 // Gives null if `code` is a shader that `matc` made for this version of Filament and for a surface, or else what is wrong.
 // Filament stops the app if it gets anything else.
-const char* fault_of_shader(const Engine& engine, const uint8_t* code, size_t size) {
+const char* fault_of_shader(const uint8_t* code, size_t size) {
     // Each part of the file has a tag of 8 bytes, a size of 4 bytes and its data.
     const char* no_shader = "It is not compiled. ./build.sh compiles the shaders of a sample.";
     bool has_version = false;
@@ -510,20 +485,6 @@ const char* fault_of_shader(const Engine& engine, const uint8_t* code, size_t si
         }
         if (tag == filamat::ChunkType::MaterialDomain && length && code[at] != (uint8_t)MaterialDomain::SURFACE) {
             return "Only a shader with the domain `surface` can draw a model.";
-        }
-        if (tag == filamat::ChunkType::MaterialFeatureLevel && length &&
-            code[at] > (uint8_t)engine.getActiveFeatureLevel()) {
-            return "Its `featureLevel` is higher than the one of the renderer, which is 1.";
-        }
-        if (tag == filamat::ChunkType::MaterialVariantFilterMask && length == sizeof(UserVariantFilterMask)) {
-            UserVariantFilterMask removed;
-            memcpy(&removed, code + at, sizeof(removed));
-            if (removed & (UserVariantFilterMask)UserVariantFilterBit::SHADOW_RECEIVER) {
-                return "Its `variantFilter` has `shadowReceiver`, and each model gets shadows.";
-            }
-        }
-        if (tag == filamat::ChunkType::MaterialSib && !has_plain_textures(code + at, length)) {
-            return "Each texture of a shader must have the type `sampler2d` and the format `float`.";
         }
         at += length;
     }
@@ -778,10 +739,10 @@ EXPORT void mg_filament_destroy_texture(State* state, Texture* texture) {
     if (texture) state->engine->destroy(texture);
 }
 
-// `code` is what `matc` made from a `.shader` file. Gives null if Filament cannot draw a model with it. The log then says
+// `code` is what `matc` made from a `.glsl` file. Gives null if Filament cannot draw a model with it. The log then says
 // why, with `name`.
 EXPORT Material* mg_filament_create_shader(State* state, const char* name, const uint8_t* code, size_t size) {
-    const char* fault = fault_of_shader(*state->engine, code, size);
+    const char* fault = fault_of_shader(code, size);
     Material* shader = fault ? nullptr : Material::Builder().package(code, size).build(*state->engine);
     if (!fault && !shader) fault = "Filament does not accept it.";
     if (shader) {
@@ -791,7 +752,8 @@ EXPORT Material* mg_filament_create_shader(State* state, const char* name, const
         }
         if (missing.any()) fault = "It requires more than `uv0` and `tangents`, and a model has no more.";
         for (const Material::ParameterInfo& parameter : parameters_of(shader)) {
-            if (parameter.isSubpass) fault = "It has a subpass, and the renderer has none.";
+            if (parameter.isSubpass || (parameter.isSampler && parameter.samplerType != backend::SamplerType::SAMPLER_2D))
+                fault = "Each texture of a shader must have the type `sampler2d`.";
         }
     }
     if (!fault) return shader;
