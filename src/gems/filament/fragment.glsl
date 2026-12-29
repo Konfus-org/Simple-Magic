@@ -79,6 +79,8 @@ void material(inout MaterialInputs material) {
     material.baseColor = vec4(made.color, 1.0);
 #if defined(BLEND_MODE_FADE)
     material.baseColor = vec4(made.color, 1.0) * made.opacity;
+#elif defined(BLEND_MODE_MASKED)
+    material.baseColor.a = made.opacity;
 #endif
     // The 0 keeps the exposure out of it, so 1 is a little more than a white surface in the sun.
     material.emissive = vec4(made.emission, 0.0);

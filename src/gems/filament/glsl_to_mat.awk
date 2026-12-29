@@ -132,7 +132,7 @@ function read_pragma(i, name) {
     } else if (name == "lit" || name == "unlit" || name == "cloth") {
         if (shading) fail(i, "The shader is already `" shading "`.")
         shading = name
-    } else if (name == "transparent" || name == "clear_coat" || name == "refraction") {
+    } else if (name in extra_names) {
         extras[name] = i
     } else {
         fail(i, "`#pragma " name "` is not one that Magic knows.")
@@ -344,6 +344,8 @@ BEGIN {
         "clear_coat clear_coat_roughness sheen_color subsurface_color transmission refraction_index thickness " \
         "absorption", names, " ")
     for (i in names) contract_fields[names[i]] = 1
+    split("transparent cutout two_sided clear_coat refraction", names, " ")
+    for (i in names) extra_names[names[i]] = 1
     # What can come before a name that it does not declare.
     split("return else do case in out inout const lowp mediump highp precise precision invariant flat smooth " \
         "centroid layout if for while switch break continue default discard true false", names, " ")
@@ -367,6 +369,9 @@ BEGIN {
     if (("clear_coat" in extras) && shading != "lit") {
         fail(extras["clear_coat"], "A clear coat is only for a `lit` shader.")
     }
+    if (("cutout" in extras) && ("transparent" in extras)) {
+        fail(extras["cutout"], "A shader cannot be `cutout` and `transparent`.")
+    }
     if (("refraction" in extras) && (shading != "lit" || ("transparent" in extras))) {
         fail(extras["refraction"], "Refraction is only for a `lit` shader that is not `transparent`.")
     }
@@ -377,7 +382,9 @@ BEGIN {
     print "    requires : [ uv0, tangents ],"
     print "    shadingModel : " shading ","
     if ("refraction" in extras) print "    refractionMode : screenspace,\n    refractionType : solid,"
-    print "    blending : " (("transparent" in extras) ? "fade" : "opaque")
+    if ("two_sided" in extras) print "    doubleSided : true,"
+    if ("cutout" in extras) print "    maskThreshold : 0.5,"
+    print "    blending : " (("transparent" in extras) ? "fade" : ("cutout" in extras) ? "masked" : "opaque")
     print "}"
     print_stage("vertex")
     print_stage("fragment")
