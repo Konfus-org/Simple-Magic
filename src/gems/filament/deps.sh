@@ -75,6 +75,8 @@ if [[ "${1:-}" == --shaders ]]; then
         if [[ ! -f "$compiled" ]]; then
             echo "Compiling $shader" >&2
             if ! "$package/$matc" "${matc_args[@]}" -o "$compiled.tmp" "$material" >&2; then
+                # An error has the number of the file: 0 is the shader.
+                sed -n 's|^// File|File|p' "$material" >&2
                 echo "$shader does not compile." >&2
                 exit 1
             fi

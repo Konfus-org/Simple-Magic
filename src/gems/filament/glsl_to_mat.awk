@@ -36,11 +36,14 @@ function without_comments(text,    made, at) {
 }
 
 # Fills in `lines`, with the lines of an included file in the place of its `#include`.
-function read_shader(path, includer,    text, result, number, file, folder) {
+function read_shader(path, includer, name,    text, result, number, file, folder) {
     if (path in is_open) fail(includer, "`" path "` includes itself.")
     is_open[path] = 1
     file = file_count++
     files[file] = path
+    # Without a brace, because `matc` counts those in a comment too.
+    gsub(/[{}]/, "", name)
+    if (includer) print "// File " file " is " name "."
     folder = path
     if (!sub(/[^\/]*$/, "", folder)) folder = ""
     while ((result = (getline text < path)) > 0) {
@@ -53,7 +56,7 @@ function read_shader(path, includer,    text, result, number, file, folder) {
             text = lines[line_count]
             gsub(/^[^"]*"|"[ \t]*$/, "", text)
             lines[line_count] = ""
-            read_shader(folder text, line_count)
+            read_shader(folder text, line_count, text)
         }
     }
     if (result < 0) {
@@ -65,12 +68,15 @@ function read_shader(path, includer,    text, result, number, file, folder) {
     delete is_open[path]
 }
 
-function add_parameter(type, name) {
+function add_parameter(i, type, name) {
+    # A material sets each one by its name.
+    if (name in is_parameter) fail(i, "`" name "` is there two times.")
+    is_parameter[name] = 1
     # With quotes, because `matc` takes a name such as `t` for the start of `true`.
     parameters = parameters (parameters ? ", " : "") "{ type : " type ", name : \"" name "\" }"
 }
 
-# Each uniform becomes a macro, so a name of the contract would change the contract.
+# `value` is what Filament calls the uniform.
 function add_macro(i, name, value) {
     if (name in taken) fail(i, "`" name "` is a name of the contract of the shaders.")
     if (name in macro) fail(i, "`" name "` is there two times.")
@@ -95,7 +101,7 @@ function add_block(i, text,    parts, fields, names, count, name_count, f, n, ty
         for (n = 1; n <= name_count; n++) {
             name = trim(names[n])
             if (name !~ NAME) fail(i, "`" fields[f] "` is not a type of 1 to 4 numbers and a name.")
-            add_parameter(types[type], name)
+            add_parameter(i, types[type], name)
         }
     }
     name = trim(parts[3])
@@ -114,7 +120,7 @@ function add_uniform(i, text,    words) {
     if (split(trim(text), words, /[ \t]+/) != 2 || words[1] != "sampler2D" || words[2] !~ NAME) {
         fail(i, "A uniform is one `sampler2D`, or a block with the numbers.")
     }
-    add_parameter("sampler2d", words[2])
+    add_parameter(i, "sampler2d", words[2])
     add_macro(i, words[2], "materialParams_" words[2])
 }
 
@@ -157,88 +163,125 @@ function read_header(    i, code, uniform, start) {
     if (uniform != "") fail(start, "This uniform has no end.")
 }
 
-# Takes the names from one declaration outside of each function. `ending` is what comes after it: `;` or `{`.
-function read_declaration(text, ending, part,    names, count, n) {
-    gsub(/(^|[ \t])(const|lowp|mediump|highp|precise|invariant)[ \t]+/, " ", text)
-    text = trim(text)
-    if (text ~ /^struct[ \t]/) {
-        sub(/^struct[ \t]+/, "", text)
-        own[text] = 1
-        return
+# Splits a line into names, numbers, spaces and single characters.
+function read_tokens(i,    text, count, size) {
+    text = lines[i]
+    while (text != "") {
+        size = 1
+        count++
+        if (match(text, /^[A-Za-z_][A-Za-z_0-9]*/)) {
+            size = RLENGTH
+            is_name[i, count] = 1
+        } else if (match(text, /^([0-9][A-Za-z_0-9.]*|[ \t]+)/)) {
+            size = RLENGTH
+        }
+        tokens[i, count] = substr(text, 1, size)
+        text = substr(text, size + 1)
     }
-    if (!match(text, /^[A-Za-z_][A-Za-z_0-9]*[ \t]*(\[[^]]*\])?[ \t]+/)) return
-    text = substr(text, RLENGTH + 1)
-    if (text ~ /^[A-Za-z_][A-Za-z_0-9]*[ \t]*\(/) {
-        sub(/[ \t]*\(.*$/, "", text)
-        own[text] = 1
-        if (ending == "{") has_body[part, text] = 1
-        return
-    }
-    while (gsub(/\([^()]*\)/, "", text)) continue
-    count = split(text, names, ",")
-    for (n = 1; n <= count; n++) {
-        sub(/[ \t]*[=[].*$/, "", names[n])
-        names[n] = trim(names[n])
-        if (names[n] ~ NAME) own[names[n]] = 1
+    token_count[i] = count + 0
+}
+
+# A name in a function needs a new one only if Filament can have a macro with it. Those have capital letters.
+function declare(name) {
+    if (!(name in taken) && (nest == 0 || name !~ /[a-z]/)) own[name] = 1
+}
+
+function read_directive(i, is_first,    n, token, before, word) {
+    for (n = 1; n <= token_count[i]; n++) {
+        token = tokens[i, n]
+        if (token ~ /^[ \t]/) continue
+        if ((i, n) in is_name) {
+            word++
+            if (before == ".") is_field[i, n] = 1
+            if (is_first && word == 1) {
+                # Each branch of an `#if` starts at the same depth.
+                if (token ~ /^if/) nest_of[++if_count] = nest
+                if (token ~ /^el/ && if_count) nest = nest_of[if_count]
+                if (token == "endif" && if_count) if_count--
+            } else if (is_first && word == 2 && before == "define") {
+                if (token in taken) fail(i, "`" token "` is a name of the contract of the shaders.")
+                if (token in macro) fail(i, "`" token "` is also the name of a uniform.")
+                own[token] = 1
+                is_define[token] = 1
+            }
+        }
+        before = token
     }
 }
 
-# Fills in `own` with each name that the shader defines, because Filament can have the same one.
-function read_names(    i, c, at, text, name, is_directive, depth, declaration, part) {
+# Two names in a row are a type and the name that it declares. More names can come after a `,` at the same depth.
+function read_code(i,    n, token) {
+    for (n = 1; n <= token_count[i]; n++) {
+        token = tokens[i, n]
+        if (token ~ /^[ \t]/) continue
+        statement = statement " " token
+        if ((i, n) in is_name) {
+            if (last_token == ".") {
+                is_field[i, n] = 1
+            } else if ((after_type || (last_token == "," && nest == list_nest)) && !(token in words) &&
+                    token !~ BUILT_IN_TYPE) {
+                if (nest == struct_nest) is_field[i, n] = 1
+                else declare(token)
+                list_nest = nest
+            }
+            after_type = !(token in words)
+        } else {
+            after_type = token == "]"
+            if (token == "{") {
+                if (statement ~ /^ void (surface \( inout Surface|vertex \( inout Vertex) [A-Za-z_0-9]+ \) \{$/) {
+                    has_body[stage_of[i], statement ~ /^ void surface/ ? "surface" : "vertex"] = 1
+                }
+                if (statement ~ / struct ([A-Za-z_0-9]+ )?\{$/) struct_nest = nest + 1
+            } else if (token == "}" && nest == struct_nest) {
+                struct_nest = -1
+                after_type = 1
+            }
+            if (index("{([", token)) nest++
+            if (index("})]", token)) nest--
+            if (token ~ /[{};]/) {
+                statement = ""
+                list_nest = -1
+            }
+        }
+        last_token = token
+    }
+}
+
+# Fills in `own` with the names that the shader declares, because Filament can have the same ones.
+function read_names(    i, is_directive, was_directive) {
     for (i = 1; i <= line_count; i++) {
-        text = lines[i]
-        if (stage_of[i] != part) declaration = ""
-        part = stage_of[i]
-        if (is_directive || text ~ /^[ \t]*#/) {
-            if (!is_directive && text ~ /^[ \t]*#[ \t]*define[ \t]/) {
-                name = text
-                sub(/^[ \t]*#[ \t]*define[ \t]+/, "", name)
-                sub(/[^A-Za-z_0-9].*$/, "", name)
-                own[name] = 1
-            }
-            is_directive = text ~ /\\$/
-            continue
+        if (i == 1 || stage_of[i] != stage_of[i - 1]) {
+            nest = 0
+            list_nest = struct_nest = -1
+            statement = last_token = ""
+            after_type = 0
         }
-        for (at = 1; at <= length(text); at++) {
-            c = substr(text, at, 1)
-            if (c == "}") {
-                depth--
-            } else if (c == "{") {
-                if (!depth++) {
-                    read_declaration(declaration, c, part)
-                    declaration = ""
-                }
-            } else if (depth <= 0) {
-                if (c == ";") {
-                    read_declaration(declaration, c, part)
-                    declaration = ""
-                } else {
-                    declaration = declaration c
-                }
-            }
+        read_tokens(i)
+        was_directive = is_directive
+        is_directive = was_directive || lines[i] ~ /^[ \t]*#/
+        if (is_directive) {
+            read_directive(i, !was_directive)
+            is_directive = lines[i] ~ /\\$/
+        } else {
+            read_code(i)
         }
-        declaration = declaration " "
     }
-    for (name in own) if (name in taken) delete own[name]
 }
 
-# The text with `user` before each name that the shader defines.
-function with_own_names(text,    made, name, before) {
+# The line with the names that Filament needs.
+function translated(i,    made, n, token) {
     made = ""
-    before = ""
-    while (match(text, /[A-Za-z_][A-Za-z_0-9]*/)) {
-        name = substr(text, RSTART, RLENGTH)
-        if (RSTART > 1) before = substr(text, RSTART - 1, 1)
-        made = made substr(text, 1, RSTART - 1)
-        # Not the `e5` of `1e5`, and not the `xy` of `at.xy`.
-        if ((name in own) && before !~ /[0-9]/ && !(before == "." && name ~ /^([xyzw]+|[rgba]+|[stpq]+)$/)) {
-            made = made "user"
+    for (n = 1; n <= token_count[i]; n++) {
+        token = tokens[i, n]
+        if ((i, n) in is_field) {
+            if ((token in is_define) && !(token in contract_fields)) made = made "user"
+        } else if ((i, n) in is_name) {
+            if (token in macro) token = macro[token]
+            else if (token in own) made = made "user"
         }
-        made = made name
-        text = substr(text, RSTART + RLENGTH)
-        before = "_"
+        made = made token
     }
-    return made text
+    return made
 }
 
 function print_file(path,    line, result) {
@@ -255,7 +298,6 @@ function print_stage(part,    i, name, last) {
     print "\n" part " {"
     for (name in extras) print "#define USES_" toupper(name)
     print_file(prelude "/" part ".glsl")
-    for (name in macro) print "#define " name " " macro[name]
     last = 0
     for (i = 1; i <= line_count; i++) {
         if (stage_of[i] != "" && stage_of[i] != part) continue
@@ -263,11 +305,9 @@ function print_stage(part,    i, name, last) {
         if (!last || file_of[i] != file_of[last] || number_of[i] != number_of[last] + 1) {
             print "#line " number_of[i] " " file_of[i]
         }
-        print with_own_names(lines[i])
+        print translated(i)
         last = i
     }
-    # The code of Filament that comes next has names such as `shadow` too.
-    for (name in macro) print "#undef " name
     print "}"
 }
 
@@ -288,16 +328,23 @@ BEGIN {
         types["uvec" i] = "uint" i
         types["vec" i] = "float" i
     }
-    split("time surface vertex Surface Vertex uv position view normal color opacity metallic roughness emission " \
+    split("time surface vertex Surface Vertex", names, " ")
+    for (i in names) taken[names[i]] = 1
+    split("uv position view normal color opacity metallic roughness emission " \
         "clear_coat clear_coat_roughness sheen_color subsurface_color transmission refraction_index thickness " \
         "absorption", names, " ")
-    for (i in names) taken[names[i]] = 1
+    for (i in names) contract_fields[names[i]] = 1
+    # What can come before a name that it does not declare.
+    split("return else do case in out inout const lowp mediump highp precise precision invariant flat smooth " \
+        "centroid layout if for while switch break continue default discard true false", names, " ")
+    for (i in names) words[names[i]] = 1
+    BUILT_IN_TYPE = "^(void|bool|int|uint|float|[biu]?vec[234]|mat[234](x[234])?|[iu]?sampler[A-Za-z0-9]+)$"
 
     if (ARGC != 2) {
         print "glsl_to_mat.awk needs one shader." > "/dev/stderr"
         exit 1
     }
-    read_shader(ARGV[1], 0)
+    read_shader(ARGV[1])
     read_header()
     if (!line_count || !("fragment" in starts)) {
         print ARGV[1] ": A shader needs `#pragma fragment`." > "/dev/stderr"
