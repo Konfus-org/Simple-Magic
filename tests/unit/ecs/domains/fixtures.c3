@@ -1,5 +1,5 @@
-<* The world and the files that the streaming tests share. *>
-module magic::tests::ecs::streaming;
+<* The world and the files that the tests of the domains share. *>
+module magic::tests::ecs::domains;
 import magic, magic::ecs::components;
 
 // --- Constants and faults ---
@@ -22,15 +22,9 @@ const ecs::EntitiesApi ENTITIES = {
     .query_end = fn(world, query) {},
 };
 
-<* A realm that streams, with three domains in a row, each with one entity. Its file is the first one. *>
+<* Three domains, each with one entity. *>
 const FakeFile[*] FILES = {
-    {
-        "a.realm",
-        `{ "domain_size": 10, "stream_distance": 8, "globals": [{ "Mark": { "number": 1 }, "tags": ["sky"] }],
-           "domains": [{ "domain": 7 }, { "domain": 8, "cell": [1, 0, 0] }, { "domain": 10, "cell": [2, 0, 0] }] }`
-    },
-    { "a.realm.meta", `{ "id": 6, "type": "Realm" }` },
-    { "a.domain", `{ "entities": [{ "Mark": { "number": 7 } }] }` },
+    { "a.domain", `{ "entities": [{ "Mark": { "number": 7 }, "tags": ["sky"] }] }` },
     { "a.domain.meta", `{ "id": 7, "type": "Domain" }` },
     { "b.domain", `{ "entities": [{ "Transform": { "position": [1, 2, 3] }, "Mark": { "number": 8 } }] }` },
     { "b.domain.meta", `{ "id": 8, "type": "Domain" }` },
@@ -40,13 +34,17 @@ const FakeFile[*] FILES = {
     { "c.material.meta", `{ "id": 5, "type": "Material" }` },
 };
 
-const assets::Handle{assets::Realm} REALM = { 6 };
-
 const assets::Handle{assets::Domain} FIRST = { 7 };
 
 const assets::Handle{assets::Domain} SECOND = { 8 };
 
+const assets::Handle{assets::Domain} THIRD = { 10 };
+
 const assets::Handle{assets::Material} PAINT = { 5 };
+
+const String ENTITIES_GEM_FILE = "entities" +++ platform::LIBRARY_EXT;
+
+const FakeLibrary ENTITIES_GEM = { .file = ENTITIES_GEM_FILE, .describe = &describe_entities, .stamp = 1 };
 
 // --- Types ---
 
@@ -88,19 +86,6 @@ macro @with_world(; @body(app::Application* app, ecs::World* world, Machine* mac
 }
 
 <*
- Puts a camera at `x`, 5 metres into the first domain of the other two directions.
-
- @param [&inout] world
-*>
-fn ecs::Entity add_camera(ecs::World* world, float x)
-{
-    ecs::Entity camera = world.create();
-    world.set(camera, components::DEFAULT_CAMERA);
-    world.set(camera, (components::Transform){ .position = { x, 5, 5 } });
-    return camera;
-}
-
-<*
  Gives the entity that a file marked with `number`, or NO_ENTITY.
 
  @param [&inout] world
@@ -115,6 +100,20 @@ fn ecs::Entity marked(ecs::World* world, int number)
 }
 
 // --- Private API ---
+
+<* @param [&out] desc *>
+fn uint describe_entities(void* desc, uint abi)
+{
+    return gems::describe(
+        desc,
+        abi,
+        "entities",
+        "1.0",
+        "Replaces the functions of the entities",
+        "The tests",
+        implements: gems::@implements(ENTITIES)
+    );
+}
 
 <* @param [&in] world *>
 fn FakeEntities* fake_of(ecs::World* world) => world.backend;

@@ -18,14 +18,14 @@ struct ComponentType
 
  @param [&inout] world
  @param [in] defaults
- @param [&inout] loaded : "gets the ids of the assets that the component uses"
+ @param [&inout] domain : "gets the ids of the assets that the component uses"
 *>
 alias ReadComponentFn @private = fn void?(
     ecs::World* world,
     ecs::Entity entity,
     String text,
     void* defaults,
-    List{ulong}* loaded
+    ecs::DomainEntities* domain
 );
 
 // --- Public API ---
@@ -52,7 +52,7 @@ fn ecs::ComponentType component_type(Component* defaults = null) <Component>
 }
 
 <*
- Lets a file name the component type. Register a type before the world loads a realm that has it. A gem calls
+ Lets a file name the component type. Register a type before the world loads a domain that has it. A gem calls
  `Gem.register_component`.
 
  @param [&inout] self
@@ -88,27 +88,29 @@ fn void World.unregister(&self, ecs::ComponentType type)
 // --- Private API ---
 
 module magic::ecs @private;
-import std::collections::list, magic;
+import std::collections::list, magic, magic::ecs::components;
 
 <*
  @param [&inout] world
  @param [in] defaults
- @param [&inout] loaded
+ @param [&inout] domain
 *>
 fn void? try_read_component(
     ecs::World* world,
     ecs::Entity entity,
     String text,
     void* defaults,
-    List{ulong}* loaded
+    ecs::DomainEntities* domain
 ) <Component> => @pool()
 {
     Component component;
     if (defaults) component = *(Component*)defaults;
     assets::try_read_json{Component}(tmem, text, &component)!;
     // The log of the assets has each one that does not load. The entity stays without it, because one bad file must not
-    // take a part of the realm away.
-    assets::load_handles{Component}(world.assets, &component, loaded);
+    // take the others away.
+    assets::load_handles{Component}(world.assets, &component, &domain.assets);
+    // Not after the `set`, because `get` does not find the component if a game loads a domain in a loop of the world.
+    $if $Typeof(component) == components::Transform: component.position += domain.position; $endif
     world.set(entity, component);
 }
 
@@ -149,35 +151,38 @@ fn ecs::ComponentType* World.find_type(&self, String name)
  without it.
 
  @param [&inout] self
- @param source : "the file, for the log"
- @param [&inout] loaded : "gets the ids of the assets that the entity uses"
+ @param [&inout] domain : "gets the ids of the assets that the entity uses"
  @return "NO_ENTITY if no ECS gem is loaded"
 *>
-fn ecs::Entity World.create_from(&self, String text, String source, List{ulong}* loaded) => @pool()
+fn ecs::Entity World.create_from(&self, String text, ecs::DomainEntities* domain) => @pool()
 {
     ecs::Entity entity = self.create();
     assets::JsonEntry[]? entries = assets::try_split_json(text);
     if (catch err = entries)
     {
-        self.log.error("%s: an entity is not JSON: %s.", source, err);
+        self.log.error("Domain %d: an entity is not JSON: %s.", domain.asset.id, err);
         return entity;
     }
     foreach (entry : entries)
     {
         if (entry.name == "tags")
         {
-            if (catch err = self.try_add_tags(entity, entry.value)) log_bad(self.log, source, entry.name, err);
+            if (catch err = self.try_add_tags(entity, entry.value)) self.log_bad(domain, entry.name, err);
             continue;
         }
         ecs::ComponentType* type = self.find_type(entry.name);
         if (!type)
         {
-            self.log.error("%s: an entity has the component '%s', which nothing registered.", source, entry.name);
+            self.log.error(
+                "Domain %d: an entity has the component '%s', which nothing registered.",
+                domain.asset.id,
+                entry.name
+            );
             continue;
         }
-        if (catch err = type.read(self, entity, entry.value, type.defaults, loaded))
+        if (catch err = type.read(self, entity, entry.value, type.defaults, domain))
         {
-            log_bad(self.log, source, entry.name, err);
+            self.log_bad(domain, entry.name, err);
         }
     }
     return entity;
@@ -191,8 +196,11 @@ fn void? World.try_add_tags(&self, ecs::Entity entity, String text)
     foreach (tag : tags) if (tag.len) self.add_tag(entity, tag);
 }
 
-<* @param [&inout] log *>
-fn void log_bad(debug::Log* log, String source, String name, fault reason)
+<*
+ @param [&in] self
+ @param [&in] domain
+*>
+fn void World.log_bad(&self, ecs::DomainEntities* domain, String name, fault reason)
 {
-    log.error("%s: the '%s' of an entity did not read: %s.", source, name, reason);
+    self.log.error("Domain %d: the '%s' of an entity did not read: %s.", domain.asset.id, name, reason);
 }

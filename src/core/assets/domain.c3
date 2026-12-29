@@ -1,11 +1,12 @@
-<* The domain asset: a part of a realm, with the entities that are there. *>
+<* The domain asset: a part of a world, with the entities that are there. *>
 module magic::assets;
 import magic;
 
 // --- Types ---
 
 <*
- A part of a realm, which the world loads and unloads as one. A `.domain` file names the components of each entity:
+ A part of a world that loads and unloads as one, such as a house, a level or the things that are always there. A
+ `.domain` file names the components of each entity:
 
      {
          "entities": [
@@ -19,7 +20,7 @@ import magic;
      }
 
  A component is one that `World.register` knows. A rotation is the three angles of `maths::rotation`. A position starts
- at the corner of the domain.
+ at the place where the domain loads.
 *>
 struct Domain
 {

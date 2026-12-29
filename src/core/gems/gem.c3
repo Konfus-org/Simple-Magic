@@ -344,6 +344,18 @@ fn void Gem.bind(&self)
 }
 
 <*
+ Says if the gem replaces the functions of the entities. The world must have no domain when they change, because the
+ id of an entity can name a different one after it.
+
+ @param [&in] self
+*>
+fn bool Gem.has_the_entities(&self)
+{
+    foreach (entry : self.desc.implements()) if (entry.name.starts_with(ecs::EntitiesApi::qname)) return true;
+    return false;
+}
+
+<*
  Gives its fallback back to each `Api` entry that has a function of this gem.
 
  @param [&in] self
