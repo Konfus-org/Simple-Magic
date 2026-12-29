@@ -19,13 +19,17 @@ const assets::Material DEFAULT_MATERIAL = { .color = { 1, 1, 1, 1 }, .roughness 
 
      { "shader": 140, "values": { "speed": 2, "tint": [0, 0.4, 0.6] }, "textures": { "floor_map": 130 } }
 
- A shader that has a parameter with the name `color`, `color_map`, `metallic` or `roughness` also gets that field.
+ A shader that has a parameter with the name `color`, `color_map`, `normal_map`, `metallic` or `roughness` also gets
+ that field.
 *>
 struct Material
 {
     maths::Vector4 color; // Red, green, blue and alpha, from 0 to 1, with linear light.
     // The colour at each place of the surface, which `color` multiplies. The id 0 is for a surface of one colour.
     assets::Handle{assets::Texture} color_map;
+    // The direction of the surface at each place, for small bumps. Red is to the right in the picture, green is up in
+    // the picture and blue is out of the surface, as OpenGL and glTF have it. The id 0 is for a flat surface.
+    assets::Handle{assets::Texture} normal_map;
     float metallic; // 0 for a material such as wood, and 1 for a metal.
     float roughness; // 0 for a mirror, and 1 for a surface with no reflection.
     assets::Handle{assets::Shader} shader; // The id 0 is for the shader of the renderer.

@@ -3,6 +3,7 @@ material {
     name : surface,
     parameters : [
         { type : sampler2d, name : color_map },
+        { type : sampler2d, name : normal_map },
         { type : float4, name : color },
         { type : float, name : metallic },
         { type : float, name : roughness }
@@ -14,6 +15,7 @@ material {
 
 fragment {
     void material(inout MaterialInputs material) {
+        material.normal = normalize(texture(materialParams_normal_map, getUV0()).xyz * 2.0 - 1.0);
         prepareMaterial(material);
         vec4 color = texture(materialParams_color_map, getUV0()) * materialParams.color;
 #if defined(BLEND_MODE_FADE)

@@ -37,7 +37,8 @@ extern fn Texture create_texture(
     State state,
     char* pixels,
     uint width,
-    uint height
+    uint height,
+    bool is_color
 ) @cname("mg_filament_create_texture");
 extern fn void destroy_texture(State state, Texture texture) @cname("mg_filament_destroy_texture");
 extern fn Shader create_shader(State state, ZString name, char* code, usz size) @cname("mg_filament_create_shader");

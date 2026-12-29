@@ -33,6 +33,7 @@ module magic::assets;
  - `#pragma transparent` is for a surface that uses its opacity.
  - The uniforms are one block and any number of `sampler2D`. A material sets them by name. A number in the block has a
    type such as `float`, `vec3` or `int`.
+ - A texture with the name `normal_map` gives its numbers as the file has them. Each other one gives linear light.
  - `time` is the time in seconds that the renderer runs.
 
  The fields of `Vertex`, which the function changes:
@@ -56,7 +57,8 @@ module magic::assets;
  - `float roughness`, from 0 to 1. The default is 1.
  - `vec3 emission`, the light that the surface gives. 1 is as bright as the screen can be. The default is 0.
 
- The space of the surface has +X to the right in the texture, +Y down in the texture and +Z out of the surface.
+ The space of the surface has +X to the right in the texture, +Y up in the texture and +Z out of the surface, as a
+ normal map has it. So `surface.normal = texture(normal_map, surface.uv).xyz * 2.0 - 1.0` reads one.
 *>
 struct Shader
 {
