@@ -125,7 +125,35 @@ fn void open_gives_the_window_the_name_of_the_app() @test
 {
     support::@with_app({ "app", "--name", "Tested" }; app::Application* app, Machine* machine)
     {
-        test::eq(app.window.title, "Tested");
+        support::check_title(app, "Tested", 0);
+    };
+}
+
+fn void the_title_gets_the_frame_rate_after_a_second() @test
+{
+    support::@with_app({ "app", "--name", "Tested" }; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1000);
+        support::frame_at(app, machine, 1500);
+        test::eq(machine.calls.count("apply_window"), 0);
+
+        support::frame_at(app, machine, 2000);
+
+        support::check_title(app, "Tested", 2);
+        test::eq(machine.calls.count("apply_window"), 1);
+    };
+}
+
+fn void a_headless_app_writes_no_title() @test
+{
+    support::@with_app({ "app", "--headless" }; app::Application* app, Machine* machine)
+    {
+        support::frame_at(app, machine, 1000);
+
+        support::frame_at(app, machine, 2000);
+
+        test::eq(machine.calls.count("apply_window"), 0);
     };
 }
 

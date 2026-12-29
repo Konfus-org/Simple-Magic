@@ -1,0 +1,8 @@
+{
+    "shader": 300901,
+    "color_map": 300082,
+    "normal_map": 300105,
+    "textures": {
+        "orm_map": 300106
+    }
+}

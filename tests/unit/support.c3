@@ -192,6 +192,16 @@ fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
     }
 }
 
+<*
+ Fails the test if the window does not have the title of an app with this name and this frame rate.
+
+ @param [&in] app
+*>
+fn void check_title(app::Application* app, String name, int rate) => @pool()
+{
+    test::eq(app.window.title, string::tformat("%s | %s | %d FPS", name, app::BUILD_MODE, rate));
+}
+
 <* @param [&inout] self *>
 fn void Heard.init(&self) => self.messages.init(mem);
 

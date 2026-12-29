@@ -1,14 +1,20 @@
 <* The app: one instance of the engine, with its main loop and its lifecycle. *>
 module magic::app;
-import magic;
+import std::core::env, magic;
 
 // --- Constants and faults ---
+
+<* The build configuration in the title of the window. *>
+const String BUILD_MODE = env::COMPILER_OPT_LEVEL == O0 ? "Debug" : "Optimized";
 
 <* The app is in the ERROR state. *>
 excuse FAILED;
 
 <* The largest number of turns in one second of an app that has a window and draws nothing, such as a minimized one. *>
 const uint IDLE_FRAME_CAP = 60;
+
+<* The time between two frame rates in the title, so that a person can read them. *>
+const chrono::Millis TITLE_PERIOD = 1000;
 
 // --- Types ---
 
@@ -61,6 +67,8 @@ struct Application
 
     // The parts that a gem can replace.
     platform::Window window;
+    String window_title; // What `window.title` points at after `write_title`. Owned.
+    chrono::Millis next_title; // When the title gets a new frame rate. 0 before the first frame.
     platform::Input input;
     platform::Clock clock;
     platform::FileSystem files;
@@ -114,7 +122,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
 
     if (!self.headless)
     {
-        self.window.title = self.name;
+        self.write_title();
         self.window.open();
         self.renderer.api.init(&self.renderer, self.render_backend, &self.window);
     }
@@ -146,6 +154,7 @@ fn void Application.close(&self)
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
     self.close_window();
+    self.window_title.free(self.memory.allocator(APPLICATION));
     // The entities are in a gem.
     self.world.unload_all();
     self.gems.unload_all(self);
@@ -170,6 +179,35 @@ fn void Application.close_window(&self)
 {
     self.renderer.api.shutdown(&self.renderer);
     self.window.close();
+}
+
+<*
+ Gives the app a copy of `name`, and shows it in the title of the window if the app is open.
+
+ @param [&inout] self
+*>
+fn void Application.rename(&self, String name)
+{
+    self.name = self.commands.keep(name);
+    if (self.state != RUNNING) return; // The window is not open yet, and it opens with this name.
+    self.write_title();
+    self.window.apply();
+}
+
+<*
+ Gives the window its title: the name of the app, and also the build configuration and the frame rate if the build is
+ not a release. `Window.apply` shows it.
+
+ @param [&inout] self
+*>
+fn void Application.write_title(&self)
+{
+    Allocator allocator = self.memory.allocator(APPLICATION);
+    self.window_title.free(allocator);
+    self.window_title = env::COMPILER_SAFE_MODE
+        ? string::format(allocator, "%s | %s | %.0f FPS", self.name, BUILD_MODE, self.frame.rate())
+        : self.name.copy(allocator);
+    self.window.title = self.window_title;
 }
 
 <*
@@ -232,6 +270,8 @@ fn bool? Application.try_update(&self)
         self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
         self.renderer.api.present(&self.renderer);
     }
+
+    if (is_live) self.refresh_title(now);
 
     // Last, so that a gem reloads between two frames.
     self.gems.update(self, now);
@@ -323,4 +363,19 @@ fn bool on_request_exit(app::Application* app, void* sender, events::Event* evt)
 {
     app.state = EXITING;
     return true;
+}
+
+<*
+ Gives the title the frame rate of now, one time in each `TITLE_PERIOD`. A release does not show the rate.
+
+ @param [&inout] self
+*>
+fn void Application.refresh_title(&self, chrono::Millis now)
+{
+    if (self.headless || !env::COMPILER_SAFE_MODE || now < self.next_title) return;
+    bool is_first = self.next_title == 0;
+    self.next_title = now + TITLE_PERIOD;
+    if (is_first) return; // One frame has no rate.
+    self.write_title();
+    self.window.apply();
 }

@@ -14,6 +14,7 @@ struct Sdl @private
     debug::Log* log; // The log of the app.
     sdl3::Window window;
     maths::Size known_size; // The size that the last pump read or the last `apply` set.
+    platform::WindowMode known_mode; // As `known_size`.
     float wheel_steps; // The vertical steps of the wheel since the last pump.
     uint[platform::KeyCode::len] scancode_for_key;
     platform::KeyCode[sdl3::SCANCODE_COUNT] key_for_scancode;

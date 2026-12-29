@@ -982,7 +982,9 @@ static void wait_for_gpu(State* state) {
     while (!state->renderer->shouldRenderFrame() && !mg_filament_is_lost(state)) {
         nanoseconds left = end - steady_clock::now();
         if (left.count() <= 0) {
-            if (!state->is_behind) state->lines.add(true, "The GPU took no frame for a long time, such as at a slow first start.");
+            if (!state->is_behind) {
+                state->lines.add(true, "The GPU took no frame for a long time, such as at a slow first start.");
+            }
             state->is_behind = true;
             return;
         }

@@ -110,7 +110,7 @@ build_sample() {
     if [[ "$filament" == yes ]]; then bash src/gems/filament/deps.sh --shaders "$out/Assets/$1"; fi
 }
 
-samples=(cubes)
+samples=(cubes cabin)
 gems=(template world_streaming flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
@@ -152,4 +152,4 @@ for gem in ${gems[@]+"${gems[@]}"}; do
 done
 
 echo
-echo "Run it:  cd $out && ./cubes, or ./magic-qa"
+echo "Run it:  cd $out && ./cubes, ./cabin or ./magic-qa"

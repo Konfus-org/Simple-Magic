@@ -54,7 +54,7 @@ struct NativeWindow
 struct Window
 {
     platform::WindowApi api;
-    String title;
+    String title; // The app writes it. To change it, call `Application.rename`. Not owned.
     platform::NativeWindow native; // A renderer draws on it.
     void* backend; // The data of the implementation.
     maths::Size size;

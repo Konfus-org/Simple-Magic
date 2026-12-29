@@ -1,0 +1,15 @@
+{
+    "entities": [
+        {"Transform": {"position": [9.869, 89.78, 1.182], "rotation": [0, -1, 0], "scale": [1.352, 1.352, 1.352]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [14.553, 88.773, 0.973], "rotation": [0, -89.48, 0], "scale": [1.147, 1.147, 1.147]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [3.702, 92.62, 3.708], "rotation": [0, 3.43, 0], "scale": [1.093, 1.093, 1.093]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [12.907, 90.518, 3.424], "rotation": [0, -18.33, 0], "scale": [1.148, 1.148, 1.148]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [15.32, 96, 11.373], "rotation": [0, -41.11, 0], "scale": [0.951, 0.951, 0.951]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [7.782, 107.226, 20.175], "rotation": [0, -148.54, 0], "scale": [1.038, 1.038, 1.038]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [1.98, 115.593, 26.077], "rotation": [0, -119.38, 0], "scale": [1.102, 1.102, 1.102]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [6.79, 112.181, 25.719], "rotation": [0, 38.68, 0], "scale": [1.272, 1.272, 1.272]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [1.836, 119.195, 31.025], "rotation": [0, 36.41, 0], "scale": [1.19, 1.19, 1.19]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [7.933, 113.825, 28.769], "rotation": [0, -16.8, 0], "scale": [0.761, 0.761, 0.761]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [13.475, 113.089, 32.876], "rotation": [0, 49.41, 0], "scale": [1.082, 1.082, 1.082]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}}
+    ]
+}

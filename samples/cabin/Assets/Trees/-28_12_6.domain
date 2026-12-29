@@ -1,0 +1,15 @@
+{
+    "entities": [
+        {"Transform": {"position": [7.407, 76.091, 2.903], "rotation": [0, -33.84, 0], "scale": [0.865, 0.865, 0.865]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [14.141, 77.994, 3.302], "rotation": [0, -129.88, 0], "scale": [1.072, 1.072, 1.072]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [56.825, 110.857, 5.905], "rotation": [0, -92.39, 0], "scale": [0.892, 0.892, 0.892]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [61.165, 107.527, 2.741], "rotation": [0, -43.63, 0], "scale": [1.113, 1.113, 1.113]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [70.534, 108.409, 5.959], "rotation": [0, 74.23, 0], "scale": [1.183, 1.183, 1.183]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [73.078, 105.636, 3.173], "rotation": [0, -149.22, 0], "scale": [0.734, 0.734, 0.734]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [82.803, 104.032, 3.204], "rotation": [0, -0.83, 0], "scale": [1.049, 1.049, 1.049]}, "Renderer": {"model": 300004, "materials": [300014, 300015]}},
+        {"Transform": {"position": [86.987, 102.46, 2.017], "rotation": [0, -14.78, 0], "scale": [1.391, 1.391, 1.391]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [95.68, 102.062, 2.755], "rotation": [0, 1.44, 0], "scale": [0.746, 0.746, 0.746]}, "Renderer": {"model": 300003, "materials": [300012, 300013]}},
+        {"Transform": {"position": [98.705, 102.397, 3.945], "rotation": [0, -48.89, 0], "scale": [1.335, 1.335, 1.335]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}},
+        {"Transform": {"position": [106.668, 100.049, 2.647], "rotation": [0, 178.74, 0], "scale": [0.725, 0.725, 0.725]}, "Renderer": {"model": 300002, "materials": [300012, 300013]}}
+    ]
+}

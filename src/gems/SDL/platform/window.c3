@@ -45,6 +45,7 @@ fn bool open(platform::Window* window)
         return false;
     }
     window.native = native_of(sdl.window);
+    sdl.known_mode = window.mode;
     sdl.running = true;
     return true;
 }
@@ -74,6 +75,7 @@ fn bool pump(platform::Window* window)
     window.size = { (uint)width, (uint)height };
     sdl.known_size = window.size;
     window.mode = sdl3::get_window_flags(sdl.window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
+    sdl.known_mode = window.mode;
     return sdl.running;
 }
 
@@ -97,8 +99,12 @@ fn bool apply(platform::Window* window)
     maths::Size known = sdl.known_size;
     bool is_resized = size.width > 0 && size.height > 0 && (size.width != known.width || size.height != known.height);
 
+    // The same for the mode, or a new title stops a change to fullscreen that the system did not complete.
+    bool has_new_mode = window.mode != sdl.known_mode;
+    sdl.known_mode = window.mode;
+
     // SDL takes a size only while the window is not fullscreen.
-    if (window.mode == WINDOWED || is_resized)
+    if ((window.mode == WINDOWED && has_new_mode) || is_resized)
     {
         sdl3::set_window_fullscreen(target, false);
     }
@@ -106,7 +112,7 @@ fn bool apply(platform::Window* window)
     {
         sdl3::set_window_size(target, (CInt)size.width, (CInt)size.height);
     }
-    if (window.mode == FULLSCREEN) sdl3::set_window_fullscreen(target, true);
+    if (window.mode == FULLSCREEN && (has_new_mode || is_resized)) sdl3::set_window_fullscreen(target, true);
     if (is_resized) sdl.known_size = size;
     return true;
 }
