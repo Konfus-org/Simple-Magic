@@ -36,3 +36,15 @@ fn void the_draw_rate_is_zero_when_nothing_is_drawn() @test
 
     test::eq(rate.per_second, 0.0);
 }
+
+fn void the_frame_that_starts_the_first_period_is_not_in_it() @test
+{
+    chrono::DrawRate rate;
+    rate.add();
+    rate.update(1000);
+    rate.add();
+
+    rate.update(2000);
+
+    test::eq(rate.per_second, 1.0);
+}

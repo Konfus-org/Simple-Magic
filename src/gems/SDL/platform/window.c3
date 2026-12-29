@@ -45,6 +45,7 @@ fn bool open(platform::Window* window)
         return false;
     }
     window.native = native_of(sdl.window);
+    sdl.known_mode = window.mode;
     sdl.running = true;
     return true;
 }

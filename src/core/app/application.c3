@@ -5,7 +5,7 @@ import std::core::env, magic;
 // --- Constants and faults ---
 
 <* The build configuration in the title of the window. *>
-const String BUILD_MODE @private = env::COMPILER_OPT_LEVEL == O0 ? "Debug" : "Optimized";
+const String BUILD_MODE = env::COMPILER_OPT_LEVEL == O0 ? "Debug" : "Optimized";
 
 <* The app is in the ERROR state. *>
 excuse FAILED;
@@ -186,6 +186,19 @@ fn void Application.close_window(&self)
 {
     self.renderer.api.shutdown(&self.renderer);
     self.window.close();
+}
+
+<*
+ Gives the app a copy of `name`, and shows it in the title of the window if the app is open.
+
+ @param [&inout] self
+*>
+fn void Application.rename(&self, String name)
+{
+    self.name = self.commands.keep(name);
+    if (self.state != RUNNING) return; // The window is not open yet, and it opens with this name.
+    self.write_title();
+    self.window.apply();
 }
 
 <*
