@@ -12,7 +12,10 @@ const String SIDECAR_EXT = ".meta";
 <*
  The assets of an app. A file is an asset when it has a sidecar, such as `Brass.material.meta` for `Brass.material`:
 
-     { "id": 300085, "type": "Material" }
+     { "id": 300085 }
+
+ The type of the handle and the extension of the file give the loader. A sidecar can also have a `"type"`, such as
+ `"Texture"`, and the file then loads only for a handle of that type.
 
  An id is a number from 1 to 9223372036854775807, the largest one that the JSON parser reads. To use an asset, call
  `assets::try_load`, `assets::try_get` and `assets::unload`.
@@ -34,7 +37,7 @@ struct Registry
 struct File @private
 {
     String path; // Empty if the file is gone and the asset had an id before. Owned.
-    String type; // The type in the sidecar, which has no module. Owned.
+    String type; // The type in the sidecar, which has no module. Empty if the sidecar has none. Owned.
     String loaded_as; // The type name of the handles of its users. Empty while it has no user. Owned.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
     usz users;
@@ -219,7 +222,7 @@ import std::collections::list, std::collections::map, std::collections::object, 
 struct Sidecar
 {
     ulong id;
-    String type; // Not owned.
+    String type; // Empty for none. Not owned.
 }
 
 <*
@@ -289,7 +292,7 @@ fn bool Registry.set_type(&self, ulong id, String type)
     self.drop_asset(file);
     file.type.free(self.allocator);
     file.type = type.copy(self.allocator);
-    if (!file.users) return true;
+    if (!file.users || file.has_type(file.loaded_as)) return true;
     self.log.error("'%s' is a '%s' now, and its users have handles of a '%s'.", file.path, type, file.loaded_as);
     return false;
 }
@@ -340,10 +343,16 @@ fn Sidecar? Registry.try_read_sidecar(&self, String sidecar)
         return NOT_LOADED~;
     }
     ulong id = root.is_map() ? (try_get_id(root) ?? 0) : 0;
-    String type = root.is_map() ? (root.get_string("type") ?? "") : "";
-    if (!id || !type.len)
+    if (!id)
     {
-        self.log.error("'%s' must have an \"id\" of 1 or more and a \"type\", so the app does not use it.", sidecar);
+        self.log.error("'%s' must have an \"id\" of 1 or more, so the app does not use it.", sidecar);
+        return NOT_LOADED~;
+    }
+    if (!root.has_key("type")) return { id, "" };
+    String? type = root.get_string("type");
+    if (catch type)
+    {
+        self.log.error("'%s' has a \"type\" that is not a text, so the app does not use it.", sidecar);
         return NOT_LOADED~;
     }
     return { id, type };
@@ -426,11 +435,48 @@ fn bool File.is_of_type(&self, String name)
 }
 
 <*
- Says if the type in the sidecar is the last part of `name`. Each type of C3 is in a module, so its full name has a dot.
+ Says if the sidecar lets the file be of the type `name`: it has no type, or the last part of `name`. Each type of C3 is
+ in a module, so its full name has a dot.
 
  @param [&in] self
 *>
-fn bool File.has_type(&self, String name) => self.type == name[(name.rindex_of_char('.') ?? -1) + 1..];
+fn bool File.has_type(&self, String name)
+{
+    return !self.type.len || self.type == name[(name.rindex_of_char('.') ?? -1) + 1..];
+}
+
+<*
+ Gives the type of the file for the log: from its sidecar, its users or a loader that reads its extension.
+
+ @param [&in] self
+ @param [&in] file
+ @return "empty if nothing says it"
+*>
+fn String Registry.type_name_of(&self, assets::File* file)
+{
+    if (file.type.len) return file.type;
+    if (file.users) return file.loaded_as;
+    foreach_r (&loader : self.loaders) if (loader.can_read(file.path)) return loader.name;
+    return "";
+}
+
+<*
+ Says if only loaders of different types than `name` read the file. If no loader reads it, its gem can load later.
+
+ @param [&in] self
+ @param [&in] file
+*>
+fn bool Registry.is_for_others(&self, assets::File* file, String name)
+{
+    bool is_read;
+    foreach (&loader : self.loaders)
+    {
+        if (!loader.can_read(file.path)) continue;
+        if (loader.name == name) return false;
+        is_read = true;
+    }
+    return is_read;
+}
 
 <*
  Gives the id of a sidecar. A negative number, a number with a fraction and a text are no id.

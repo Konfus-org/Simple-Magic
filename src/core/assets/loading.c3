@@ -136,9 +136,12 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name)
         return NOT_LOADED~;
     }
     if (!file.path.len) self.log.error("The file of the asset %d is gone.", id);
-    if (!file.is_of_type(name))
+    // Before the load, because a load that fails stops the next user, who can have the right handle.
+    bool is_wrong = !file.type.len && !file.users && self.is_for_others(file, name);
+    if (is_wrong || !file.is_of_type(name))
     {
-        self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.path, file.type, name);
+        String type = self.type_name_of(file);
+        self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.path, type, name);
         return NOT_LOADED~;
     }
     return file;
@@ -210,7 +213,8 @@ fn void Registry.remove_user(&self, ulong id, String name)
     if (catch file) return;
     if (!file.is_of_type(name))
     {
-        self.log.error("'%s' keeps its user: it is a '%s', and the handle is of a '%s'.", file.path, file.type, name);
+        String type = self.type_name_of(file);
+        self.log.error("'%s' keeps its user: it is a '%s', and the handle is of a '%s'.", file.path, type, name);
         return;
     }
     if (!file.users)
