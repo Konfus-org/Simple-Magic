@@ -24,7 +24,7 @@ struct Registry
     debug::Log* log; // Not owned.
     HashMap{ulong, assets::File} by_id;
     List{assets::Loader} loaders; // The last one that can read a file loads it.
-    ulong versions; // The number of loads that worked, which gives each loaded asset its own version.
+    ulong versions; // The last version that a file got.
     uint loads; // The number of loads that run now. An asset can load the assets that it needs.
     uint frees; // The number of frees that run now.
 }
@@ -37,9 +37,9 @@ struct File @private
     String loaded_as; // The type name of the handles of its users. Empty while it has no user. Owned.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
     usz users;
-    ulong version; // Of the asset.
+    ulong version; // New after each load that worked, and when a file that failed can load again.
+    ulong failed_version; // The version whose load failed. 0 for none.
     bool is_loading;
-    bool has_failed; // The last load failed, and no loader changed since then.
 }
 
 // --- Public API ---
@@ -113,10 +113,10 @@ fn bool Registry.register(&self, assets::Loader loader)
         return false;
     }
 
+    self.retry_failed(); // One of them can need an asset that the loader reads.
     self.by_id.@each_entry(; entry)
     {
         assets::File* file = &entry.value;
-        file.has_failed = false; // It can need an asset that the loader reads.
         if (file.loaded_as == loader.name && loader.can_read(file.path))
         {
             self.drop_asset(file);
@@ -138,9 +138,9 @@ fn void Registry.unregister(&self, assets::Loader loader)
     foreach_r (i, &registered : self.loaders)
     {
         if (!registered.is_same(&loader)) continue;
+        self.retry_failed();
         self.by_id.@each_entry(; entry)
         {
-            entry.value.has_failed = false;
             if (self.loader_of(&entry.value) == registered)
             {
                 self.drop_asset(&entry.value);
@@ -195,8 +195,33 @@ fn void Registry.add_file(&self, String sidecar) => @pool()
         return;
     }
 
-    self.by_id.set(id, { .path = path.copy(self.allocator), .type = type.copy(self.allocator) });
+    self.by_id.set(
+        id,
+        { .path = path.copy(self.allocator), .type = type.copy(self.allocator), .version = ++self.versions }
+    );
 }
+
+<*
+ Gives each file that failed a new version, so that its next user loads it again. All of them, because a file can have
+ failed for a different one that it needs.
+
+ @param [&inout] self
+*>
+fn void Registry.retry_failed(&self)
+{
+    self.by_id.@each_entry(; entry)
+    {
+        if (entry.value.has_failed()) entry.value.version = ++self.versions;
+    };
+}
+
+<*
+ Says if the version that the file has now did not load. A file that is broken thus gives one line in the log, and not
+ one for each entity that uses it.
+
+ @param [&in] self
+*>
+fn bool File.has_failed(&self) => self.failed_version == self.version;
 
 <*
  Gives the loader that loads `file` for its users, or null.
