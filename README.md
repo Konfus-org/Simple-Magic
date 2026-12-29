@@ -9,7 +9,7 @@ and its model gem uses [Assimp](https://www.assimp.org).
 ## What
 
 - **The core is small.** It has the app, the main loop, the log, the events, the commands, the memory books, the
-  assets, the scene and the gem loader.
+  assets, the world and the gem loader.
 - **Each other part is a gem.** The window, the input, the renderer and the entities are gems.
 - **A gem is a dynamic library.** It tells the engine its name, the gems that it needs and the functions that it
   supplies.

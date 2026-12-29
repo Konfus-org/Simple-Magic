@@ -55,7 +55,19 @@ extern fn void set_camera(
     float near,
     float far
 ) @cname("mg_filament_set_camera");
-extern fn void set_sun(State state, float* direction, float* color, float intensity) @cname("mg_filament_set_sun");
+extern fn void set_sun(State state, float* rotation, float* color, float intensity) @cname("mg_filament_set_sun");
+extern fn void start_lamps(State state) @cname("mg_filament_start_lamps");
+extern fn void add_lamp(
+    State state,
+    bool is_spot,
+    float* position,
+    float* rotation,
+    float* color,
+    float intensity,
+    float range,
+    float angle
+) @cname("mg_filament_add_lamp");
+extern fn void end_lamps(State state) @cname("mg_filament_end_lamps");
 extern fn void start_draws(State state) @cname("mg_filament_start_draws");
 extern fn void draw(
     State state,

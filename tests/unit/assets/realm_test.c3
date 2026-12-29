@@ -1,4 +1,4 @@
-<* Tests of the realm: the places of its domains, and its sun. *>
+<* Tests of the realm: the places of its domains, and what it refuses. *>
 module magic::tests::assets;
 import magic;
 
@@ -32,17 +32,6 @@ fn void a_realm_loads_none_of_its_domains() @test
     };
 }
 
-fn void the_sun_has_the_default_of_each_field_that_the_file_leaves_out() @test
-{
-    @with_realm(`{ "domain_size": 50, "sun": { "intensity": 5 } }`; assets::Registry* registry, assets::Realm* realm)
-    {
-        test::ne(realm, null);
-        test::eq(realm.sun.intensity, 5.0f);
-        test::eq(realm.sun.direction, assets::DEFAULT_SUN.direction);
-        test::eq(realm.sun.color, assets::DEFAULT_SUN.color);
-    };
-}
-
 fn void a_realm_with_no_domain_size_does_not_load() @test
 {
     @with_realm(`{ "domains": [] }`; assets::Registry* registry, assets::Realm* realm)
@@ -54,15 +43,6 @@ fn void a_realm_with_no_domain_size_does_not_load() @test
 fn void a_realm_with_one_domain_in_two_cells_does_not_load() @test
 {
     @with_realm(`{ "domain_size": 50, "domains": [{ "domain": 7 }, { "domain": 7, "cell": [1, 0, 0] }] }`;
-        assets::Registry* registry, assets::Realm* realm)
-    {
-        test::eq(realm, null);
-    };
-}
-
-fn void a_realm_whose_sun_has_no_direction_does_not_load() @test
-{
-    @with_realm(`{ "domain_size": 50, "sun": { "direction": [0, 0, 0] } }`;
         assets::Registry* registry, assets::Realm* realm)
     {
         test::eq(realm, null);

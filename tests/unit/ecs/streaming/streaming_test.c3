@@ -186,6 +186,21 @@ fn void a_realm_has_its_globals_from_the_start() @test
     };
 }
 
+fn void a_light_has_the_default_of_each_field_that_the_file_leaves_out() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.files[0].text = `{ "domain_size": 10, "globals": [{ "Light": { "kind": "SPOT", "range": 3 } }] }`;
+        test::eq(@ok(world.try_load(REALM)), true);
+
+        components::Light* light = world.get(world.globals[0], components::Light);
+
+        test::eq(light.kind, components::LightKind.SPOT);
+        test::eq(light.range, 3.0f);
+        test::eq(light.intensity, components::DEFAULT_LIGHT.intensity);
+    };
+}
+
 fn void unload_deletes_the_globals_and_no_other_entity_of_the_game() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
