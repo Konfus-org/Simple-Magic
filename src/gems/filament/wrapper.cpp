@@ -739,7 +739,7 @@ EXPORT void mg_filament_destroy_texture(State* state, Texture* texture) {
     if (texture) state->engine->destroy(texture);
 }
 
-// `code` is what `matc` made from a `.shader` file. Gives null if Filament cannot draw a model with it. The log then says
+// `code` is what `matc` made from a `.glsl` file. Gives null if Filament cannot draw a model with it. The log then says
 // why, with `name`.
 EXPORT Material* mg_filament_create_shader(State* state, const char* name, const uint8_t* code, size_t size) {
     const char* fault = fault_of_shader(code, size);

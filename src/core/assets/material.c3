@@ -17,7 +17,7 @@ const assets::Material DEFAULT_MATERIAL = { .color = { 1, 1, 1, 1 }, .roughness 
 
  A material can name a shader, and give a value or a texture to each parameter of it:
 
-     { "shader": 140, "values": { "speed": 2, "tint": [0, 0.4, 0.6] }, "textures": { "floor": 130 } }
+     { "shader": 140, "values": { "speed": 2, "tint": [0, 0.4, 0.6] }, "textures": { "floor_map": 130 } }
 
  A shader that has a parameter with the name `color`, `color_map`, `metallic` or `roughness` also gets that field.
 *>

@@ -61,18 +61,18 @@ fn void a_value_with_more_than_four_numbers_does_not_load() @test
 fn void a_material_loads_and_unloads_its_shader_and_its_textures() @test
 {
     FakeFile[*] files = {
-        { "a.material", `{ "shader": 10, "textures": { "floor": 9 } }` },
+        { "a.material", `{ "shader": 10, "textures": { "floor_map": 9 } }` },
         { "a.material.meta", `{ "id": 8, "type": "Material" }` },
         { "a.png", "pixels" },
         { "a.png.meta", TEXTURE_META },
-        { "a.shader", "code" },
-        { "a.shader.meta", `{ "id": 10, "type": "Shader" }` },
+        { "a.glsl", "code" },
+        { "a.glsl.meta", `{ "id": 10, "type": "Shader" }` },
     };
     support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {
         assets::Registry* registry = &app.assets;
         registry.register(assets::loader{assets::Texture}({ "png" }, &try_load_texture));
-        registry.register(assets::loader{assets::Shader}({ "shader" }, &try_load_shader));
+        registry.register(assets::loader{assets::Shader}({ "glsl" }, &try_load_shader));
 
         test::eq(@ok(assets::try_load(registry, MATERIAL)), true);
         test::eq(@ok(assets::try_get(registry, TEXTURE)), true);

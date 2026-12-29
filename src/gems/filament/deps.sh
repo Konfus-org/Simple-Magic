@@ -4,7 +4,7 @@
 # and gives it the folder of the app. The library goes into that folder.
 #
 #   deps.sh [folder of the app]
-#   deps.sh --shaders <folder>    # only compile each .shader file in the folder, in its place
+#   deps.sh --shaders <folder>    # only compile each shader in the folder, in its place
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -62,14 +62,20 @@ matc_args=(-p desktop "${apis[@]}" -PflipUV=false -V skinning,vsm,ssr,stereo)
 if [[ "${1:-}" == --shaders ]]; then
     # A shader takes a second or more, so the ones that did not change come from the last time.
     mkdir -p "$dir/shaders"
-    find "$2" -type f -name '*.shader' | while IFS= read -r shader; do
-        key="$({ echo "$FILAMENT_VERSION ${matc_args[*]}"; cat "$shader"; } | git hash-object --stdin)"
+    translator=("$source_dir"/{glsl_to_mat.awk,vertex.glsl,fragment.glsl})
+    # Only one with a sidecar is a shader: the others are for `#include`.
+    find "$2" -type f -name '*.glsl' | while IFS= read -r shader; do
+        [[ -f "$shader.meta" ]] || continue
+        key="$({ echo "$FILAMENT_VERSION ${matc_args[*]}"; cat "${translator[@]}" "$shader"; } | git hash-object --stdin)"
         compiled="$dir/shaders/$key"
         # The key does not have the text of an included file, so such a shader compiles each time.
         if [[ ! -f "$compiled" ]] || grep -q '#include' "$shader"; then
             echo "Compiling $shader" >&2
-            "$package/$matc" "${matc_args[@]}" -o "$compiled.tmp" "$shader" >&2
+            # Beside the shader, because `matc` looks there for an included file.
+            awk -v prelude="$source_dir" -f "$source_dir/glsl_to_mat.awk" "$shader" > "$shader.mat"
+            "$package/$matc" "${matc_args[@]}" -o "$compiled.tmp" "$shader.mat" >&2
             mv "$compiled.tmp" "$compiled"
+            rm "$shader.mat"
         fi
         cp "$compiled" "$shader"
     done
