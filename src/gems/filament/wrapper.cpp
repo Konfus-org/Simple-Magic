@@ -153,6 +153,12 @@ struct Lines {
     }
 };
 
+// A light with a place: a point or a spot.
+struct Lamp {
+    utils::Entity entity;
+    bool is_spot;
+};
+
 struct State {
     Lines lines;
     LogFn log;
@@ -175,6 +181,8 @@ struct State {
     Material* transparent;
     Texture* white;
 
+    std::vector<Lamp> lamps;
+    size_t lit; // The lamps that this frame uses.
     std::vector<Drawable> drawables;
     size_t drawn; // The drawables that this frame uses.
 };
@@ -317,6 +325,11 @@ float3 to_filament(float3 v) { return {v.x, v.y, -v.z}; }
 
 quatf to_filament(quatf q) { return {q.w, -q.x, -q.y, q.z}; }
 
+// Gives where the +Z of Magic points. The rotation has the order x, y, z, w.
+float3 forward_of(const float* rotation) {
+    return normalize(to_filament(quatf(rotation[3], rotation[0], rotation[1], rotation[2]) * float3(0, 0, 1)));
+}
+
 template <typename T>
 void free_array(void* data, size_t, void*) {
     delete[] static_cast<T*>(data);
@@ -453,9 +466,16 @@ void remove_drawable(State* state, const Drawable& drawable) {
     utils::EntityManager::get().destroy(drawable.entity);
 }
 
+void remove_lamp(State* state, const Lamp& lamp) {
+    state->scene->remove(lamp.entity);
+    state->engine->destroy(lamp.entity);
+    utils::EntityManager::get().destroy(lamp.entity);
+}
+
 void close(State* state) {
     if (Engine* engine = state->engine) {
         for (const Drawable& drawable : state->drawables) remove_drawable(state, drawable);
+        for (const Lamp& lamp : state->lamps) remove_lamp(state, lamp);
         engine->destroy(state->sun);
         utils::EntityManager::get().destroy(state->sun);
         engine->destroy(state->white);
@@ -672,13 +692,46 @@ EXPORT void mg_filament_set_camera(State* state, const float* position, const fl
     state->camera->setModelMatrix(mat4f::translation(place) * mat4f(turn));
 }
 
-EXPORT void mg_filament_set_sun(State* state, const float* direction, const float* color, float intensity) {
+EXPORT void mg_filament_set_sun(State* state, const float* rotation, const float* color, float intensity) {
     LightManager& lights = state->engine->getLightManager();
     LightManager::Instance sun = lights.getInstance(state->sun);
-    lights.setDirection(sun, normalize(to_filament(float3(direction[0], direction[1], direction[2]))));
+    lights.setDirection(sun, forward_of(rotation));
     lights.setColor(sun, LinearColor(color[0], color[1], color[2]));
     lights.setIntensity(sun, intensity);
     state->sky_light->setIntensity(intensity * SKY_PART);
+}
+
+EXPORT void mg_filament_start_lamps(State* state) { state->lit = 0; }
+
+// The angle of a spot is from one side of its cone to the other, in degrees.
+EXPORT void mg_filament_add_lamp(State* state, bool is_spot, const float* position, const float* rotation,
+                                 const float* color, float intensity, float range, float angle) {
+    if (state->lit == state->lamps.size()) state->lamps.push_back({utils::EntityManager::get().create(), false});
+    Lamp& lamp = state->lamps[state->lit++];
+    LightManager& lights = state->engine->getLightManager();
+    // Filament cannot change the kind of a light.
+    if (!lights.hasComponent(lamp.entity) || lamp.is_spot != is_spot) {
+        lamp.is_spot = is_spot;
+        LightManager::Builder(is_spot ? LightManager::Type::SPOT : LightManager::Type::POINT)
+            .build(*state->engine, lamp.entity);
+        state->scene->addEntity(lamp.entity);
+    }
+    LightManager::Instance light = lights.getInstance(lamp.entity);
+    lights.setPosition(light, to_filament(float3(position[0], position[1], position[2])));
+    lights.setDirection(light, forward_of(rotation));
+    lights.setColor(light, LinearColor(color[0], color[1], color[2]));
+    lights.setIntensityCandela(light, intensity);
+    lights.setFalloff(light, range);
+    float half = angle * (float)filament::math::f::DEG_TO_RAD / 2;
+    if (is_spot) lights.setSpotLightCone(light, half * 0.8f, half); // The edge is soft.
+}
+
+// Removes each lamp that `mg_filament_add_lamp` did not set since `mg_filament_start_lamps`.
+EXPORT void mg_filament_end_lamps(State* state) {
+    while (state->lamps.size() > state->lit) {
+        remove_lamp(state, state->lamps.back());
+        state->lamps.pop_back();
+    }
 }
 
 EXPORT void mg_filament_start_draws(State* state) { state->drawn = 0; }

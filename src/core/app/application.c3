@@ -117,6 +117,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.world.register(ecs::component_type{components::Transform}(&components::DEFAULT_TRANSFORM));
     self.world.register(ecs::component_type{components::Renderer}());
     self.world.register(ecs::component_type{components::Camera}(&components::DEFAULT_CAMERA));
+    self.world.register(ecs::component_type{components::Light}(&components::DEFAULT_LIGHT));
     self.gems.init(self);
 
     if (!self.headless)

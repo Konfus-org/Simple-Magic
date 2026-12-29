@@ -22,6 +22,13 @@ struct Drawn @private
     components::Renderer* renderer; // Not owned.
 }
 
+<* An entity that lights the others. *>
+struct Shining @private
+{
+    components::Transform* transform; // Not owned.
+    components::Light* light; // Not owned.
+}
+
 <* An entity that the gem can look from. *>
 struct Eye @private
 {
@@ -175,10 +182,7 @@ fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
     Filament* self = renderer.backend;
     self.cache.drop_old();
 
-    assets::Realm*? realm = assets::try_get(&self.app.assets, self.app.world.realm);
-    assets::Sun sun = realm.sun ?? assets::DEFAULT_SUN;
-    filament_c::set_sun(self.state, (float*)&sun.direction, (float*)&sun.color, sun.intensity);
-
+    self.light();
     filament_c::start_draws(self.state);
     self.app.world.@each(Drawn; ecs::Entity entity, Drawn it)
     {
@@ -209,6 +213,49 @@ fn void end_frame(graphics::Renderer* renderer)
         }
     };
     filament_c::end_frame(self.state, has_camera);
+}
+
+<*
+ Gives Filament the lights of the world.
+
+ @param [&inout] self
+*>
+fn void Filament.light(&self)
+{
+    components::Light sun = { .kind = SUN };
+    maths::Quaternion sun_rotation = maths::NO_ROTATION;
+    bool has_light;
+    filament_c::start_lamps(self.state);
+    self.app.world.@each(Shining; ecs::Entity entity, Shining it)
+    {
+        has_light = true;
+        if (it.light.kind != SUN)
+        {
+            filament_c::add_lamp(
+                self.state,
+                it.light.kind == SPOT,
+                (float*)&it.transform.position,
+                (float*)&it.transform.rotation,
+                (float*)&it.light.color,
+                it.light.intensity,
+                it.light.range,
+                it.light.angle
+            );
+        }
+        else if (!sun.intensity)
+        {
+            sun = *it.light; // Filament has one sun, so the first one wins.
+            sun_rotation = it.transform.rotation;
+        }
+    };
+    filament_c::end_lamps(self.state);
+    if (!has_light)
+    {
+        // So that the first model of a new game is not black.
+        sun = components::DEFAULT_LIGHT;
+        sun_rotation = maths::rotation(50, 40);
+    }
+    filament_c::set_sun(self.state, (float*)&sun_rotation, (float*)&sun.color, sun.intensity);
 }
 
 <*
