@@ -381,7 +381,7 @@ fn void Machine.on_open(&self, app::Application* app) @dynamic => app.log.regist
 fn void Machine.on_init(&self, app::Application* app) @dynamic
 {
     self.inits++;
-    self.gems_at_init = app.gems.loaded_gems.len();
+    self.gems_at_init = app.gems.gems.len();
     self.events_at_init = self.events;
     if (self.fails_on_init) app.state = ERROR;
     if (self.warm_reload_on_init && self.inits == 1)

@@ -43,9 +43,9 @@ struct HandleUser
 <*
  @param [inout] context
  @param [&inout] id : "of the handle"
- @param type_name : "of the asset type of the handle, with its module"
+ @param asset_type : "of the asset type of the handle, with its module"
 *>
-alias VisitHandleFn = fn void(void* context, ulong* id, String type_name);
+alias VisitHandleFn = fn void(void* context, ulong* id, String asset_type);
 
 <*
  Calls `visit` for each handle in `value` that names an asset and is not `@Lazy`.
@@ -95,10 +95,10 @@ macro bool has_handles($Type) @const
  @param [&inout] context : "the `HandleUser`"
  @param [&inout] id
 *>
-fn void load_handle(void* context, ulong* id, String type_name)
+fn void load_handle(void* context, ulong* id, String asset_type)
 {
     HandleUser* user = context;
-    if (@ok(user.registry.try_add_dependency(*id, type_name)))
+    if (@ok(user.registry.try_add_dependency(*id, asset_type)))
     {
         if (user.loaded) user.loaded.push(*id);
         return;
@@ -111,7 +111,7 @@ fn void load_handle(void* context, ulong* id, String type_name)
  @param [&inout] context : "the `HandleUser`"
  @param [&in] id
 *>
-fn void unload_handle(void* context, ulong* id, String type_name)
+fn void unload_handle(void* context, ulong* id, String asset_type)
 {
-    ((HandleUser*)context).registry.unload(*id, type_name);
+    ((HandleUser*)context).registry.unload(*id, asset_type);
 }

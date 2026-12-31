@@ -267,7 +267,7 @@ fn void? Gem.try_open_library(&self, bool from_copy = build::HOT_RELOAD) => @poo
     }
 
     self.library = self.app.libraries.try_open(opened)!;
-    return self.try_read_desc();
+    return self.try_read_description();
 }
 
 <*
@@ -287,7 +287,7 @@ fn void Gem.release_library(&self)
  @param [&inout] self
  @return? NOT_A_GEM, WRONG_ABI
 *>
-fn void? Gem.try_read_desc(&self)
+fn void? Gem.try_read_description(&self)
 {
     void* describe_export = self.app.libraries.find_symbol(self.library, ENTRY_POINT);
     if (!describe_export)

@@ -30,7 +30,7 @@ struct Registry
     List{assets::Loader} loaders; // The last one that can read a file loads it.
     ulong last_version; // The last version that an asset got.
     uint running_loads; // The number of loads that run now. An asset can load the assets that it needs.
-    uint running_unloads; // The number of frees that run now.
+    uint running_unloads; // The number of unloads that run now.
 }
 
 <* What the registry can do with a file. *>
