@@ -41,7 +41,7 @@ and its model gem uses [Assimp](https://www.assimp.org).
 - **An asset** loads again when its file changes, and each thing that uses it gets the new one. A file that is broken
   gives an error in the log, and the old asset stays. A changed domain makes its entities again, so a change that the
   game made to them is lost. An asset whose file is deleted goes, and is there again when the file comes back. The app
-  fires `ASSET_CHANGED` for each of these.
+  fires an `events::AssetChange` for each of these.
 - **A warm reload** is for a gem that holds a thing outside the engine, such as a window. The engine closes the app
   and opens it again in the same process. A gem whose state has a new size also gets a warm reload, and its state
   starts again.

@@ -93,7 +93,7 @@ fn void Cubes.on_update(&self, app::Application* app, chrono::Millis dt) @dynami
         it.transform.rotation = maths::rotation(0, it.spin.angle);
     };
 
-    if (app.input.is_key_released(ESCAPE)) app.events.queue(self, { .code = APP_REQUEST_EXIT });
+    if (app.input.is_key_released(ESCAPE)) app.events.queue(self, (events::AppExitRequest){});
 }
 
 <*

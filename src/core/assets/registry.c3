@@ -25,7 +25,7 @@ struct Registry
     Allocator allocator; // Gives the memory of each asset.
     platform::FileSystem* files; // Not owned.
     debug::Log* log; // Not owned.
-    events::Registry* events; // Gets ASSET_CHANGED. Null for none. Not owned.
+    events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
     List{assets::Loader} loaders; // The last one that can read a file loads it.
     ulong versions; // The last version that an asset got.
@@ -64,7 +64,7 @@ struct File @private
  @param [&inout] files : "must stay in memory until the registry is free"
  @param [&inout] log : "must stay in memory until the registry is free"
  @param folder : "empty for an app with no assets"
- @param [inout] events : "gets ASSET_CHANGED; must stay in memory until the registry is free, or null"
+ @param [inout] events : "gets each `events::AssetChange`; must stay in memory until the registry is free, or null"
 *>
 fn void Registry.init(
     &self,
@@ -352,7 +352,7 @@ fn bool Registry.try_refresh(&self, assets::File* file)
 <* @param [&in] self *>
 fn void Registry.report(&self, ulong id, platform::FileChange change)
 {
-    if (self.events) self.events.fire(self, { .code = ASSET_CHANGED, .data.asset = { id, change } });
+    if (self.events) self.events.fire(self, (events::AssetChange){ id, change });
 }
 
 <*

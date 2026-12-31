@@ -432,9 +432,9 @@ fn void a_hot_reload_stops_the_listeners_of_the_old_library() @test
     {
         (void)loaded(app, "hot").try_reload();
 
-        app.events.fire(null, { .code = WINDOW_RESIZED });
+        app.events.fire(null, (events::WindowResize){});
 
-        test::eq(machine.heard.count("hot: heard WINDOW_RESIZED"), 1);
+        test::eq(machine.heard.count("hot: heard a resize"), 1);
     };
 }
 
@@ -640,9 +640,9 @@ fn void a_gem_hears_each_event_that_it_listens_to() @test
 {
     @with_gems({ HEARER }; app::Application* app, Machine* machine)
     {
-        app.events.fire(null, { .code = WINDOW_RESIZED });
+        app.events.fire(null, (events::WindowResize){});
 
-        test::eq(machine.calls.count("hearer: heard WINDOW_RESIZED"), 1);
+        test::eq(machine.calls.count("hearer: heard magic.events.WindowResize"), 1);
     };
 }
 
@@ -686,9 +686,9 @@ fn void unloading_a_gem_stops_its_listener_of_one_code() @test
     {
         app.gems.unload(loaded(app, "hot"));
 
-        app.events.fire(null, { .code = WINDOW_RESIZED });
+        app.events.fire(null, (events::WindowResize){});
 
-        test::eq(machine.heard.count("hot: heard WINDOW_RESIZED"), 0);
+        test::eq(machine.heard.count("hot: heard a resize"), 0);
     };
 }
 
@@ -698,7 +698,7 @@ fn void unloading_a_gem_stops_its_listener_of_each_event() @test
     {
         app.gems.unload(loaded(app, "hearer"));
 
-        app.events.fire(null, { .code = WINDOW_RESIZED });
+        app.events.fire(null, (events::WindowResize){});
 
         test::eq(machine.calls.count("hearer: heard"), 0);
     };
@@ -772,7 +772,7 @@ fn void unloading_a_gem_keeps_what_others_registered() @test
 
         app.gems.unload(loaded(app, "hearer"));
         app.gems.unload(loaded(app, "commander"));
-        app.events.fire(null, { .code = WINDOW_RESIZED });
+        app.events.fire(null, (events::WindowResize){});
         app.log.info("a line");
 
         test::eq(@ok(app.commands.registry.try_find("whisper")), true);

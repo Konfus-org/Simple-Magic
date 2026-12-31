@@ -122,7 +122,7 @@ fn void Cabin.on_update(&self, app::Application* app, chrono::Millis dt) @dynami
         it.light.intensity = it.flicker.intensity * (1 + it.flicker.depth * wave);
     };
 
-    if (app.input.is_key_released(ESCAPE)) app.events.queue(self, { .code = APP_REQUEST_EXIT });
+    if (app.input.is_key_released(ESCAPE)) app.events.queue(self, (events::AppExitRequest){});
 }
 
 <*
