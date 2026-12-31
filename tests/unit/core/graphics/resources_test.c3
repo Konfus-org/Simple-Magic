@@ -21,6 +21,57 @@ fn void an_asset_is_uploaded_one_time() @test
     };
 }
 
+fn void two_materials_share_their_shader_and_their_textures() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, WAVE);
+        add_model(app, HOUSE, FOAM);
+
+        draw(app);
+
+        test::eq(machine.calls.count("upload shader"), 1);
+        test::eq(machine.calls.count("upload colors"), 1);
+        test::eq(machine.calls.count("upload normals"), 1);
+    };
+}
+
+fn void a_change_of_each_asset_of_a_material_gives_it_a_new_version() @test
+{
+    const String[*] MATERIALS = {
+        `{ "color_map": 5 }`, `{ "normal_map": 5 }`, `{ "shader": 7, "textures": { "floor": 5 } }`, `{ "shader": 7 }`
+    };
+    foreach (i, text : MATERIALS)
+    {
+        @with_scene(; app::Application* app, Machine* machine)
+        {
+            machine.files[PLAIN_FILE].text = text;
+            add_model(app, HOUSE, PLAIN);
+            draw(app);
+            ulong old = machine.materials[0].version;
+            change(app, machine, i == MATERIALS.len - 1 ? PROGRAM_FILE : PICTURE_FILE, "new");
+
+            draw(app);
+
+            test::@check(machine.materials[0].version != old, "%s kept its version", text);
+        };
+    }
+}
+
+fn void a_texture_with_the_name_of_the_normal_map_has_no_colors() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        machine.files[PLAIN_FILE].text = `{ "shader": 7, "textures": { "normal_map": 5 } }`;
+        add_model(app, HOUSE, PLAIN);
+
+        draw(app);
+
+        test::eq(machine.calls.count("upload normals"), 1);
+        test::eq(machine.calls.count("upload colors"), 0);
+    };
+}
+
 fn void a_normal_map_is_not_uploaded_as_colors() @test
 {
     @with_scene(; app::Application* app, Machine* machine)
@@ -184,6 +235,19 @@ fn void clear_drops_each_copy_after_an_empty_scene() @test
         test::eq(machine.calls.at(1), "end_scene");
         test::eq(machine.calls.count("drop_"), 4);
         test::eq(app.renderer.resources.has_copies(), false);
+    };
+}
+
+fn void clear_drops_a_mesh_that_is_the_only_copy() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, PLAIN);
+        app.renderer.resources.mesh({ HOUSE });
+
+        app.renderer.resources.clear();
+
+        test::eq(machine.calls.count("drop_mesh"), 1);
     };
 }
 

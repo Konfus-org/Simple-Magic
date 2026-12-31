@@ -14,6 +14,8 @@ const ulong BRICK = 4;
 
 const ulong WAVE = 6;
 
+const ulong FOAM = 8;
+
 const FakeFile[*] FILES = {
     { "house.model", "{}" },
     { "house.model.meta", `{ "id": 1 }` },
@@ -32,6 +34,8 @@ const FakeFile[*] FILES = {
     { "wave.material.meta", `{ "id": 6 }` },
     { "a.program", "code" },
     { "a.program.meta", `{ "id": 7 }` },
+    { "foam.material", `{ "shader": 7, "color_map": 5, "normal_map": 5 }` },
+    { "foam.material.meta", `{ "id": 8 }` },
 };
 
 <* The places in `FILES` of what a test changes. *>

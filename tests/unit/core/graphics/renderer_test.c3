@@ -144,6 +144,21 @@ fn void a_model_that_the_renderer_cannot_draw_gets_no_draw() @test
     };
 }
 
+fn void a_model_with_no_mesh_is_forgotten_with_its_entity() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        machine.has_no_uploads = true;
+        ecs::Entity gone = add_model(app, HOUSE, PLAIN);
+        draw(app);
+        app.world.delete(gone);
+
+        draw(app);
+
+        test::eq(app.renderer.groups.len(), 0);
+    };
+}
+
 fn void a_slot_with_no_material_gets_the_default_one() @test
 {
     @with_scene(; app::Application* app, Machine* machine)
@@ -188,6 +203,20 @@ fn void a_second_sun_gives_one_warning() @test
 
         test::eq(machine.calls.count("add_sun 7"), 2);
         test::eq(machine.calls.count("add_sun 8"), 0);
+        test::eq(machine.heard.count("The world has 2 suns"), 1);
+    };
+}
+
+fn void a_sun_that_comes_later_gives_the_warning_too() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_light(app, { .kind = SUN, .intensity = 7 });
+        draw(app);
+        add_light(app, { .kind = SUN, .intensity = 8 });
+
+        draw(app);
+
         test::eq(machine.heard.count("The world has 2 suns"), 1);
     };
 }
