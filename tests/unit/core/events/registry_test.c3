@@ -10,6 +10,9 @@ struct Recorder
     List{String} heard; // The type of each event. Owned.
     uint width; // Of the last resize.
     events::Registry* requeue; // If set, queue an AppExitRequest on hearing a WindowMinimized.
+    events::Registry* leaves; // `on_open_leave` unregisters itself and `early` from it, and registers `added`.
+    Recorder* early;
+    Recorder* added;
     List{String}* order; // If set, note `name` there on hearing anything.
     String name;
     bool handles; // Answer: handled.
@@ -60,7 +63,7 @@ fn void free_frees_an_event_that_did_not_fire() @test
     test::eq(ledger.usage_for(EVENT).live(), 0);
 }
 
-fn void a_method_can_be_a_hook() @test
+fn void a_listener_hears_its_type() @test
 {
     @with_registry(; events::Registry* registry)
     {
@@ -74,21 +77,7 @@ fn void a_method_can_be_a_hook() @test
     };
 }
 
-fn void a_listener_hears_its_code() @test
-{
-    @with_registry(; events::Registry* registry)
-    {
-        Recorder r;
-        defer r.free();
-        registry.register(&r, &Recorder.on_resize);
-
-        registry.fire(null, (events::WindowResize){});
-
-        test::eq(r.heard.len(), 1);
-    };
-}
-
-fn void a_listener_does_not_hear_other_codes() @test
+fn void a_listener_does_not_hear_other_types() @test
 {
     @with_registry(; events::Registry* registry)
     {
@@ -181,7 +170,7 @@ fn void fire_answers_false_when_no_listener_handled_it() @test
     };
 }
 
-fn void a_catch_all_listener_hears_every_code() @test
+fn void a_catch_all_listener_hears_every_type() @test
 {
     @with_registry(; events::Registry* registry)
     {
@@ -196,18 +185,18 @@ fn void a_catch_all_listener_hears_every_code() @test
     };
 }
 
-fn void a_catch_all_listener_hears_before_code_listeners() @test
+fn void a_catch_all_listener_hears_before_the_listeners_of_one_type() @test
 {
     @with_registry(; events::Registry* registry)
     {
         List{String} order;
         defer order.free();
         Recorder specific = { .order = &order, .name = "specific" };
-        Recorder any_code = { .order = &order, .name = "any" };
+        Recorder any_type = { .order = &order, .name = "any" };
         defer specific.free();
-        defer any_code.free();
+        defer any_type.free();
         registry.register(&specific, &Recorder.on_quit);
-        registry.register(&any_code, &Recorder.on_any);
+        registry.register(&any_type, &Recorder.on_any);
 
         registry.fire(null, (events::AppQuit){});
 
@@ -240,15 +229,58 @@ fn void unregister_leaves_other_listeners() @test
         defer b.free();
         registry.register(&a, &Recorder.on_open);
         registry.register(&b, &Recorder.on_open);
-        registry.unregister(&a, &Recorder.on_open);
+        registry.unregister(&b, &Recorder.on_open);
 
         registry.fire(null, (events::WindowOpened){});
 
-        test::eq(b.heard.len(), 1);
+        test::eq(a.heard.len(), 1);
+        test::eq(b.heard.len(), 0);
     };
 }
 
-fn void unregister_to_one_code_keeps_the_catch_all_listener() @test
+fn void a_hook_can_unregister_itself_and_an_earlier_listener() @test
+{
+    @with_registry(; events::Registry* registry)
+    {
+        Recorder early;
+        Recorder leaver = { .leaves = registry, .early = &early };
+        Recorder late;
+        defer early.free();
+        defer leaver.free();
+        defer late.free();
+        registry.register(&early, &Recorder.on_resize);
+        registry.register(&leaver, &Recorder.on_open_leave);
+        registry.register(&late, &Recorder.on_open);
+
+        registry.fire(null, (events::WindowOpened){});
+        registry.fire(null, (events::WindowOpened){});
+        registry.fire(null, (events::WindowResize){});
+
+        test::eq(early.heard.len(), 0);
+        test::eq(leaver.heard.len(), 1);
+        test::eq(late.heard.len(), 2);
+    };
+}
+
+fn void a_listener_that_a_hook_adds_gets_only_the_next_event() @test
+{
+    @with_registry(; events::Registry* registry)
+    {
+        Recorder added;
+        Recorder adder = { .leaves = registry, .added = &added };
+        defer added.free();
+        defer adder.free();
+        registry.register(&adder, &Recorder.on_open_leave);
+
+        registry.fire(null, (events::WindowOpened){});
+        test::eq(added.heard.len(), 0);
+        registry.fire(null, (events::WindowOpened){});
+
+        test::eq(added.heard.len(), 1);
+    };
+}
+
+fn void unregister_of_one_type_keeps_the_catch_all_listener() @test
 {
     @with_registry(; events::Registry* registry)
     {
@@ -436,6 +468,19 @@ fn bool Recorder.on_resize(&self, void* sender, events::WindowResize* evt)
  @param [&in] evt
 *>
 fn bool Recorder.on_open(&self, void* sender, events::WindowOpened* evt) => self.keep("WindowOpened");
+
+<*
+ @param [&inout] self
+ @param [in] sender
+ @param [&in] evt
+*>
+fn bool Recorder.on_open_leave(&self, void* sender, events::WindowOpened* evt)
+{
+    if (self.early) self.leaves.unregister(self.early, &Recorder.on_resize);
+    self.leaves.unregister(self, &Recorder.on_open_leave);
+    if (self.added) self.leaves.register(self.added, &Recorder.on_open);
+    return self.keep("WindowOpened");
+}
 
 <*
  @param [&inout] self

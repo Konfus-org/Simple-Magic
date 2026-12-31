@@ -680,7 +680,7 @@ fn void the_log_sink_of_a_gem_gets_each_line() @test
     };
 }
 
-fn void unloading_a_gem_stops_its_listener_of_one_code() @test
+fn void unloading_a_gem_stops_its_listener_of_one_type() @test
 {
     @with_gems({ HOT }; app::Application* app, Machine* machine)
     {
@@ -689,6 +689,19 @@ fn void unloading_a_gem_stops_its_listener_of_one_code() @test
         app.events.fire(null, (events::WindowResize){});
 
         test::eq(machine.heard.count("hot: heard a resize"), 0);
+    };
+}
+
+fn void a_hook_can_unload_a_gem_that_listens_to_a_different_event() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        app.events.register(app, &unload_hot);
+        app.events.register(app, &note_open);
+
+        app.events.fire(null, (events::WindowOpened){});
+
+        test::eq(machine.heard.count("heard the window"), 1);
     };
 }
 
@@ -1047,4 +1060,26 @@ fn uint describe_taker(void* desc, uint abi)
 fn uint describe_greedy(void* desc, uint abi)
 {
     return gems::describe(desc, abi, "greedy", "1.0", "Requires two gems", "The tests", requires: { "hot", "none" });
+}
+
+<*
+ @param [&inout] app
+ @param [in] sender
+ @param [&in] evt
+*>
+fn bool unload_hot(app::Application* app, void* sender, events::WindowOpened* evt)
+{
+    app.gems.unload(app.gems.find("hot"));
+    return false;
+}
+
+<*
+ @param [&inout] app
+ @param [in] sender
+ @param [&in] evt
+*>
+fn bool note_open(app::Application* app, void* sender, events::WindowOpened* evt)
+{
+    app.log.info("heard the window");
+    return false;
 }

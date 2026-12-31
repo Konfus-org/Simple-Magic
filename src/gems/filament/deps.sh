@@ -78,7 +78,7 @@ if [[ "${1:-}" == --shaders ]]; then
     build_tool
     # A shader takes a second or more, so the ones that did not change come from the last time.
     mkdir -p "$dir/shaders"
-    # Only one with a sidecar is a shader: the others are for `#include`.
+    # Only one with a `.meta` file is a shader: the others are for `#include`.
     find "$2" -type f -name '*.glsl' | while IFS= read -r shader; do
         [[ -f "$shader.meta" ]] || continue
         # Before a shader is compiled in its place, because it can also be one that a different shader includes.

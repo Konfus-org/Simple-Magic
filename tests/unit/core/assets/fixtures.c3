@@ -42,11 +42,11 @@ struct Page
 
 // --- Public API ---
 
-fn assets::Loader note_loader() => assets::loader{Note}({ "txt", "md" }, &try_load_note, &free_note);
+fn assets::Loader note_loader() => assets::loader{Note}({ "txt", "md" }, &try_load_note, &unload_note);
 
-fn assets::Loader meta_loader() => assets::loader{Note}({ "txt" }, &try_load_meta, &free_note);
+fn assets::Loader meta_loader() => assets::loader{Note}({ "txt" }, &try_load_meta, &unload_note);
 
-fn assets::Loader page_loader() => assets::loader{Page}({ "page" }, &try_load_page, &free_page);
+fn assets::Loader page_loader() => assets::loader{Page}({ "page" }, &try_load_page, &unload_page);
 
 <* Runs the body with the registry of an app that has `files` and a loader for notes and pages. *>
 macro @with_assets(FakeFile[] files; @body(assets::Registry* registry, Machine* machine))
@@ -87,7 +87,7 @@ fn void? try_load_note(assets::Source* source, Note* note)
  @param [&inout] registry
  @param [&inout] note
 *>
-fn void free_note(assets::Registry* registry, Note* note) => note.text.free(registry.allocator);
+fn void unload_note(assets::Registry* registry, Note* note) => note.text.free(registry.allocator);
 
 <*
  Keeps the text of the meta file in place of the data.
@@ -114,7 +114,7 @@ fn void? try_load_page(assets::Source* source, Page* page)
  @param [&inout] registry
  @param [&in] page
 *>
-fn void free_page(assets::Registry* registry, Page* page) => assets::unload(registry, page.note);
+fn void unload_page(assets::Registry* registry, Page* page) => assets::unload(registry, page.note);
 
 <*
  @param [&in] source
@@ -141,12 +141,12 @@ fn void? try_load_empty_page(assets::Source* source, Page* page)
 }
 
 <*
- Breaks the rule that a `FreeFn` loads nothing.
+ Breaks the rule that an `UnloadFn` loads nothing.
 
  @param [&inout] registry
  @param [&in] page
 *>
-fn void free_page_with_a_load(assets::Registry* registry, Page* page) => (void)assets::try_load(registry, page.note);
+fn void unload_page_with_a_load(assets::Registry* registry, Page* page) => (void)assets::try_load(registry, page.note);
 
 <*
  @param [&in] source

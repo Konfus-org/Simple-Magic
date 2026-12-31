@@ -134,7 +134,7 @@ fn void Registry.free(&self)
 *>
 fn bool Registry.register_loader(&self, assets::Loader loader)
 {
-    // The asset that loads now would get the free function of the new loader.
+    // The asset that loads now would get the `unload` of the new loader.
     if (self.loads || self.frees)
     {
         self.log.error("The loader of '%s' is not registered during a load or a free.", loader.name);
@@ -285,7 +285,7 @@ fn assets::File*? Registry.add(&self, String path) => @pool()
             return NOT_LOADED~;
         }
         // It moved, or two meta files have each the id of the other one now.
-        self.release(file);
+        self.unregister(file.path);
     }
     file.path = path.copy(self.allocator);
     file.state = UNLOADED;
@@ -420,6 +420,14 @@ fn void Registry.retry_failed(&self)
         if (entry.value.state == FAILED) entry.value.state = UNLOADED;
     };
 }
+
+<*
+ Gives what the log calls the file: its path, or its id if it is MISSING.
+
+ @param [&in] self
+ @return "can be from the temporary allocator"
+*>
+fn String File.label(&self, ulong id) => self.path.len ? self.path : string::tformat("asset %d", id);
 
 <*
  Says if a load of the file can work for its users. A file that failed thus gives one line in the log, and not one for
