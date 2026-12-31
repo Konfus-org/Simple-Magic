@@ -145,7 +145,7 @@ fn String Log.waiting_text(&self, Allocator allocator) => @pool()
 <* @param [&inout] self *>
 macro void Log.trace(&self, String fmt, args...)
 {
-    $if TRACE_ENABLED:
+    $if build::LOG_TRACE:
         self.at(TRACE, $$FILE, $$LINE, fmt, ...args);
     $endif
 }
@@ -153,7 +153,7 @@ macro void Log.trace(&self, String fmt, args...)
 <* @param [&inout] self *>
 macro void Log.verbose(&self, String fmt, args...)
 {
-    $if VERBOSE_ENABLED:
+    $if build::LOG_VERBOSE:
         self.at(VERBOSE, $$FILE, $$LINE, fmt, ...args);
     $endif
 }
@@ -161,7 +161,7 @@ macro void Log.verbose(&self, String fmt, args...)
 <* @param [&inout] self *>
 macro void Log.debug(&self, String fmt, args...)
 {
-    $if DEBUG_ENABLED:
+    $if build::LOG_DEBUG:
         self.at(DEBUG, $$FILE, $$LINE, fmt, ...args);
     $endif
 }
@@ -169,7 +169,7 @@ macro void Log.debug(&self, String fmt, args...)
 <* @param [&inout] self *>
 macro void Log.info(&self, String fmt, args...)
 {
-    $if INFO_ENABLED:
+    $if build::LOG_INFO:
         self.at(INFO, $$FILE, $$LINE, fmt, ...args);
     $endif
 }
@@ -177,7 +177,7 @@ macro void Log.info(&self, String fmt, args...)
 <* @param [&inout] self *>
 macro void Log.warn(&self, String fmt, args...)
 {
-    $if WARN_ENABLED:
+    $if build::LOG_WARN:
         self.at(WARN, $$FILE, $$LINE, fmt, ...args);
     $endif
 }

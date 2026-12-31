@@ -210,7 +210,7 @@ fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
 *>
 fn void check_title(app::Application* app, String name, int rate) => @pool()
 {
-    test::eq(app.window.title, string::tformat("%s | %s | %d FPS", name, app::BUILD_MODE, rate));
+    test::eq(app.window.title, string::tformat("%s | %s | %d FPS", name, build::MODE, rate));
 }
 
 <* @param [&inout] self *>
