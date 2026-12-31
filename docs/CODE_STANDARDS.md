@@ -58,6 +58,7 @@ Write the engine as data that flows through functions.
 - Register a listener, a log sink, a command, an asset loader or a component type with the `Gem`, such as
   `gem.register_command`. Do not use `gem.owner` for this. The engine then does not know of it, and calls a function of a closed library.
 - In `on_unload`, give back each thing that `on_load` took, but not what the state keeps. Both run in each hot reload.
+- Join each thread of the gem in `on_unload`, because its function is in the library that closes.
 
 ## Failures and null
 
