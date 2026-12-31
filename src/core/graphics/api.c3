@@ -94,9 +94,10 @@ typedef Shader = void*;
 <* How a surface looks, with the textures and the shader that are on the GPU. *>
 struct Material
 {
-    ulong id; // Of the asset. 0 for `assets::DEFAULT_MATERIAL`.
+    ulong id; // Of the asset. 0 for `assets::DEFAULT_MATERIAL`. A placeholder has one that no asset has.
     ulong version; // A renderer can keep what it makes from a material until the version of its id changes.
     graphics::Shader shader; // Null for the shader of the renderer.
+    bool is_placeholder; // It is for `src/core/resources/placeholder.glsl`, with a message in its `color_map`.
     maths::Vector4 color; // This and the next four fields are for each shader that has a parameter with the name.
     graphics::Texture color_map; // Null for white.
     graphics::Texture normal_map; // Null for a flat surface.

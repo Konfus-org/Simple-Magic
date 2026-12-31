@@ -12,6 +12,13 @@ const float SAME_PLACE_DISTANCE = 0.01;
 <* One load of a domain. No other load of the app gets the same one. The id 0 names no load. *>
 typedef LoadedDomain @constinit = inline ulong;
 
+<* A place where a domain is loaded, but whose asset is not there. *>
+struct MissingDomain
+{
+    assets::Handle{assets::Domain} asset;
+    maths::Vector3 position; // Where the domain must start.
+}
+
 <* What the world made from one load of a domain. *>
 struct DomainEntities @private
 {
@@ -33,11 +40,12 @@ struct DomainEntities @private
      ecs::LoadedDomain south = app.world.try_load(HOUSE, { 0, 0, -40 })!;
      app.world.unload(north);
 
- If the asset loads again, `reload` makes the entities again.
+ If the asset loads again, `reload` makes the entities again. A domain whose file does not load, or that has an id that
+ no asset has, is loaded with no entities, and the renderer shows a cube at its place. The log says why.
 
  @param [&inout] self
  @param position : "is added to the position of each `Transform` of the file"
- @return? assets::NOT_LOADED
+ @return? assets::NOT_LOADED : "the handle is empty"
 *>
 fn ecs::LoadedDomain? World.try_load(
     &self,
@@ -45,15 +53,18 @@ fn ecs::LoadedDomain? World.try_load(
     maths::Vector3 position = {}
 ) => @pool()
 {
-    assets::Domain* asset = assets::try_load(self.assets, domain)!;
+    if (!domain.id) return assets::NOT_LOADED~;
     ecs::DomainEntities made = {
         .id = (ecs::LoadedDomain)++self.last_domain,
         .asset = domain,
         .position = position,
     };
-    self.make_entities(&made, asset);
+    // It stays also if it failed, so that its entities come when a person makes the file right.
+    assets::load(self.assets, &made.asset);
+    assets::Domain empty;
+    self.make_entities(&made, assets::try_get(self.assets, made.asset) ?? &empty);
     self.domains.push(made);
-    self.log.trace("Loaded the domain %d.", domain.id);
+    self.log.trace("Loaded the domain %d.", domain.asset_id());
     return made.id;
 }
 
@@ -71,7 +82,7 @@ fn void World.unload(&self, ecs::LoadedDomain domain)
         self.domains.remove_at(i);
         self.free_entities(&loaded);
         assets::unload(self.assets, loaded.asset);
-        self.log.trace("Unloaded the domain %d.", loaded.asset.id);
+        self.log.trace("Unloaded the domain %d.", loaded.asset.asset_id());
         return;
     }
 }
@@ -97,6 +108,10 @@ fn void World.reload(&self)
 {
     foreach (&loaded : self.domains)
     {
+        if (loaded.asset.has_failed() && assets::is_asset(self.assets, loaded.asset))
+        {
+            assets::load(self.assets, &loaded.asset); // A person made its meta file right.
+        }
         ulong version = assets::try_version(self.assets, loaded.asset) ?? 0;
         if (version == loaded.version) continue;
         ecs::DomainEntities old = *loaded;
@@ -124,9 +139,25 @@ fn bool World.is_loaded_at(&self, assets::Handle{assets::Domain} domain, maths::
 {
     foreach (loaded : self.domains)
     {
-        if (loaded.asset.id == domain.id && (loaded.position - position).length() < SAME_PLACE_DISTANCE) return true;
+        if (loaded.asset.asset_id() != domain.asset_id()) continue;
+        if ((loaded.position - position).length() < SAME_PLACE_DISTANCE) return true;
     }
     return false;
+}
+
+<*
+ Gives each loaded domain whose asset is not there.
+
+ @param [&inout] self
+ @param [&inout] missing : "loses what it had"
+*>
+fn void World.find_missing_domains(&self, List{ecs::MissingDomain}* missing)
+{
+    missing.clear();
+    foreach (loaded : self.domains)
+    {
+        if (catch assets::try_get(self.assets, loaded.asset)) missing.push({ loaded.asset, loaded.position });
+    }
 }
 
 // --- Private API ---

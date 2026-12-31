@@ -15,6 +15,7 @@ struct Renderer
     List{graphics::Group*} order; // The groups in the order of their draws. Not owned.
     ulong last_group; // The number of the last new group.
     List{ecs::Eye} eyes; // The cameras of the last frame.
+    List{ecs::MissingDomain} missing_domains; // Of the last frame.
     bool has_extra_suns; // The log has the warning about them.
 }
 
@@ -34,6 +35,7 @@ struct Group @private
     // Both are only for the scene that the renderer draws now.
     graphics::Mesh mesh;
     graphics::Shader shader; // Of its first material.
+    bool is_missing; // `mesh` is the cube in place of its model.
     List{components::Transform} transforms; // Empty between two frames.
 }
 
@@ -65,6 +67,7 @@ fn void Renderer.init(&self, Allocator allocator, assets::Registry* assets, debu
     self.groups.init(allocator);
     self.order.init(allocator, 0);
     self.eyes.init(allocator, 0);
+    self.missing_domains.init(allocator, 0);
 }
 
 <*
@@ -90,6 +93,7 @@ fn void Renderer.free(&self)
     self.groups.free();
     self.order.free();
     self.eyes.free();
+    self.missing_domains.free();
 }
 
 <*
@@ -108,6 +112,7 @@ fn bool Renderer.draw(&self, platform::Window* window, ecs::World* world)
     self.api.begin_scene(self);
     self.add_lights(world);
     self.draw_models(world);
+    self.draw_missing_domains(world);
     self.api.end_scene(self);
     self.resources.drop_old();
 
@@ -221,14 +226,21 @@ fn void Renderer.draw_models(&self, ecs::World* world)
     self.groups.@each_entry(; entry)
     {
         entry.value.mesh = self.resources.mesh({ entry.key.model });
+        // An entity with no model is not a mistake.
+        entry.value.is_missing = !entry.value.mesh && entry.key.model;
+        if (entry.value.is_missing) entry.value.mesh = self.resources.missing_mesh();
         if (entry.value.mesh)
         {
-            entry.value.shader = self.resources.material({ entry.key.materials[0] }).shader;
+            entry.value.shader = {};
+            if (!entry.value.is_missing)
+            {
+                entry.value.shader = self.resources.material({ entry.key.materials[0] }).shader;
+            }
             self.order.push(&entry.value);
         }
         else
         {
-            entry.value.transforms.clear(); // The log of the assets says why there is no mesh.
+            entry.value.transforms.clear();
         }
     };
     sort::quicksort(self.order.array_view(), &compare_groups);
@@ -237,12 +249,42 @@ fn void Renderer.draw_models(&self, ecs::World* world)
     {
         // One more than an entity can have, for a slot of the model that is after them.
         graphics::Material[components::MAX_MATERIALS + 1] materials;
-        foreach (i, id : drawn.look.materials) materials[i] = self.resources.material({ id });
-        materials[^1] = self.resources.material({});
+        if (drawn.is_missing)
+        {
+            graphics::Material cover = self.resources.missing_model({ drawn.look.model });
+            foreach (&material : materials) *material = cover;
+        }
+        else
+        {
+            foreach (i, id : drawn.look.materials) materials[i] = self.resources.material({ id });
+            materials[^1] = self.resources.material({});
+        }
         self.api.draw(self, drawn.mesh, &materials, drawn.transforms.array_view(), (char)drawn.look.layer);
         drawn.transforms.clear();
     }
     self.order.clear();
+}
+
+<*
+ Draws a cube at the place of each domain that did not load.
+
+ @param [&inout] self
+ @param [&inout] world
+*>
+fn void Renderer.draw_missing_domains(&self, ecs::World* world)
+{
+    world.find_missing_domains(&self.missing_domains);
+    foreach (missing : self.missing_domains)
+    {
+        graphics::Mesh cube = self.resources.missing_mesh();
+        if (!cube) return;
+        graphics::Material[1] materials = { self.resources.missing_domain(missing.asset) };
+        components::Transform[1] place = { components::DEFAULT_TRANSFORM };
+        // It stands on the place, and is larger than the cube of a model.
+        place[0].position = missing.position + (maths::Vector3){ 0, 1, 0 };
+        place[0].scale = { 2, 2, 2 };
+        self.api.draw(self, cube, &materials, &place, 0);
+    }
 }
 
 <*

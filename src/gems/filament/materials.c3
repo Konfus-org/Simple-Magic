@@ -116,7 +116,8 @@ fn filament_c::Material Materials.create(&self, graphics::Material* material)
         (float*)&material.color,
         material.metallic,
         material.roughness,
-        (filament_c::Texture)material.color_map
+        (filament_c::Texture)material.color_map,
+        material.is_placeholder
     );
     if (material.normal_map) // A shader does not need to have it.
     {

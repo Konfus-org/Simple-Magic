@@ -661,7 +661,7 @@ fn void draw(
 {
     Machine* machine = renderer.backend;
     machine.layer = layer;
-    machine.materials[..] = materials[..];
+    machine.materials[:materials.len] = materials[..];
     machine.drawn[machine.draws++ % MAX_DRAWS] = transforms[0];
     machine.did("draw %d with %d, %d times", (uptr)mesh, materials[0].id, transforms.len);
 }

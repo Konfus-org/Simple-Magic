@@ -256,6 +256,21 @@ fn void Registry.reload(&self, String path) => @pool()
     if (was_loaded && !file.asset) self.fire_change(id, REMOVED);
 }
 
+<*
+ Gives the name of the file of the asset, such as `tree.glb`, for a message.
+
+ @param [&in] self
+ @return "not owned, valid until the file moves"
+ @return? NOT_LOADED : "there is no such asset, or its file is gone"
+*>
+fn String? Registry.try_name_of(&self, ulong id)
+{
+    assets::File*? file = self.by_id.get_ref(id);
+    if (catch file) return NOT_LOADED~;
+    if (!file.path.len) return NOT_LOADED~;
+    return file.path[(file.path.rindex_of_char('/') ?? -1) + 1..];
+}
+
 // --- Private API ---
 
 module magic::assets @private;

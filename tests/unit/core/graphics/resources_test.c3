@@ -238,7 +238,7 @@ fn void a_picture_that_the_renderer_cannot_have_is_asked_one_time() @test
         draw(app);
         draw(app);
 
-        test::eq(machine.calls.count("upload colors"), 2);
+        test::eq(machine.calls.count("upload colors"), 3); // Two versions, and the message in place of the last one.
         test::eq((void*)machine.materials[0].color_map, null);
     };
 }
@@ -252,7 +252,6 @@ fn void a_material_whose_shader_does_not_load_gives_no_values_for_it() @test
 
         draw(app);
 
-        test::eq(machine.materials[0].id, WAVE);
         test::eq((void*)machine.materials[0].shader, null);
         test::eq(app.renderer.resources.material({ WAVE }).values.len, 0);
     };

@@ -1,6 +1,6 @@
 <* Tests of the domains of the world: which entities a load makes, and what an unload takes away. *>
 module magic::tests::ecs::domains;
-import magic, magic::ecs::components;
+import std::collections::list, magic, magic::ecs::components;
 
 // --- Public API ---
 
@@ -108,13 +108,103 @@ fn void unload_all_leaves_only_the_entities_of_the_game() @test
     };
 }
 
-fn void a_domain_that_does_not_load_leaves_the_world_as_it_is() @test
+fn void a_domain_with_an_unknown_id_is_loaded_with_no_entities() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
         test::eq(@ok(world.try_load(FIRST)), true);
 
-        test::eq(@catch(world.try_load({ 99 })), assets::NOT_LOADED);
+        ecs::LoadedDomain unknown = world.try_load({ 99 }, { 3, 0, 0 }) ?? 0;
+
+        test::ne((ulong)marked(world, 7), 0UL);
+        test::eq(world.is_loaded(unknown), true);
+        test::eq(world.is_loaded_at({ 99 }, { 3, 0, 0 }), true);
+        List{ecs::MissingDomain} missing;
+        missing.init(mem);
+        defer missing.free();
+        world.find_missing_domains(&missing);
+        test::eq(missing.len(), 1);
+        test::eq(missing[0].asset.asset_id(), 99UL);
+        test::eq(missing[0].position.x, 3.0f);
+
+        world.unload(unknown);
+
+        world.find_missing_domains(&missing);
+        test::eq(missing.len(), 0);
+        test::eq(machine.heard.problems, 1);
+    };
+}
+
+fn void a_domain_whose_id_comes_later_gets_its_entities() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        const assets::Handle{assets::Domain} NEW = { 77 };
+        ecs::LoadedDomain domain = world.try_load(NEW) ?? 0;
+        world.reload();
+        test::eq((ulong)marked(world, 7), 0UL);
+        machine.files[1].text = `{ "id": 77 }`;
+
+        app.assets.reload("Assets/a.domain");
+        world.reload();
+
+        test::ne((ulong)marked(world, 7), 0UL);
+        world.unload(domain);
+        test::@error(assets::try_get(&app.assets, NEW), assets::NOT_LOADED);
+    };
+}
+
+fn void a_domain_of_the_wrong_type_gives_one_error() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        test::eq(@ok(world.try_load({ PAINT.id })), true);
+
+        for (usz i; i < 3; i++) world.reload();
+
+        test::eq(machine.heard.problems, 1);
+    };
+}
+
+fn void a_domain_whose_type_gets_right_gets_its_entities() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.files[1].text = `{ "id": 7, "type": "Material" }`;
+        app.assets.reload("Assets/a.domain");
+        ecs::LoadedDomain domain = world.try_load(FIRST) ?? 0;
+        test::eq((ulong)marked(world, 7), 0UL);
+        machine.files[1].text = `{ "id": 7, "type": "Domain" }`;
+
+        app.assets.reload("Assets/a.domain");
+        world.reload();
+
+        test::ne((ulong)marked(world, 7), 0UL);
+        world.unload(domain);
+        test::@error(assets::try_get(&app.assets, FIRST), assets::NOT_LOADED);
+    };
+}
+
+fn void an_empty_handle_loads_no_domain() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        test::@error(world.try_load({}), assets::NOT_LOADED);
+    };
+}
+
+fn void a_broken_domain_gets_its_entities_when_its_file_is_right() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        String text = machine.files[0].text;
+        machine.files[0].text = "{";
+        test::eq(@ok(world.try_load(FIRST)), true);
+        test::eq((ulong)marked(world, 7), 0UL);
+        machine.files[0].text = text;
+
+        app.assets.reload("Assets/a.domain");
+        world.reload();
 
         test::ne((ulong)marked(world, 7), 0UL);
     };

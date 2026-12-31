@@ -291,7 +291,7 @@ fn void a_model_that_the_renderer_cannot_draw_gets_no_draw() @test
         draw(app);
 
         test::eq(machine.calls.count("draw "), 0);
-        test::eq(machine.calls.count("upload mesh"), 1);
+        test::eq(machine.calls.count("upload mesh"), 2); // The model, and the cube in its place.
     };
 }
 

@@ -17,6 +17,10 @@ struct Resources
     HashMap{ulong, graphics::Material} materials; // Each one owns the slice of its `textures`.
     HashMap{ulong, graphics::ShaderCopy} shaders;
     HashMap{ulong, graphics::TextureCopy} textures;
+    HashMap{graphics::CoverKey, graphics::Cover} covers;
+    ulong last_cover; // The number of the last new cover.
+    graphics::Mesh cube; // In place of a model that is not there.
+    bool has_cube; // Also true for a cube that the renderer cannot draw, so that it is asked only one time.
 
     // The copies that a new version replaced. The renderer can use them until the end of the next scene.
     List{graphics::Mesh} old_meshes;
@@ -61,6 +65,7 @@ fn void Resources.init(&self, Allocator allocator, graphics::Renderer* renderer,
     self.materials.init(allocator);
     self.shaders.init(allocator);
     self.textures.init(allocator);
+    self.covers.init(allocator);
     self.old_meshes.init(allocator, 0);
     self.old_shaders.init(allocator, 0);
     self.old_textures.init(allocator, 0);
@@ -76,6 +81,7 @@ fn void Resources.free(&self)
     self.materials.free();
     self.shaders.free();
     self.textures.free();
+    self.covers.free();
     self.old_meshes.free();
     self.old_shaders.free();
     self.old_textures.free();
@@ -103,6 +109,14 @@ fn void Resources.clear(&self)
         self.old_textures.push(copy.colors);
         self.old_textures.push(copy.normals);
     };
+    self.covers.@each(; graphics::CoverKey key, graphics::Cover cover)
+    {
+        self.old_textures.push(cover.material.color_map);
+    };
+    self.old_meshes.push(self.cube);
+    self.cube = {};
+    self.has_cube = false;
+    self.covers.clear();
     self.meshes.clear();
     self.materials.clear();
     self.shaders.clear();
@@ -114,11 +128,13 @@ fn void Resources.clear(&self)
 fn bool Resources.has_copies(&self)
 {
     return self.meshes.len() || self.materials.len() || self.shaders.len() || self.textures.len()
+        || self.covers.len() || self.has_cube
         || self.old_meshes.len() || self.old_shaders.len() || self.old_textures.len();
 }
 
 <*
- Takes out each copy whose asset is gone or has a new version. Call it before a scene, and `drop_old` after it.
+ Takes out each copy whose asset is gone or has a new version, and each cover that the last scene did not use. Call it
+ before a scene, and `drop_old` after it.
 
  @param [&inout] self
 *>
@@ -152,6 +168,18 @@ fn void Resources.refresh(&self) => @pool()
         self.old_textures.push(copy.colors);
         self.old_textures.push(copy.normals);
         self.textures.remove(id);
+    }
+    foreach (key : self.covers.tkeys())
+    {
+        graphics::Cover*? cover = self.covers.get_ref(key);
+        if (catch cover) continue;
+        if (!cover.is_used)
+        {
+            self.old_textures.push(cover.material.color_map);
+            self.covers.remove(key);
+            continue;
+        }
+        cover.is_used = false;
     }
 }
 
@@ -191,21 +219,61 @@ fn graphics::Mesh Resources.mesh(&self, assets::Handle{assets::Model} handle)
 }
 
 <*
- Gives the material with its textures and its shader on the GPU.
+ Gives the cube that is in place of a model that is not there, and uploads it at the first use.
 
  @param [&inout] self
- @return "`assets::DEFAULT_MATERIAL` if the asset is not there; the slices are valid until it changes or `refresh` runs"
+ @return "null if the renderer cannot draw it"
+*>
+fn graphics::Mesh Resources.missing_mesh(&self) => @pool()
+{
+    if (!self.has_cube)
+    {
+        assets::Model cube = make_cube();
+        self.cube = self.renderer.api.upload_mesh(self.renderer, &cube);
+        self.has_cube = true;
+    }
+    return self.cube;
+}
+
+<*
+ Gives the material for the cube in place of a model that has no mesh. Its message has the name of the model.
+
+ @param [&inout] self
+*>
+fn graphics::Material Resources.missing_model(&self, assets::Handle{assets::Model} handle)
+{
+    return self.cover(handle, MODEL_LOAD, MODEL_DRAW);
+}
+
+<*
+ Gives the material for the cube in place of a domain. Its message has the name of the domain.
+
+ @param [&inout] self
+*>
+fn graphics::Material Resources.missing_domain(&self, assets::Handle{assets::Domain} handle)
+{
+    return self.cover(handle, DOMAIN_LOAD, DOMAIN_LOAD);
+}
+
+<*
+ Gives the material with its textures and its shader on the GPU. If the material or an asset that it uses failed, gives
+ a placeholder with a message that names what failed.
+
+ @param [&inout] self
+ @return "`assets::DEFAULT_MATERIAL` for the id 0; the slices are valid until it changes or `refresh` runs"
 *>
 fn graphics::Material Resources.material(&self, assets::Handle{assets::Material} handle)
 {
     if (try known = self.materials.get(handle.id)) return known;
 
-    assets::Material*? asset = assets::try_get(self.assets, handle);
-    if (catch asset)
+    if (!handle.id)
     {
         const assets::Material PLAIN = assets::DEFAULT_MATERIAL;
         return { .color = PLAIN.color, .metallic = PLAIN.metallic, .roughness = PLAIN.roughness };
     }
+    assets::Material*? asset = assets::try_get(self.assets, handle);
+    if (catch asset) return self.cover(handle, MATERIAL_LOAD, MATERIAL_LOAD);
+
     graphics::Material material = {
         .id = handle.id,
         .version = self.version_of_material(handle),
@@ -216,16 +284,27 @@ fn graphics::Material Resources.material(&self, assets::Handle{assets::Material}
         .metallic = asset.metallic,
         .roughness = asset.roughness,
     };
-    // The shader of the renderer has other parameters than a shader that did not load.
-    if (material.shader || !asset.shader.id)
+    if (asset.shader.id && !material.shader)
     {
-        material.values = asset.values;
-        material.textures = alloc::new_array(self.allocator, graphics::ShaderTexture, asset.textures.len);
-        foreach (i, picture : asset.textures)
+        bool has_file = @ok(self.assets.try_name_of(asset.shader.asset_id()));
+        return self.cover(asset.shader, has_file ? SHADER_COMPILE : SHADER_LOAD, SHADER_DRAW);
+    }
+    if (asset.color_map.id && !material.color_map) return self.texture_cover(asset.color_map);
+    if (asset.normal_map.id && !material.normal_map) return self.texture_cover(asset.normal_map);
+    foreach (picture : asset.textures)
+    {
+        if (picture.texture.id && !self.texture(picture.texture, picture.name != NORMAL_MAP))
         {
-            bool is_color = picture.name != NORMAL_MAP;
-            material.textures[i] = { .name = picture.name, .texture = self.texture(picture.texture, is_color) };
+            return self.texture_cover(picture.texture);
         }
+    }
+
+    material.values = asset.values;
+    material.textures = alloc::new_array(self.allocator, graphics::ShaderTexture, asset.textures.len);
+    foreach (i, picture : asset.textures)
+    {
+        graphics::Texture texture = self.texture(picture.texture, picture.name != NORMAL_MAP);
+        material.textures[i] = { .name = picture.name, .texture = texture };
     }
     self.materials.set(handle.id, material);
     return material;
@@ -260,6 +339,57 @@ import magic;
 
 <* The name of the texture of a shader that has directions and not colours. *>
 const String NORMAL_MAP = "normal_map";
+
+<*
+ Gives the material that says what failed.
+
+ @param [&inout] self
+ @param handle : "of the asset that failed"
+ @param if_missing : "if the asset is not there"
+ @param if_loaded : "if it is there, and the renderer cannot use it"
+*>
+macro graphics::Material Resources.cover(&self, handle, graphics::Failure if_missing, graphics::Failure if_loaded)
+{
+    bool is_loaded = @ok(assets::try_get(self.assets, handle));
+    return self.cover_of(handle.asset_id(), is_loaded ? if_loaded : if_missing);
+}
+
+<* @param [&inout] self *>
+fn graphics::Material Resources.texture_cover(&self, assets::Handle{assets::Texture} handle)
+{
+    return self.cover(handle, TEXTURE_LOAD, TEXTURE_DRAW);
+}
+
+<*
+ @param [&inout] self
+ @param id : "of the asset"
+*>
+fn graphics::Material Resources.cover_of(&self, ulong id, graphics::Failure failure) => @pool()
+{
+    graphics::CoverKey key = { id, failure.ordinal };
+    String name = self.assets.try_name_of(id) ?? string::tformat("asset %d", id);
+    if (try known = self.covers.get_ref(key))
+    {
+        known.is_used = true;
+        if (known.name == name.hash()) return known.material;
+        self.old_textures.push(known.material.color_map);
+    }
+    String message = string::tformat("%s: %s", failure.text, name);
+    assets::Texture picture = draw_message(tmem, message, failure.color);
+    graphics::Cover cover = {
+        .material = {
+            .id = COVER_ID | ++self.last_cover, // The version of an asset must not matter for it.
+            .is_placeholder = true,
+            .color = { 1, 1, 1, 1 },
+            .color_map = self.renderer.api.upload_texture(self.renderer, &picture, true),
+            .roughness = 1,
+        },
+        .name = name.hash(),
+        .is_used = true,
+    };
+    self.covers.set(key, cover);
+    return cover.material;
+}
 
 <*
  Gives the shader, or null for the one of the renderer.

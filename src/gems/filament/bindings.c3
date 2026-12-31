@@ -59,7 +59,8 @@ extern fn Material create_material(
     float* color,
     float metallic,
     float roughness,
-    Texture color_map
+    Texture color_map,
+    bool is_placeholder
 ) @cname("mg_filament_create_material");
 extern fn bool set_value(
     Material material,
