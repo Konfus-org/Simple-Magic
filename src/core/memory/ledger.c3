@@ -79,17 +79,22 @@ fn memory::Stats Ledger.usage_for(&self, memory::Tag tag) => self.usage.tagged[t
 // --- Private API ---
 
 module magic::memory @private;
-import magic::debug;
+import std::atomic, magic::debug;
 
 <* @param [&in] self *>
 fn Allocator Ledger.source(&self) @inline => self.backing ?: mem;
 
-<* @param [&inout] self *>
+<*
+ Any thread can call it, because a library can allocate on a thread of its own, such as SDL for the controllers.
+
+ @param [&inout] self
+*>
 fn void Ledger.book(&self, memory::Tag tag, sz allocated, sz deallocated)
 {
     memory::Stats* tagged = &self.usage.tagged[tag.ordinal];
-    tagged.allocated += allocated;
-    tagged.deallocated += deallocated;
-    self.usage.total.allocated += allocated;
-    self.usage.total.deallocated += deallocated;
+    // RELAXED, because each number is only a sum.
+    atomic::fetch_add(&tagged.allocated, allocated, RELAXED);
+    atomic::fetch_add(&tagged.deallocated, deallocated, RELAXED);
+    atomic::fetch_add(&self.usage.total.allocated, allocated, RELAXED);
+    atomic::fetch_add(&self.usage.total.deallocated, deallocated, RELAXED);
 }
