@@ -23,12 +23,12 @@ fn void a_texture_with_only_a_size_loads_empty() @test
 
 fn void a_texture_has_the_pixels_of_its_file() @test
 {
-    @with_texture(`{ "width": 1, "height": 1, "pixels": [1, 2, 3, 4] }`; assets::Registry* registry)
+    @with_texture(`{ "width": 1, "height": 2, "pixels": [1, 2, 3, 4, 5, 6, 7, 8] }`; assets::Registry* registry)
     {
         assets::Texture* texture = assets::try_load(registry, CANVAS) ?? null;
 
         test::ne(texture, null);
-        test::eq(texture.pixels[3], (char)4);
+        test::eq(texture.pixels[7], (char)8);
     };
 }
 
