@@ -464,7 +464,7 @@ fn void a_brace_can_have_its_partner_in_a_different_branch_or_a_macro() @test
     {
         check_has(material, "surface) { userLOOP } }");
     };
-    check_refused("#define LOOP for (;;) {\n" +++ SURFACE, "The `{` of this line has no `}`.", 1);
+    check_refused("\n#define LOOP for (;;) {\n" +++ SURFACE, "The `{` of this line has no `}`.", 2);
 }
 
 fn void an_include_in_an_include_has_its_folder() @test
