@@ -31,7 +31,7 @@ struct Chunk
     float distance; // How near the camera comes to the cube before the domain loads, in metres.
 }
 
-struct PlacedChunk @private
+struct ChunkRow @private
 {
     components::Transform* transform; // Not owned.
     Chunk* chunk; // Not owned.
@@ -57,11 +57,11 @@ struct Streaming @private
 
 // --- Public API ---
 
-<* @param [&out] desc *>
-fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
+<* @param [&out] out *>
+fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "world_streaming",
         "1.0",
@@ -84,7 +84,7 @@ fn void on_load(gems::Gem* gem)
     // A hot reload keeps the state, and with it the chunks that are there.
     if (!self.world)
     {
-        self.world = &gem.owner.world;
+        self.world = &gem.app.world;
         self.chunks.init(gem.memory.allocator(ENTITY), 0);
     }
     gem.register_component(ecs::component_type{Chunk}(&DEFAULT_CHUNK));
@@ -113,7 +113,7 @@ fn void on_update(gems::Gem* gem)
     foreach (&loaded : self.chunks) loaded.stays = false;
     LoadedChunk nearest;
     float least = float::inf;
-    self.world.@each(PlacedChunk; ecs::Entity entity, PlacedChunk it)
+    self.world.@each(ChunkRow; ecs::Entity entity, ChunkRow it)
     {
         maths::Vector3 corner = it.transform.position;
         float distance = distance_to(corner, it.chunk.size, eye);

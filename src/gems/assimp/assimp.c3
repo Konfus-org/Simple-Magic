@@ -14,7 +14,7 @@ excuse BAD_FILE @private;
 
 // --- Types ---
 
-<* What the sidecar of a model can have. *>
+<* What the meta file of a model can have. *>
 struct Options @private
 {
     float[3] origin; // The point of the file that becomes 0, 0, 0 of the model, in the space of the engine.
@@ -22,11 +22,11 @@ struct Options @private
 
 // --- Public API ---
 
-<* @param [&out] desc *>
-fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
+<* @param [&out] out *>
+fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "assimp",
         "1.0",
@@ -45,7 +45,7 @@ import std::collections::list, std::encoding::json, assimp_c, magic;
 fn void on_load(gems::Gem* gem)
 {
     gem.register_asset_loader(
-        assets::loader{assets::Model}({ "glb", "gltf", "fbx", "obj" }, &try_load_model, &free_model)
+        assets::loader{assets::Model}({ "glb", "gltf", "fbx", "obj" }, &try_load_model, &unload_model)
     );
 }
 
@@ -79,7 +79,7 @@ fn void? try_load_model(assets::Source* source, assets::Model* model)
         }
 
         model.meshes = alloc::new_array(source.registry.allocator, assets::Mesh, used.len());
-        defer catch free_model(source.registry, model);
+        defer catch unload_model(source.registry, model);
         foreach (i, &mesh : model.meshes)
         {
             copy_mesh(source.registry.allocator, scene, used[i], mesh);
@@ -94,7 +94,7 @@ fn void? try_load_model(assets::Source* source, assets::Model* model)
  @param [&in] registry
  @param [&inout] model
 *>
-fn void free_model(assets::Registry* registry, assets::Model* model)
+fn void unload_model(assets::Registry* registry, assets::Model* model)
 {
     foreach (mesh : model.meshes)
     {

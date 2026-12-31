@@ -38,8 +38,8 @@ Write the engine as data that flows through functions.
 - Put the script in `src/gems/<target>/`. For a target `<folder>_<part>`, put it in `src/gems/<folder>/`.
 - If a library has large structs or no C API, write a small C wrapper that `deps.sh` builds, as `src/gems/flecs` does.
 - Give an `Api` function the type of its table as the first parameter, such as the `Window`.
-- Increase `ABI_VERSION` when you change `Desc`, `Hooks`, an `Api` table, or a field of `Application` or of a struct
-  in it. A gem reads them at their place in memory.
+- Recommend a new `ABI_VERSION` when you change `Description`, `Hooks`, an `Api` table, or a field of `Application` or of a
+  struct in it. A gem reads them at their place in memory. Only the user decides to change it.
 
 ### State and memory of a gem
 
@@ -51,13 +51,14 @@ Write the engine as data that flows through functions.
   allocator that the gem makes. If you must, use `reload: WARM`.
 - Do not pass an `Object` or an `any` between a gem and the engine. Each has its own type ids. An interface can pass,
   because its methods come with it.
-- Allocate from `gem.memory`, not from `gem.owner.memory`. If a gem does not free all of it, the app stops.
+- Allocate from `gem.memory`, not from `gem.app.memory`. If a gem does not free all of it, the app stops.
 
 ### Load and unload
 
 - Register a listener, a log sink, a command, an asset loader or a component type with the `Gem`, such as
-  `gem.register_command`. Do not use `gem.owner` for this. The engine then does not know of it, and calls a function of a closed library.
+  `gem.register_command`. Do not use `gem.app` for this. The engine then does not know of it, and calls a function of a closed library.
 - In `on_unload`, give back each thing that `on_load` took, but not what the state keeps. Both run in each hot reload.
+- Join each thread of the gem in `on_unload`, because its function is in the library that closes.
 
 ## Failures and null
 
@@ -68,7 +69,7 @@ Write the engine as data that flows through functions.
   and handle the null.
 - Say `Owned` or `Not owned` in the comment of each pointer or slice in a struct. The owner frees it.
 - Use a generic or a typed macro, not a `void*`. The exception is data for a gem or a C library, because a function
-  pointer cannot be generic. Give the caller a typed function around it, such as `World.@each` or `events.listen`.
+  pointer cannot be generic. Give the caller a typed function around it, such as `World.@each` or `events.register`.
 - Do not guard against a case that cannot occur.
 - Log what occurred and to what, one time. A line that repeats each frame is `trace`.
 - Use `log.debug` only for a temporary line, and delete it before you commit.
@@ -85,7 +86,7 @@ All code runs on Linux, macOS and Windows.
 
 | For | Use | Do not use |
 | --- | --- | --- |
-| Disk, clock, dynamic libraries | `FileSystem`, `Clock`, `Libraries` | `std::io`, `std::os`, `std::time`, `libc` |
+| Disk, clock, dynamic libraries, threads | `FileSystem`, `Clock`, `Libraries`, `Threads` | `std::io`, `std::os`, `std::time`, `std::thread`, `libc` |
 | Output | The log of the app, such as `app.log.info` | A print. Only a log sink calls `platform::write_console`. |
 | Extension of a library | `platform::LIBRARY_EXT` | The text of the extension |
 | Code for one OS | `env::LINUX`, `env::DARWIN`, `env::WIN32` | The name of an OS |

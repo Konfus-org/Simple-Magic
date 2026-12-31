@@ -2,6 +2,10 @@
 module magic::tests::memory;
 import magic;
 
+// --- Constants and faults ---
+
+const int THREAD_BLOCKS = 200_000; // Enough that two threads meet in each run.
+
 // --- Public API ---
 
 fn void a_tags_allocator_books_against_that_tag() @test
@@ -73,4 +77,28 @@ fn void free_names_the_tag_that_leaked() @test
 
         test::eq(heard.count("STRING: 8 bytes allocated, 0 freed -- 8 adrift"), 1);
     };
+}
+
+fn void two_threads_that_allocate_leave_the_books_right() @test
+{
+    memory::Ledger ledger;
+    platform::Threads threads = { .api = platform::THREADS_DEFAULTS };
+    threads.init(mem);
+    // Before the threads, because the first call for a tag fills in its allocator.
+    Allocator[2] allocators = { ledger.allocator(PLATFORM), ledger.allocator(ENTITY) };
+    platform::Thread[2] workers;
+
+    foreach (i, &worker : workers) threads.try_start(worker, &allocate_and_free, &allocators[i])!!;
+    foreach (&worker : workers) threads.try_join(worker)!!;
+
+    test::eq(ledger.usage.total.allocated, (sz)(2 * THREAD_BLOCKS * 24));
+    test::eq(ledger.usage.total.deallocated, (sz)(2 * THREAD_BLOCKS * 24));
+}
+
+// --- Private API ---
+
+<* @param [&in] allocator *>
+fn void allocate_and_free(Allocator* allocator)
+{
+    for (int i; i < THREAD_BLOCKS; i++) alloc::free(*allocator, alloc::malloc(*allocator, 24));
 }

@@ -40,9 +40,11 @@ fn void apply_asks_the_table() @test
 {
     @with_window(; platform::Window* window, Machine* machine)
     {
-        window.apply();
+        test::eq(window.apply(), true);
 
         test::eq(machine.calls.at(0), "apply_window");
+        machine.refuses = true;
+        test::eq(window.apply(), false);
     };
 }
 
@@ -52,9 +54,10 @@ fn void pump_answers_whether_the_window_is_still_there() @test
     {
         machine.running = true;
 
-        bool running = window.pump();
+        test::eq(window.pump(), true);
 
-        test::eq(running, true);
+        machine.running = false;
+        test::eq(window.pump(), false);
     };
 }
 

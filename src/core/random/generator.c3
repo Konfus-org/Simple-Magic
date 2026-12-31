@@ -8,7 +8,7 @@ import std::math::random;
 struct Generator
 {
     DefaultRandom source;
-    bool seeded;
+    bool is_seeded;
 }
 
 // --- Public API ---
@@ -50,10 +50,10 @@ import std::math::random;
 *>
 fn DefaultRandom* Generator.seeded_source(&self)
 {
-    if (!self.seeded)
+    if (!self.is_seeded)
     {
         random::seed_entropy(&self.source);
-        self.seeded = true;
+        self.is_seeded = true;
     }
     return &self.source;
 }

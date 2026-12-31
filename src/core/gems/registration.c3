@@ -7,6 +7,7 @@ import magic;
 enum RegistrationKind : char
 {
     LISTENING,
+    FILE_WATCH,
     LOG_SINK,
     COMMAND,
     ASSET_LOADER,
@@ -19,7 +20,8 @@ struct Registration
     gems::RegistrationKind kind;
     union
     {
-        gems::Listening listening;
+        events::Registration listening;
+        gems::GemWatch file_watch;
         debug::LogSink log_sink;
         cli::Command command;
         assets::Loader asset_loader;
@@ -27,13 +29,12 @@ struct Registration
     }
 }
 
-<* One registration for events. *>
-struct Listening
+<* One watch of a file or a folder. *>
+struct GemWatch
 {
+    String path; // Not owned.
     void* listener;
-    events::Hook hook;
-    events::Code code;
-    bool hears_each_event; // `code` has no meaning.
+    platform::FileListenerHook{void} hook;
 }
 
 // --- Private API ---
@@ -49,10 +50,11 @@ fn void Registration.undo(&self, app::Application* app)
     switch (self.kind)
     {
         case LISTENING:
-            gems::Listening listening = self.listening;
-            app.events.remove(listening.listener, listening.hook, listening.hears_each_event, listening.code);
+            app.events.remove_listener(self.listening);
+        case FILE_WATCH:
+            app.files.remove_watch(self.file_watch.path, self.file_watch.listener, self.file_watch.hook);
         case LOG_SINK:
-            app.log.remove_sink(self.log_sink);
+            app.log.unregister_sink(self.log_sink);
         case COMMAND:
             // The gem can remove its command early, and then the name can belong to a different command.
             cli::Command*? registered = app.commands.registry.try_find(self.command.name);
@@ -61,8 +63,8 @@ fn void Registration.undo(&self, app::Application* app)
                 app.commands.registry.unregister(self.command.name);
             }
         case ASSET_LOADER:
-            app.assets.unregister(self.asset_loader);
+            app.assets.unregister_loader(self.asset_loader);
         case COMPONENT_TYPE:
-            app.world.unregister(self.component_type);
+            app.world.unregister_component(self.component_type);
     }
 }

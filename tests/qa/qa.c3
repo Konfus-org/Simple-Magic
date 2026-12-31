@@ -142,6 +142,7 @@ fn void Qa.on_init(&self, app::Application* app) @dynamic
     // One more, which the query of the first frame deletes.
     app.world.add(app.world.create(), Counter);
     self.check_gems(app);
+    self.check_stamps(app);
     self.check_loaders(app);
     if (app.gems.find("flecs")) self.check_tags(app);
 }
@@ -162,10 +163,43 @@ fn void Qa.check_gems(&self, app::Application* app) => @pool()
     }
     debug::@assert_true(
         &app.log,
-        files == app.gems.loaded.len(),
+        files == app.gems.gems.len(),
         "the gem folder has %d gems, and %d of them loaded",
         files,
-        app.gems.loaded.len()
+        app.gems.gems.len()
+    );
+}
+
+<*
+ Makes sure that the two ways to read the stamp of a file give the same one, because a watch uses both.
+
+ @param [&in] self
+ @param [&inout] app
+*>
+fn void Qa.check_stamps(&self, app::Application* app) => @pool()
+{
+    String folder = app.dirs.gem_folder;
+    sz files;
+    foreach (file : app.files.stat_dir(tmem, folder))
+    {
+        String path = string::tformat("%s/%s", folder, file.name);
+        chrono::Nanos modified = app.files.modified_time(path);
+        debug::@assert_true(
+            &app.log,
+            modified != 0 && modified == file.modified && file.is_folder == app.files.has_dir(path),
+            "'%s' has the stamps %d and %d",
+            path,
+            modified,
+            file.modified
+        );
+        files++;
+    }
+    debug::@assert_true(
+        &app.log,
+        files == app.files.read_dir(tmem, folder).len,
+        "stat_dir found %d entries in '%s', and read_dir did not",
+        files,
+        folder
     );
 }
 
@@ -217,7 +251,7 @@ fn void Qa.check_loaders(&self, app::Application* app)
     assets::Registry registry;
     registry.init(app.memory.allocator(ASSET), &files, &app.log, "QA");
     defer registry.free();
-    foreach (loader : app.assets.loaders) registry.register(loader);
+    foreach (loader : app.assets.loaders) registry.register_loader(loader);
 
     if (app.gems.find("assimp"))
     {
@@ -331,30 +365,30 @@ fn char[]? try_read_qa_file(platform::FileSystem* files, Allocator allocator, St
 fn void Qa.on_event(&self, app::Application* app, void* sender, events::Event* evt) @dynamic
 {
     self.events_heard++;
-    switch (evt.code)
+    if (try resize = evt.try_as(events::WindowResize))
     {
-        case WINDOW_RESIZED:
-            app.log.info("QA heard %s: %d x %d", evt.code, evt.data.resize.size.width, evt.data.resize.size.height);
-        case INPUT_PRESSED:
-        case INPUT_RELEASED:
-            app.log.info("QA heard %s: key %s, button %s", evt.code, evt.data.press.key, evt.data.press.button);
-        case INPUT_DEVICE_CONNECTED:
-        case INPUT_DEVICE_DISCONNECTED:
-            app.log.info("QA heard %s: %s", evt.code, evt.data.device.kind);
-        case INPUT_MOUSE_MOVED:
-            // Trace: the mouse fires many of these a frame.
-            events::MouseMove move = evt.data.move;
-            app.log.trace(
-                "QA heard %s: %.1f, %.1f (moved %.1f, %.1f)",
-                evt.code,
-                move.x,
-                move.y,
-                move.delta_x,
-                move.delta_y
-            );
-        default:
-            app.log.info("QA heard %s (%d)", evt.code, evt.code.ordinal);
+        app.log.info("QA heard %s: %d x %d", evt.type, resize.size.width, resize.size.height);
+        return;
     }
+    if (try press = evt.try_as(events::InputPress))
+    {
+        app.log.info("QA heard %s: key %s, button %s", evt.type, press.key, press.button);
+        return;
+    }
+    if (try move = evt.try_as(events::MouseMove))
+    {
+        // Trace: the mouse fires many of these a frame.
+        app.log.trace(
+            "QA heard %s: %.1f, %.1f (moved %.1f, %.1f)",
+            evt.type,
+            move.x,
+            move.y,
+            move.delta_x,
+            move.delta_y
+        );
+        return;
+    }
+    app.log.info("QA heard %s", evt.type);
 }
 
 <*

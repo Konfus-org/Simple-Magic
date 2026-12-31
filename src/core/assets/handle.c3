@@ -5,7 +5,7 @@ import std::collections::list, magic;
 // --- Types ---
 
 <*
- Names an asset of the type `Asset` by the `id` in its sidecar, so that its file can move. It holds no asset and no
+ Names an asset of the type `Asset` by the `id` in its meta file, so that its file can move. It holds no asset and no
  memory, so a component can have one. The `id` 0 names no asset.
 
      assets::Handle{Material} brass = { 300085 };
@@ -25,53 +25,7 @@ attrdef @Lazy = @tag("lazy", true);
 // --- Public API ---
 
 <* Gives the name of the asset type with its module, such as `magic.assets.Material`. No other type has this name. *>
-macro String Handle.type_name(self) => Asset::cname;
-
-<*
- Gives `asset` its type back.
-
- @param [in] asset
-*>
-macro Asset* Handle.typed(self, void* asset) => (Asset*)asset;
-
-<*
- Adds a user to the asset of each handle in `value` that is not `@Lazy`. A handle whose asset does not load gets the
- id 0.
-
- @param [&inout] registry
- @param [&inout] value
- @param [inout] loaded : "gets the id of each asset, for `unload_ids`; null if the handles stay in `value`"
- @return "the number of assets that did not load"
-*>
-fn uint load_handles(assets::Registry* registry, Holder* value, List{ulong}* loaded = null) <Holder>
-{
-    HandleUser user = { .registry = registry, .loaded = loaded };
-    visit_handles{Holder}(value, &load_handle, &user);
-    return user.failures;
-}
-
-<*
- Removes a user from the asset of each handle in `value` that is not `@Lazy`.
-
- @param [&inout] registry
- @param [&inout] value
-*>
-fn void unload_handles(assets::Registry* registry, Holder* value) <Holder>
-{
-    HandleUser user = { .registry = registry };
-    visit_handles{Holder}(value, &unload_handle, &user);
-}
-
-<*
- Removes a user from each asset, for a part that no longer has the handles or their types.
-
- @param [&inout] registry
- @param [in] ids : "one for each user to remove"
-*>
-fn void unload_ids(assets::Registry* registry, ulong[] ids)
-{
-    foreach (id : ids) registry.remove_user(id, registry.type_of(id));
-}
+macro String Handle.asset_type(self) => Asset::cname;
 
 // --- Private API ---
 
@@ -83,15 +37,15 @@ struct HandleUser
 {
     assets::Registry* registry; // Not owned.
     List{ulong}* loaded; // Null if the caller does not need the ids. Not owned.
-    uint failures; // The number of assets that did not load.
+    uint failures; // The number of handles that got no asset, for one of the reasons that `load` lists.
 }
 
 <*
  @param [inout] context
  @param [&inout] id : "of the handle"
- @param type_name : "of the asset type of the handle, with its module"
+ @param asset_type : "of the asset type of the handle, with its module"
 *>
-alias VisitHandleFn = fn void(void* context, ulong* id, String type_name);
+alias VisitHandleFn = fn void(void* context, ulong* id, String asset_type);
 
 <*
  Calls `visit` for each handle in `value` that names an asset and is not `@Lazy`.
@@ -105,7 +59,7 @@ fn void visit_handles(Holder* value, VisitHandleFn visit, void* context) <Holder
     $if has_handles(Holder):
         $switch:
             $case is_handle(Holder):
-                if (value.id) visit(context, &value.id, value.type_name());
+                if (value.id) visit(context, &value.id, value.asset_type());
             $case Holder::kind == STRUCT:
                 $foreach $member : Holder::members:
                     $if !$member.has_tag("lazy"):
@@ -118,7 +72,7 @@ fn void visit_handles(Holder* value, VisitHandleFn visit, void* context) <Holder
     $endif
 }
 
-macro bool is_handle($Type) @const => $Type::kind == STRUCT &&& $defined(($Type){}.type_name());
+macro bool is_handle($Type) @const => $Type::kind == STRUCT &&& $defined(($Type){}.asset_type());
 
 macro bool has_handles($Type) @const
 {
@@ -141,10 +95,10 @@ macro bool has_handles($Type) @const
  @param [&inout] context : "the `HandleUser`"
  @param [&inout] id
 *>
-fn void load_handle(void* context, ulong* id, String type_name)
+fn void load_handle(void* context, ulong* id, String asset_type)
 {
     HandleUser* user = context;
-    if (@ok(user.registry.try_add_user(*id, type_name)))
+    if (@ok(user.registry.try_add_dependency(*id, asset_type)))
     {
         if (user.loaded) user.loaded.push(*id);
         return;
@@ -157,7 +111,7 @@ fn void load_handle(void* context, ulong* id, String type_name)
  @param [&inout] context : "the `HandleUser`"
  @param [&in] id
 *>
-fn void unload_handle(void* context, ulong* id, String type_name)
+fn void unload_handle(void* context, ulong* id, String asset_type)
 {
-    ((HandleUser*)context).registry.remove_user(*id, type_name);
+    ((HandleUser*)context).registry.unload(*id, asset_type);
 }

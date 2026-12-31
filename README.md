@@ -36,8 +36,12 @@ and its model gem uses [Assimp](https://www.assimp.org).
   implements. The other functions keep their defaults, so the engine also runs with no gems.
 - **Each frame,** the app reads the clock, gets the events of the gems and updates the input. Then it calls your hooks,
   sends the events and draws. The renderer waits for the GPU, so each turn of the loop is one frame on the screen. Last,
-  the app looks for gem files that changed.
+  the app looks for files that changed, and calls the functions that watch them. Gems and assets reload this way.
 - **A hot reload** swaps one gem while the app runs. The state of the gem stays.
+- **An asset** loads again when its file changes, and each thing that uses it gets the new one. A file that is broken
+  gives an error in the log, and the old asset stays. A changed domain makes its entities again, so a change that the
+  game made to them is lost. An asset whose file is deleted goes, and is there again when the file comes back. The app
+  fires an `events::AssetChange` for each of these.
 - **A warm reload** is for a gem that holds a thing outside the engine, such as a window. The engine closes the app
   and opens it again in the same process. A gem whose state has a new size also gets a warm reload, and its state
   starts again.
@@ -56,6 +60,7 @@ line has the commands that start `cubes`, a small town to walk through, `cabin`,
 
 - To see the options of the command line, run `magic-qa --help`. A gem adds an option when it registers a command.
 - To see a hot reload, change a gem and build it while the QA app runs: `./build.sh template`.
+- To see an asset change, edit a file in `samples/cubes/Assets` while `cubes` runs, then run `./build.sh --assets cubes`.
 
 [Contributing](CONTRIBUTING.md) has the requirements of the build, its options and its output.
 

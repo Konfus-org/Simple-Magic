@@ -7,7 +7,7 @@ import magic;
 const cli::Command COMMAND = {
     .name = "fps",
     .short_name = "f",
-    .desc = "Log the frame rate, from the second frame on",
+    .description = "Log the frame rate, from the second frame on",
     .action = &run,
 };
 

@@ -8,14 +8,14 @@ fn void implements_names_entries_as_apis_register_them() @test
 {
     gems::Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
 
-    test::eq(entries.fns[0].name, GREET);
+    test::eq(entries.functions[0].name, GREET);
 }
 
 fn void implements_points_at_the_gems_code() @test
 {
     gems::Entries entries = gems::@implements((TestApi){ .greet = &gem_greet });
 
-    test::eq(entries.fns[0].address, (void*)&gem_greet);
+    test::eq(entries.functions[0].address, (void*)&gem_greet);
 }
 
 fn void implements_skips_entries_the_gem_leaves_unset() @test
@@ -27,20 +27,20 @@ fn void implements_skips_entries_the_gem_leaves_unset() @test
 
 fn void describe_keeps_the_gems_requirements() @test
 {
-    gems::Desc desc;
+    gems::Description description;
 
-    gems::describe(&desc, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody", requires: { "a", "b" });
+    gems::describe(&description, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody", requires: { "a", "b" });
 
-    test::eq(desc.requires().len, 2);
-    test::eq(desc.requires()[1], "b");
+    test::eq(description.requires().len, 2);
+    test::eq(description.requires()[1], "b");
 }
 
 fn void describe_keeps_what_the_gem_implements() @test
 {
-    gems::Desc desc;
+    gems::Description description;
 
     gems::describe(
-        &desc,
+        &description,
         gems::ABI_VERSION,
         "test",
         "1.0",
@@ -49,7 +49,7 @@ fn void describe_keeps_what_the_gem_implements() @test
         implements: gems::@implements((TestApi){ .greet = &gem_greet })
     );
 
-    test::eq(desc.implements().len, 1);
+    test::eq(description.implements().len, 1);
 }
 
 fn void state_has_the_size_of_its_type() @test
@@ -77,14 +77,15 @@ fn void state_of_a_type_with_no_free_has_none() @test
     gems::State state = gems::@state(GrownHotState);
 
     test::eq((void*)state.free, null);
+    test::eq(state.size, GrownHotState::size);
 }
 
 fn void describe_keeps_the_state() @test
 {
-    gems::Desc desc;
+    gems::Description description;
 
     gems::describe(
-        &desc,
+        &description,
         gems::ABI_VERSION,
         "test",
         "1.0",
@@ -93,32 +94,32 @@ fn void describe_keeps_the_state() @test
         state: gems::@state(HotState)
     );
 
-    test::eq(desc.state.size, HotState::size);
+    test::eq(description.state.size, HotState::size);
 }
 
 fn void describe_keeps_a_warm_reload_request() @test
 {
-    gems::Desc desc;
+    gems::Description description;
 
-    gems::describe(&desc, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody", reload: WARM);
+    gems::describe(&description, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody", reload: WARM);
 
-    test::eq(desc.reload, gems::ReloadKind.WARM);
+    test::eq(description.reload, gems::ReloadKind.WARM);
 }
 
 fn void describe_answers_the_gems_abi_version() @test
 {
-    gems::Desc desc;
+    gems::Description description;
 
-    uint abi = gems::describe(&desc, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody");
+    uint abi = gems::describe(&description, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody");
 
     test::eq(abi, gems::ABI_VERSION);
 }
 
 fn void describe_fills_nothing_in_for_a_host_of_another_abi() @test
 {
-    gems::Desc desc;
+    gems::Description description;
 
-    gems::describe(&desc, gems::ABI_VERSION + 1, "test", "1.0", "a test gem", "nobody");
+    gems::describe(&description, gems::ABI_VERSION + 1, "test", "1.0", "a test gem", "nobody");
 
-    test::eq(desc.name, "");
+    test::eq(description.name, "");
 }

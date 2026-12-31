@@ -17,9 +17,9 @@ A cleanup makes code smaller, simpler and clearer. It does not change what the c
    3. Put a function with one caller back into its caller.
    4. Find a data shape that removes the special cases.
    5. Make deep nests flat with guard clauses and early returns.
-   6. Make each name say what the thing is ([Code Standards](../../../docs/CODE_STANDARDS.md#names)).
+   6. Make each name say what the thing is (the names document in [PROJECT.md](../../../PROJECT.md#documents)).
 4. **Show the plan** for a target that the user named: each change in one line, and the lines that it removes.
-5. **Make the changes.** Run `./build.sh` and the check from step 2.
+5. **Make the changes.** Run the build command of [PROJECT.md](../../../PROJECT.md#commands) and the check from step 2.
 6. **Report:** the net change in lines, and what you saw but did not change.
 
 ## Simplest First
@@ -29,7 +29,7 @@ These rules are for each change, not only for a cleanup.
 - **Remove before you add.** First try to do the job with what exists: delete, merge or reuse.
 - **Build the smallest change that can work.** Add more only when a check fails without it.
 - **No flags, and no state that you can compute.** Do not keep a field that records what already occurred.
-- **Each new thing has a caller in this change.** Public API that a game or a gem can use is the one exception.
+- **Each new thing has a caller in this change.** Public API that other code can use is the one exception.
 - **No layer that only forwards calls.**
 - **Do not guard against what cannot occur.**
 - **The smaller diff wins.**

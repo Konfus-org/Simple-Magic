@@ -1,6 +1,6 @@
 <* Tests of the asset loader of a gem: it goes with the gem, and so do the assets that it loaded. *>
 module magic::tests::gems;
-import magic, magic::tests::assets;
+import magic, magic::tests::assets, magic::tests::gems::other;
 
 // --- Constants and faults ---
 
@@ -14,6 +14,11 @@ const FakeLibrary[*] ARCHIVE = { { .file = "archive" +++ platform::LIBRARY_EXT, 
 struct Dust @private
 {
     float depth;
+}
+
+struct Taken @private
+{
+    int size;
 }
 
 // --- Public API ---
@@ -58,7 +63,7 @@ fn void a_hot_reload_of_a_gem_keeps_the_users_of_its_assets() @test
     {
         (void)assets::try_load(&app.assets, tests::assets::FIRST);
 
-        loaded(app, "archive").reload();
+        (void)loaded(app, "archive").try_reload();
 
         test::eq(tests::assets::text_of(&app.assets, tests::assets::FIRST), tests::assets::FIRST_META.text);
     };
@@ -68,11 +73,29 @@ fn void the_component_types_of_a_gem_go_when_it_unloads() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        sz types = app.world.types.len();
+        sz types = app.world.component_types.len();
 
         app.gems.unload(loaded(app, "archive"));
 
-        test::eq(app.world.types.len(), types - 1);
+        test::eq(app.world.component_types.len(), types - 1);
+    };
+}
+
+fn void a_gem_is_told_if_its_component_type_is_registered() @test
+{
+    support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
+    {
+        test::eq(loaded(app, "archive").register_component(ecs::component_type{Dust}()), true);
+        test::eq(loaded(app, "archive").register_component(ecs::component_type{Taken}()), true);
+        test::eq(loaded(app, "archive").register_component(ecs::component_type{other::Taken}()), false);
+    };
+}
+
+fn void a_gem_is_told_if_its_asset_loader_is_registered() @test
+{
+    support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
+    {
+        test::eq(loaded(app, "archive").register_asset_loader(tests::assets::note_loader()), true);
     };
 }
 
@@ -92,14 +115,14 @@ fn void archive_on_load(gems::Gem* gem)
 *>
 fn void archive_on_unload(gems::Gem* gem)
 {
-    if (!tests::assets::text_of(&gem.owner.assets, tests::assets::FIRST).len) gem.owner.log.info("no assets are left");
+    if (!tests::assets::text_of(&gem.app.assets, tests::assets::FIRST).len) gem.app.log.info("no assets are left");
 }
 
-<* @param [&out] desc *>
-fn uint describe_archive(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_archive(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "archive",
         "1.0",
@@ -107,4 +130,12 @@ fn uint describe_archive(void* desc, uint abi)
         "The tests",
         hooks: { .on_load = &archive_on_load, .on_unload = &archive_on_unload }
     );
+}
+
+<* A component whose name a different module has too. *>
+module magic::tests::gems::other;
+
+struct Taken
+{
+    int size;
 }

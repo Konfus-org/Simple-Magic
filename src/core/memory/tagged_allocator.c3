@@ -19,7 +19,7 @@ struct Header @private
 {
     sz size; // The `Allocator` interface does not give the size to `release`, and the ledger needs it.
     uint offset; // From the start of the real block.
-    bool aligned; // A block goes back to the backing allocator in the same way that it came.
+    bool is_aligned; // A block goes back to the backing allocator in the same way that it came.
 }
 
 // --- Public API ---
@@ -30,7 +30,7 @@ fn void*? TaggedAllocator.acquire(&self, sz size, AllocInitType init_type, sz al
     sz header = header_size(alignment);
     char* block = self.ledger.source().acquire(size + header, init_type, alignment)!;
     char* ptr = block + header;
-    *header_of(ptr) = { .size = size, .offset = (uint)header, .aligned = alignment > 0 };
+    *header_of(ptr) = { .size = size, .offset = (uint)header, .is_aligned = alignment > 0 };
     self.ledger.book(self.tag, size, 0);
     return ptr;
 }
@@ -54,14 +54,14 @@ fn void*? TaggedAllocator.resize(&self, void* old_ptr, sz new_size, sz alignment
         block = self.ledger.source().acquire(new_size + header, NO_ZERO, alignment)!;
         mem::copy(block + header, old_ptr, old.size < new_size ? old.size : new_size);
         // On Windows, an aligned block and an unaligned block have different release functions.
-        self.ledger.source().release((char*)old_ptr - old.offset, old.aligned);
+        self.ledger.source().release((char*)old_ptr - old.offset, old.is_aligned);
     }
 
     char* ptr = block + header;
     *header_of(ptr) = {
         .size = new_size,
         .offset = (uint)header,
-        .aligned = header == old.offset ? old.aligned : alignment > 0,
+        .is_aligned = header == old.offset ? old.is_aligned : alignment > 0,
     };
     self.ledger.book(self.tag, new_size, old.size);
     return ptr;
@@ -76,7 +76,7 @@ fn void TaggedAllocator.release(&self, void* ptr, bool aligned) @dynamic
     if (!ptr) return;
     memory::Header header = *header_of(ptr);
     self.ledger.book(self.tag, 0, header.size);
-    self.ledger.source().release((char*)ptr - header.offset, header.aligned);
+    self.ledger.source().release((char*)ptr - header.offset, header.is_aligned);
 }
 
 // --- Private API ---

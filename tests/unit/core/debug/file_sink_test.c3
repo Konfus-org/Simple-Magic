@@ -98,7 +98,7 @@ fn void the_other_sinks_get_one_warning_when_the_file_refuses_a_line() @test
 {
     @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
     {
-        log.add_sink(&machine.heard);
+        log.register_sink(&machine.heard);
         machine.refuses = true;
 
         log.at(INFO, "a.c3", 7, "one");
@@ -117,12 +117,46 @@ fn void the_file_name_has_no_character_that_a_file_name_cannot_have() @test
         debug::FileSink sink;
         sink.init(mem, log, &files, clock, "root", "a/b: c");
         defer sink.free();
-        log.add_sink(&sink);
+        log.register_sink(&sink);
 
         log.at(INFO, "a.c3", 7, "hi");
 
         test::eq(machine.calls.count("write_file root/logs/a_b_ c_2024-02-29.log"), 1);
     };
+}
+
+fn void the_app_makes_the_folder_one_time_each_day() @test
+{
+    @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
+    {
+        log.at(INFO, "a.c3", 7, "one");
+        test::eq(machine.calls.count("create_dir root/logs"), 1);
+
+        log.at(INFO, "a.c3", 7, "two");
+
+        test::eq(machine.calls.count("create_dir root/logs"), 1);
+    };
+}
+
+fn void a_name_that_is_almost_a_log_name_does_not_count() @test
+{
+    const String[*] NAMES = {
+        "xyz_2023-12-31.log",
+        "app_2023x12-31.log",
+        "app_2023-1a-31.log",
+        "app_2023-12-31.log.txt",
+    };
+    foreach (name : NAMES)
+    {
+        FakeLibrary[11] held = ELEVEN_LOGS[:11];
+        held[2].file = name;
+        @with_log_file(&held; debug::Log* log, platform::Clock* clock, Machine* machine)
+        {
+            log.at(INFO, "a.c3", 7, "hi");
+
+            test::eq(machine.calls.count("delete_file"), 0);
+        };
+    }
 }
 
 // --- Private API ---
@@ -140,7 +174,7 @@ macro @with_log_file(FakeLibrary[] held = {}; @body(debug::Log* log, platform::C
         debug::FileSink sink;
         sink.init(mem, &log, &files, &clock, "root", "app");
         defer sink.free();
-        log.add_sink(&sink);
+        log.register_sink(&sink);
         @body(&log, &clock, machine);
     };
 }

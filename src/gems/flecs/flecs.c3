@@ -16,11 +16,11 @@ Host host @private;
 
 // --- Public API ---
 
-<* @param [&out] desc *>
-fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
+<* @param [&out] out *>
+fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "flecs",
         "1.0",
@@ -55,17 +55,17 @@ import flecs_c, magic;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    host = { .memory = gem.memory.allocator(ENTITY), .log = &gem.owner.log };
+    host = { .memory = gem.memory.allocator(ENTITY), .log = &gem.app.log };
     flecs_c::set_host(&flecs_malloc, &flecs_calloc, &flecs_realloc, &flecs_free, &write_to_magic_log);
     gem.state = (void*)flecs_c::open_world();
-    gem.owner.world.backend = gem.state;
+    gem.app.world.backend = gem.state;
 }
 
 <* @param [&inout] gem *>
 fn void on_unload(gems::Gem* gem)
 {
     // A gem that took over the world has its own data there.
-    if (gem.owner.world.backend == gem.state) gem.owner.world.backend = null;
+    if (gem.app.world.backend == gem.state) gem.app.world.backend = null;
     flecs_c::close_world((flecs_c::World)gem.state);
     gem.state = null;
 }

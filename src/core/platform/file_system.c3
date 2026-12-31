@@ -14,6 +14,7 @@ const platform::FileSystemApi FILE_SYSTEM_DEFAULTS = {
     .delete_dir = fn(files, p) => path::rmdir(p) ?? false,
     .modified_time = &std_modified_time,
     .read_dir = &std_read_dir,
+    .stat_dir = &std_stat_dir,
     .try_read_file = &std_try_read_file,
     .write_file = &std_write_file,
 };
@@ -35,8 +36,17 @@ struct FileSystemApi
     platform::PathFn delete_dir;
     platform::ModifiedTimeFn modified_time;
     platform::ReadDirFn read_dir;
+    platform::StatDirFn stat_dir;
     platform::ReadFileFn try_read_file;
     platform::WriteFileFn write_file; // At the end of the file. Makes the file if there is none.
+}
+
+<* One file or folder in a folder. *>
+struct FileStat
+{
+    String name;
+    chrono::Nanos modified; // The same stamp as `modified_time` gives.
+    bool is_folder;
 }
 
 <* The files and the folders of the disk. *>
@@ -44,6 +54,7 @@ struct FileSystem
 {
     platform::FileSystemApi api;
     void* backend; // The data of the implementation.
+    platform::FileWatcher watcher;
 }
 
 <* @param [&inout] files *>
@@ -66,6 +77,12 @@ alias ModifiedTimeFn = fn chrono::Nanos(platform::FileSystem* files, String path
 
 <* @param [&inout] files *>
 alias ReadDirFn = fn String[](platform::FileSystem* files, Allocator allocator, String path, bool recursive);
+
+<*
+ @param [&inout] files
+ @return "what is in the folder, but not below it; the array and each name are from `allocator`"
+*>
+alias StatDirFn = fn FileStat[](platform::FileSystem* files, Allocator allocator, String path);
 
 <*
  @param [&inout] files
@@ -103,7 +120,8 @@ fn bool FileSystem.delete_dir(&self, String dir) => self.api.delete_dir(self, di
 fn chrono::Nanos FileSystem.modified_time(&self, String path) => self.api.modified_time(self, path);
 
 <*
- Gives the entries of `dir` that have `filter` in their names, or all the entries if `filter` is empty.
+ Gives the entries of `dir` that have `filter` in their names, or all the entries if `filter` is empty. A name has `/`
+ between its folders on each system, so that one file always has the same path.
 
  @param [&inout] self
  @return "names from `allocator`: free each name, then the array"
@@ -111,6 +129,9 @@ fn chrono::Nanos FileSystem.modified_time(&self, String path) => self.api.modifi
 fn String[] FileSystem.read_dir(&self, Allocator allocator, String dir, String filter = "", bool recursive = false)
 {
     String[] names = self.api.read_dir(self, allocator, dir, recursive);
+    $if env::WIN32:
+        foreach (name : names) foreach (&c : name) if (*c == '\\') *c = '/';
+    $endif
     if (!filter) return names;
     usz kept;
     foreach (name : names)
@@ -125,6 +146,15 @@ fn String[] FileSystem.read_dir(&self, Allocator allocator, String dir, String f
 
     return names[:kept];
 }
+
+<*
+ Gives the files and the folders in `dir` with their stamps. On Windows this is much faster than one call of
+ `modified_time` for each file.
+
+ @param [&inout] self
+ @return "from `allocator`: free each name, then the array"
+*>
+fn FileStat[] FileSystem.stat_dir(&self, Allocator allocator, String dir) => self.api.stat_dir(self, allocator, dir);
 
 <*
  @param [&inout] self
@@ -148,7 +178,7 @@ fn bool FileSystem.write_file(&self, String path, char[] data) => self.api.write
 // --- Private API ---
 
 module magic::platform @private;
-import std::io, std::time, libc, magic;
+import std::collections::list, std::io, std::os, libc, magic;
 
 <* @param [&in] files *>
 fn bool std_copy_file(platform::FileSystem* files, String from, String to) => @pool()
@@ -165,12 +195,78 @@ fn bool std_move_file(platform::FileSystem* files, String from, String to) => @p
 }
 
 <* @param [&in] files *>
-fn chrono::Nanos std_modified_time(platform::FileSystem* files, String path)
+fn chrono::Nanos std_modified_time(platform::FileSystem* files, String path) => @pool()
 {
-    Time? modified = file::last_modified(path);
-    if (catch modified) return 0;
-    // The standard library gives microseconds.
-    return (chrono::Nanos)modified * 1000;
+    // Not `file::last_modified`, which gives whole seconds: a second save in the same second would be no change.
+    $if env::WIN32:
+        Win32_FILE_ATTRIBUTE_DATA data;
+        WString? name = path.to_temp_wstring();
+        if (catch name) return 0;
+        if (!win32::getFileAttributesExW(name, STANDARD, &data)) return 0;
+        return stamp_of(data.ftLastWriteTime);
+    $else
+        return (std_stat(path) ?? (FileStat){}).modified;
+    $endif
+}
+
+<* @param [&in] files *>
+fn FileStat[] std_stat_dir(platform::FileSystem* files, Allocator allocator, String dir) => @pool()
+{
+    List{FileStat} found;
+    found.init(allocator);
+    $if env::WIN32:
+        WString? pattern = string::tformat("%s/*", dir).to_temp_wstring();
+        if (catch pattern) return {};
+        Win32_WIN32_FIND_DATAW data;
+        Win32_HANDLE search = win32::findFirstFileW(pattern, &data);
+        if (search == win32::INVALID_HANDLE_VALUE) return {};
+        defer win32::findClose(search);
+        do
+        {
+            String? name = string::tfrom_wstring((WString)&data.cFileName);
+            if (catch name) continue;
+            if (name == "." || name == "..") continue;
+            bool is_folder = data.dwFileAttributes & win32::FILE_ATTRIBUTE_DIRECTORY != 0;
+            // A link to a folder above would make a search that has no end.
+            if (is_folder && data.dwFileAttributes & win32::FILE_ATTRIBUTE_REPARSE_POINT != 0) continue;
+            found.push({ name.copy(allocator), stamp_of(data.ftLastWriteTime), is_folder });
+        } while (win32::findNextFileW(search, &data));
+    $else
+        foreach (name : std_read_dir(files, tmem, dir, false))
+        {
+            String path = string::tformat("%s/%s", dir, name);
+            FileStat? info = std_stat(path);
+            if (catch info) continue;
+            // A link to a folder above would make a search that has no end.
+            if (info.is_folder && os::native_is_link(path)) continue;
+            info.name = name.copy(allocator);
+            found.push(info);
+        }
+    $endif
+    return found.array_view();
+}
+
+<* Gives the nanoseconds of a time of Windows, which counts in units of 100. *>
+fn chrono::Nanos stamp_of(Win32_FILETIME time) @feat(WIN32)
+{
+    return (chrono::Nanos)(((ulong)time.dwHighDateTime << 32 | time.dwLowDateTime) * 100);
+}
+
+<*
+ Gives the stamp of the file, and says if it is a folder. The name stays empty.
+
+ @return? platform::FILE_NOT_FOUND
+*>
+fn FileStat? std_stat(String path) @feat(!WIN32)
+{
+    Stat stat;
+    if (catch os::native_stat(&stat, path)) return platform::FILE_NOT_FOUND~;
+    $if env::DARWIN:
+        long modified = (long)stat.st_mtimespec.s * 1_000_000_000 + (long)stat.st_mtimespec.ns;
+    $else
+        long modified = (long)stat.st_mtime * 1_000_000_000 + (long)stat.st_mtime_nsec;
+    $endif
+    return { .modified = (chrono::Nanos)modified, .is_folder = os::native_is_dir(path) };
 }
 
 <* @param [&in] files *>

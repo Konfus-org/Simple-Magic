@@ -14,7 +14,7 @@ fn int main(String[] args)
     platform::FileSystem files = { .api = platform::FILE_SYSTEM_DEFAULTS };
     debug::Log log = { .console = { .clock = &clock }, .is_open = true }; // Not `init`, because a tool has no log file.
     defer log.free();
-    log.add_sink(&log.console);
+    log.register_sink(&log.console);
     if (args.len != 3)
     {
         log.error("glsl_to_mat needs a shader and the file to write.");

@@ -6,7 +6,7 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "render-backend",
-    .desc = "Choose what the renderer draws with: --render-backend <opengl|vulkan|metal|...>",
+    .description = "Choose what the renderer draws with: --render-backend <opengl|vulkan|metal|...>",
     .action = &run,
 };
 

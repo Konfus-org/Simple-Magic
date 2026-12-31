@@ -367,7 +367,8 @@ fn void a_hot_reload_keeps_the_domains() @test
         app.gems.update_gems();
         ecs::Entity made = domains::marked(world, 7);
 
-        test::eq(app.gems.find("world_streaming").reload(), gems::ReloadKind.HOT);
+        (void)app.gems.find("world_streaming").try_reload();
+        test::eq(app.state, app::State.RUNNING);
         app.gems.update_gems();
 
         test::eq((ulong)domains::marked(world, 7), (ulong)made);
@@ -388,6 +389,21 @@ fn void a_file_can_name_a_chunk() @test
         app.gems.update_gems();
 
         test::ne((ulong)domains::marked(world, 8), 0UL);
+    };
+}
+
+fn void a_camera_at_the_exact_distance_loads_and_keeps_a_domain() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity camera = add_camera(world, -8);
+        app.gems.update_gems();
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+
+        world.get(camera, components::Transform).position.x = -10;
+        app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 7), 0UL);
     };
 }
 

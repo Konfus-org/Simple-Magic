@@ -11,7 +11,7 @@ interface Hooks
      Runs before all else, so that a sink of the program gets each line. The other parts of the app are not ready. A
      warm reload runs it again, with a new log.
 
-         fn void Game.on_open(&self, app::Application* app) @dynamic => app.log.add_sink(&self.error_count);
+         fn void Game.on_open(&self, app::Application* app) @dynamic => app.log.register_sink(&self.error_count);
 
      @param [&inout] app
     *>

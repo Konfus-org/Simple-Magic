@@ -61,5 +61,5 @@ macro @with_libraries(FakeLibrary[] held = {}; @body(platform::Libraries* librar
     };
 }
 
-<* @param [&out] desc *>
-fn uint describes_nothing(void* desc, uint abi) => 0;
+<* @param [&out] out *>
+fn uint describes_nothing(void* out, uint abi) => 0;

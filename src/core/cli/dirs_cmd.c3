@@ -7,7 +7,7 @@ import magic;
 const cli::Command COMMAND = {
     .name = "dirs",
     .short_name = "d",
-    .desc = "Define directories: --dirs <root> <gems> <assets>",
+    .description = "Define directories: --dirs <root> <gems> <assets>",
     .action = &run,
 };
 

@@ -16,26 +16,28 @@ struct Source
 {
     assets::Registry* registry; // Its `allocator` gives the memory of the asset. Not owned.
     String path; // Not owned.
-    // The JSON of the sidecar. It is a text, because a gem cannot read an `Object` that the engine parsed: the two
+    // The JSON of the meta file. It is a text, because a gem cannot read an `Object` that the engine parsed: the two
     // have different type ids. Not owned.
     String meta;
     char[] data; // What the file holds. Not owned.
 }
 
 <*
- The functions that load and free the assets of one type from some extensions. Make one with `assets::loader` or
+ The functions that load and unload the assets of one type from some extensions. Make one with `assets::loader` or
  `assets::json_loader`. A type can have a loader for each of its file formats.
 *>
 struct Loader
 {
-    String name; // The name of the asset type, as `Handle.type_name` gives it. Not owned.
+    String name; // The name of the asset type, as `Handle.asset_type` gives it. Not owned.
     String[MAX_EXTENSIONS] extensions; // Without the dot. Not owned.
     sz size; // Of the asset type.
-    // The functions of the typed loader, as `void*` because the registry keeps the loaders of all types in one list.
-    assets::LoadAnyFn load;
-    assets::FreeAnyFn free; // Null if the assets own nothing.
+    // `void` in place of the type, because the registry keeps the loaders of all types in one list.
+    assets::LoadFn{void} load;
+    assets::UnloadFn{void} unload; // Null if the assets own nothing.
     void* defaults; // What a new asset starts as. Null for an asset that is all zero. Not owned.
 }
+
+// `Loaded` and not `Asset`, because `LoadFn{void}` would also make each function of `Asset` for `void`.
 
 <*
  Fills in `asset`, which has the defaults of the loader, from the file. It frees what it allocated if it gives a fault.
@@ -43,7 +45,7 @@ struct Loader
  @param [&in] source
  @param [&inout] asset
 *>
-alias LoadFn <Asset> = fn void?(assets::Source* source, Asset* asset);
+alias LoadFn <Loaded> = fn void?(assets::Source* source, Loaded* asset);
 
 <*
  Frees what the asset owns, and unloads the assets that its `LoadFn` loaded. It must not load an asset. The registry
@@ -52,40 +54,28 @@ alias LoadFn <Asset> = fn void?(assets::Source* source, Asset* asset);
  @param [&inout] registry
  @param [&inout] asset
 *>
-alias FreeFn <Asset> = fn void(assets::Registry* registry, Asset* asset);
-
-<*
- @param [&in] source
- @param [&inout] asset
-*>
-alias LoadAnyFn @private = fn void?(assets::Source* source, void* asset);
-
-<*
- @param [&inout] registry
- @param [&inout] asset
-*>
-alias FreeAnyFn @private = fn void(assets::Registry* registry, void* asset);
+alias UnloadFn <Loaded> = fn void(assets::Registry* registry, Loaded* asset);
 
 // --- Public API ---
 
 <*
  Makes a loader of the type `Asset` for a file format.
 
-     assets::loader{Model}({ "glb", "gltf" }, &try_load_model, &free_model)
+     assets::loader{Model}({ "glb", "gltf" }, &try_load_model, &unload_model)
 
  @param [in] extensions : "of the files that the loader reads, without the dot"
- @param free : "null if the assets own nothing"
+ @param unload : "null if the assets own nothing"
  @require extensions.len > 0 && extensions.len <= MAX_EXTENSIONS : "a loader has 1 to 4 extensions"
  @require load != null
 *>
-fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets::FreeFn{Asset} free = null) <Asset>
+fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets::UnloadFn{Asset} unload = null) <Asset>
 {
     $assert Asset::alignment <= MAX_ALIGNMENT : "The alignment of an asset must be 16 or less.";
     assets::Loader made = {
         .name = Asset::cname,
         .size = Asset::size,
-        .load = (assets::LoadAnyFn)load,
-        .free = (assets::FreeAnyFn)free,
+        .load = (assets::LoadFn{void})load,
+        .unload = (assets::UnloadFn{void})unload,
     };
     made.extensions[:extensions.len] = extensions[..];
     return made;
@@ -97,17 +87,18 @@ fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets
 
      struct Spell { String name; float damage; assets::Handle{assets::Texture} icon; }
 
-     app.assets.register(assets::json_loader{Spell}()); // Reads `fireball.spell`:
+     app.assets.register_loader(assets::json_loader{Spell}()); // Reads `fireball.spell`:
      // { "name": "Fireball", "damage": 8, "icon": 12 }
 
- The asset is a user of the asset of each of its handles, and does not load if one of them does not. If the type has a
- method `fn void? try_check(&self)`, an asset for which it gives a fault does not load.
+ The spell is a user of its icon until it unloads. It does not load if `assets::load` cannot use a handle, such as an
+ `icon` that is the id of a model. If the type has a method `fn void? try_check(&self)`, an asset for which it gives a
+ fault does not load.
 
  @param [in] defaults : "the value of each field that a file leaves out, with no slice and no text; null for zero"
 *>
 fn assets::Loader json_loader(Asset* defaults = null) <Asset>
 {
-    assets::Loader made = loader{Asset}({ Asset::name }, &try_load_json{Asset}, &free_json{Asset});
+    assets::Loader made = loader{Asset}({ Asset::name }, &try_load_json{Asset}, &unload_json{Asset});
     made.defaults = defaults;
     return made;
 }
@@ -143,7 +134,7 @@ import std::collections::object, magic;
 fn bool Loader.is_same(&self, assets::Loader* other)
 {
     foreach (i, extension : self.extensions) if (extension != other.extensions[i]) return false;
-    return self.name == other.name && self.load == other.load && self.free == other.free
+    return self.name == other.name && self.load == other.load && self.unload == other.unload
         && self.defaults == other.defaults;
 }
 
@@ -156,9 +147,9 @@ fn void? try_load_json(assets::Source* source, Asset* asset) <Asset>
     defer catch object::recursively_free{Asset}(source.registry.allocator, asset);
     try_read_json{Asset}(source.registry.allocator, (String)source.data, asset)!;
     $if $defined((*asset).try_check()): asset.try_check()!; $endif
-    if (load_handles{Asset}(source.registry, asset))
+    if (load(source.registry, asset))
     {
-        unload_handles{Asset}(source.registry, asset);
+        unload(source.registry, asset);
         return NOT_LOADED~;
     }
 }
@@ -167,8 +158,8 @@ fn void? try_load_json(assets::Source* source, Asset* asset) <Asset>
  @param [&inout] registry
  @param [&inout] asset
 *>
-fn void free_json(assets::Registry* registry, Asset* asset) <Asset>
+fn void unload_json(assets::Registry* registry, Asset* asset) <Asset>
 {
-    unload_handles{Asset}(registry, asset);
+    unload(registry, asset);
     object::recursively_free{Asset}(registry.allocator, asset);
 }

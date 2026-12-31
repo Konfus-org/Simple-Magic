@@ -15,7 +15,7 @@ struct ApiFn
 <* Each `Api` function that the gems of the app can replace. *>
 struct Apis
 {
-    List{gems::ApiFn} fns;
+    List{gems::ApiFn} functions;
 }
 
 // --- Public API ---
@@ -28,12 +28,13 @@ struct Apis
 *>
 fn void Apis.init(&self, app::Application* app)
 {
-    self.fns.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
+    self.functions.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
     self.register(&app.window.api, &app.log);
     self.register(&app.input.api, &app.log);
     self.register(&app.clock.api, &app.log);
     self.register(&app.files.api, &app.log);
     self.register(&app.libraries.api, &app.log);
+    self.register(&app.threads.api, &app.log);
     self.register(&app.renderer.api, &app.log);
     self.register(&app.world.entities, &app.log);
 }
@@ -60,12 +61,12 @@ macro void Apis.register(&self, api, debug::Log* log)
 *>
 fn gems::ApiFn*? Apis.try_find(&self, String name)
 {
-    foreach (&entry : self.fns) if (entry.name == name) return entry;
+    foreach (&entry : self.functions) if (entry.name == name) return entry;
     return NOT_FOUND~;
 }
 
 <* @param [&inout] self *>
-fn void Apis.free(&self) => self.fns.free();
+fn void Apis.free(&self) => self.functions.free();
 
 // --- Private API ---
 
@@ -82,7 +83,7 @@ import std::collections::list, magic;
 *>
 fn void Apis.register_fn(&self, String name, void** address, void* fallback, debug::Log* log)
 {
-    foreach (entry : self.fns)
+    foreach (entry : self.functions)
     {
         if (entry.name != name) continue;
         if (entry.address != address)
@@ -92,5 +93,5 @@ fn void Apis.register_fn(&self, String name, void** address, void* fallback, deb
         return;
     }
 
-    self.fns.push({ name, address, fallback });
+    self.functions.push({ name, address, fallback });
 }

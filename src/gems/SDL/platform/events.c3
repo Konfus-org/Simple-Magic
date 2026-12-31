@@ -4,11 +4,7 @@ import sdl3, magic;
 
 // --- Private API ---
 
-<*
- Queues each SDL event that the engine has a code for.
-
- @param [&inout] gem
-*>
+<* @param [&inout] gem *>
 fn void on_update(gems::Gem* gem)
 {
     Sdl* sdl = gem.state; // Not the backend of the window, which a different gem can replace.
@@ -16,71 +12,54 @@ fn void on_update(gems::Gem* gem)
     while (sdl3::poll_event(&event))
     {
         if (event.type == MOUSE_WHEEL) sdl.wheel_steps += event.wheel.y;
-        events::Event translated;
-        if (sdl.translate(&event, &translated))
-        {
-            gem.owner.events.queue(null, translated);
-        }
+        sdl.translate(&event, &gem.app.events);
     }
 }
 
 <*
- Makes the engine event of an SDL event, and stops the window on a quit.
+ Queues the engine event of an SDL event, if there is one, and stops the window on a quit.
 
  @param [&inout] self
  @param [&in] event
- @param [&out] out
- @return "false if the engine has no code for the event"
+ @param [&inout] events
 *>
-fn bool Sdl.translate(&self, sdl3::Event* event, events::Event* out)
+fn void Sdl.translate(&self, sdl3::Event* event, events::Registry* events)
 {
     switch (event.type)
     {
         case QUIT:
         case WINDOW_CLOSE_REQUESTED:
-            self.running = false;
-            *out = { .code = APP_QUITING };
+            self.is_running = false;
+            events.queue(null, (events::AppQuit){});
         case WINDOW_SHOWN:
-            *out = { .code = WINDOW_OPENED };
+            events.queue(null, (events::WindowOpened){});
         case WINDOW_DESTROYED:
-            *out = { .code = WINDOW_CLOSED };
+            events.queue(null, (events::WindowClosed){});
         case WINDOW_MINIMIZED:
-            *out = { .code = WINDOW_MINIMIZED };
+            events.queue(null, (events::WindowMinimized){});
         case WINDOW_RESIZED:
             maths::Size size = { (uint)event.window.data1, (uint)event.window.data2 };
-            *out = { .code = WINDOW_RESIZED, .data.resize.size = size };
+            events.queue(null, (events::WindowResize){ size });
         case KEYBOARD_ADDED:
+            events.queue(null, (events::DeviceConnected){ KEYBOARD });
         case KEYBOARD_REMOVED:
-            *out = {
-                .code = event.type == KEYBOARD_ADDED ? INPUT_DEVICE_CONNECTED : INPUT_DEVICE_DISCONNECTED,
-                .data.device.kind = KEYBOARD,
-            };
+            events.queue(null, (events::DeviceDisconnected){ KEYBOARD });
         case MOUSE_ADDED:
+            events.queue(null, (events::DeviceConnected){ MOUSE });
         case MOUSE_REMOVED:
-            *out = {
-                .code = event.type == MOUSE_ADDED ? INPUT_DEVICE_CONNECTED : INPUT_DEVICE_DISCONNECTED,
-                .data.device.kind = MOUSE,
-            };
+            events.queue(null, (events::DeviceDisconnected){ MOUSE });
         case KEY_DOWN:
+            events.queue(null, (events::InputPress){ self.key_from_scancode(event.key.scancode), NONE });
         case KEY_UP:
-            *out = {
-                .code = event.type == KEY_DOWN ? INPUT_PRESSED : INPUT_RELEASED,
-                .data.press = { .key = self.key_from_scancode(event.key.scancode), .button = NONE },
-            };
+            events.queue(null, (events::InputRelease){ self.key_from_scancode(event.key.scancode), NONE });
         case MOUSE_BUTTON_DOWN:
+            events.queue(null, (events::InputPress){ NONE, button_from_mouse(event.button.button) });
         case MOUSE_BUTTON_UP:
-            *out = {
-                .code = event.type == MOUSE_BUTTON_DOWN ? INPUT_PRESSED : INPUT_RELEASED,
-                .data.press = { .key = NONE, .button = button_from_mouse(event.button.button) },
-            };
+            events.queue(null, (events::InputRelease){ NONE, button_from_mouse(event.button.button) });
         case MOUSE_MOTION:
-            *out = {
-                .code = INPUT_MOUSE_MOVED,
-                .data.move = { event.motion.x, event.motion.y, event.motion.xrel, event.motion.yrel },
-            };
+            events::MouseMove move = { event.motion.x, event.motion.y, event.motion.xrel, event.motion.yrel };
+            events.queue(null, move);
         default:
-            return false;
+            break;
     }
-
-    return true;
 }

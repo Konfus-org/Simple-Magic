@@ -4,35 +4,43 @@ import magic;
 
 // --- Types ---
 
-<* The kind of an event. *>
-enum Code : uint
-{
-    NONE,
-    APP_INITIALIZED,
-    APP_REQUEST_EXIT,
-    APP_QUITING,
-    WINDOW_OPENED,
-    WINDOW_CLOSED,
-    WINDOW_MINIMIZED,
-    WINDOW_RESIZED,
-    INPUT_DEVICE_CONNECTED,
-    INPUT_DEVICE_DISCONNECTED,
-    INPUT_PRESSED,
-    INPUT_RELEASED,
-    INPUT_MOUSE_MOVED,
-}
+// An event is a value of any type, and its type says which event it is. A gem adds an event with a type of its own. One
+// with nothing to say is a `char`, because C3 has no empty struct.
+
+typedef AppExitRequest = char;
+
+typedef AppQuit = char;
+
+typedef WindowOpened = char;
+
+typedef WindowClosed = char;
+
+typedef WindowMinimized = char;
 
 struct WindowResize
 {
     maths::Size size;
 }
 
-struct DeviceChange
+struct DeviceConnected
 {
     platform::DeviceKind kind;
 }
 
-struct Press
+struct DeviceDisconnected
+{
+    platform::DeviceKind kind;
+}
+
+<* One of the two is NONE. *>
+struct InputPress
+{
+    platform::KeyCode key;
+    platform::ButtonCode button;
+}
+
+<* One of the two is NONE. *>
+struct InputRelease
 {
     platform::KeyCode key;
     platform::ButtonCode button;
@@ -46,46 +54,41 @@ struct MouseMove
     float delta_y;
 }
 
-<* The payload of an event, where the code of the event says which member is set. *>
-union Data
+<* What happened to the file of an asset. The registry of the assets already has the new state. *>
+struct AssetChange
 {
-    events::WindowResize resize;
-    events::DeviceChange device;
-    events::Press press;
-    events::MouseMove move;
-    void* user;
+    ulong id;
+    platform::FileChange change;
 }
 
-<* A message between the engine, its gems and the program. *>
+<* An event of any type, for a listener that hears each one. *>
 struct Event
 {
-    // The payload is in the event by value, so a queued event owns its data and has nothing to free.
-    events::Data data;
-    events::Code code;
+    String type; // The name of its type, with its module. Not owned.
+    void* data; // Not owned.
 }
 
 <*
  @param [&inout] listener : "the value that the hook was registered with"
  @param [in] sender
- @param [&in] evt
+ @param [&in] evt : "an `events::Event` for a hook that hears each event"
  @return "true if the hook handled the event, which stops the event"
 *>
-alias ListenerHook <Listener> = fn bool(Listener* listener, void* sender, events::Event* evt);
-
-<*
- A `ListenerHook` with no type, because one list holds the hooks of all the listeners. `Registry.listen` makes it.
-
- @param [&inout] listener
- @param [in] sender
- @param [&in] evt
-*>
-alias Hook = fn bool(void* listener, void* sender, events::Event* evt);
+alias ListenerHook <Listener, Evt> = fn bool(Listener* listener, void* sender, Evt* evt);
 
 // --- Public API ---
 
-<* Gives `hook` no type, after the compiler made sure that it takes `listener`. *>
-macro events::Hook untyped_hook(listener, hook)
+<*
+ Gives the event if it is of the type `$Type`:
+
+     if (try resize = evt.try_as(events::WindowResize)) app.log.info("%d wide", resize.size.width);
+
+ @param [&in] self
+ @return "not owned, valid until the hook returns"
+ @return? NOT_FOUND
+*>
+macro Event.try_as(&self, $Type)
 {
-    events::ListenerHook{$Typeof(*listener)} typed = hook;
-    return (events::Hook)typed;
+    if (self.type != $Type::cname) return NOT_FOUND~;
+    return ($Type*)self.data;
 }

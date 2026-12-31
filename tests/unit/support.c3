@@ -39,13 +39,22 @@ const platform::FileSystemApi FILES = {
     .delete_file = fn(f, path) => machine_of(f).did("delete_file %s", path),
     .move_file = fn(f, from, to) => machine_of(f).did("move_file %s %s", from, to),
     .has_file = &has_file,
-    .has_dir = fn(f, path) => machine_of(f).did("has_dir %s", path),
+    .has_dir = fn(f, path) => machine_of(f).did("has_dir %s", path) && !path.contains("."),
     .create_dir = fn(f, path) => machine_of(f).did("create_dir %s", path),
     .delete_dir = fn(f, path) => machine_of(f).did("delete_dir %s", path),
     .modified_time = &modified_time,
     .read_dir = &read_dir,
+    .stat_dir = &stat_dir,
     .try_read_file = &try_read_file,
     .write_file = fn(f, path, data) => machine_of(f).did("write_file %s %s", path, (String)data),
+};
+
+const platform::ThreadsApi THREADS = {
+    .try_start = fn(t, thread) {
+        (void)machine_of(t).did("start_thread");
+        thread.run(thread.data); // Here and not on a thread, so that each test run is the same.
+    },
+    .try_join = fn(t, thread) => (void)machine_of(t).did("join_thread"),
 };
 
 const platform::LibrariesApi LIBRARIES = {
@@ -73,6 +82,7 @@ const graphics::Api RENDERER = {
 struct Heard (debug::LogSink)
 {
     List{String} messages;
+    sz problems; // How many lines were a warning or worse.
 }
 
 <* The heap, counting the blocks it has out. *>
@@ -106,6 +116,7 @@ struct Machine (app::Hooks)
     Heard calls; // What the platform and renderer were asked to do.
     FakeLibrary[MAX_LIBRARIES] libraries;
     FakeFile[MAX_FILES] files; // What is in its asset folder.
+    chrono::Nanos[MAX_FILES] file_stamps; // The modification stamp of each one of `files`; 0 for a file that is gone.
     Backing backing; // Everything the app allocates comes from here.
 
     chrono::Millis now;
@@ -134,9 +145,9 @@ struct Machine (app::Hooks)
 <*
  The type of the entry point of a gem.
 
- @param [&out] desc
+ @param [&out] out
 *>
-alias Describe = fn uint(void* desc, uint abi);
+alias Describe = fn uint(void* out, uint abi);
 
 // --- Public API ---
 
@@ -149,7 +160,7 @@ macro @with_heard_log(; @body(debug::Log* log, Heard* heard))
     debug::Log log;
     log.is_open = true; // Not `init`, so that the test does not write to the console.
     defer log.free();
-    log.add_sink(&heard);
+    log.register_sink(&heard);
     @body(&log, &heard);
 }
 
@@ -199,7 +210,7 @@ fn void frame_at(app::Application* app, Machine* machine, chrono::Millis now)
 *>
 fn void check_title(app::Application* app, String name, int rate) => @pool()
 {
-    test::eq(app.window.title, string::tformat("%s | %s | %d FPS", name, app::BUILD_MODE, rate));
+    test::eq(app.window.title, string::tformat("%s | %s | %d FPS", name, build::MODE, rate));
 }
 
 <* @param [&inout] self *>
@@ -209,7 +220,11 @@ fn void Heard.init(&self) => self.messages.init(mem);
  @param [&inout] self
  @param [&in] line
 *>
-fn void Heard.write(&self, debug::Line* line) @dynamic => self.add(line.message);
+fn void Heard.write(&self, debug::Line* line) @dynamic
+{
+    self.add(line.message);
+    if (line.level >= WARN) self.problems++;
+}
 
 <*
  Keep a copy: the log hands its sinks a message from its own @pool.
@@ -283,6 +298,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
 {
     *self = {};
     self.files[:files.len] = files[..];
+    foreach (&stamp : self.file_stamps) *stamp = 1;
     self.heard.init();
     self.calls.init();
     self.platform = {
@@ -291,6 +307,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
         .clock = CLOCK,
         .files = FILES,
         .libraries = LIBRARIES,
+        .threads = THREADS,
         .renderer = RENDERER,
         .entities = ecs::DEFAULTS,
         .backend = self,
@@ -355,7 +372,7 @@ fn app::Config Machine.config(&self) => {
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Machine.on_open(&self, app::Application* app) @dynamic => app.log.add_sink(&self.heard);
+fn void Machine.on_open(&self, app::Application* app) @dynamic => app.log.register_sink(&self.heard);
 
 <*
  @param [&inout] self
@@ -364,7 +381,7 @@ fn void Machine.on_open(&self, app::Application* app) @dynamic => app.log.add_si
 fn void Machine.on_init(&self, app::Application* app) @dynamic
 {
     self.inits++;
-    self.gems_at_init = app.gems.loaded.len();
+    self.gems_at_init = app.gems.gems.len();
     self.events_at_init = self.events;
     if (self.fails_on_init) app.state = ERROR;
     if (self.warm_reload_on_init && self.inits == 1)
@@ -436,7 +453,7 @@ fn FakeLibrary*? Machine.try_library_at(&self, String path) => @pool()
 fn FakeFile*? Machine.try_file_at(&self, String path)
 {
     String name = path[ASSET_FOLDER.len + 1..];
-    foreach (&file : self.files) if (file.name == name) return file;
+    foreach (i, &file : self.files) if (file.name == name && self.file_stamps[i]) return file;
     return NOT_FOUND~;
 }
 
@@ -449,7 +466,7 @@ fn bool open_window(platform::Window* window)
     Machine* machine = window.backend;
     if (machine.fires_on_open)
     {
-        machine.app.events.fire(null, { .code = WINDOW_OPENED });
+        machine.app.events.fire(null, (events::WindowOpened){});
     }
     return machine.did("open_window");
 }
@@ -466,7 +483,10 @@ fn chrono::Millis timestamp(platform::Clock* clock)
 <* @param [&in] files *>
 fn chrono::Nanos modified_time(platform::FileSystem* files, String path)
 {
-    if (try library = machine_of(files).try_library_at(path)) return library.stamp;
+    Machine* machine = files.backend;
+    if (try library = machine.try_library_at(path)) return library.stamp;
+    if (!path.starts_with(ASSET_FOLDER)) return 0;
+    if (try file = machine.try_file_at(path)) return machine.file_stamps[(FakeFile*)file - &machine.files[0]];
     return 0;
 }
 
@@ -505,6 +525,25 @@ fn String[] read_dir(platform::FileSystem* files, Allocator allocator, String pa
         if (library.file) names[count++] = library.file.copy(allocator);
     }
     return names[:count];
+}
+
+<* @param [&in] files *>
+fn FileStat[] stat_dir(platform::FileSystem* files, Allocator allocator, String path)
+{
+    Machine* machine = files.backend;
+    FileStat[] found = alloc::new_array(allocator, FileStat, MAX_LIBRARIES + MAX_FILES);
+    usz count;
+    foreach (library : machine.libraries)
+    {
+        if (path != GEM_FOLDER || !library.stamp) continue;
+        found[count++] = { library.file.copy(allocator), library.stamp, false };
+    }
+    foreach (i, file : machine.files)
+    {
+        if (path != ASSET_FOLDER || !file.name || !machine.file_stamps[i]) continue;
+        found[count++] = { file.name.copy(allocator), machine.file_stamps[i], false };
+    }
+    return found[:count];
 }
 
 <* @param [&in] files *>

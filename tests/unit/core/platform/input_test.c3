@@ -131,7 +131,7 @@ fn void tilt_reads_the_axis_this_frame() @test
     state.analog[platform::axis_index(1, LEFT_TRIGGER)] = 0.5;
     platform::Input history = after_frames({ state });
 
-    float tilt = history.tilt(LEFT_TRIGGER, 1);
+    float tilt = history.axis_value(LEFT_TRIGGER, 1);
 
     test::eq(tilt, 0.5f);
 }
@@ -213,7 +213,7 @@ fn void a_button_let_go_this_frame_was_not_released() @test
 fn void an_input_with_the_default_table_reads_no_key() @test
 {
     platform::Input input = { .api = platform::INPUT_DEFAULTS };
-    input.rows[0] = key_down(SPACE);
+    input.history[0] = key_down(SPACE);
 
     input.update(SCREEN);
 
@@ -223,11 +223,56 @@ fn void an_input_with_the_default_table_reads_no_key() @test
 fn void an_update_keeps_the_last_frame() @test
 {
     platform::Input input = { .api = platform::INPUT_DEFAULTS };
-    input.rows[0] = key_down(SPACE);
+    input.history[0] = key_down(SPACE);
 
     input.update(SCREEN);
 
     test::eq(input.was_key_pressed(SPACE), true);
+}
+
+fn void a_key_that_was_up_last_frame_was_not_pressed() @test
+{
+    platform::Input history = after_frames({ {}, key_down(SPACE) });
+
+    test::eq(history.was_key_pressed(SPACE), false);
+}
+
+fn void only_a_key_let_go_last_frame_was_released() @test
+{
+    test::eq(after_frames({ {}, {}, {} }).was_key_released(SPACE), false);
+    test::eq(after_frames({ key_down(SPACE), key_down(SPACE), {} }).was_key_released(SPACE), false);
+    test::eq(after_frames({ {}, key_down(SPACE), {} }).was_key_released(SPACE), false);
+}
+
+fn void only_a_button_let_go_this_frame_is_released() @test
+{
+    platform::InputState down = button_down(1, GAMEPAD_SOUTH);
+    test::eq(after_frames({ down, {} }).is_button_released(GAMEPAD_SOUTH, 1), true);
+    test::eq(after_frames({ down, {} }).is_button_released(GAMEPAD_SOUTH, 0), false);
+    test::eq(after_frames({ down, down }).is_button_released(GAMEPAD_SOUTH, 1), false);
+    test::eq(after_frames({ {}, {} }).is_button_released(GAMEPAD_SOUTH, 1), false);
+}
+
+fn void the_buttons_of_the_last_frame_are_kept() @test
+{
+    platform::InputState down = button_down(1, GAMEPAD_SOUTH);
+    test::eq(after_frames({ down, {} }).was_button_pressed(GAMEPAD_SOUTH, 1), true);
+    test::eq(after_frames({ {}, down }).was_button_pressed(GAMEPAD_SOUTH, 1), false);
+    test::eq(after_frames({ down, {}, {} }).was_button_released(GAMEPAD_SOUTH, 1), true);
+    test::eq(after_frames({ down, down, {} }).was_button_released(GAMEPAD_SOUTH, 1), false);
+    test::eq(after_frames({ {}, {}, {} }).was_button_released(GAMEPAD_SOUTH, 1), false);
+}
+
+fn void an_axis_belongs_to_its_controller() @test
+{
+    platform::InputState state;
+    state.analog[platform::AxisCode::len + platform::AxisCode.MOUSE_WHEEL.ordinal] = 0.5;
+
+    platform::Input history = after_frames({ state });
+
+    test::eq(history.axis_value(MOUSE_WHEEL, 1), 0.5f);
+    test::eq(history.axis_value(MOUSE_WHEEL, 0), 0.0f);
+    test::eq(history.axis_value(MOUSE_WHEEL, platform::MAX_CONTROLLERS), 0.0f);
 }
 
 // --- Private API ---

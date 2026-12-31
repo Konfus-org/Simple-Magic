@@ -13,11 +13,11 @@ fn void init_registers_the_components_of_the_engine() @test
     world.init(mem, &assets, &log);
     defer world.free();
 
-    test::eq(world.types.len(), 4);
-    test::eq(world.types[0].name, "Transform");
-    test::eq(world.types[1].name, "Renderer");
-    test::eq(world.types[2].name, "Camera");
-    test::eq(world.types[3].name, "Light");
+    test::eq(world.component_types.len(), 4);
+    test::eq(world.component_types[0].name, "Transform");
+    test::eq(world.component_types[1].name, "Renderer");
+    test::eq(world.component_types[2].name, "Camera");
+    test::eq(world.component_types[3].name, "Light");
 }
 
 fn void create_gives_the_entity_of_the_table() @test
@@ -56,7 +56,7 @@ fn void component_registers_the_name_and_the_layout_of_the_type() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
     {
-        world.component(Position);
+        world.component_id(Position);
 
         test::eq(fake.machine.calls.at(0), "register magic.tests.ecs.Position 8 4");
     };
@@ -66,8 +66,8 @@ fn void component_gives_two_generic_types_different_names() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
     {
-        world.component(Holder{Position});
-        world.component(Holder{other::Position});
+        world.component_id(Holder{Position});
+        world.component_id(Holder{other::Position});
 
         test::ne(fake.machine.calls.at(0), fake.machine.calls.at(1));
     };
@@ -87,7 +87,7 @@ fn void set_writes_the_value_into_the_component() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
     {
-        world.set(7, (Position){ 5, 6 });
+        test::eq(world.set(7, (Position){ 5, 6 }), true);
 
         test::eq(fake.positions[0].x, 5.0f);
         test::eq(fake.positions[0].y, 6.0f);
@@ -168,6 +168,7 @@ fn void each_tagged_gives_each_entity_with_the_tag() @test
         world.@each_tagged("enemy"; ecs::Entity entity) { sum += (ulong)entity; };
 
         test::eq(sum, 15UL);
+        test::eq(fake.machine.calls.count("query_start"), 1);
         test::eq(fake.machine.calls.count("query_end"), 1);
     };
 }

@@ -23,7 +23,7 @@ fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
  @param [&in] registry
  @param [&inout] shader
 *>
-fn void free_shader(assets::Registry* registry, assets::Shader* shader)
+fn void unload_shader(assets::Registry* registry, assets::Shader* shader)
 {
     alloc::free(registry.allocator, shader.code);
 }

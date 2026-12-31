@@ -31,11 +31,11 @@ fn void a_registered_command_is_found_by_its_name() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
-        registry.register({ .name = "greet", .desc = "Says hello", .action = &ignore }, log);
+        registry.register({ .name = "greet", .description = "Says hello", .action = &ignore }, log);
 
         cli::Command*? found = registry.try_find("greet");
 
-        test::eq(found.desc ?? "", "Says hello");
+        test::eq(found.description ?? "", "Says hello");
     };
 }
 
@@ -43,6 +43,8 @@ fn void a_command_that_is_not_registered_is_not_found() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
+        registry.register({ .name = "leave", .action = &ignore }, log);
+
         cli::Command*? found = registry.try_find("greet");
 
         test::@error(found, NOT_FOUND);

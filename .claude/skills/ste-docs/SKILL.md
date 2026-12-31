@@ -53,7 +53,7 @@ Do not apply it to code, identifiers, quoted text or quoted error messages.
 - Use the active voice. Name who or what does the action.
 - Use only simple tenses: present, past, future and the imperative.
 - Do not use an "-ing" form as a verb or a noun, except in a technical name.
-- Do not hide a verb in a noun: "Register the gem", not "Do the registration of the gem".
+- Do not hide a verb in a noun: "Register the listener", not "Do the registration of the listener".
 
 ## Sentences
 

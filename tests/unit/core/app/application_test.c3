@@ -142,6 +142,9 @@ fn void the_title_gets_the_frame_rate_after_a_second() @test
 
         support::check_title(app, "Tested", 2);
         test::eq(machine.calls.count("apply_window"), 1);
+
+        support::frame_at(app, machine, 2500);
+        test::eq(machine.calls.count("apply_window"), 1);
     };
 }
 
@@ -406,7 +409,7 @@ fn void an_app_that_exits_in_a_turn_draws_no_more() @test
     support::@with_app(; app::Application* app, Machine* machine)
     {
         machine.running = true;
-        app.events.queue(null, { .code = APP_REQUEST_EXIT });
+        app.events.queue(null, (events::AppExitRequest){});
 
         support::frame_at(app, machine, 1000);
 
@@ -455,7 +458,7 @@ fn void an_exit_request_makes_the_app_exit() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
-        app.events.fire(null, { .code = APP_REQUEST_EXIT });
+        app.events.fire(null, (events::AppExitRequest){});
 
         test::eq(app.state, app::State.EXITING);
     };
@@ -475,7 +478,7 @@ fn void update_answers_false_once_the_app_is_exiting() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
-        app.events.fire(null, { .code = APP_REQUEST_EXIT });
+        app.events.fire(null, (events::AppExitRequest){});
 
         bool? running = app.try_update();
 
@@ -492,6 +495,7 @@ fn void update_fails_in_the_error_state() @test
         bool? running = app.try_update();
 
         test::@error(running, app::FAILED);
+        test::eq(machine.heard.count("Encountered an error! Shutting down..."), 1);
     };
 }
 
@@ -564,7 +568,7 @@ fn void events_queued_in_a_frame_are_delivered_by_its_end() @test
     support::@with_app(; app::Application* app, Machine* machine)
     {
         machine.running = true;
-        app.events.queue(null, { .code = WINDOW_OPENED });
+        app.events.queue(null, (events::WindowOpened){});
 
         support::frame_at(app, machine, 1000);
 
@@ -655,6 +659,7 @@ fn void a_warm_reload_leaves_the_app_running() @test
         app.warm_reload();
 
         test::eq(app.state, app::State.RUNNING);
+        test::eq(machine.heard.count("Warm reload: closing the app to open it again."), 1);
     };
 }
 
@@ -861,4 +866,67 @@ fn void close_window_shuts_the_renderer_down_first() @test
         test::eq(machine.calls.at(2), "shutdown");
         test::eq(machine.calls.at(3), "close_window");
     };
+}
+
+fn void a_program_with_no_hook_runs() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        Idle idle;
+        app::Config config = machine.config();
+        config.hooks = &idle;
+        machine.running = true;
+        app::Application app;
+        app.open(support::NO_OPTIONS, config);
+        defer app.close();
+
+        support::frame_at(&app, machine, 0);
+        support::frame_at(&app, machine, 100);
+
+        test::eq(app.state, app::State.RUNNING);
+    };
+}
+
+fn void a_frame_closes_the_library_of_a_gem_that_unloaded() @test
+{
+    support::@with_app(libraries: { tests::gems::WARM }; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        app.gems.unload(app.gems.find("warm"));
+        test::eq(machine.calls.count("close_library"), 0);
+
+        support::frame_at(app, machine, 0);
+
+        test::eq(machine.calls.count("close_library"), 1);
+    };
+}
+
+fn void the_app_handles_a_request_to_exit() @test
+{
+    support::@with_app(; app::Application* app, Machine* machine)
+    {
+        test::eq(app.events.fire(null, (events::AppExitRequest){}), true);
+    };
+}
+
+fn void a_frame_of_exactly_one_fixed_step_runs_one_fixed_update() @test
+{
+    support::@with_app(; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1000);
+        app.frame.accumulator = chrono::FIXED_DT; // Not from the clock, whose difference is not exact.
+
+        support::frame_at(app, machine, 1000);
+
+        test::eq(machine.fixed_updates, (usz)1);
+    };
+}
+
+// --- Private API ---
+
+<* A program with no hook. *>
+struct Idle (app::Hooks)
+{
+    int unused;
 }

@@ -80,7 +80,7 @@ macro @with_world(; @body(app::Application* app, ecs::World* world, Machine* mac
     {
         app.world.entities = ENTITIES;
         app.world.backend = &entities;
-        app.world.register(ecs::component_type{Mark}(&&(Mark){ .extra = 3 }));
+        app.world.register_component(ecs::component_type{Mark}(&&(Mark){ .extra = 3 }));
         @body(app, &app.world, machine);
     };
 }
@@ -101,11 +101,11 @@ fn ecs::Entity marked(ecs::World* world, int number)
 
 // --- Private API ---
 
-<* @param [&out] desc *>
-fn uint describe_entities(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_entities(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "entities",
         "1.0",
@@ -115,10 +115,10 @@ fn uint describe_entities(void* desc, uint abi)
     );
 }
 
-<* @param [&out] desc *>
-fn uint describe_no_entities(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_no_entities(void* out, uint abi)
 {
-    return gems::describe(desc, abi, "entities", "1.0", "A build that replaces nothing", "The tests");
+    return gems::describe(out, abi, "entities", "1.0", "A build that replaces nothing", "The tests");
 }
 
 <* @param [&in] world *>

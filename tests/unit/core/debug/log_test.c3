@@ -31,7 +31,7 @@ fn void a_sink_gets_the_level_and_message() @test
     @with_log(; debug::Log* log, Heard* heard)
     {
         Named first = { "first", heard };
-        log.add_sink(&first);
+        log.register_sink(&first);
 
         log.error("value %d", 42);
 
@@ -44,7 +44,7 @@ fn void each_level_macro_logs_at_its_level() @test
     @with_log(; debug::Log* log, Heard* heard)
     {
         Named first = { "first", heard };
-        log.add_sink(&first);
+        log.register_sink(&first);
 
         log.info("i");
         log.warn("w");
@@ -61,7 +61,7 @@ fn void levels_a_build_leaves_out_log_nothing() @test
     @with_log(; debug::Log* log, Heard* heard)
     {
         Named first = { "first", heard };
-        log.add_sink(&first);
+        log.register_sink(&first);
 
         log.trace("t");
         log.verbose("v");
@@ -69,7 +69,7 @@ fn void levels_a_build_leaves_out_log_nothing() @test
 
         test::eq(
             heard.len(),
-            (sz)debug::TRACE_ENABLED + (sz)debug::VERBOSE_ENABLED + (sz)debug::DEBUG_ENABLED
+            (sz)build::LOG_TRACE + (sz)build::LOG_VERBOSE + (sz)build::LOG_DEBUG
         );
     };
 }
@@ -80,8 +80,8 @@ fn void sinks_get_a_line_in_the_order_of_their_registration() @test
     {
         Named first = { "first", heard };
         Named second = { "second", heard };
-        log.add_sink(&first);
-        log.add_sink(&second);
+        log.register_sink(&first);
+        log.register_sink(&second);
 
         log.error("x");
 
@@ -95,9 +95,9 @@ fn void a_removed_sink_gets_no_more_lines() @test
     @with_log(; debug::Log* log, Heard* heard)
     {
         Named first = { "first", heard };
-        log.add_sink(&first);
+        log.register_sink(&first);
 
-        log.remove_sink(&first);
+        log.unregister_sink(&first);
         log.error("x");
 
         test::eq(heard.len(), 0);
@@ -110,9 +110,9 @@ fn void removing_a_sink_that_the_log_does_not_have_keeps_the_others() @test
     {
         Named first = { "first", heard };
         Named second = { "second", heard };
-        log.add_sink(&first);
+        log.register_sink(&first);
 
-        log.remove_sink(&second);
+        log.unregister_sink(&second);
         log.error("x");
 
         test::eq(heard.len(), 1);
@@ -126,11 +126,11 @@ fn void removing_a_sink_keeps_the_others_in_order() @test
         Named first = { "first", heard };
         Named second = { "second", heard };
         Named third = { "third", heard };
-        log.add_sink(&first);
-        log.add_sink(&second);
-        log.add_sink(&third);
+        log.register_sink(&first);
+        log.register_sink(&second);
+        log.register_sink(&third);
 
-        log.remove_sink(&first);
+        log.unregister_sink(&first);
         log.error("x");
 
         test::eq(heard.at(0), "second ERROR:x");
@@ -143,10 +143,10 @@ fn void removing_a_sink_keeps_the_one_that_it_is_a_part_of() @test
     @with_log(; debug::Log* log, Heard* heard)
     {
         Outer outer = { .inner = { heard } };
-        log.add_sink(&outer);
-        log.add_sink(&outer.inner);
+        log.register_sink(&outer);
+        log.register_sink(&outer.inner);
 
-        log.remove_sink(&outer.inner);
+        log.unregister_sink(&outer.inner);
         log.error("x");
 
         test::eq(outer.lines, (usz)1);
@@ -159,7 +159,7 @@ fn void the_level_macros_report_their_call_site() @test
     @with_log(; debug::Log* log, Heard* heard)
     {
         CallSites sites = { heard };
-        log.add_sink(&sites);
+        log.register_sink(&sites);
 
         int line = $$LINE + 1;
         log.error("here");
@@ -173,7 +173,7 @@ fn void at_reports_the_call_site_it_is_given() @test
     @with_log(; debug::Log* log, Heard* heard)
     {
         CallSites sites = { heard };
-        log.add_sink(&sites);
+        log.register_sink(&sites);
 
         log.at(WARN, "elsewhere.c", 7, "relayed");
 
@@ -186,7 +186,7 @@ fn void at_logs_at_the_level_it_is_given() @test
     @with_log(; debug::Log* log, Heard* heard)
     {
         Named first = { "first", heard };
-        log.add_sink(&first);
+        log.register_sink(&first);
 
         log.at(WARN, "elsewhere.c", 7, "[%s] %s", "SDL", "hi");
 
@@ -222,7 +222,7 @@ fn void init_gives_the_lines_from_before_it_to_each_sink() @test
         Named first = { "first", &machine.heard };
         debug::Log log;
         defer log.free();
-        log.add_sink(&first);
+        log.register_sink(&first);
         log.warn("one");
         log.info("two %d", 2);
         test::eq(machine.heard.len(), 0);
@@ -247,7 +247,7 @@ fn void a_line_that_waits_keeps_its_call_site() @test
         CallSites sites = { &machine.heard };
         debug::Log log;
         defer log.free();
-        log.add_sink(&sites);
+        log.register_sink(&sites);
         char[*] file = "elsewhere.c";
         log.at(WARN, (String)file[..], 7, "relayed");
         file[0] = 'X';

@@ -1,11 +1,8 @@
 <* The app: one instance of the engine, with its main loop and its lifecycle. *>
 module magic::app;
-import std::core::env, magic;
+import magic;
 
 // --- Constants and faults ---
-
-<* The build configuration in the title of the window. *>
-const String BUILD_MODE = env::COMPILER_OPT_LEVEL == O0 ? "Debug" : "Optimized";
 
 <* The app is in the ERROR state. *>
 excuse FAILED;
@@ -70,6 +67,7 @@ struct Application
     platform::Clock clock;
     platform::FileSystem files;
     platform::Libraries libraries;
+    platform::Threads threads;
     graphics::Renderer renderer;
     ecs::World world;
 }
@@ -98,6 +96,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .clock = { .api = platform.clock, .backend = platform.backend },
         .files = { .api = platform.files, .backend = platform.backend },
         .libraries = { .api = platform.libraries, .backend = platform.backend },
+        .threads = { .api = platform.threads, .backend = platform.backend },
         .renderer = { .api = platform.renderer, .backend = platform.backend },
         .world = { .entities = platform.entities, .backend = platform.backend },
     };
@@ -105,14 +104,21 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     // Each line uses what the lines before it set. The log keeps the lines of the parts before it for its init.
     if (config.hooks && &config.hooks.on_open) config.hooks.on_open(self);
     self.memory.init(config.backing);
+    self.files.init(self.memory.allocator(PLATFORM));
+    self.threads.init(self.memory.allocator(PLATFORM));
     self.commands.init(self, args);
     self.log.init(&self.files, &self.clock, self.dirs.root, self.name);
     self.events.init(self.memory.allocator(EVENT));
-    self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
+    self.events.register(self, &on_request_exit);
     self.apis.init(self);
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
-    self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder);
+    if (build::HOT_RELOAD && self.dirs.asset_folder.len && self.files.has_dir(self.dirs.asset_folder))
+    {
+        // Before the search, so that a file that changes during it is a change.
+        self.files.watch(self.dirs.asset_folder, &self.assets, &on_asset_file_changed);
+    }
+    self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder, &self.events);
     // Before the gems, which can register a component type.
     self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
     self.gems.init(self);
@@ -129,7 +135,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     // Last, so that the program gets no event before it is ready for one.
     if (config.hooks && &config.hooks.on_event)
     {
-        self.events.listen(self, &forward_event);
+        self.events.register(self, &forward_event);
     }
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
 }
@@ -160,6 +166,7 @@ fn void Application.close(&self)
     self.commands.free();
     self.apis.free();
     self.events.free();
+    self.files.free();
 
     self.memory.free(&self.log, "the app");
     self.log.free();
@@ -201,8 +208,8 @@ fn void Application.write_title(&self)
 {
     Allocator allocator = self.memory.allocator(APPLICATION);
     self.window_title.free(allocator);
-    self.window_title = env::COMPILER_SAFE_MODE
-        ? string::format(allocator, "%s | %s | %.0f FPS", self.name, BUILD_MODE, self.frame.rate())
+    self.window_title = build::IS_CHECKED
+        ? string::format(allocator, "%s | %s | %.0f FPS", self.name, build::MODE, self.frame.rate())
         : self.name.copy(allocator);
     self.window.title = self.window_title;
 }
@@ -270,8 +277,10 @@ fn bool? Application.try_update(&self)
 
     if (is_live) self.refresh_title(now);
 
-    // Last, so that a gem reloads between two frames.
-    self.gems.update(self, now);
+    // Last, so that a gem or an asset reloads between two frames.
+    self.files.update(now);
+    self.world.reload();
+    self.gems.update(self);
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
     uint cap = is_live ? self.frame_cap : 0;
@@ -352,11 +361,25 @@ fn bool forward_event(app::Application* app, void* sender, events::Event* evt)
 }
 
 <*
+ @param [&inout] assets
+ @param path : "of an asset file or a meta file"
+*>
+fn void on_asset_file_changed(assets::Registry* assets, String path, platform::FileChange change)
+{
+    switch (change)
+    {
+        case ADDED: assets.register(path);
+        case CHANGED: assets.reload(path);
+        case REMOVED: assets.unregister(path);
+    }
+}
+
+<*
  @param [&inout] app
  @param [in] sender
  @param [&in] evt
 *>
-fn bool on_request_exit(app::Application* app, void* sender, events::Event* evt)
+fn bool on_request_exit(app::Application* app, void* sender, events::AppExitRequest* evt)
 {
     app.state = EXITING;
     return true;
@@ -369,7 +392,7 @@ fn bool on_request_exit(app::Application* app, void* sender, events::Event* evt)
 *>
 fn void Application.refresh_title(&self, chrono::Millis now)
 {
-    if (self.headless || !env::COMPILER_SAFE_MODE || now < self.next_title) return;
+    if (self.headless || !build::IS_CHECKED || now < self.next_title) return;
     bool is_first = self.next_title == 0;
     self.next_title = now + chrono::RATE_PERIOD;
     if (is_first) return; // One frame has no rate.

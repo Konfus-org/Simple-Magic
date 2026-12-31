@@ -5,7 +5,7 @@ import std::collections::list, magic;
 // --- Constants and faults ---
 
 <* Nearer than this, in metres, two places are the same one. A place that is a sum of others is not exact. *>
-const float SAME_PLACE = 0.01;
+const float SAME_PLACE_DISTANCE = 0.01;
 
 // --- Types ---
 
@@ -19,6 +19,7 @@ struct DomainEntities @private
     assets::Handle{assets::Domain} asset; // The world is its user.
     maths::Vector3 position; // Where the positions of the file start.
     ecs::Entity[] entities; // Owned.
+    ulong version; // Of the asset.
     List{ulong} assets; // The ids of the assets that the components use, one for each user. Owned.
 }
 
@@ -32,7 +33,7 @@ struct DomainEntities @private
      ecs::LoadedDomain south = app.world.try_load(HOUSE, { 0, 0, -40 })!;
      app.world.unload(north);
 
- An asset that loads again does not change the entities that are there.
+ If the asset loads again, `reload` makes the entities again.
 
  @param [&inout] self
  @param position : "is added to the position of each `Transform` of the file"
@@ -45,15 +46,12 @@ fn ecs::LoadedDomain? World.try_load(
 ) => @pool()
 {
     assets::Domain* asset = assets::try_load(self.assets, domain)!;
-    Allocator allocator = self.domains.allocator;
     ecs::DomainEntities made = {
-        .id = (ecs::LoadedDomain)++self.loads,
+        .id = (ecs::LoadedDomain)++self.last_domain,
         .asset = domain,
         .position = position,
-        .entities = alloc::new_array(allocator, ecs::Entity, asset.entities.len),
     };
-    made.assets.init(allocator, 0);
-    foreach (i, text : asset.entities) made.entities[i] = self.create_from(text, &made);
+    self.make_entities(&made, asset);
     self.domains.push(made);
     self.log.trace("Loaded the domain %d.", domain.id);
     return made.id;
@@ -71,10 +69,7 @@ fn void World.unload(&self, ecs::LoadedDomain domain)
     {
         if (loaded.id != domain) continue;
         self.domains.remove_at(i);
-        foreach (entity : loaded.entities) self.delete(entity);
-        assets::unload_ids(self.assets, loaded.assets.array_view());
-        loaded.assets.free();
-        alloc::free(self.domains.allocator, loaded.entities);
+        self.free_entities(&loaded);
         assets::unload(self.assets, loaded.asset);
         self.log.trace("Unloaded the domain %d.", loaded.asset.id);
         return;
@@ -91,6 +86,28 @@ fn void World.unload_all(&self)
     while (self.domains.len()) self.unload(self.domains[^1].id);
 }
 
+<*
+ Makes the entities of each domain again whose asset loaded again. The domain keeps its id and its place, and a change
+ that the game made to its entities is lost. A domain whose file is gone has no entities until the file is there again.
+ The app calls it at the end of each frame.
+
+ @param [&inout] self
+*>
+fn void World.reload(&self)
+{
+    foreach (&loaded : self.domains)
+    {
+        ulong version = assets::try_version(self.assets, loaded.asset) ?? 0;
+        if (version == loaded.version) continue;
+        ecs::DomainEntities old = *loaded;
+        assets::Domain empty;
+        self.make_entities(loaded, assets::try_get(self.assets, loaded.asset) ?? &empty);
+        // After the new ones, so that an asset that both use stays loaded.
+        self.free_entities(&old);
+        self.log.info("The domain %d has %d entities now.", loaded.asset.id, loaded.entities.len);
+    }
+}
+
 <* @param [&in] self *>
 fn bool World.is_loaded(&self, ecs::LoadedDomain domain)
 {
@@ -99,7 +116,7 @@ fn bool World.is_loaded(&self, ecs::LoadedDomain domain)
 }
 
 <*
- Says if the domain is loaded with its start at `position`, or nearer to it than `SAME_PLACE`.
+ Says if the domain is loaded with its start at `position`, or nearer to it than `SAME_PLACE_DISTANCE`.
 
  @param [&in] self
 *>
@@ -107,7 +124,43 @@ fn bool World.is_loaded_at(&self, assets::Handle{assets::Domain} domain, maths::
 {
     foreach (loaded : self.domains)
     {
-        if (loaded.asset.id == domain.id && (loaded.position - position).length() < SAME_PLACE) return true;
+        if (loaded.asset.id == domain.id && (loaded.position - position).length() < SAME_PLACE_DISTANCE) return true;
     }
     return false;
+}
+
+// --- Private API ---
+
+module magic::ecs @private;
+import std::collections::list, magic;
+
+<*
+ Makes the entities of the file, and takes the version of the asset.
+
+ @param [&inout] self
+ @param [&inout] domain : "with no entities; what it has is not freed"
+ @param [&in] asset
+*>
+fn void World.make_entities(&self, ecs::DomainEntities* domain, assets::Domain* asset)
+{
+    Allocator allocator = self.domains.allocator;
+    domain.version = assets::try_version(self.assets, domain.asset) ?? 0;
+    domain.entities = alloc::new_array(allocator, ecs::Entity, asset.entities.len);
+    domain.assets = {};
+    domain.assets.init(allocator, 0);
+    foreach (i, text : asset.entities) domain.entities[i] = self.create_entity_from(text, domain);
+}
+
+<*
+ Deletes the entities, and stops the use of their assets.
+
+ @param [&inout] self
+ @param [&inout] domain
+*>
+fn void World.free_entities(&self, ecs::DomainEntities* domain)
+{
+    foreach (entity : domain.entities) self.delete(entity);
+    assets::unload(self.assets, domain.assets.array_view());
+    domain.assets.free();
+    alloc::free(self.domains.allocator, domain.entities);
 }
