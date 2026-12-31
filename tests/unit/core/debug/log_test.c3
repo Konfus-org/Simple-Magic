@@ -69,7 +69,7 @@ fn void levels_a_build_leaves_out_log_nothing() @test
 
         test::eq(
             heard.len(),
-            (sz)debug::TRACE_ENABLED + (sz)debug::VERBOSE_ENABLED + (sz)debug::DEBUG_ENABLED
+            (sz)build::LOG_TRACE + (sz)build::LOG_VERBOSE + (sz)build::LOG_DEBUG
         );
     };
 }

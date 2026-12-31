@@ -36,7 +36,7 @@ fn void Loader.init(&self, app::Application* app)
     self.unused.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
 
     // Before the gems open, so that a build that writes one of them now is a change.
-    if (app::HOT_RELOAD && app.dirs.gem_folder.len) app.files.watch(app.dirs.gem_folder, app, &reload);
+    if (build::HOT_RELOAD && app.dirs.gem_folder.len) app.files.watch(app.dirs.gem_folder, app, &reload);
     self.load_all(app, app.dirs.gem_folder);
     self.close_unused(app);
 }

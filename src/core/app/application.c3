@@ -1,19 +1,8 @@
 <* The app: one instance of the engine, with its main loop and its lifecycle. *>
 module magic::app;
-import std::core::env, magic;
+import magic;
 
 // --- Constants and faults ---
-
-<* The build configuration in the title of the window. *>
-const String BUILD_MODE = env::COMPILER_OPT_LEVEL == O0 ? "Debug" : "Optimized";
-
-$featdef MAGIC_HOT_RELOAD;
-
-<*
- True if a gem or an asset reloads when its file changes: with the compiler checks, or with the flag. A gem then loads
- from a copy, so that a build can write its file.
-*>
-const bool HOT_RELOAD = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD);
 
 <* The app is in the ERROR state. *>
 excuse FAILED;
@@ -124,7 +113,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.apis.init(self);
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
-    if (HOT_RELOAD && self.dirs.asset_folder.len && self.files.has_dir(self.dirs.asset_folder))
+    if (build::HOT_RELOAD && self.dirs.asset_folder.len && self.files.has_dir(self.dirs.asset_folder))
     {
         // Before the search, so that a file that changes during it is a change.
         self.files.watch(self.dirs.asset_folder, &self.assets, &on_asset_file);
@@ -219,8 +208,8 @@ fn void Application.write_title(&self)
 {
     Allocator allocator = self.memory.allocator(APPLICATION);
     self.window_title.free(allocator);
-    self.window_title = env::COMPILER_SAFE_MODE
-        ? string::format(allocator, "%s | %s | %.0f FPS", self.name, BUILD_MODE, self.frame.rate())
+    self.window_title = build::IS_CHECKED
+        ? string::format(allocator, "%s | %s | %.0f FPS", self.name, build::MODE, self.frame.rate())
         : self.name.copy(allocator);
     self.window.title = self.window_title;
 }
@@ -403,7 +392,7 @@ fn bool on_request_exit(app::Application* app, void* sender, events::AppExitRequ
 *>
 fn void Application.refresh_title(&self, chrono::Millis now)
 {
-    if (self.headless || !env::COMPILER_SAFE_MODE || now < self.next_title) return;
+    if (self.headless || !build::IS_CHECKED || now < self.next_title) return;
     bool is_first = self.next_title == 0;
     self.next_title = now + chrono::RATE_PERIOD;
     if (is_first) return; // One frame has no rate.

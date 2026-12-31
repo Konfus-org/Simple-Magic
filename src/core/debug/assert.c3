@@ -12,7 +12,7 @@ import magic;
 macro void @assert_true(debug::Log* log, #condition, String fmt = "", args...)
 {
     // A build with no safety checks does not compile the condition, so it must have no side effect.
-    $if env::COMPILER_SAFE_MODE:
+    $if build::IS_CHECKED:
         if (!#condition)
         {
             fail_assertion(log, $stringify(#condition) +++ " is not true", fmt, ...args);
@@ -28,7 +28,7 @@ macro void @assert_true(debug::Log* log, #condition, String fmt = "", args...)
 macro void @assert_false(debug::Log* log, #condition, String fmt = "", args...)
 {
     // A build with no safety checks does not compile the condition, so it must have no side effect.
-    $if env::COMPILER_SAFE_MODE:
+    $if build::IS_CHECKED:
         if (#condition)
         {
             fail_assertion(log, $stringify(#condition) +++ " is not false", fmt, ...args);
