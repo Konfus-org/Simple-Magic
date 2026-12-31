@@ -64,6 +64,51 @@ fn void no_line_of_the_grid_goes_through_a_letter() @test
     test::eq(pixel_of(&picture, 32, 50) == RED, true);
 }
 
+fn void each_pixel_of_the_grid_has_its_color() @test
+{
+    // The text is 6 spaces, which are 72 pixels wide and start at the pixel 4.
+    assets::Texture picture = graphics::draw_message(mem, "      ", RED);
+    defer alloc::free(mem, picture.pixels);
+
+    for (usz y; y < picture.height; y++)
+    {
+        for (usz x; x < picture.width; x++)
+        {
+            bool is_behind_text = y < 32 && x >= 2 && x < 76;
+            bool is_line = y % 32 < 2 || (x % 32 < 2 && !is_behind_text);
+            char[3] pixel = pixel_of(&picture, x, y);
+            test::@check(pixel == (is_line ? RED : DARK_RED), "The pixel %d, %d is %s", x, y, pixel);
+        }
+    }
+}
+
+fn void the_first_and_the_last_character_of_the_font_are_no_question_mark() @test
+{
+    // The top left dot of a `~` and of a `?` are different, and a space has no dot.
+    assets::Texture picture = graphics::draw_message(mem, "~ ", RED);
+    defer alloc::free(mem, picture.pixels);
+
+    usz dots;
+    for (usz x = 16; x < 28; x++)
+    {
+        for (usz y = 2; y < 32; y++) if (pixel_of(&picture, x, y) == WHITE) dots++;
+    }
+    test::eq(dots, (usz)0);
+    test::eq(pixel_of(&picture, 4, 11) == WHITE, true);
+    test::eq(pixel_of(&picture, 4, 9) == WHITE, false);
+    test::eq(pixel_of(&picture, 6, 9) == WHITE, true);
+    test::eq(pixel_of(&picture, 8, 9) == WHITE, false);
+}
+
+fn void two_covers_are_the_same_with_the_same_asset_and_failure() @test
+{
+    graphics::CoverKey key = { 1, 2 };
+
+    test::eq(key.equals({ 1, 2 }), true);
+    test::eq(key.equals({ 1, 3 }), false);
+    test::eq(key.equals({ 3, 2 }), false);
+}
+
 fn void a_character_that_the_font_does_not_have_is_a_question_mark() @test
 {
     assets::Texture unknown = graphics::draw_message(mem, "\x01\x7F\xFF", RED);
