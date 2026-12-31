@@ -38,7 +38,7 @@ matc=bin/matc
 if [[ "$name" == windows ]]; then matc=bin/matc.exe; fi
 
 # Apart from the wrapper, so that a change of the wrapper does not get the package again: it is 850 MB for Windows.
-# For the same reason all of it stays here, also what no gem uses yet, such as the library of the material compiler.
+# For the same reason all of it stays here, also what the gem does not use yet.
 # The version file is the last thing written, so a download that stopped part way starts again.
 package_version="all of $FILAMENT_VERSION"
 if [[ "$(cat "$package/version" 2>/dev/null || true)" != "$package_version" ]]; then
@@ -73,6 +73,9 @@ build_tool() {
 
 if [[ "${1:-}" == --shaders || "${1:-}" == --texts ]]; then
     build_tool
+    # The app loads only a file that changed, and the mistake of a shader can be in a file that it includes. So a text
+    # gets a last line that is new after a change of what it is made of.
+    texts="$(find "$2" -type f -name '*.glsl' -exec cat {} + | git hash-object --stdin)"
     # A shader takes a second or more, so the ones that did not change come from the last time.
     mkdir -p "$dir/shaders"
     # Only one with a `.meta` file is a shader: the others are for `#include`.
@@ -83,6 +86,7 @@ if [[ "${1:-}" == --shaders || "${1:-}" == --texts ]]; then
             # The app says it too, where the person looks.
             [[ "$1" == --texts ]] || exit 1
             rm -f "$shader.mat"
+            printf '\n// %s\n' "$texts" >> "$shader"
         fi
     done
     find "$2" -type f -name '*.glsl.mat' | while IFS= read -r material; do
@@ -90,7 +94,6 @@ if [[ "${1:-}" == --shaders || "${1:-}" == --texts ]]; then
         key="$({ echo "$FILAMENT_VERSION ${matc_args[*]}"; cat "$material"; } | git hash-object --stdin)"
         compiled="$dir/shaders/$key"
         if [[ ! -f "$compiled" && "$1" == --texts ]]; then
-            # The app loads only a file that changed, and here the change can be in a file that the shader includes.
             printf '\n// %s\n' "$key" >> "$shader"
             rm "$material"
             continue

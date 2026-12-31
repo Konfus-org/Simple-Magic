@@ -415,6 +415,45 @@ fn void a_vertex_part_needs_its_own_function() @test
     check_refused("#pragma vertex\nvoid other() { }\n" +++ SURFACE, REASON, 1);
 }
 
+fn void a_function_of_the_contract_in_a_branch_is_refused() @test
+{
+    const String SURFACE_IN_IF = "#pragma fragment\n#ifdef A\n" +++ SURFACE[17..] +++ "#endif\n";
+    check_refused(SURFACE_IN_IF, "The function `surface` cannot be in an `#if`. Put the `#if` in it.", 4);
+    const String VERTEX_IN_ELSE = "#pragma vertex\n#ifdef A\n#else\nvoid vertex(inout Vertex vertex)\n{\n}\n#endif\n";
+    check_refused(VERTEX_IN_ELSE +++ SURFACE, "The function `vertex` cannot be in an `#if`. Put the `#if` in it.", 5);
+}
+
+fn void a_function_after_a_branch_is_not_refused() @test
+{
+    @with_material("#pragma fragment\n#ifdef A\n#endif\n" +++ SURFACE[17..]; String material)
+    {
+        check_has(material, "void surface(inout Surface surface)");
+    };
+}
+
+fn void a_brace_with_no_partner_is_refused() @test
+{
+    const String OPEN = "The `{` of this line has no `}`.";
+    const String CLOSE = "This `}` has no `{`.";
+    check_refused("#pragma fragment\nvoid surface(inout Surface surface)\n{\n    if (true) {\n}\n", OPEN, 3);
+    check_refused(SURFACE +++ "}\n", CLOSE, 5);
+    check_refused("float a() {\n#pragma vertex\n" +++ SURFACE, OPEN, 1);
+    check_refused(SURFACE +++ "void f() {\n#ifdef A\n}\n#else\n}}\n#endif\n", CLOSE, 9);
+}
+
+fn void an_include_in_an_include_has_its_folder() @test
+{
+    const FakeFile[*] FILES = {
+        { "water.glsl", "#include \"lib/b.glsl\"\n" +++ SURFACE },
+        { "lib/b.glsl", "#include \"c.glsl\"\n" },
+        { "lib/c.glsl", "float x;\n" },
+    };
+    @with_files(FILES[..]; String material, Machine* machine)
+    {
+        check_has(material, "// File 1 is lib/b.glsl.\n// File 2 is lib/c.glsl.\n");
+    };
+}
+
 // --- Private API ---
 
 <* A sink that keeps the line number and the text. *>
