@@ -135,9 +135,9 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name)
         self.log.error("No asset has the id %d.", id);
         return NOT_LOADED~;
     }
-    if (!file.path.len) return NOT_LOADED~; // The log has this from the time when the file went.
     // Before the load, because a load that fails stops the next user, who can have the right handle.
-    bool is_wrong = !file.type.len && !file.users && self.is_for_others(file, name);
+    // A file that is gone has no extension, and its type is known when it comes back.
+    bool is_wrong = file.path.len && !file.type.len && !file.users && self.is_for_others(file, name);
     if (is_wrong || !file.is_of_type(name))
     {
         String type = self.type_name_of(file);
@@ -263,7 +263,11 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 
     file.is_loading = true;
     // Not for a reload that failed: the old asset is there, and its version must stay the same.
-    defer catch if (!file.asset) file.failed_version = file.version;
+    defer catch if (!file.asset)
+    {
+        file.failed_version = file.version;
+        file.is_lost = true;
+    }
     self.loads++;
     defer
     {
@@ -296,6 +300,7 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     file.asset = asset;
+    file.is_lost = false;
     file.version = ++self.versions;
 }
 

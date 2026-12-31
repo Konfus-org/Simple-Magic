@@ -46,6 +46,7 @@ struct File @private
     ulong version; // New after each load that worked, and when a file that failed can load again.
     ulong failed_version; // The version whose load failed. 0 for none.
     bool is_loading;
+    bool is_lost; // Its users wait for the file to be right. Not for an asset that loads again at its next use.
 }
 
 // --- Public API ---
@@ -211,8 +212,13 @@ fn void Registry.reload_changed(&self) => @pool()
     self.release_changed(&assets);
     self.add_changed(&assets);
     // After the loop before, because an asset can need one that comes later.
-    foreach (&asset : assets) asset.is_new = self.try_refresh(asset.id);
-    foreach (asset : assets) self.report(asset);
+    foreach (&asset : assets) self.refresh(asset);
+    // After each load, because a listener can load and unload the other ones.
+    foreach (asset : assets)
+    {
+        if (!asset.is_reported || !self.events) continue;
+        self.events.fire(self, { .code = ASSET_CHANGED, .data.asset = { asset.id, asset.change } });
+    }
 }
 
 // --- Private API ---
@@ -239,7 +245,8 @@ struct ChangedAsset
 {
     ulong id;
     bool was_there; // Before the change.
-    bool is_new; // It loaded again, or has no user that it must load for.
+    bool is_reported; // False if the old asset stays, or if there was none and there is none now.
+    platform::FileChange change;
 }
 
 <*
@@ -292,15 +299,20 @@ fn void Registry.add_changed(&self, List{ChangedAsset}* assets)
     foreach (&changed : self.changed)
     {
         if (!changed.is_gone) self.add_changed_file(changed.path, false, assets);
-        changed.path.free(self.allocator);
     }
+    foreach (path : waiting) if (!self.is_changed(path)) self.add_changed_file(path, true, assets);
+
+    foreach (&changed : self.changed) changed.path.free(self.allocator);
     self.changed.clear();
-    foreach (path : waiting)
-    {
-        self.add_changed_file(path, true, assets);
-        path.free(self.allocator);
-    }
+    foreach (path : waiting) path.free(self.allocator);
     waiting.free();
+}
+
+<* @param [&in] self *>
+fn bool Registry.is_changed(&self, String path)
+{
+    foreach (&changed : self.changed) if (changed.path == path) return true;
+    return false;
 }
 
 <*
@@ -343,7 +355,7 @@ fn bool Registry.add_file(&self, String path, Sidecar found, bool is_waiting = f
     }
     if (try other = self.by_id.get_ref(found.id))
     {
-        if (other.path.len)
+        if (other.path.len && !self.is_same_file(other.path, path))
         {
             if (!is_waiting)
             {
@@ -353,6 +365,7 @@ fn bool Registry.add_file(&self, String path, Sidecar found, bool is_waiting = f
             self.waiting.push(path.copy(self.allocator));
             return false;
         }
+        other.path.free(self.allocator);
         other.path = path.copy(self.allocator);
         self.set_type(other, found.type);
         return true;
@@ -369,6 +382,18 @@ fn bool Registry.add_file(&self, String path, Sidecar found, bool is_waiting = f
 fn bool Registry.has_files(&self, String path) => @pool()
 {
     return self.files.has_file(path) && self.files.has_file(string::tformat("%s%s", path, SIDECAR_EXT));
+}
+
+<*
+ Says if the two paths are one file on a disk that ignores the letter case, such as after a folder got a new name that
+ differs only in that. Two files on a different disk do not have the same stamp.
+
+ @param [&in] self
+*>
+fn bool Registry.is_same_file(&self, String path, String other)
+{
+    return path.len == other.len && !path.compare_to_ignore_case(other)
+        && self.files.modified_time(path) == self.files.modified_time(other);
 }
 
 <*
@@ -402,41 +427,32 @@ fn void Registry.set_type(&self, assets::File* file, String type)
 }
 
 <*
- Loads the asset again if it has users.
+ Loads the asset again if it has users, and says in `asset` and in the log what changed. The log already has why it did
+ not load.
 
  @param [&inout] self
- @return "false if it did not load, which the log then says"
+ @param [&inout] asset
 *>
-fn bool Registry.try_refresh(&self, ulong id)
-{
-    assets::File*? file = self.by_id.get_ref(id);
-    if (catch file) return false;
-    if (!file.users) return true;
-    return file.can_load() && @ok(self.try_load_again(file));
-}
-
-<*
- Fires ASSET_CHANGED if the asset is new, is gone or was there and loaded again.
-
- @param [&inout] self
-*>
-fn void Registry.report(&self, ChangedAsset asset)
+fn void Registry.refresh(&self, ChangedAsset* asset)
 {
     assets::File*? file = self.by_id.get_ref(asset.id);
     if (catch file) return;
+    bool is_new = !file.users || (file.can_load() && @ok(self.try_load_again(file)));
+    if (!is_new && !file.asset) file.is_lost = true;
     bool is_there = file.is_there();
-    if (!is_there && !asset.was_there || is_there && asset.was_there && !asset.is_new) return;
-    platform::FileChange change = !asset.was_there ? ADDED : !is_there ? REMOVED : CHANGED;
+    asset.is_reported = is_there ? is_new || !asset.was_there : asset.was_there;
+    asset.change = !is_there ? REMOVED : asset.was_there ? CHANGED : ADDED;
     switch
     {
         case !file.path.len:
             self.log.info("The file of the asset %d is gone.", asset.id);
-        case change == ADDED:
+        case !is_there || !is_new:
+            break;
+        case asset.change == ADDED:
             self.log.info("Found the asset '%s'.", file.path);
-        case change == CHANGED:
+        default:
             self.log.info("Asset file '%s' changed.", file.path);
     }
-    if (self.events) self.events.fire(self, { .code = ASSET_CHANGED, .data.asset = { asset.id, change } });
 }
 
 <*
@@ -513,11 +529,11 @@ fn void Registry.retry_failed(&self)
 fn bool File.has_failed(&self) => self.failed_version == self.version;
 
 <*
- Says if the file is there, and its asset too if it has users.
+ Says if the file is there, and if its users have the asset or get it at its next use.
 
  @param [&in] self
 *>
-fn bool File.is_there(&self) => self.path.len && (!self.users || self.asset);
+fn bool File.is_there(&self) => self.path.len && (!self.users || self.asset || !self.is_lost);
 
 <*
  Says if a load of the file can work: it is there, it has the type of its users, and it did not fail.

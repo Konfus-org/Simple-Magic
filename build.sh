@@ -124,8 +124,9 @@ update_assets() {
     # In a different folder, so that the app does not read a shader before it is compiled.
     copy_assets "$1" "$from"
     # Git and not `diff`, whose text is not safe to read if a name has a space. It gives 1 if there is a difference.
-    git -c core.autocrlf=false diff --no-index --no-ext-diff --no-renames --name-status -z "$to" "$from" > "$changes" ||
-        [[ $? -eq 1 ]]
+    # With no repository, whose attributes make a file with different line ends count as equal.
+    GIT_DIR=/nonexistent git -c core.autocrlf=false diff --no-index --no-ext-diff --no-renames --name-status -z \
+        "$to" "$from" > "$changes" || [[ $? -eq 1 ]]
     # First the files that are gone, because a file with a new name can have the id only after the old one is gone.
     while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
         if [[ "$kind" != D ]]; then continue; fi

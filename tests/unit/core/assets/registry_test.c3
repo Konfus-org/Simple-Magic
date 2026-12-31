@@ -1175,6 +1175,131 @@ fn void the_log_says_one_time_that_a_file_is_gone() @test
     };
 }
 
+fn void a_link_to_an_asset_whose_file_is_gone_gets_it_when_the_file_comes_back() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        assets::unload(&app.assets, FIRST);
+        machine.file_stamps[0] = 0;
+        settle(app, machine, 300);
+        NoteUser user = { .note = FIRST };
+
+        uint failures = assets::load_handles{NoteUser}(&app.assets, &user);
+
+        test::eq(failures, 0U);
+        test::eq(user.note.id, FIRST.id);
+        machine.file_stamps[0] = 5;
+        settle(app, machine, 2000);
+
+        test::eq(text_of(&app.assets, FIRST), "one");
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void a_broken_file_that_goes_is_in_the_log() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[0] = { "other.md", "" };
+        machine.files[1].name = "other.md.meta";
+        settle(app, machine, 300);
+        machine.file_stamps[0] = 0;
+
+        settle(app, machine, 2000);
+
+        test::eq(machine.heard.count("The file of the asset 1 is gone."), 1);
+        test::eq(changes.count, 1); // For the broken file.
+    };
+}
+
+fn void a_listener_that_unloads_an_asset_hides_no_event() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[2] = { "b.txt", "two" };
+        machine.files[3] = { "b.txt.meta", `{ "id": 2 }` };
+        settle(app, machine, 300);
+        (void)assets::try_load(&app.assets, SECOND);
+        app.events.listen(&app.assets, &unload_second, ASSET_CHANGED);
+        machine.file_stamps[0] = 5;
+        machine.files[3].text = `{ "id": 2, "type": "Page" }`;
+        machine.file_stamps[3] = 5;
+
+        settle(app, machine, 2000);
+
+        test::eq(changes.count, 3); // The new file, and then one for each asset.
+        test::eq(changes.last.id, 2UL);
+        test::eq(changes.last.change, platform::FileChange.REMOVED);
+        app.events.stop_listening(&app.assets, &unload_second, ASSET_CHANGED);
+    };
+}
+
+fn void a_waiting_sidecar_that_breaks_is_in_the_log_one_time() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[2] = { "other.md", "two" };
+        machine.files[3] = { "other.md.meta", FIRST_META.text };
+        settle(app, machine, 300);
+        machine.files[3].text = "{";
+        machine.file_stamps[3] = 7;
+
+        settle(app, machine, 2000);
+
+        test::eq(machine.heard.count("'Assets/other.md.meta' is not JSON"), 1);
+    };
+}
+
+fn void a_file_that_changes_before_its_next_use_is_no_new_asset() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        app.assets.register(note_loader()); // Frees the asset until its next use.
+        machine.files[0].text = "two";
+        machine.file_stamps[0] = 5;
+
+        settle(app, machine, 300);
+
+        test::eq(text_of(&app.assets, FIRST), "two");
+        test::eq(changes.count, 1);
+        test::eq(changes.last.change, platform::FileChange.CHANGED);
+    };
+}
+
+fn void the_old_name_of_a_file_can_stay_when_only_its_letter_case_changes() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        // As Windows shows a folder with a new letter case: both names open the one file.
+        machine.files[2] = { "First.txt", "two" };
+        machine.files[3] = { "First.txt.meta", FIRST_META.text };
+
+        registry.on_file_changed("Assets/First.txt", ADDED);
+        registry.reload_changed();
+
+        test::eq(text_of(registry, FIRST), "two");
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void two_files_whose_names_differ_in_letter_case_are_two_files() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        machine.files[2] = { "First.txt", "two" };
+        machine.files[3] = { "First.txt.meta", FIRST_META.text };
+        machine.file_stamps[2] = 9;
+
+        registry.on_file_changed("Assets/First.txt", ADDED);
+        registry.reload_changed();
+
+        test::eq(text_of(registry, FIRST), "one");
+        test::eq(machine.heard.count("has the id 1 too"), 1);
+    };
+}
+
 fn void the_app_loads_a_changed_asset_again() @test
 {
     support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
@@ -1334,4 +1459,21 @@ fn bool has_file_in_any_case(platform::FileSystem* files, String path)
         if (!path[support::ASSET_FOLDER.len + 1..].compare_to_ignore_case(file.name)) return true;
     }
     return false;
+}
+
+<*
+ Unloads `SECOND` at the change of `FIRST`.
+
+ @param [&inout] registry
+ @param [&in] event
+*>
+fn bool unload_second(assets::Registry* registry, void* sender, events::Event* event)
+{
+    if (event.data.asset.id == FIRST.id) assets::unload(registry, SECOND);
+    return false;
+}
+
+struct NoteUser
+{
+    assets::Handle{Note} note;
 }
