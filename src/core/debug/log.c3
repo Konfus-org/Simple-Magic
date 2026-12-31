@@ -20,7 +20,7 @@ struct Line
 
      fn void ErrorCount.write(&self, debug::Line* line) @dynamic { if (line.level == ERROR) self.errors++; }
 
-     app.log.add_sink(&error_count);
+     app.log.register_sink(&error_count);
 *>
 interface LogSink
 {
@@ -38,7 +38,7 @@ interface LogSink
 *>
 struct Log
 {
-    List{debug::LogSink} sinks; // The log does not own the ones of `add_sink`.
+    List{debug::LogSink} sinks; // The log does not own the ones of `register_sink`.
     List{debug::Line} queue; // The lines from before the init. Owned, with their texts.
     debug::ConsoleSink console;
     debug::FileSink file;
@@ -59,9 +59,9 @@ struct Log
 fn void Log.init(&self, platform::FileSystem* files, platform::Clock* clock, String root, String app_name)
 {
     self.console = { .clock = clock };
-    self.add_sink(&self.console);
+    self.register_sink(&self.console);
     self.file.init(mem, self, files, clock, root, app_name);
-    self.add_sink(&self.file);
+    self.register_sink(&self.file);
 
     self.is_open = true;
     foreach (&line : self.queue) self.write(line);
@@ -78,13 +78,13 @@ fn void Log.free(&self)
 
 <*
  Gives each later line to `sink`, after the sinks before it. Before the init, `sink` also gets the lines that wait. A
- gem calls `Gem.add_log_sink`.
+ gem calls `Gem.register_log_sink`.
 
  @param [&inout] self
- @param sink : "must stay in memory until `remove_sink`, or until the log is free"
+ @param sink : "must stay in memory until `unregister_sink`, or until the log is free"
  @require sink != null : "Tried to add a null sink"
 *>
-fn void Log.add_sink(&self, debug::LogSink sink)
+fn void Log.register_sink(&self, debug::LogSink sink)
 {
     // On the heap and not in the ledger, so that the log can report the leaks after all else is free.
     if (!self.sinks.is_initialized()) self.sinks.init(mem, 0);
@@ -96,7 +96,7 @@ fn void Log.add_sink(&self, debug::LogSink sink)
 
  @param [&inout] self
 *>
-fn void Log.remove_sink(&self, debug::LogSink sink)
+fn void Log.unregister_sink(&self, debug::LogSink sink)
 {
     foreach (i, added : self.sinks)
     {

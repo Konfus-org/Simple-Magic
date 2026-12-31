@@ -117,7 +117,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.commands.init(self, args);
     self.log.init(&self.files, &self.clock, self.dirs.root, self.name);
     self.events.init(self.memory.allocator(EVENT));
-    self.events.listen(self, &on_request_exit, APP_REQUEST_EXIT);
+    self.events.register(self, &on_request_exit, APP_REQUEST_EXIT);
     self.apis.init(self);
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
@@ -143,7 +143,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     // Last, so that the program gets no event before it is ready for one.
     if (config.hooks && &config.hooks.on_event)
     {
-        self.events.listen(self, &forward_event);
+        self.events.register(self, &forward_event);
     }
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
 }

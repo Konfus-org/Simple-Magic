@@ -235,7 +235,7 @@ fn void a_shader_file_that_is_not_there_is_refused() @test
         platform::FileSystem disk = { .api = support::FILES, .backend = machine };
         debug::Log log = { .is_open = true };
         defer log.free();
-        log.add_sink(&machine.heard);
+        log.register_sink(&machine.heard);
 
         test::@error(shaders::try_translate(tmem, &disk, &log, "Assets/none.glsl"), shaders::BAD_SHADER);
 
@@ -444,7 +444,7 @@ macro @with_files(FakeFile[] files; @body(String material, Machine* machine))
         Places places = { &machine.heard };
         debug::Log log = { .is_open = true };
         defer log.free();
-        log.add_sink(&places);
+        log.register_sink(&places);
         String path = string::format(mem, "%s/%s", support::ASSET_FOLDER, files[0].name);
         defer path.free(mem);
         String? material = shaders::try_translate(mem, &disk, &log, path);

@@ -121,7 +121,7 @@ fn void hot_on_load(gems::Gem* gem)
     state.log = &gem.owner.log;
     state.loads++;
     state.log.info("hot: loaded, load %d", state.loads);
-    gem.listen(gem.owner, &hear_resize, WINDOW_RESIZED);
+    gem.register_listener(gem.owner, &hear_resize, WINDOW_RESIZED);
 }
 
 <* @param [&inout] gem *>
@@ -293,8 +293,8 @@ fn void hearer_on_load(gems::Gem* gem)
 {
     Hearer* self = gem.state;
     self.machine = gem.owner.window.backend;
-    gem.add_log_sink(self);
-    gem.listen(self.machine, &hearer_event);
+    gem.register_log_sink(self);
+    gem.register_listener(self.machine, &hearer_event);
     gem.watch(support::ASSET_FOLDER, self.machine, &hearer_file_changed);
 }
 

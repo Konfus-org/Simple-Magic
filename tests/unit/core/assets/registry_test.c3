@@ -928,7 +928,7 @@ fn void each_change_of_a_file_fires_an_event() @test
         app.assets.register_loader(note_loader());
         (void)assets::try_load(&app.assets, FIRST);
         Changes changes = { .assets = &app.assets };
-        app.events.listen(&changes, &Changes.on_asset, ASSET_CHANGED);
+        app.events.register(&changes, &Changes.on_asset, ASSET_CHANGED);
 
         machine.files[0].text = "two";
         app.assets.reload("Assets/first.txt");
@@ -958,7 +958,7 @@ fn void a_file_that_does_not_load_fires_no_event() @test
         app.assets.register_loader(note_loader());
         (void)assets::try_load(&app.assets, FIRST);
         Changes changes = { .assets = &app.assets };
-        app.events.listen(&changes, &Changes.on_asset, ASSET_CHANGED);
+        app.events.register(&changes, &Changes.on_asset, ASSET_CHANGED);
         machine.files[0].text = "";
 
         app.assets.reload("Assets/first.txt");
@@ -1394,7 +1394,7 @@ macro @with_frames(; @body(app::Application* app, Machine* machine, Changes* cha
         (void)assets::try_load(&app.assets, FIRST);
         machine.running = true;
         Changes changes = { .assets = &app.assets };
-        app.events.listen(&changes, &Changes.on_asset, ASSET_CHANGED);
+        app.events.register(&changes, &Changes.on_asset, ASSET_CHANGED);
         support::frame_at(app, machine, 1);
         @body(app, machine, &changes);
     };

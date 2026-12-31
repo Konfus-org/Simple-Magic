@@ -22,7 +22,7 @@ fn void a_method_can_be_a_hook() @test
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &Recorder.keep, WINDOW_RESIZED);
+        registry.register(&r, &Recorder.keep, WINDOW_RESIZED);
 
         registry.fire(null, { .code = WINDOW_RESIZED });
 
@@ -36,7 +36,7 @@ fn void a_listener_hears_its_code() @test
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record, WINDOW_RESIZED);
+        registry.register(&r, &record, WINDOW_RESIZED);
 
         registry.fire(null, { .code = WINDOW_RESIZED });
 
@@ -50,7 +50,7 @@ fn void a_listener_does_not_hear_other_codes() @test
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record, WINDOW_RESIZED);
+        registry.register(&r, &record, WINDOW_RESIZED);
 
         registry.fire(null, { .code = WINDOW_CLOSED });
 
@@ -64,7 +64,7 @@ fn void a_listener_hears_the_payload() @test
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record, WINDOW_RESIZED);
+        registry.register(&r, &record, WINDOW_RESIZED);
 
         registry.fire(null, { .code = WINDOW_RESIZED, .data.resize.size = { 640, 480 } });
 
@@ -82,8 +82,8 @@ fn void listeners_hear_in_registration_order() @test
         Recorder second = { .order = &order, .name = "second" };
         defer first.free();
         defer second.free();
-        registry.listen(&first, &record, WINDOW_OPENED);
-        registry.listen(&second, &record, WINDOW_OPENED);
+        registry.register(&first, &record, WINDOW_OPENED);
+        registry.register(&second, &record, WINDOW_OPENED);
 
         registry.fire(null, { .code = WINDOW_OPENED });
 
@@ -100,8 +100,8 @@ fn void a_handled_event_goes_no_further() @test
         Recorder second;
         defer first.free();
         defer second.free();
-        registry.listen(&first, &record, INPUT_PRESSED);
-        registry.listen(&second, &record, INPUT_PRESSED);
+        registry.register(&first, &record, INPUT_PRESSED);
+        registry.register(&second, &record, INPUT_PRESSED);
 
         registry.fire(null, { .code = INPUT_PRESSED });
 
@@ -115,7 +115,7 @@ fn void fire_answers_true_when_a_listener_handled_it() @test
     {
         Recorder r = { .handles = true };
         defer r.free();
-        registry.listen(&r, &record, INPUT_PRESSED);
+        registry.register(&r, &record, INPUT_PRESSED);
 
         bool handled = registry.fire(null, { .code = INPUT_PRESSED });
 
@@ -129,7 +129,7 @@ fn void fire_answers_false_when_no_listener_handled_it() @test
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record, INPUT_PRESSED);
+        registry.register(&r, &record, INPUT_PRESSED);
 
         bool handled = registry.fire(null, { .code = INPUT_PRESSED });
 
@@ -143,7 +143,7 @@ fn void a_catch_all_listener_hears_every_code() @test
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record);
+        registry.register(&r, &record);
 
         registry.fire(null, { .code = WINDOW_OPENED });
         registry.fire(null, { .code = INPUT_PRESSED });
@@ -162,8 +162,8 @@ fn void a_catch_all_listener_hears_before_code_listeners() @test
         Recorder any_code = { .order = &order, .name = "any" };
         defer specific.free();
         defer any_code.free();
-        registry.listen(&specific, &record, APP_QUITING);
-        registry.listen(&any_code, &record);
+        registry.register(&specific, &record, APP_QUITING);
+        registry.register(&any_code, &record);
 
         registry.fire(null, { .code = APP_QUITING });
 
@@ -171,14 +171,14 @@ fn void a_catch_all_listener_hears_before_code_listeners() @test
     };
 }
 
-fn void stop_listening_stops_a_listener() @test
+fn void unregister_stops_a_listener() @test
 {
     @with_registry(; events::Registry* registry)
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record, WINDOW_OPENED);
-        registry.stop_listening(&r, &record, WINDOW_OPENED);
+        registry.register(&r, &record, WINDOW_OPENED);
+        registry.unregister(&r, &record, WINDOW_OPENED);
 
         registry.fire(null, { .code = WINDOW_OPENED });
 
@@ -186,7 +186,7 @@ fn void stop_listening_stops_a_listener() @test
     };
 }
 
-fn void stop_listening_leaves_other_listeners() @test
+fn void unregister_leaves_other_listeners() @test
 {
     @with_registry(; events::Registry* registry)
     {
@@ -194,9 +194,9 @@ fn void stop_listening_leaves_other_listeners() @test
         Recorder b;
         defer a.free();
         defer b.free();
-        registry.listen(&a, &record, WINDOW_OPENED);
-        registry.listen(&b, &record, WINDOW_OPENED);
-        registry.stop_listening(&a, &record, WINDOW_OPENED);
+        registry.register(&a, &record, WINDOW_OPENED);
+        registry.register(&b, &record, WINDOW_OPENED);
+        registry.unregister(&a, &record, WINDOW_OPENED);
 
         registry.fire(null, { .code = WINDOW_OPENED });
 
@@ -204,15 +204,15 @@ fn void stop_listening_leaves_other_listeners() @test
     };
 }
 
-fn void stop_listening_to_one_code_keeps_the_catch_all_listener() @test
+fn void unregister_to_one_code_keeps_the_catch_all_listener() @test
 {
     @with_registry(; events::Registry* registry)
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record);
-        registry.listen(&r, &record, WINDOW_OPENED);
-        registry.stop_listening(&r, &record, WINDOW_OPENED);
+        registry.register(&r, &record);
+        registry.register(&r, &record, WINDOW_OPENED);
+        registry.unregister(&r, &record, WINDOW_OPENED);
 
         registry.fire(null, { .code = WINDOW_CLOSED });
 
@@ -220,14 +220,14 @@ fn void stop_listening_to_one_code_keeps_the_catch_all_listener() @test
     };
 }
 
-fn void stop_listening_stops_a_catch_all_listener() @test
+fn void unregister_stops_a_catch_all_listener() @test
 {
     @with_registry(; events::Registry* registry)
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record);
-        registry.stop_listening(&r, &record);
+        registry.register(&r, &record);
+        registry.unregister(&r, &record);
 
         registry.fire(null, { .code = WINDOW_OPENED });
 
@@ -241,7 +241,7 @@ fn void a_queued_event_waits_for_the_queue_to_be_processed() @test
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record);
+        registry.register(&r, &record);
 
         registry.queue(null, { .code = WINDOW_OPENED });
 
@@ -255,7 +255,7 @@ fn void processing_the_queue_delivers_in_queued_order() @test
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record);
+        registry.register(&r, &record);
         registry.queue(null, { .code = WINDOW_OPENED });
         registry.queue(null, { .code = INPUT_PRESSED });
 
@@ -272,7 +272,7 @@ fn void a_queued_event_keeps_its_own_copy_of_the_payload() @test
     {
         Recorder r;
         defer r.free();
-        registry.listen(&r, &record);
+        registry.register(&r, &record);
         events::Event resize = { .code = WINDOW_RESIZED, .data.resize.size = { 640, 480 } };
         registry.queue(null, resize);
         resize.data.resize.size = { 1, 1 };
@@ -289,7 +289,7 @@ fn void events_queued_while_processing_are_delivered_too() @test
     {
         Recorder r = { .requeue = registry };
         defer r.free();
-        registry.listen(&r, &record);
+        registry.register(&r, &record);
         registry.queue(null, { .code = APP_INITIALIZED });
 
         registry.process_queue();
@@ -307,8 +307,8 @@ fn void an_event_that_a_catch_all_listener_handles_goes_no_further() @test
         defer first.free();
         Recorder second;
         defer second.free();
-        registry.listen(&first, &record);
-        registry.listen(&second, &record, WINDOW_RESIZED);
+        registry.register(&first, &record);
+        registry.register(&second, &record, WINDOW_RESIZED);
 
         test::eq(registry.fire(null, { .code = WINDOW_RESIZED }), true);
 
@@ -316,7 +316,7 @@ fn void an_event_that_a_catch_all_listener_handles_goes_no_further() @test
     };
 }
 
-fn void stop_listening_needs_the_listener_and_the_hook() @test
+fn void unregister_needs_the_listener_and_the_hook() @test
 {
     @with_registry(; events::Registry* registry)
     {
@@ -324,10 +324,10 @@ fn void stop_listening_needs_the_listener_and_the_hook() @test
         defer first.free();
         Recorder second;
         defer second.free();
-        registry.listen(&first, &Recorder.keep, WINDOW_RESIZED);
-        registry.listen(&second, &record, WINDOW_RESIZED);
+        registry.register(&first, &Recorder.keep, WINDOW_RESIZED);
+        registry.register(&second, &record, WINDOW_RESIZED);
 
-        registry.stop_listening(&second, &Recorder.keep, WINDOW_RESIZED);
+        registry.unregister(&second, &Recorder.keep, WINDOW_RESIZED);
         registry.fire(null, { .code = WINDOW_RESIZED });
 
         test::eq(first.heard.len(), 1);
@@ -343,9 +343,9 @@ fn void each_list_gets_its_memory_from_the_allocator() @test
     Recorder r;
     defer r.free();
 
-    registry.listen(&r, &record);
+    registry.register(&r, &record);
     sz each_event = ledger.usage_for(EVENT).live();
-    registry.listen(&r, &record, WINDOW_RESIZED);
+    registry.register(&r, &record, WINDOW_RESIZED);
     sz one_code = ledger.usage_for(EVENT).live();
     registry.queue(null, { .code = WINDOW_RESIZED });
     sz queued = ledger.usage_for(EVENT).live();
