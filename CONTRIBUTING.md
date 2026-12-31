@@ -20,9 +20,10 @@ The filament gem uses the prebuilt libraries of Filament:
   `SDL_VIDEO_DRIVER=x11` when you run the app on Wayland.
 - `build.sh` compiles each `.glsl` file of a sample in the build output, so a mistake in a shader fails the build.
   `src/core/assets/shader.c3` says what a shader has in it.
-- To see a change of a shader, run `./build.sh --assets cubes` while the sample runs. A debug app then compiles the
-  text itself, which stops it for about a second. If the shader has a mistake, the log says where, and the app keeps the
-  last shader that was right. The other configurations have no shader compiler, so `build.sh` compiles for them.
+- To see a change of a shader, run `./build.sh --assets cubes` while the sample runs. The app then compiles the text
+  itself, which stops it for about a second. If the shader has a mistake, the log says where, and the app keeps the last
+  shader that was right. For an app of a different configuration, give its option too, such as `--optimized`. A release
+  has no shader compiler, so `build.sh` compiles for it.
 - For a program in another folder, run `src/gems/filament/deps.sh --shaders <folder>` on a copy of its assets.
 - They have no Direct3D. `--render-backend` takes `opengl`, `vulkan` and `metal`.
 

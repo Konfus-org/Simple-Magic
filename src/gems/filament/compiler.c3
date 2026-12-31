@@ -1,6 +1,6 @@
 <*
  The shader compiler: `shaders::try_translate` makes a material definition of Filament, and `compiler.cpp` compiles it.
- Only a debug build has `compiler.cpp`.
+ A release build does not have `compiler.cpp`.
 *>
 module filament @private;
 import filament::shaders, filament_c, magic;

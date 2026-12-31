@@ -95,20 +95,13 @@ struct Uniform
 struct Place
 {
     int nest; // The number of open brackets.
-    int braces; // The number of open braces.
+    int braces; // The number of open braces in the text, with those of each branch and of the macros.
     sz first_brace; // The line of the brace that is open the longest, as its index.
     int list_nest; // The depth of the list that declares names, such as `float a, b`. `NO_NEST` for none.
     int struct_nest; // The depth of the fields of a struct. `NO_NEST` for none.
     bool is_after_type; // The last token can be a type.
     String last_token;
     List{String} statement; // The tokens from the last `;`, `{` or `}` on.
-}
-
-<* The depth at the start of an `#if`, which is also the one of its other branches. *>
-struct Branch
-{
-    int nest;
-    int braces;
 }
 
 <* Reads one shader. All its memory is from the temp allocator. *>
@@ -137,7 +130,7 @@ struct Translator
     List{String} defines;
     List{String} macro_parameters; // Of the `#define` that is read now.
     bool in_macro_parameters;
-    List{Branch} branches; // One for each open `#if`.
+    List{int} if_nests; // The depth at each open `#if`.
     Place place;
     bool[Stage::len] has_surface; // The stage has the body of the function `surface`.
     bool[Stage::len] has_vertex;
@@ -406,6 +399,19 @@ fn void? Translator.try_read_names(&self)
 }
 
 <*
+ Counts as Filament does, which looks for the end of a part in the text before it reads a directive.
+
+ @param [&inout] self
+ @return? BAD_SHADER
+*>
+fn void? Translator.try_count_brace(&self, sz at, String sign)
+{
+    Place* place = &self.place;
+    if (sign == "{" && !place.braces++) place.first_brace = at;
+    if (sign == "}" && --place.braces < 0) return self.fail(at, "This `}` has no `{`.")~;
+}
+
+<*
  Finds a brace that nothing closes. The compiler of Filament would give a line of the material definition.
 
  @param [&inout] self
@@ -440,6 +446,7 @@ fn void? Translator.try_read_directive(&self, sz at, Line* line, bool is_first)
             case token.kind == SPACE:
                 continue;
             case token.kind != NAME:
+                self.try_count_brace(at, text)!;
                 if (text == ")") self.in_macro_parameters = false;
             default:
                 words++;
@@ -466,16 +473,12 @@ fn void Translator.follow_branch(&self, String directive)
 {
     if (directive.starts_with("if"))
     {
-        self.branches.push({ self.place.nest, self.place.braces });
+        self.if_nests.push(self.place.nest);
         return;
     }
-    if (!self.branches.len()) return;
-    if (directive.starts_with("el"))
-    {
-        self.place.nest = self.branches[^1].nest;
-        self.place.braces = self.branches[^1].braces;
-    }
-    if (directive == "endif") (void)self.branches.pop();
+    if (!self.if_nests.len()) return;
+    if (directive.starts_with("el")) self.place.nest = self.if_nests[^1];
+    if (directive == "endif") (void)self.if_nests.pop();
 }
 
 <*
@@ -545,15 +548,15 @@ fn void? Translator.try_read_code(&self, sz at, Line* line)
 *>
 fn void? Translator.try_read_sign(&self, sz at, String sign, Stage stage)
 {
+    self.try_count_brace(at, sign)!;
     Place* place = &self.place;
     place.is_after_type = sign == "]";
     switch (sign)
     {
         case "{":
-            if (!place.braces++) place.first_brace = at;
             bool is_surface = place.is_start_of("surface", "Surface");
             bool is_vertex = place.is_start_of("vertex", "Vertex");
-            if ((is_surface || is_vertex) && self.branches.len())
+            if ((is_surface || is_vertex) && self.if_nests.len())
             {
                 // The compiler of Filament crashes if the branch is off, and with it the app.
                 String name = is_surface ? "surface" : "vertex";
@@ -563,7 +566,6 @@ fn void? Translator.try_read_sign(&self, sz at, String sign, Stage stage)
             if (is_vertex) self.has_vertex[stage.ordinal] = true;
             if (place.is_start_of_struct()) place.struct_nest = place.nest + 1;
         case "}":
-            if (--place.braces < 0) return self.fail(at, "This `}` has no `{`.")~;
             if (place.nest != place.struct_nest) break;
             place.struct_nest = NO_NEST;
             place.is_after_type = true;

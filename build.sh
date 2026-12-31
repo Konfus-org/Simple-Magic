@@ -121,8 +121,8 @@ build_sample() {
 # <sample>
 update_assets() {
     local from="$obj/Assets/$1" to="$out/Assets/$1" changes="$obj/$1.changes" kind path shaders=--shaders turn
-    # A debug app compiles a shader that changed, and shows what is wrong with it.
-    if [[ "$config" == debug ]]; then shaders=--texts; fi
+    # An app that is not a release compiles a shader that changed, and shows what is wrong with it.
+    if [[ "$config" != release ]]; then shaders=--texts; fi
     # In a different folder, so that the app does not read a shader before it is compiled.
     copy_assets "$1" "$from" "$shaders"
     # Git and not `diff`, whose text is not safe to read if a name has a space. It gives 1 if there is a difference.

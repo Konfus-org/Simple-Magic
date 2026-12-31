@@ -1,5 +1,5 @@
-// Compiles a material definition while the app runs, as `matc` does in a build. Only the library for a debug build has
-// this file, because the compiler is larger than the rest of Filament.
+// Compiles a material definition while the app runs, as `matc` does in a build. The library for a release
+// does not have this file, because the compiler is larger than the rest of Filament.
 #include <filamat/MaterialBuilder.h>
 #include <filamat/Package.h>
 #include <filament-matp/Config.h>

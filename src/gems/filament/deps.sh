@@ -6,7 +6,7 @@
 #
 #   deps.sh [folder of the app] [configuration]
 #   deps.sh --shaders <folder>    # only compile each shader in the folder, in its place
-#   deps.sh --texts <folder>      # the same, but a shader that changed stays a text, for a debug app to compile
+#   deps.sh --texts <folder>      # the same, but a shader that changed stays a text, for a running app to compile
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -115,11 +115,11 @@ if [[ "${1:-}" == --shaders || "${1:-}" == --texts ]]; then
 fi
 
 out="${1:-}"
-# Only a debug app compiles shaders, because the compiler is larger than the rest of the library.
-lib_out="$dir/lib"
+# A released app has only compiled shaders, and the compiler is larger than the rest of the library.
+lib_out="$dir/lib-release"
 has_compiler=OFF
-if [[ "${2:-debug}" == debug ]]; then
-    lib_out="$dir/lib-debug"
+if [[ "${2:-debug}" != release ]]; then
+    lib_out="$dir/lib"
     has_compiler=ON
     libs=("${compiler_libs[@]}" "${libs[@]}")
 fi

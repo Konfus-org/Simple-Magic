@@ -100,7 +100,7 @@ fn void a_macro_parameter_keeps_its_name() @test
 
 fn void each_branch_of_an_if_starts_at_the_same_depth() @test
 {
-    const String SHADER = "#pragma fragment\n#ifdef A\nvoid first() {\n#else\nvoid second() {\n#endif\n}\nfloat last;\n"
+    const String SHADER = "#pragma fragment\n#ifdef A\nfloat first(\n#else\nfloat second(\n#endif\n);\nfloat last;\n"
         +++ SURFACE[17..];
     @with_material(SHADER; String material)
     {
@@ -296,8 +296,8 @@ fn void a_macro_that_stands_for_a_field_has_one_name() @test
 
 fn void an_if_in_an_if_keeps_the_depth() @test
 {
-    const String SHADER = "#pragma fragment\n#ifdef A\nvoid first() {\n#ifdef B\nfloat x;\n#endif\n#else\n"
-        +++ "void second() {\n#endif\n}\nfloat last;\n" +++ SURFACE[17..];
+    const String SHADER = "#pragma fragment\n#ifdef A\nfloat first(\n#ifdef B\nfloat x\n#endif\n#else\n"
+        +++ "float second(\n#endif\n);\nfloat last;\n" +++ SURFACE[17..];
     @with_material(SHADER; String material)
     {
         check_has(material, "float userlast;");
@@ -438,7 +438,24 @@ fn void a_brace_with_no_partner_is_refused() @test
     check_refused("#pragma fragment\nvoid surface(inout Surface surface)\n{\n    if (true) {\n}\n", OPEN, 3);
     check_refused(SURFACE +++ "}\n", CLOSE, 5);
     check_refused("float a() {\n#pragma vertex\n" +++ SURFACE, OPEN, 1);
-    check_refused(SURFACE +++ "void f() {\n#ifdef A\n}\n#else\n}}\n#endif\n", CLOSE, 9);
+    const String TWO_IN_BRANCHES = "#pragma fragment\n#ifdef A\nvoid f() {\n#else\nvoid g() {\n#endif\n}\n";
+    check_refused(TWO_IN_BRANCHES +++ SURFACE[17..], OPEN, 3);
+}
+
+fn void a_brace_can_have_its_partner_in_a_different_branch_or_a_macro() @test
+{
+    const String IN_BRANCHES = "#pragma fragment\nvoid f() {\n#ifdef A\nif (true) {\n#else\nint i;\n#endif\n"
+        +++ "#ifdef A\n}\n#endif\n}\n" +++ SURFACE[17..];
+    @with_material(IN_BRANCHES; String material)
+    {
+        check_has(material, "if (true) {\n");
+    };
+
+    const String IN_MACRO = "#pragma fragment\n#define LOOP for (;;) {\nvoid f() { LOOP } }\n" +++ SURFACE[17..];
+    @with_material(IN_MACRO; String material)
+    {
+        check_has(material, "{ userLOOP } }");
+    };
 }
 
 fn void an_include_in_an_include_has_its_folder() @test
