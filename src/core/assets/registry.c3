@@ -28,9 +28,9 @@ struct Registry
     events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
     List{assets::Loader} loaders; // The last one that can read a file loads it.
-    ulong versions; // The last version that an asset got.
-    uint loads; // The number of loads that run now. An asset can load the assets that it needs.
-    uint frees; // The number of frees that run now.
+    ulong last_version; // The last version that an asset got.
+    uint running_loads; // The number of loads that run now. An asset can load the assets that it needs.
+    uint running_unloads; // The number of frees that run now.
 }
 
 <* What the registry can do with a file. *>
@@ -47,8 +47,8 @@ enum FileState : char @private
 struct File @private
 {
     String path; // Empty if it is MISSING. Owned.
-    String type; // The type in the meta file, which has no module. Empty if that has none. Owned.
-    String loaded_as; // The type name of the handles of its users. Empty while it has no user. Owned.
+    String meta_type; // The type in the meta file, which has no module. Empty if that has none. Owned.
+    String asset_type; // The type name of the handles of its users. Empty while it has no user. Owned.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
     usz users;
     ulong version; // New after each load.
@@ -93,7 +93,7 @@ fn void Registry.init(
             path = path[:path.len - META_EXT.len];
             if (files.has_file(path))
             {
-                (void)self.add(path); // The log says why it is not an asset.
+                (void)self.add_file(path); // The log says why it is not an asset.
                 continue;
             }
             log.error("'%s%s' has no asset file beside it.", path, META_EXT);
@@ -117,8 +117,8 @@ fn void Registry.free(&self)
     self.by_id.@each_entry(; entry)
     {
         entry.value.path.free(self.allocator);
-        entry.value.type.free(self.allocator);
-        entry.value.loaded_as.free(self.allocator);
+        entry.value.meta_type.free(self.allocator);
+        entry.value.asset_type.free(self.allocator);
     };
     self.by_id.free();
     self.loaders.free();
@@ -135,7 +135,7 @@ fn void Registry.free(&self)
 fn bool Registry.register_loader(&self, assets::Loader loader)
 {
     // The asset that loads now would get the `unload` of the new loader.
-    if (self.loads || self.frees)
+    if (self.running_loads || self.running_unloads)
     {
         self.log.error("The loader of '%s' is not registered during a load or a free.", loader.name);
         return false;
@@ -145,7 +145,7 @@ fn bool Registry.register_loader(&self, assets::Loader loader)
     self.by_id.@each_entry(; entry)
     {
         assets::File* file = &entry.value;
-        if (file.loaded_as == loader.name && loader.can_read(file.path))
+        if (file.asset_type == loader.name && loader.can_read(file.path))
         {
             self.drop_asset(file);
         }
@@ -159,7 +159,7 @@ fn bool Registry.register_loader(&self, assets::Loader loader)
  next `try_get`.
 
  @param [&inout] self
- @require !self.loads && !self.frees : "a loader must not remove a loader"
+ @require !self.running_loads && !self.running_unloads : "a loader must not remove a loader"
 *>
 fn void Registry.unregister_loader(&self, assets::Loader loader)
 {
@@ -189,12 +189,12 @@ fn void Registry.register(&self, String path)
 {
     path = asset_path(path);
     if (self.id_of(path) || !self.has_files(path)) return;
-    assets::File*? file = self.add(path);
+    assets::File*? file = self.add_file(path);
     if (catch file) return;
     self.retry_failed(); // One of them can need this one.
-    if (!self.try_refresh(file)) return;
+    if (!self.refresh(file)) return;
     self.log.info("Found the asset '%s'.", path);
-    self.report(self.id_of(path), ADDED);
+    self.fire_change(self.id_of(path), ADDED);
 }
 
 <*
@@ -207,9 +207,9 @@ fn void Registry.unregister(&self, String path)
     ulong id = self.id_of(asset_path(path));
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return;
-    self.release(file);
+    self.lose_file(file);
     self.log.info("The file of the asset %d is gone.", id);
-    self.report(id, REMOVED);
+    self.fire_change(id, REMOVED);
 }
 
 <*
@@ -236,13 +236,13 @@ fn void Registry.reload(&self, String path) => @pool()
     self.retry_failed(); // One of them can need this one.
     self.set_type(file, meta.type);
     bool was_loaded = file.asset != null;
-    if (self.try_refresh(file))
+    if (self.refresh(file))
     {
         self.log.info("Asset file '%s' changed.", path);
-        self.report(id, CHANGED);
+        self.fire_change(id, CHANGED);
         return;
     }
-    if (was_loaded && !file.asset) self.report(id, REMOVED);
+    if (was_loaded && !file.asset) self.fire_change(id, REMOVED);
 }
 
 // --- Private API ---
@@ -271,7 +271,7 @@ fn String asset_path(String path) => path.ends_with(META_EXT) ? path[:path.len -
  @return "not owned, valid until the registry is free"
  @return? NOT_LOADED : "the file is not an asset; the log says why"
 *>
-fn assets::File*? Registry.add(&self, String path) => @pool()
+fn assets::File*? Registry.add_file(&self, String path) => @pool()
 {
     Meta meta = self.try_read_meta(path)!;
     if (!self.by_id.has_key(meta.id)) self.by_id.set(meta.id, { .state = MISSING });
@@ -279,7 +279,7 @@ fn assets::File*? Registry.add(&self, String path) => @pool()
     if (catch file) return NOT_LOADED~;
     if (file.state != MISSING)
     {
-        if (self.has_id(file.path, meta.id))
+        if (self.has_file_of(file.path, meta.id))
         {
             self.log.error("'%s' is not an asset: '%s' has the id %d too.", path, file.path, meta.id);
             return NOT_LOADED~;
@@ -299,7 +299,7 @@ fn assets::File*? Registry.add(&self, String path) => @pool()
 
  @param [&inout] self
 *>
-fn bool Registry.has_id(&self, String path, ulong id)
+fn bool Registry.has_file_of(&self, String path, ulong id)
 {
     return self.has_files(path) && (self.try_read_meta(path) ?? (Meta){}).id == id;
 }
@@ -316,7 +316,7 @@ fn bool Registry.has_files(&self, String path) => @pool()
  @param [&inout] self
  @param [&inout] file
 *>
-fn void Registry.release(&self, assets::File* file)
+fn void Registry.lose_file(&self, assets::File* file)
 {
     self.drop_asset(file); // Before the path goes, because the path gives the loader.
     file.path.free(self.allocator);
@@ -330,8 +330,8 @@ fn void Registry.release(&self, assets::File* file)
 *>
 fn void Registry.set_type(&self, assets::File* file, String type)
 {
-    file.type.free(self.allocator);
-    file.type = type.copy(self.allocator);
+    file.meta_type.free(self.allocator);
+    file.meta_type = type.copy(self.allocator);
 }
 
 <*
@@ -341,17 +341,22 @@ fn void Registry.set_type(&self, assets::File* file, String type)
  @param [&inout] file
  @return "false if its users do not get the file; the log says why"
 *>
-fn bool Registry.try_refresh(&self, assets::File* file)
+fn bool Registry.refresh(&self, assets::File* file)
 {
     if (!file.users) return true;
-    if (file.has_type(file.loaded_as)) return @ok(self.try_load_again(file));
+    if (file.has_meta_type(file.asset_type)) return @ok(self.try_load_again(file));
     self.drop_asset(file);
-    self.log.error("'%s' is a '%s' now, and its users have handles of a '%s'.", file.path, file.type, file.loaded_as);
+    self.log.error(
+        "'%s' is a '%s' now, and its users have handles of a '%s'.",
+        file.path,
+        file.meta_type,
+        file.asset_type
+    );
     return false;
 }
 
 <* @param [&in] self *>
-fn void Registry.report(&self, ulong id, platform::FileChange change)
+fn void Registry.fire_change(&self, ulong id, platform::FileChange change)
 {
     if (self.events) self.events.fire(self, (events::AssetChange){ id, change });
 }
@@ -438,7 +443,7 @@ fn String File.label(&self, ulong id) => self.path.len ? self.path : string::tfo
 *>
 fn bool File.can_load(&self)
 {
-    return (self.state == UNLOADED || self.state == LOADED) && (!self.users || self.has_type(self.loaded_as));
+    return (self.state == UNLOADED || self.state == LOADED) && (!self.users || self.has_meta_type(self.asset_type));
 }
 
 <*
@@ -451,7 +456,7 @@ fn assets::Loader* Registry.loader_of(&self, assets::File* file)
 {
     foreach_r (&loader : self.loaders)
     {
-        if (loader.name == file.loaded_as && loader.can_read(file.path))
+        if (loader.name == file.asset_type && loader.can_read(file.path))
         {
             return loader;
         }
@@ -466,9 +471,9 @@ fn assets::Loader* Registry.loader_of(&self, assets::File* file)
  @param [&in] self
  @param name : "with its module"
 *>
-fn bool File.is_of_type(&self, String name)
+fn bool File.can_be(&self, String name)
 {
-    return self.users ? self.loaded_as == name : self.has_type(name);
+    return self.users ? self.asset_type == name : self.has_meta_type(name);
 }
 
 <*
@@ -477,9 +482,9 @@ fn bool File.is_of_type(&self, String name)
 
  @param [&in] self
 *>
-fn bool File.has_type(&self, String name)
+fn bool File.has_meta_type(&self, String name)
 {
-    return !self.type.len || self.type == name[(name.rindex_of_char('.') ?? -1) + 1..];
+    return !self.meta_type.len || self.meta_type == name[(name.rindex_of_char('.') ?? -1) + 1..];
 }
 
 <*
@@ -491,8 +496,8 @@ fn bool File.has_type(&self, String name)
 *>
 fn String Registry.type_name_of(&self, assets::File* file)
 {
-    if (file.type.len) return file.type;
-    if (file.users) return file.loaded_as;
+    if (file.meta_type.len) return file.meta_type;
+    if (file.users) return file.asset_type;
     foreach_r (&loader : self.loaders) if (loader.can_read(file.path)) return loader.name;
     return "";
 }

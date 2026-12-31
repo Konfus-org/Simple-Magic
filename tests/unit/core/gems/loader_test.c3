@@ -43,7 +43,7 @@ fn void a_library_with_no_entry_point_is_not_loaded() @test
 {
     @with_gems({ NOT_A_GEM }; app::Application* app, Machine* machine)
     {
-        test::eq(app.gems.loaded.len(), 0);
+        test::eq(app.gems.loaded_gems.len(), 0);
     };
 }
 
@@ -59,7 +59,7 @@ fn void a_gem_built_against_another_abi_is_not_loaded() @test
 {
     @with_gems({ ANOTHER_ABI }; app::Application* app, Machine* machine)
     {
-        test::eq(app.gems.loaded.len(), 0);
+        test::eq(app.gems.loaded_gems.len(), 0);
     };
 }
 
@@ -894,7 +894,7 @@ fn void a_gem_that_reloads_can_unload_a_different_gem() @test
         watch_at(app, { 250, 500 });
 
         test::eq(machine.heard.count("warm: unloaded"), 1);
-        test::eq(app.gems.loaded.len(), 1);
+        test::eq(app.gems.loaded_gems.len(), 1);
     };
 }
 
@@ -958,7 +958,7 @@ fn void a_library_that_is_not_a_gem_is_an_error_with_the_cause() @test
     {
         test::eq(machine.heard.count("' is not a gem: no "), 1);
         test::eq(machine.heard.count(" described nothing."), 1);
-        test::eq(app.gems.loaded.len(), 0);
+        test::eq(app.gems.loaded_gems.len(), 0);
     };
 }
 
@@ -1032,21 +1032,21 @@ fn bool copy_during_a_build(platform::FileSystem* files, String from, String to)
     return true;
 }
 
-<* @param [&out] desc *>
-fn uint describe_nothing(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_nothing(void* out, uint abi)
 {
-    *(gems::Desc*)desc = {};
+    *(gems::Description*)out = {};
     return abi;
 }
 
 <* @param [&inout] window *>
 fn bool taker_apply(platform::Window* window) => true;
 
-<* @param [&out] desc *>
-fn uint describe_taker(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_taker(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "taker",
         "1.0",
@@ -1056,10 +1056,10 @@ fn uint describe_taker(void* desc, uint abi)
     );
 }
 
-<* @param [&out] desc *>
-fn uint describe_greedy(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_greedy(void* out, uint abi)
 {
-    return gems::describe(desc, abi, "greedy", "1.0", "Requires two gems", "The tests", requires: { "hot", "none" });
+    return gems::describe(out, abi, "greedy", "1.0", "Requires two gems", "The tests", requires: { "hot", "none" });
 }
 
 <*

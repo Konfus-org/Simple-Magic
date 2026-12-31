@@ -28,14 +28,16 @@ struct Source
 *>
 struct Loader
 {
-    String name; // The name of the asset type, as `Handle.type_name` gives it. Not owned.
+    String name; // The name of the asset type, as `Handle.asset_type` gives it. Not owned.
     String[MAX_EXTENSIONS] extensions; // Without the dot. Not owned.
     sz size; // Of the asset type.
-    // The functions of the typed loader, as `void*` because the registry keeps the loaders of all types in one list.
-    assets::LoadAnyFn load;
-    assets::UnloadAnyFn unload; // Null if the assets own nothing.
+    // `void` in place of the type, because the registry keeps the loaders of all types in one list.
+    assets::LoadFn{void} load;
+    assets::UnloadFn{void} unload; // Null if the assets own nothing.
     void* defaults; // What a new asset starts as. Null for an asset that is all zero. Not owned.
 }
+
+// `Loaded` and not `Asset`, because `LoadFn{void}` would also make each function of `Asset` for `void`.
 
 <*
  Fills in `asset`, which has the defaults of the loader, from the file. It frees what it allocated if it gives a fault.
@@ -43,7 +45,7 @@ struct Loader
  @param [&in] source
  @param [&inout] asset
 *>
-alias LoadFn <Asset> = fn void?(assets::Source* source, Asset* asset);
+alias LoadFn <Loaded> = fn void?(assets::Source* source, Loaded* asset);
 
 <*
  Frees what the asset owns, and unloads the assets that its `LoadFn` loaded. It must not load an asset. The registry
@@ -52,19 +54,7 @@ alias LoadFn <Asset> = fn void?(assets::Source* source, Asset* asset);
  @param [&inout] registry
  @param [&inout] asset
 *>
-alias UnloadFn <Asset> = fn void(assets::Registry* registry, Asset* asset);
-
-<*
- @param [&in] source
- @param [&inout] asset
-*>
-alias LoadAnyFn @private = fn void?(assets::Source* source, void* asset);
-
-<*
- @param [&inout] registry
- @param [&inout] asset
-*>
-alias UnloadAnyFn @private = fn void(assets::Registry* registry, void* asset);
+alias UnloadFn <Loaded> = fn void(assets::Registry* registry, Loaded* asset);
 
 // --- Public API ---
 
@@ -84,8 +74,8 @@ fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets
     assets::Loader made = {
         .name = Asset::cname,
         .size = Asset::size,
-        .load = (assets::LoadAnyFn)load,
-        .unload = (assets::UnloadAnyFn)unload,
+        .load = (assets::LoadFn{void})load,
+        .unload = (assets::UnloadFn{void})unload,
     };
     made.extensions[:extensions.len] = extensions[..];
     return made;

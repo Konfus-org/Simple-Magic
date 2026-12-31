@@ -118,32 +118,32 @@ fn bool hear_resize(app::Application* app, void* sender, events::WindowResize* e
 fn void hot_on_load(gems::Gem* gem)
 {
     HotState* state = gem.state;
-    state.log = &gem.owner.log;
+    state.log = &gem.app.log;
     state.loads++;
     state.log.info("hot: loaded, load %d", state.loads);
-    gem.register_listener(gem.owner, &hear_resize);
+    gem.register_listener(gem.app, &hear_resize);
 }
 
 <* @param [&inout] gem *>
 fn void hot_on_unload(gems::Gem* gem)
 {
-    gem.owner.log.info("hot: unloaded after load %d", ((HotState*)gem.state).loads);
+    gem.app.log.info("hot: unloaded after load %d", ((HotState*)gem.state).loads);
 }
 
 <* @param [&inout] window *>
 fn bool hot_apply(platform::Window* window) => ((Machine*)window.backend).did("hot: applied");
 
-<* @param [&out] desc *>
-fn uint describe_hot(void* desc, uint abi) => describe_hot_with(desc, abi, gems::@state(HotState));
+<* @param [&out] out *>
+fn uint describe_hot(void* out, uint abi) => describe_hot_with(out, abi, gems::@state(HotState));
 
-<* @param [&out] desc *>
-fn uint describe_grown_hot(void* desc, uint abi) => describe_hot_with(desc, abi, gems::@state(GrownHotState));
+<* @param [&out] out *>
+fn uint describe_grown_hot(void* out, uint abi) => describe_hot_with(out, abi, gems::@state(GrownHotState));
 
-<* @param [&out] desc *>
-fn uint describe_waiting(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_waiting(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "waiting",
         "1.0",
@@ -154,11 +154,11 @@ fn uint describe_waiting(void* desc, uint abi)
     );
 }
 
-<* @param [&out] desc *>
-fn uint describe_hot_with(void* desc, uint abi, gems::State state)
+<* @param [&out] out *>
+fn uint describe_hot_with(void* out, uint abi, gems::State state)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "hot",
         "1.0",
@@ -171,16 +171,16 @@ fn uint describe_hot_with(void* desc, uint abi, gems::State state)
 }
 
 <* @param [&inout] gem *>
-fn void warm_on_load(gems::Gem* gem) => gem.owner.log.info("warm: loaded");
+fn void warm_on_load(gems::Gem* gem) => gem.app.log.info("warm: loaded");
 
 <* @param [&inout] gem *>
-fn void warm_on_unload(gems::Gem* gem) => gem.owner.log.info("warm: unloaded");
+fn void warm_on_unload(gems::Gem* gem) => gem.app.log.info("warm: unloaded");
 
-<* @param [&out] desc *>
-fn uint describe_warm(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_warm(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "warm",
         "1.0",
@@ -194,15 +194,15 @@ fn uint describe_warm(void* desc, uint abi)
 <* @param [&inout] gem *>
 fn void unloader_on_unload(gems::Gem* gem)
 {
-    gems::Gem* warm = gem.owner.gems.find("warm");
-    if (warm) gem.owner.gems.unload(warm);
+    gems::Gem* warm = gem.app.gems.find("warm");
+    if (warm) gem.app.gems.unload(warm);
 }
 
-<* @param [&out] desc *>
-fn uint describe_unloader(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_unloader(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "unloader",
         "1.0",
@@ -215,14 +215,14 @@ fn uint describe_unloader(void* desc, uint abi)
 <* @param [&inout] gem *>
 fn void dependent_on_load(gems::Gem* gem)
 {
-    gem.owner.log.info("dependent: loaded, hot is %s", gem.owner.gems.find("hot") ? "up" : "missing");
+    gem.app.log.info("dependent: loaded, hot is %s", gem.app.gems.find("hot") ? "up" : "missing");
 }
 
-<* @param [&out] desc *>
-fn uint describe_dependent(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_dependent(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "dependent",
         "1.0",
@@ -251,11 +251,11 @@ fn void whisper(app::Application* app, String[] args) => app.log.info("whisper")
 <* @param [&inout] gem *>
 fn void commander_on_load(gems::Gem* gem) => (void)gem.register_command({ .name = "shout", .action = &shout });
 
-<* @param [&out] desc *>
-fn uint describe_commander(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_commander(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "commander",
         "1.0",
@@ -292,17 +292,17 @@ fn void hearer_file_changed(Machine* machine, String path, platform::FileChange 
 fn void hearer_on_load(gems::Gem* gem)
 {
     Hearer* self = gem.state;
-    self.machine = gem.owner.window.backend;
+    self.machine = gem.app.window.backend;
     gem.register_log_sink(self);
     gem.register_listener(self.machine, &hearer_event);
     gem.watch(support::ASSET_FOLDER, self.machine, &hearer_file_changed);
 }
 
-<* @param [&out] desc *>
-fn uint describe_hearer(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_hearer(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "hearer",
         "1.0",
@@ -316,15 +316,15 @@ fn uint describe_hearer(void* desc, uint abi)
 <* @param [&inout] gem *>
 fn void poller_on_update(gems::Gem* gem)
 {
-    ((Machine*)gem.owner.window.backend).did("poller: updated");
-    gem.owner.events.queue(null, (events::WindowOpened){});
+    ((Machine*)gem.app.window.backend).did("poller: updated");
+    gem.app.events.queue(null, (events::WindowOpened){});
 }
 
-<* @param [&out] desc *>
-fn uint describe_poller(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_poller(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "poller",
         "1.0",
@@ -337,9 +337,9 @@ fn uint describe_poller(void* desc, uint abi)
 <*
  The entry point of a gem with a different ABI version, which fills in nothing.
 
- @param [&out] desc
+ @param [&out] out
 *>
-fn uint describe_another_abi(void* desc, uint abi) => gems::ABI_VERSION + 1;
+fn uint describe_another_abi(void* out, uint abi) => gems::ABI_VERSION + 1;
 
 <* Runs the body with an open app, on a machine that has `libraries` in its gem folder. *>
 macro @with_gems(FakeLibrary[] libraries; @body(app::Application* app, Machine* machine))

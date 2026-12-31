@@ -28,7 +28,7 @@ struct Spin
 }
 
 <* An entity that turns. *>
-struct Spinning
+struct SpinRow
 {
     components::Transform* transform; // Not owned.
     Spin* spin; // Not owned.
@@ -69,7 +69,7 @@ fn void Cubes.on_init(&self, app::Application* app) @dynamic
 {
     app.log.info("Walk with W, A, S and D. Look with the arrow keys. Escape exits.");
     // Before the town, which has an entity that turns.
-    app.world.register(ecs::component_type{Spin}());
+    app.world.register_component(ecs::component_type{Spin}());
     // If it does not load, the log of the assets says why.
     (void)app.world.try_load(START);
 
@@ -87,7 +87,7 @@ fn void Cubes.on_update(&self, app::Application* app, chrono::Millis dt) @dynami
     float seconds = (float)(dt / 1000);
     self.move_player(app, seconds);
     self.place_player(app);
-    app.world.@each(Spinning; ecs::Entity entity, Spinning it)
+    app.world.@each(SpinRow; ecs::Entity entity, SpinRow it)
     {
         it.spin.angle += it.spin.speed * seconds;
         it.transform.rotation = maths::rotation(0, it.spin.angle);
@@ -105,12 +105,12 @@ fn void Cubes.on_update(&self, app::Application* app, chrono::Millis dt) @dynami
 fn void Cubes.move_player(&self, app::Application* app, float seconds)
 {
     platform::Input* input = &app.input;
-    self.yaw += push(input, RIGHT, LEFT) * TURN_SPEED * seconds;
-    self.pitch += push(input, DOWN, UP) * TURN_SPEED * seconds;
+    self.yaw += key_axis(input, RIGHT, LEFT) * TURN_SPEED * seconds;
+    self.pitch += key_axis(input, DOWN, UP) * TURN_SPEED * seconds;
     self.pitch = math::clamp(self.pitch, -MAX_PITCH, MAX_PITCH);
 
     // Only the yaw, so that a player who looks down does not walk into the ground.
-    maths::Vector3 step = { push(input, D, A), 0, push(input, W, S) };
+    maths::Vector3 step = { key_axis(input, D, A), 0, key_axis(input, W, S) };
     self.position += maths::rotation(0, self.yaw).rotate_vec3(step) * WALK_SPEED * seconds;
 }
 
@@ -131,7 +131,7 @@ fn void Cubes.place_player(&self, app::Application* app)
 
  @param [&in] input
 *>
-fn float push(platform::Input* input, platform::KeyCode more, platform::KeyCode less)
+fn float key_axis(platform::Input* input, platform::KeyCode more, platform::KeyCode less)
 {
     return (float)input.is_key_pressed(more) - (float)input.is_key_pressed(less);
 }

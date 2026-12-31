@@ -116,7 +116,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     if (build::HOT_RELOAD && self.dirs.asset_folder.len && self.files.has_dir(self.dirs.asset_folder))
     {
         // Before the search, so that a file that changes during it is a change.
-        self.files.watch(self.dirs.asset_folder, &self.assets, &on_asset_file);
+        self.files.watch(self.dirs.asset_folder, &self.assets, &on_asset_file_changed);
     }
     self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder, &self.events);
     // Before the gems, which can register a component type.
@@ -364,7 +364,7 @@ fn bool forward_event(app::Application* app, void* sender, events::Event* evt)
  @param [&inout] assets
  @param path : "of an asset file or a meta file"
 *>
-fn void on_asset_file(assets::Registry* assets, String path, platform::FileChange change)
+fn void on_asset_file_changed(assets::Registry* assets, String path, platform::FileChange change)
 {
     switch (change)
     {

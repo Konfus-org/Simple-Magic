@@ -76,15 +76,6 @@ struct Event
 *>
 alias ListenerHook <Listener, Evt> = fn bool(Listener* listener, void* sender, Evt* evt);
 
-<*
- A `ListenerHook` with no types, because one list holds the hooks of all the listeners. `events::registration` makes it.
-
- @param [&inout] listener
- @param [in] sender
- @param [&in] evt
-*>
-alias Hook = fn bool(void* listener, void* sender, void* evt);
-
 // --- Public API ---
 
 <*

@@ -9,8 +9,8 @@ struct Registry
 {
     Allocator allocator;
     List{events::Registration} listeners;
-    List{events::Queued} pending;
-    ulong added; // The number of the last registration.
+    List{events::QueuedEvent} pending;
+    ulong last_number; // The number of the last registration.
 }
 
 <* One listener of one type of event. `events::registration` makes it. *>
@@ -18,11 +18,11 @@ struct Registration
 {
     String type; // The name of the event type, with its module. Not owned.
     void* listener; // Not owned.
-    events::Hook hook;
+    events::ListenerHook{void, void} hook;
     ulong number; // From 1, in the order of registration. The registry sets it.
 }
 
-struct Queued @private
+struct QueuedEvent @private
 {
     void* sender; // Not owned.
     events::Event event; // The data and after it the name, because a gem can unload before it fires. Owned.
@@ -59,14 +59,14 @@ fn void Registry.free(&self)
  @param listener : "given to the hook with each event; must stay in memory until `unregister`"
  @param hook : "an `events::ListenerHook` for the type of `listener`"
 *>
-macro void Registry.register(&self, listener, hook) => self.add(events::registration(listener, hook));
+macro void Registry.register(&self, listener, hook) => self.add_listener(events::registration(listener, hook));
 
 <*
  Removes one registration. Give it the same arguments as `register`.
 
  @param [&inout] self
 *>
-macro void Registry.unregister(&self, listener, hook) => self.remove(events::registration(listener, hook));
+macro void Registry.unregister(&self, listener, hook) => self.remove_listener(events::registration(listener, hook));
 
 <*
  Gives `evt` now to the hooks of each event, then to the hooks of its type, until one handles it.
@@ -119,7 +119,7 @@ macro events::Registration registration(listener, hook)
 {
     var $Evt = $Typefrom($Typeof(hook)::params[2].type.inner);
     events::ListenerHook{$Typeof(*listener), $Evt} typed = hook;
-    return { .type = $Evt::cname, .listener = listener, .hook = (events::Hook)typed };
+    return { .type = $Evt::cname, .listener = listener, .hook = (events::ListenerHook{void, void})typed };
 }
 
 <*
@@ -127,9 +127,9 @@ macro events::Registration registration(listener, hook)
 
  @param [&inout] self
 *>
-fn void Registry.add(&self, events::Registration registration)
+fn void Registry.add_listener(&self, events::Registration registration)
 {
-    registration.number = ++self.added;
+    registration.number = ++self.last_number;
     self.listeners.push(registration);
 }
 
@@ -138,7 +138,7 @@ fn void Registry.add(&self, events::Registration registration)
 
  @param [&inout] self
 *>
-fn void Registry.remove(&self, events::Registration registration)
+fn void Registry.remove_listener(&self, events::Registration registration)
 {
     foreach (i, r : self.listeners)
     {
@@ -165,7 +165,7 @@ const usz MAX_ALIGNMENT = 16;
 *>
 fn bool Registry.fire_event(&self, void* sender, events::Event* event)
 {
-    ulong last = self.added;
+    ulong last = self.last_number;
     return self.call_hooks(events::Event::cname, sender, event, last)
         || self.call_hooks(event.type, sender, event.data, last);
 }

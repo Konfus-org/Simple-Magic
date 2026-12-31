@@ -9,9 +9,9 @@ struct Command
 {
     String name; // With no dashes, such as `fps` for the option `--fps`.
     String short_name; // A second name, such as `f` for `-f`. Empty for none.
-    String desc; // One line that says what the command does and what arguments it takes.
+    String description; // One line that says what the command does and what arguments it takes.
     cli::Hook action; // It can get more than one call, and a call while the app runs. Null after `bind`.
-    cli::AnyBoundHook bound_action; // `bind` sets it.
+    cli::BoundHook{void} bound_action; // `bind` sets it.
     void* owner; // Of `bound_action`. Not owned.
 }
 
@@ -28,21 +28,12 @@ alias Hook = fn void(app::Application* app, String[] args);
 *>
 alias BoundHook <Owner> = fn void(Owner* owner, app::Application* app, String[] args);
 
-<*
- A `BoundHook` with no type, because one list holds the commands of all the owners.
-
- @param [&inout] owner
- @param [&inout] app
- @param [in] args
-*>
-alias AnyBoundHook = fn void(void* owner, app::Application* app, String[] args);
-
 // --- Public API ---
 
 <*
  Gives the command an action that also gets `owner`:
 
-     const cli::Command SPAWN = { .name = "spawn", .desc = "Add a wolf" };
+     const cli::Command SPAWN = { .name = "spawn", .description = "Add a wolf" };
 
      fn void Game.spawn(&self, app::Application* app, String[] args) { ... }
 
@@ -55,7 +46,7 @@ macro cli::Command Command.bind(self, owner, action)
 {
     cli::BoundHook{$Typeof(*owner)} typed = action;
     self.action = null;
-    self.bound_action = (cli::AnyBoundHook)typed;
+    self.bound_action = (cli::BoundHook{void})typed;
     self.owner = owner;
     return self;
 }

@@ -25,14 +25,7 @@ attrdef @Lazy = @tag("lazy", true);
 // --- Public API ---
 
 <* Gives the name of the asset type with its module, such as `magic.assets.Material`. No other type has this name. *>
-macro String Handle.type_name(self) => Asset::cname;
-
-<*
- Gives `asset` its type back.
-
- @param [in] asset
-*>
-macro Asset* Handle.typed(self, void* asset) => (Asset*)asset;
+macro String Handle.asset_type(self) => Asset::cname;
 
 // --- Private API ---
 
@@ -66,7 +59,7 @@ fn void visit_handles(Holder* value, VisitHandleFn visit, void* context) <Holder
     $if has_handles(Holder):
         $switch:
             $case is_handle(Holder):
-                if (value.id) visit(context, &value.id, value.type_name());
+                if (value.id) visit(context, &value.id, value.asset_type());
             $case Holder::kind == STRUCT:
                 $foreach $member : Holder::members:
                     $if !$member.has_tag("lazy"):
@@ -79,7 +72,7 @@ fn void visit_handles(Holder* value, VisitHandleFn visit, void* context) <Holder
     $endif
 }
 
-macro bool is_handle($Type) @const => $Type::kind == STRUCT &&& $defined(($Type){}.type_name());
+macro bool is_handle($Type) @const => $Type::kind == STRUCT &&& $defined(($Type){}.asset_type());
 
 macro bool has_handles($Type) @const
 {

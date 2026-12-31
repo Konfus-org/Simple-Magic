@@ -61,8 +61,8 @@ struct World
     debug::Log* log; // Not owned.
 
     List{ecs::DomainEntities} domains;
-    ulong loads; // The number of domains that loaded, which gives the next one its id.
-    List{ecs::ComponentType} types; // The ones that a file can name.
+    ulong last_domain; // The number of domains that loaded, which gives the next one its id.
+    List{ecs::ComponentType} component_types; // The ones that a file can name.
 }
 
 <* @param [&inout] world *>
@@ -128,11 +128,11 @@ fn void World.init(&self, Allocator allocator, assets::Registry* assets, debug::
     self.assets = assets;
     self.log = log;
     self.domains.init(allocator, 0);
-    self.types.init(allocator, 0);
-    self.register(ecs::component_type{components::Transform}(&components::DEFAULT_TRANSFORM));
-    self.register(ecs::component_type{components::Renderer}());
-    self.register(ecs::component_type{components::Camera}(&components::DEFAULT_CAMERA));
-    self.register(ecs::component_type{components::Light}(&components::DEFAULT_LIGHT));
+    self.component_types.init(allocator, 0);
+    self.register_component(ecs::component_type{components::Transform}(&components::DEFAULT_TRANSFORM));
+    self.register_component(ecs::component_type{components::Renderer}());
+    self.register_component(ecs::component_type{components::Camera}(&components::DEFAULT_CAMERA));
+    self.register_component(ecs::component_type{components::Light}(&components::DEFAULT_LIGHT));
 }
 
 <*
@@ -142,7 +142,7 @@ fn void World.init(&self, Allocator allocator, assets::Registry* assets, debug::
 fn void World.free(&self)
 {
     self.domains.free();
-    self.types.free();
+    self.component_types.free();
 }
 
 <*
@@ -170,7 +170,7 @@ fn bool World.is_alive(&self, ecs::Entity entity) => self.entities.is_alive(self
 
  @param [&inout] self
 *>
-macro ecs::ComponentId World.component(&self, $Type)
+macro ecs::ComponentId World.component_id(&self, $Type)
 {
     // An array has no module in its name, so two array types can have one name.
     $assert $Type::kind == STRUCT || $Type::kind == UNION || $Type::kind == BITSTRUCT || $Type::kind == ENUM
@@ -186,7 +186,7 @@ macro ecs::ComponentId World.component(&self, $Type)
  @param [&inout] self
  @return "null if the entity is not alive; not owned, valid until a loop ends or an entity or a component changes"
 *>
-macro World.add(&self, ecs::Entity entity, $Type) => ($Type*)self.entities.add(self, entity, self.component($Type));
+macro World.add(&self, ecs::Entity entity, $Type) => ($Type*)self.entities.add(self, entity, self.component_id($Type));
 
 <*
  Gives the entity the component `value`, in place of the one that it has.
@@ -208,10 +208,13 @@ macro bool World.set(&self, ecs::Entity entity, value)
  @param [&inout] self
  @return "not owned, valid until a loop ends or an entity or a component changes"
 *>
-macro World.get(&self, ecs::Entity entity, $Type) => ($Type*)self.entities.get(self, entity, self.component($Type));
+macro World.get(&self, ecs::Entity entity, $Type) => ($Type*)self.entities.get(self, entity, self.component_id($Type));
 
 <* @param [&inout] self *>
-macro void World.remove(&self, ecs::Entity entity, $Type) => self.entities.remove(self, entity, self.component($Type));
+macro void World.remove(&self, ecs::Entity entity, $Type)
+{
+    self.entities.remove(self, entity, self.component_id($Type));
+}
 
 <*
  Puts the tag on the entity. The name has no meaning for the engine.
@@ -297,7 +300,7 @@ macro World.@each(&self, $Row; @body(entity, it))
     ecs::ComponentId[COUNT] components;
     var $i = 0;
     $foreach $member : $Row::members:
-        components[$i] = self.component($Typeof(*it.$member));
+        components[$i] = self.component_id($Typeof(*it.$member));
         $i++;
     $endforeach
 

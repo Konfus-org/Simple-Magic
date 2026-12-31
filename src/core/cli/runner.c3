@@ -9,7 +9,7 @@ struct Runner
 {
     cli::Registry registry;
     cli::Queue queue;
-    List{String} kept; // Owned. What `keep` copied.
+    List{String} kept_texts; // Owned. What `keep` copied.
 }
 
 // --- Public API ---
@@ -26,7 +26,7 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
 {
     self.registry.init(app.memory.allocator(APPLICATION));
     self.queue.init(app.memory.allocator(APPLICATION));
-    self.kept.init(app.memory.allocator(APPLICATION), 0);
+    self.kept_texts.init(app.memory.allocator(APPLICATION), 0);
 
     // The first ones, so that a gem cannot register a command with one of their names.
     cli::Command[] commands = {
@@ -57,8 +57,8 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
 <* @param [&inout] self *>
 fn void Runner.free(&self)
 {
-    foreach (text : self.kept) text.free(self.kept.allocator);
-    self.kept.free();
+    foreach (text : self.kept_texts) text.free(self.kept_texts.allocator);
+    self.kept_texts.free();
     self.queue.free();
     self.registry.free();
 }
@@ -70,8 +70,8 @@ fn void Runner.free(&self)
 *>
 fn String Runner.keep(&self, String text)
 {
-    String copy = text.copy(self.kept.allocator);
-    self.kept.push(copy);
+    String copy = text.copy(self.kept_texts.allocator);
+    self.kept_texts.push(copy);
     return copy;
 }
 

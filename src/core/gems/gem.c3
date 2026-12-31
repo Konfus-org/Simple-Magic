@@ -12,11 +12,11 @@ excuse NOT_A_GEM, WRONG_ABI @private;
 <* One gem of an app. *>
 struct Gem
 {
-    app::Application* owner;
+    app::Application* app;
 
     // The library.
-    void* lib; // From `Libraries.try_open`.
-    gems::Desc desc;
+    void* library; // From `Libraries.try_open`.
+    gems::Description description;
     String path; // The file of the gem. Owned.
     String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
 
@@ -41,12 +41,13 @@ struct Gem
 fn void Gem.load(&self, String verb = "Loaded")
 {
     self.bind();
-    if (self.desc.state.size && !self.state)
+    if (self.description.state.size && !self.state)
     {
-        self.state = alloc::calloc(self.memory.allocator(DYNAMIC_LIBRARY), self.desc.state.size);
+        self.state = alloc::calloc(self.memory.allocator(DYNAMIC_LIBRARY), self.description.state.size);
     }
-    if (self.desc.hooks.on_load) self.desc.hooks.on_load(self);
-    self.owner.log.info("%s gem '%s' %s by %s.", verb, self.desc.name, self.desc.version, self.desc.author);
+    if (self.description.hooks.on_load) self.description.hooks.on_load(self);
+    gems::Description* about = &self.description;
+    self.app.log.info("%s gem '%s' %s by %s.", verb, about.name, about.version, about.author);
 }
 
 <*
@@ -58,10 +59,10 @@ fn void Gem.load(&self, String verb = "Loaded")
 fn void Gem.unload(&self)
 {
     // Before `on_unload`, which can close the library that frees the assets.
-    foreach_r (&made : self.registrations) if (made.kind == ASSET_LOADER) made.undo(self.owner);
-    if (self.desc.hooks.on_unload) self.desc.hooks.on_unload(self);
+    foreach_r (&made : self.registrations) if (made.kind == ASSET_LOADER) made.undo(self.app);
+    if (self.description.hooks.on_unload) self.description.hooks.on_unload(self);
     self.unbind();
-    foreach_r (&made : self.registrations) if (made.kind != ASSET_LOADER) made.undo(self.owner);
+    foreach_r (&made : self.registrations) if (made.kind != ASSET_LOADER) made.undo(self.app);
     self.registrations.clear();
 }
 
@@ -73,15 +74,15 @@ fn void Gem.unload(&self)
 *>
 fn void Gem.free(&self)
 {
-    if (self.state && self.desc.state.size)
+    if (self.state && self.description.state.size)
     {
-        if (self.desc.state.free) self.desc.state.free(self.state);
+        if (self.description.state.free) self.description.state.free(self.state);
         alloc::free(self.memory.allocator(DYNAMIC_LIBRARY), self.state);
     }
 
-    Allocator allocator = self.owner.memory.allocator(DYNAMIC_LIBRARY);
-    self.release_lib();
-    self.memory.free(&self.owner.log, self.path);
+    Allocator allocator = self.app.memory.allocator(DYNAMIC_LIBRARY);
+    self.release_library();
+    self.memory.free(&self.app.log, self.path);
     self.registrations.free();
     self.path.free(allocator);
     alloc::free(allocator, self);
@@ -97,20 +98,21 @@ fn void Gem.free(&self)
 *>
 fn gems::ReloadKind? Gem.try_reload(&self) => @pool()
 {
-    app::Application* app = self.owner;
+    app::Application* app = self.app;
     // A warm reload that is already due reloads this gem too.
     if (app.state == RELOADING) return WARM;
 
-    if (self.desc.reload == WARM)
+    if (self.description.reload == WARM)
     {
-        app.request_warm_reload(string::tformat("gem '%s' can only be warm reloaded", self.desc.name));
+        app.request_warm_reload(string::tformat("gem '%s' can only be warm reloaded", self.description.name));
         return WARM;
     }
     // A gem that requires this gem can hold data that this gem gave it.
     gems::Gem* dependent = app.gems.dependent_of(self);
     if (dependent)
     {
-        app.request_warm_reload(string::tformat("gem '%s' is required by '%s'", self.desc.name, dependent.desc.name));
+        String needed_by = dependent.description.name;
+        app.request_warm_reload(string::tformat("gem '%s' is required by '%s'", self.description.name, needed_by));
         return WARM;
     }
     return self.try_hot_reload();
@@ -127,7 +129,7 @@ fn gems::ReloadKind? Gem.try_reload(&self) => @pool()
 macro void Gem.register_listener(&self, listener, hook)
 {
     events::Registration listening = events::registration(listener, hook);
-    self.owner.events.add(listening);
+    self.app.events.add_listener(listening);
     self.registrations.push({ .kind = LISTENING, .listening = listening });
 }
 
@@ -140,8 +142,8 @@ macro void Gem.register_listener(&self, listener, hook)
 *>
 macro void Gem.watch(&self, String path, listener, hook)
 {
-    platform::FileHook untyped = platform::untyped_file_hook(listener, hook);
-    String kept = self.owner.files.add_watch(path, listener, untyped);
+    platform::FileListenerHook{void} untyped = platform::untyped_file_hook(listener, hook);
+    String kept = self.app.files.add_watch(path, listener, untyped);
     self.registrations.push({ .kind = FILE_WATCH, .file_watch = { kept, listener, untyped } });
 }
 
@@ -154,7 +156,7 @@ macro void Gem.watch(&self, String path, listener, hook)
 *>
 fn void Gem.register_log_sink(&self, debug::LogSink sink)
 {
-    self.owner.log.register_sink(sink);
+    self.app.log.register_sink(sink);
     self.registrations.push({ .kind = LOG_SINK, .log_sink = sink });
 }
 
@@ -168,7 +170,7 @@ fn void Gem.register_log_sink(&self, debug::LogSink sink)
 *>
 fn bool Gem.register_command(&self, cli::Command command)
 {
-    if (!self.owner.commands.registry.register(command, &self.owner.log))
+    if (!self.app.commands.registry.register(command, &self.app.log))
     {
         return false;
     }
@@ -185,7 +187,7 @@ fn bool Gem.register_command(&self, cli::Command command)
 *>
 fn bool Gem.register_asset_loader(&self, assets::Loader loader)
 {
-    if (!self.owner.assets.register_loader(loader)) return false;
+    if (!self.app.assets.register_loader(loader)) return false;
     self.registrations.push({ .kind = ASSET_LOADER, .asset_loader = loader });
     return true;
 }
@@ -198,7 +200,7 @@ fn bool Gem.register_asset_loader(&self, assets::Loader loader)
 *>
 fn bool Gem.register_component(&self, ecs::ComponentType type)
 {
-    if (!self.owner.world.register(type)) return false;
+    if (!self.app.world.register_component(type)) return false;
     self.registrations.push({ .kind = COMPONENT_TYPE, .component_type = type });
     return true;
 }
@@ -217,28 +219,28 @@ import std::collections::list, magic;
 *>
 fn gems::ReloadKind? Gem.try_hot_reload(&self) => @pool()
 {
-    debug::Log* log = &self.owner.log;
-    gems::Gem next = { .owner = self.owner, .path = self.path };
+    debug::Log* log = &self.app.log;
+    gems::Gem next = { .app = self.app, .path = self.path };
     // From a copy in each build, because a second open of the same file gives the library that is open.
-    if (catch err = next.try_open_lib(from_copy: true))
+    if (catch err = next.try_open_library(from_copy: true))
     {
-        next.release_lib(); // The copy of the file is there, also when the library did not open.
+        next.release_library(); // The copy of the file is there, also when the library did not open.
         log.error("Gem '%s' did not reload, so the old one stays: %s", self.path, err);
         return err~;
     }
-    if (next.desc.state.size != self.desc.state.size)
+    if (next.description.state.size != self.description.state.size)
     {
-        next.release_lib();
-        self.owner.request_warm_reload(string::tformat("the state of gem '%s' has a new size", self.desc.name));
+        next.release_library();
+        self.app.request_warm_reload(string::tformat("the state of gem '%s' has a new size", self.description.name));
         return WARM;
     }
 
     // While the old functions of the entities are there. If both builds have them, the state keeps the entities.
-    if (self.has_the_entities() != next.has_the_entities()) self.owner.world.unload_all();
+    if (self.has_entities_api() != next.has_entities_api()) self.app.world.unload_all();
     self.unload();
-    self.release_lib();
-    self.lib = next.lib;
-    self.desc = next.desc;
+    self.release_library();
+    self.library = next.library;
+    self.description = next.description;
     self.loaded_from = next.loaded_from;
     self.load("Hot reloaded");
     return HOT;
@@ -251,20 +253,20 @@ fn gems::ReloadKind? Gem.try_hot_reload(&self) => @pool()
  @param from_copy : "so that a build can write the file while the gem is loaded"
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn void? Gem.try_open_lib(&self, bool from_copy = build::HOT_RELOAD) => @pool()
+fn void? Gem.try_open_library(&self, bool from_copy = build::HOT_RELOAD) => @pool()
 {
     String opened = self.path;
     if (from_copy)
     {
-        opened = string::tformat("%s.%d.tmp", self.path, self.owner.gems.copies++);
-        if (!self.owner.files.copy_file(self.path, opened))
+        opened = string::tformat("%s.%d.tmp", self.path, self.app.gems.copies++);
+        if (!self.app.files.copy_file(self.path, opened))
         {
             return platform::FILE_NOT_FOUND~;
         }
-        self.loaded_from = opened.copy(self.owner.memory.allocator(DYNAMIC_LIBRARY));
+        self.loaded_from = opened.copy(self.app.memory.allocator(DYNAMIC_LIBRARY));
     }
 
-    self.lib = self.owner.libraries.try_open(opened)!;
+    self.library = self.app.libraries.try_open(opened)!;
     return self.try_read_desc();
 }
 
@@ -273,12 +275,12 @@ fn void? Gem.try_open_lib(&self, bool from_copy = build::HOT_RELOAD) => @pool()
 
  @param [&inout] self
 *>
-fn void Gem.release_lib(&self)
+fn void Gem.release_library(&self)
 {
-    self.owner.gems.unused.push({ .lib = self.lib, .loaded_from = self.loaded_from });
-    self.lib = null;
+    self.app.gems.unused_libraries.push({ .library = self.library, .loaded_from = self.loaded_from });
+    self.library = null;
     self.loaded_from = {};
-    self.desc = {};
+    self.description = {};
 }
 
 <*
@@ -287,17 +289,17 @@ fn void Gem.release_lib(&self)
 *>
 fn void? Gem.try_read_desc(&self)
 {
-    void* describe_export = self.owner.libraries.find_symbol(self.lib, ENTRY_POINT);
+    void* describe_export = self.app.libraries.find_symbol(self.library, ENTRY_POINT);
     if (!describe_export)
     {
-        self.owner.log.error("'%s' is not a gem: no %s export.", self.path, ENTRY_POINT);
+        self.app.log.error("'%s' is not a gem: no %s export.", self.path, ENTRY_POINT);
         return NOT_A_GEM~;
     }
 
-    uint abi = ((gems::DescribeFn)describe_export)(&self.desc, ABI_VERSION);
+    uint abi = ((gems::DescribeFn)describe_export)(&self.description, ABI_VERSION);
     if (abi != ABI_VERSION)
     {
-        self.owner.log.error(
+        self.app.log.error(
             "Gem '%s' was built against gem ABI %d, this engine speaks %d.",
             self.path,
             abi,
@@ -306,9 +308,9 @@ fn void? Gem.try_read_desc(&self)
         return WRONG_ABI~;
     }
 
-    if (!self.desc.name)
+    if (!self.description.name)
     {
-        self.owner.log.error("'%s' is not a gem: %s described nothing.", self.path, ENTRY_POINT);
+        self.app.log.error("'%s' is not a gem: %s described nothing.", self.path, ENTRY_POINT);
         return NOT_A_GEM~;
     }
 }
@@ -320,18 +322,22 @@ fn void? Gem.try_read_desc(&self)
 *>
 fn void Gem.bind(&self)
 {
-    foreach (entry : self.desc.implements())
+    foreach (entry : self.description.implements())
     {
-        gems::ApiFn*? api_fn = self.owner.apis.try_find(entry.name);
+        gems::ApiFn*? api_fn = self.app.apis.try_find(entry.name);
         if (catch api_fn)
         {
-            self.owner.log.warn("Gem '%s' implements '%s', which no registered Api has.", self.desc.name, entry.name);
+            self.app.log.warn(
+                "Gem '%s' implements '%s', which no registered Api has.",
+                self.description.name,
+                entry.name
+            );
             continue;
         }
         void* bound = *api_fn.address;
         if (bound && bound != api_fn.fallback && bound != entry.address)
         {
-            self.owner.log.warn("Gem '%s' is taking over '%s' from another provider.", self.desc.name, entry.name);
+            self.app.log.warn("Gem '%s' is taking over '%s' from another provider.", self.description.name, entry.name);
         }
         *api_fn.address = entry.address;
     }
@@ -343,9 +349,9 @@ fn void Gem.bind(&self)
 
  @param [&in] self
 *>
-fn bool Gem.has_the_entities(&self)
+fn bool Gem.has_entities_api(&self)
 {
-    foreach (entry : self.desc.implements()) if (entry.name.starts_with(ecs::EntitiesApi::qname)) return true;
+    foreach (entry : self.description.implements()) if (entry.name.starts_with(ecs::EntitiesApi::qname)) return true;
     return false;
 }
 
@@ -356,9 +362,9 @@ fn bool Gem.has_the_entities(&self)
 *>
 fn void Gem.unbind(&self)
 {
-    foreach (entry : self.desc.implements())
+    foreach (entry : self.description.implements())
     {
-        gems::ApiFn*? api_fn = self.owner.apis.try_find(entry.name);
+        gems::ApiFn*? api_fn = self.app.apis.try_find(entry.name);
         if (try api_fn && *api_fn.address == entry.address)
         {
             *api_fn.address = api_fn.fallback;

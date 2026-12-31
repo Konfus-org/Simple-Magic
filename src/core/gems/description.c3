@@ -4,7 +4,10 @@ import std::collections::list;
 
 // --- Constants and faults ---
 
-<* The version of what a gem and the engine share: `Desc`, `Hooks`, the `Api` tables and the layout of `Application`. *>
+<*
+ The version of what a gem and the engine share: `Description`, `Hooks`, the `Api` tables and the layout of
+ `Application`.
+*>
 const uint ABI_VERSION = 1;
 
 <* The name of the function that each gem exports. *>
@@ -29,7 +32,7 @@ struct Hooks
 {
     gems::Hook on_load; // Runs when each gem that this gem requires is loaded.
     gems::Hook on_unload; // Runs while each gem that this gem requires is loaded.
-    // Runs at the start of each frame. An event that the gem queues in `owner.events` fires at the end of the frame.
+    // Runs at the start of each frame. An event that the gem queues in `app.events` fires at the end of the frame.
     gems::Hook on_update; // It must not load or unload a gem.
 }
 
@@ -50,12 +53,12 @@ struct Entry
 <* The `Api` functions that a gem replaces. *>
 struct Entries
 {
-    gems::Entry[MAX_ENTRIES] fns;
+    gems::Entry[MAX_ENTRIES] functions;
     usz count;
 }
 
 <* The description of a gem, which the gem fills in its entry point. *>
-struct Desc
+struct Description
 {
     String name;
     String version;
@@ -69,30 +72,30 @@ struct Desc
     gems::ReloadKind reload;
 }
 
-<* @param [&inout] gem : "the gem of the hook, with its app in `owner` and its state slot in `state`" *>
+<* @param [&inout] gem : "the gem of the hook, with its app in `app` and its state slot in `state`" *>
 alias Hook = fn void(gems::Gem* gem);
 
 <* @param [&inout] state : "the state slot of the gem" *>
 alias FreeStateFn = fn void(void* state);
 
 <*
- @param [&out] desc : "a `Desc`, as `void*` because c3c cannot write a C header for an engine type"
+ @param [&out] out : "a `Description`, as `void*` because c3c cannot write a C header for an engine type"
  @return "the ABI version of the gem"
 *>
-alias DescribeFn @private = fn uint(void* desc, uint abi);
+alias DescribeFn @private = fn uint(void* out, uint abi);
 
 // --- Public API ---
 
 <*
  Fills in the description of a gem, for the gem to call from its entry point.
 
- @param [&out] desc : "the `Desc` that the entry point got"
+ @param [&out] out : "the `Description` that the entry point got"
  @param abi : "the ABI version that the entry point got"
  @return "the ABI version of the gem; the macro fills in nothing if `abi` is different"
  @require requires.len <= MAX_DEPENDENCIES : "too many dependencies"
 *>
 macro uint describe(
-    void* desc,
+    void* out,
     uint abi,
     String name,
     String version,
@@ -107,13 +110,13 @@ macro uint describe(
 {
     if (abi == ABI_VERSION)
     {
-        gems::Desc* out = desc;
-        *out = {
+        gems::Description* filled = out;
+        *filled = {
             .name = name, .version = version, .description = description, .author = author,
             .dependency_count = requires.len, .hooks = hooks, .entries = implements, .state = state,
             .reload = reload
         };
-        out.dependencies[:requires.len] = requires[..];
+        filled.dependencies[:requires.len] = requires[..];
     }
 
     return ABI_VERSION;
@@ -142,7 +145,7 @@ macro gems::Entries @implements(...)
             $foreach $member : $Type::members:
                 if (api.$member)
                 {
-                    entries.fns[entries.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
+                    entries.functions[entries.count++] = { $Type::qname +++ "." +++ $member.name, (void*)api.$member };
                 }
             $endforeach
         }
@@ -155,11 +158,11 @@ macro gems::Entries @implements(...)
 
  @param [&in] self
 *>
-fn String[] Desc.requires(&self) => self.dependencies[:self.dependency_count];
+fn String[] Description.requires(&self) => self.dependencies[:self.dependency_count];
 
 <*
  Gives the `Api` functions that this gem replaces.
 
  @param [&in] self
 *>
-fn gems::Entry[] Desc.implements(&self) => self.entries.fns[:self.entries.count];
+fn gems::Entry[] Description.implements(&self) => self.entries.functions[:self.entries.count];

@@ -14,11 +14,11 @@ Allocator sdl_memory @private;
 
 // --- Public API ---
 
-<* @param [&out] desc *>
-fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
+<* @param [&out] out *>
+fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "SDL_base",
         "1.0",
@@ -40,11 +40,11 @@ fn void on_load(gems::Gem* gem)
 {
     route_memory_to_magic(gem);
     sdl3::set_log_priorities(TRACE);
-    sdl3::set_log_output_function(&write_to_magic_log, &gem.owner.log);
+    sdl3::set_log_output_function(&write_to_magic_log, &gem.app.log);
     // No subsystem flags, because each other SDL gem starts the subsystems that it uses.
     if (!sdl3::init(0))
     {
-        gem.owner.log.error("SDL did not initialize: %s", sdl3::get_error());
+        gem.app.log.error("SDL did not initialize: %s", sdl3::get_error());
     }
 }
 
@@ -97,7 +97,7 @@ fn void route_memory_to_magic(gems::Gem* gem)
     // A block that SDL already has must go back to the allocator that gave it.
     if (sdl3::get_num_allocations() > 0)
     {
-        gem.owner.log.warn("SDL already holds allocations; leaving its allocator as it is.");
+        gem.app.log.warn("SDL already holds allocations; leaving its allocator as it is.");
         return;
     }
     sdl_memory = gem.memory.allocator(PLATFORM);

@@ -7,7 +7,7 @@ import magic;
 const cli::Command COMMAND = {
     .name = "help",
     .short_name = "h",
-    .desc = "Get info on available options",
+    .description = "Get info on available options",
     .action = &run,
 };
 
@@ -32,9 +32,9 @@ fn void run(app::Application* app, String[] args)
     {
         if (command.short_name.len)
         {
-            app.log.info("%s, %s, %s", command.short_name, command.name, command.desc);
+            app.log.info("%s, %s, %s", command.short_name, command.name, command.description);
             continue;
         }
-        app.log.info("%s, %s", command.name, command.desc);
+        app.log.info("%s, %s", command.name, command.description);
     }
 }

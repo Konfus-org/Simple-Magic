@@ -18,16 +18,16 @@ struct Sdl @private
     float wheel_steps; // The vertical steps of the wheel since the last pump.
     uint[platform::KeyCode::len] scancode_for_key;
     platform::KeyCode[sdl3::SCANCODE_COUNT] key_for_scancode;
-    bool running;
+    bool is_running;
 }
 
 // --- Public API ---
 
-<* @param [&out] desc *>
-fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
+<* @param [&out] out *>
+fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "SDL_platform",
         "1.0",
@@ -60,13 +60,13 @@ import sdl3, magic;
 fn void on_load(gems::Gem* gem)
 {
     Sdl* sdl = gem.state;
-    sdl.log = &gem.owner.log;
+    sdl.log = &gem.app.log;
     sdl.map_keys();
-    gem.owner.window.backend = sdl;
-    gem.owner.input.backend = sdl;
+    gem.app.window.backend = sdl;
+    gem.app.input.backend = sdl;
     if (!sdl3::init_sub_system(SUBSYSTEMS))
     {
-        gem.owner.log.error("SDL video and events did not come up: %s", sdl3::get_error());
+        gem.app.log.error("SDL video and events did not come up: %s", sdl3::get_error());
     }
 }
 
@@ -77,18 +77,18 @@ fn void on_unload(gems::Gem* gem)
     // Not `close_window`: a different gem can have the `Api` of the window while the renderer still draws on this one.
     if (sdl.window)
     {
-        gem.owner.renderer.api.shutdown(&gem.owner.renderer);
+        gem.app.renderer.api.shutdown(&gem.app.renderer);
         sdl.destroy_window();
-        gem.owner.window.title = {}; // SDL freed it with the window.
+        gem.app.window.title = {}; // SDL freed it with the window.
     }
 
     // A gem that took over the window or the input has its own data there.
-    if (gem.owner.window.backend == gem.state)
+    if (gem.app.window.backend == gem.state)
     {
-        gem.owner.window.native = {};
-        gem.owner.window.backend = null;
+        gem.app.window.native = {};
+        gem.app.window.backend = null;
     }
 
-    if (gem.owner.input.backend == gem.state) gem.owner.input.backend = null;
+    if (gem.app.input.backend == gem.state) gem.app.input.backend = null;
     sdl3::quit_sub_system(SUBSYSTEMS);
 }

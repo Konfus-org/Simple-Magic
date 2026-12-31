@@ -11,10 +11,10 @@ fn void unregister_removes_the_component_type_with_the_same_defaults() @test
         machine.files[0].text = `{ "entities": [{ "Mark": { "number": 1 } }] }`;
         Mark first = { .extra = 1 };
         Mark second = { .extra = 2 };
-        world.register(ecs::component_type{Mark}(&first));
-        world.register(ecs::component_type{Mark}(&second));
+        world.register_component(ecs::component_type{Mark}(&first));
+        world.register_component(ecs::component_type{Mark}(&second));
 
-        world.unregister(ecs::component_type{Mark}(&first));
+        world.unregister_component(ecs::component_type{Mark}(&first));
 
         test::eq(@ok(world.try_load(FIRST)), true);
         test::eq(world.get(marked(world, 1), Mark).extra, 2);
@@ -25,8 +25,8 @@ fn void a_component_type_with_the_name_of_another_is_refused() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
-        test::eq(world.register(ecs::component_type{Mark}()), true);
-        test::eq(world.register(ecs::component_type{other::Mark}()), false);
+        test::eq(world.register_component(ecs::component_type{Mark}()), true);
+        test::eq(world.register_component(ecs::component_type{other::Mark}()), false);
     };
 }
 
@@ -34,9 +34,9 @@ fn void a_refused_component_type_is_an_error_with_both_names() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
-        world.register(ecs::component_type{Mark}());
+        world.register_component(ecs::component_type{Mark}());
 
-        world.register(ecs::component_type{other::Mark}());
+        world.register_component(ecs::component_type{other::Mark}());
 
         test::eq(machine.heard.count("domains.other.Mark' is not registered: '"), 1);
     };
@@ -46,7 +46,7 @@ fn void an_entity_that_does_not_read_is_an_error_that_names_the_part() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
-        world.register(ecs::component_type{Mark}());
+        world.register_component(ecs::component_type{Mark}());
         machine.files[0].text = `{ "entities": [
             5, { "Mark": { "number": "x" } }, { "tags": 5 }, { "None": {} }, { "Mark": { "number": 9 } }] }`;
 
@@ -64,10 +64,10 @@ fn void unregister_keeps_the_other_component_types() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
-        world.register(ecs::component_type{Mark}());
-        world.register(ecs::component_type{Extra}());
+        world.register_component(ecs::component_type{Mark}());
+        world.register_component(ecs::component_type{Extra}());
 
-        world.unregister(ecs::component_type{Mark}());
+        world.unregister_component(ecs::component_type{Mark}());
 
         machine.files[0].text = `{ "entities": [{ "Extra": {} }] }`;
         test::eq(@ok(world.try_load(FIRST)), true);

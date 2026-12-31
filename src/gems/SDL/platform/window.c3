@@ -46,7 +46,7 @@ fn bool open(platform::Window* window)
     }
     window.native = native_of(sdl.window);
     sdl.known_mode = window.mode;
-    sdl.running = true;
+    sdl.is_running = true;
     return true;
 }
 
@@ -76,7 +76,7 @@ fn bool pump(platform::Window* window)
     sdl.known_size = window.size;
     window.mode = sdl3::get_window_flags(sdl.window) & sdl3::WINDOW_FULLSCREEN ? FULLSCREEN : WINDOWED;
     sdl.known_mode = window.mode;
-    return sdl.running;
+    return sdl.is_running;
 }
 
 <* @param [&inout] window *>
