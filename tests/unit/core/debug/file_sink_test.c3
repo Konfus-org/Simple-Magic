@@ -98,7 +98,7 @@ fn void the_other_sinks_get_one_warning_when_the_file_refuses_a_line() @test
 {
     @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
     {
-        log.add_sink(&machine.heard);
+        log.register_sink(&machine.heard);
         machine.refuses = true;
 
         log.at(INFO, "a.c3", 7, "one");
@@ -117,7 +117,7 @@ fn void the_file_name_has_no_character_that_a_file_name_cannot_have() @test
         debug::FileSink sink;
         sink.init(mem, log, &files, clock, "root", "a/b: c");
         defer sink.free();
-        log.add_sink(&sink);
+        log.register_sink(&sink);
 
         log.at(INFO, "a.c3", 7, "hi");
 
@@ -174,7 +174,7 @@ macro @with_log_file(FakeLibrary[] held = {}; @body(debug::Log* log, platform::C
         debug::FileSink sink;
         sink.init(mem, &log, &files, &clock, "root", "app");
         defer sink.free();
-        log.add_sink(&sink);
+        log.register_sink(&sink);
         @body(&log, &clock, machine);
     };
 }

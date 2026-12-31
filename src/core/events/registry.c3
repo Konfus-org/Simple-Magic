@@ -48,13 +48,13 @@ fn void Registry.free(&self)
 
      fn bool Hud.on_resize(&self, void* sender, events::Event* evt) { ... }
 
-     app.events.listen(&hud, &Hud.on_resize, WINDOW_RESIZED);
+     app.events.register(&hud, &Hud.on_resize, WINDOW_RESIZED);
 
  @param [&inout] self
- @param listener : "given to the hook with each event; must stay in memory until `stop_listening`"
+ @param listener : "given to the hook with each event; must stay in memory until `unregister`"
  @param hook : "an `events::ListenerHook` for the type of `listener`"
 *>
-macro void Registry.listen(&self, listener, hook, events::Code code = ...)
+macro void Registry.register(&self, listener, hook, events::Code code = ...)
 {
     events::Hook untyped = events::untyped_hook(listener, hook);
     $if $defined(code):
@@ -65,11 +65,11 @@ macro void Registry.listen(&self, listener, hook, events::Code code = ...)
 }
 
 <*
- Removes one registration. Give it the same arguments as `listen`.
+ Removes one registration. Give it the same arguments as `register`.
 
  @param [&inout] self
 *>
-macro void Registry.stop_listening(&self, listener, hook, events::Code code = ...)
+macro void Registry.unregister(&self, listener, hook, events::Code code = ...)
 {
     events::Hook untyped = events::untyped_hook(listener, hook);
     $if $defined(code):
@@ -80,7 +80,7 @@ macro void Registry.stop_listening(&self, listener, hook, events::Code code = ..
 }
 
 <*
- Does the work of `stop_listening` for a list of listeners of more than one type.
+ Does the work of `unregister` for a list of listeners of more than one type.
 
  @param [&inout] self
  @param [in] listener

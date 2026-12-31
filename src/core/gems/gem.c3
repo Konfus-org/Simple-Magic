@@ -123,14 +123,14 @@ fn gems::ReloadKind? Gem.try_reload(&self) => @pool()
  @param listener : "given to the hook with each event; must stay in memory until the gem unloads"
  @param hook : "an `events::ListenerHook` for the type of `listener`"
 *>
-macro void Gem.listen(&self, listener, hook, events::Code code = ...)
+macro void Gem.register_listener(&self, listener, hook, events::Code code = ...)
 {
     events::Hook untyped = events::untyped_hook(listener, hook);
     $if $defined(code):
-        self.owner.events.listen(listener, hook, code);
+        self.owner.events.register(listener, hook, code);
         self.registrations.push({ .kind = LISTENING, .listening = { listener, untyped, code, false } });
     $else
-        self.owner.events.listen(listener, hook);
+        self.owner.events.register(listener, hook);
         self.registrations.push({ .kind = LISTENING, .listening = { listener, untyped, {}, true } });
     $endif
 }
@@ -156,9 +156,9 @@ macro void Gem.watch(&self, String path, listener, hook)
  @param sink : "must stay in memory until the gem unloads, such as in its state"
  @require sink != null
 *>
-fn void Gem.add_log_sink(&self, debug::LogSink sink)
+fn void Gem.register_log_sink(&self, debug::LogSink sink)
 {
-    self.owner.log.add_sink(sink);
+    self.owner.log.register_sink(sink);
     self.registrations.push({ .kind = LOG_SINK, .log_sink = sink });
 }
 

@@ -64,7 +64,7 @@ fn void Registration.undo(&self, app::Application* app)
         case FILE_WATCH:
             app.files.remove_watch(self.file_watch.path, self.file_watch.listener, self.file_watch.hook);
         case LOG_SINK:
-            app.log.remove_sink(self.log_sink);
+            app.log.unregister_sink(self.log_sink);
         case COMMAND:
             // The gem can remove its command early, and then the name can belong to a different command.
             cli::Command*? registered = app.commands.registry.try_find(self.command.name);

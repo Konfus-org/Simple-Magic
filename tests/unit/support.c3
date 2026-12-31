@@ -152,7 +152,7 @@ macro @with_heard_log(; @body(debug::Log* log, Heard* heard))
     debug::Log log;
     log.is_open = true; // Not `init`, so that the test does not write to the console.
     defer log.free();
-    log.add_sink(&heard);
+    log.register_sink(&heard);
     @body(&log, &heard);
 }
 
@@ -363,7 +363,7 @@ fn app::Config Machine.config(&self) => {
  @param [&inout] self
  @param [&inout] app
 *>
-fn void Machine.on_open(&self, app::Application* app) @dynamic => app.log.add_sink(&self.heard);
+fn void Machine.on_open(&self, app::Application* app) @dynamic => app.log.register_sink(&self.heard);
 
 <*
  @param [&inout] self

@@ -82,7 +82,7 @@ struct Event
 alias ListenerHook <Listener> = fn bool(Listener* listener, void* sender, events::Event* evt);
 
 <*
- A `ListenerHook` with no type, because one list holds the hooks of all the listeners. `Registry.listen` makes it.
+ A `ListenerHook` with no type, because one list holds the hooks of all the listeners. `Registry.register` makes it.
 
  @param [&inout] listener
  @param [in] sender
