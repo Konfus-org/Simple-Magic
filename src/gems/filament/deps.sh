@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Gets Filament for the filament gem, builds it with the wrapper of the gem and puts the library in deps/filament.
 # Prints the c3c arguments that link to it, one on each line. build.sh runs this script before it builds the gem,
-# and gives it the folder of the app. The library goes into that folder. The one for the configuration `debug`, which is
-# the default, has the shader compiler.
+# and gives it the folder of the app. The library goes into that folder. The one for a `release` has no shader
+# compiler. The default configuration is `debug`.
 #
 #   deps.sh [folder of the app] [configuration]
 #   deps.sh --shaders <folder>    # only compile each shader in the folder, in its place
@@ -126,7 +126,7 @@ fi
 
 # A change of the wrapper or of what makes its materials builds the library again, as a new version of Filament does.
 resources=src/core/resources
-version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,compiler.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
+version="$FILAMENT_VERSION $has_compiler $(cat "$source_dir"/{wrapper.cpp,compiler.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
 if [[ "$(cat "$lib_out/version" 2>/dev/null || true)" != "$version" ]]; then
     echo "Building the wrapper of Filament" >&2
     rm -rf "${lib_out:?}" "$tmp"

@@ -456,6 +456,15 @@ fn void a_brace_can_have_its_partner_in_a_different_branch_or_a_macro() @test
     {
         check_has(material, "{ userLOOP } }");
     };
+
+    // Each part has the lines before the first one, so each one closes the brace.
+    const String BEFORE_PARTS = "#define LOOP for (;;) {\n#pragma vertex\nvoid vertex(inout Vertex vertex) { LOOP } }\n"
+        +++ "#pragma fragment\nvoid surface(inout Surface surface) { LOOP } }\n";
+    @with_material(BEFORE_PARTS; String material)
+    {
+        check_has(material, "surface) { userLOOP } }");
+    };
+    check_refused("#define LOOP for (;;) {\n" +++ SURFACE, "The `{` of this line has no `}`.", 1);
 }
 
 fn void an_include_in_an_include_has_its_folder() @test

@@ -376,12 +376,25 @@ fn void? Translator.try_name_uniform(&self, sz at, String name, String value)
 fn void? Translator.try_read_names(&self)
 {
     bool in_directive; // A `\` at the end of a line makes the next one a part of the directive.
+    Place both; // The end of the lines before the parts. Each part has a copy of them, so its braces start there.
     foreach (i, &line : self.lines)
     {
         if (!i || line.stage != self.lines[i - 1].stage)
         {
-            self.try_end_part()!;
-            self.place = { .list_nest = NO_NEST, .struct_nest = NO_NEST };
+            if (i && self.lines[i - 1].stage == BOTH)
+            {
+                both = self.place;
+            }
+            else
+            {
+                self.try_end_part()!;
+            }
+            self.place = {
+                .list_nest = NO_NEST,
+                .struct_nest = NO_NEST,
+                .braces = both.braces,
+                .first_brace = both.first_brace,
+            };
             self.place.statement.tinit();
         }
         line.read_tokens();
