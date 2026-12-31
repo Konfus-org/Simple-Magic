@@ -117,7 +117,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.commands.init(self, args);
     self.log.init(&self.files, &self.clock, self.dirs.root, self.name);
     self.events.init(self.memory.allocator(EVENT));
-    self.events.register(self, &on_request_exit, APP_REQUEST_EXIT);
+    self.events.register(self, &on_request_exit);
     self.apis.init(self);
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
@@ -387,7 +387,7 @@ fn void on_asset_file(assets::Registry* assets, String path, platform::FileChang
  @param [in] sender
  @param [&in] evt
 *>
-fn bool on_request_exit(app::Application* app, void* sender, events::Event* evt)
+fn bool on_request_exit(app::Application* app, void* sender, events::AppExitRequest* evt)
 {
     app.state = EXITING;
     return true;

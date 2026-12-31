@@ -108,9 +108,9 @@ macro @with_apis(; @body(gems::Apis* registry, debug::Log* log, Heard* heard))
  @param [in] sender
  @param [&in] evt
 *>
-fn bool hear_resize(app::Application* app, void* sender, events::Event* evt)
+fn bool hear_resize(app::Application* app, void* sender, events::WindowResize* evt)
 {
-    app.log.info("hot: heard %s", evt.code);
+    app.log.info("hot: heard a resize");
     return false;
 }
 
@@ -121,7 +121,7 @@ fn void hot_on_load(gems::Gem* gem)
     state.log = &gem.owner.log;
     state.loads++;
     state.log.info("hot: loaded, load %d", state.loads);
-    gem.register_listener(gem.owner, &hear_resize, WINDOW_RESIZED);
+    gem.register_listener(gem.owner, &hear_resize);
 }
 
 <* @param [&inout] gem *>
@@ -278,7 +278,7 @@ fn void Hearer.write(&self, debug::Line* line) @dynamic => (void)self.machine.di
 *>
 fn bool hearer_event(Machine* machine, void* sender, events::Event* evt)
 {
-    machine.did("hearer: heard %s", evt.code);
+    machine.did("hearer: heard %s", evt.type);
     return false;
 }
 
@@ -317,7 +317,7 @@ fn uint describe_hearer(void* desc, uint abi)
 fn void poller_on_update(gems::Gem* gem)
 {
     ((Machine*)gem.owner.window.backend).did("poller: updated");
-    gem.owner.events.queue(null, { .code = WINDOW_OPENED });
+    gem.owner.events.queue(null, (events::WindowOpened){});
 }
 
 <* @param [&out] desc *>

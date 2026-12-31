@@ -117,22 +117,18 @@ fn gems::ReloadKind? Gem.try_reload(&self) => @pool()
 }
 
 <*
- Registers `hook` for the events of `code`, or for each event if there is no `code`, until the gem unloads.
+ Registers `hook` for the events of the type that it takes, or for each event if it takes an `events::Event`, until the
+ gem unloads.
 
  @param [&inout] self
  @param listener : "given to the hook with each event; must stay in memory until the gem unloads"
  @param hook : "an `events::ListenerHook` for the type of `listener`"
 *>
-macro void Gem.register_listener(&self, listener, hook, events::Code code = ...)
+macro void Gem.register_listener(&self, listener, hook)
 {
-    events::Hook untyped = events::untyped_hook(listener, hook);
-    $if $defined(code):
-        self.owner.events.register(listener, hook, code);
-        self.registrations.push({ .kind = LISTENING, .listening = { listener, untyped, code, false } });
-    $else
-        self.owner.events.register(listener, hook);
-        self.registrations.push({ .kind = LISTENING, .listening = { listener, untyped, {}, true } });
-    $endif
+    events::Registration listening = events::registration(listener, hook);
+    self.owner.events.add(listening);
+    self.registrations.push({ .kind = LISTENING, .listening = listening });
 }
 
 <*

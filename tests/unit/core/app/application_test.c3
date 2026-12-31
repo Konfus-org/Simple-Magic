@@ -409,7 +409,7 @@ fn void an_app_that_exits_in_a_turn_draws_no_more() @test
     support::@with_app(; app::Application* app, Machine* machine)
     {
         machine.running = true;
-        app.events.queue(null, { .code = APP_REQUEST_EXIT });
+        app.events.queue(null, (events::AppExitRequest){});
 
         support::frame_at(app, machine, 1000);
 
@@ -458,7 +458,7 @@ fn void an_exit_request_makes_the_app_exit() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
-        app.events.fire(null, { .code = APP_REQUEST_EXIT });
+        app.events.fire(null, (events::AppExitRequest){});
 
         test::eq(app.state, app::State.EXITING);
     };
@@ -478,7 +478,7 @@ fn void update_answers_false_once_the_app_is_exiting() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
-        app.events.fire(null, { .code = APP_REQUEST_EXIT });
+        app.events.fire(null, (events::AppExitRequest){});
 
         bool? running = app.try_update();
 
@@ -568,7 +568,7 @@ fn void events_queued_in_a_frame_are_delivered_by_its_end() @test
     support::@with_app(; app::Application* app, Machine* machine)
     {
         machine.running = true;
-        app.events.queue(null, { .code = WINDOW_OPENED });
+        app.events.queue(null, (events::WindowOpened){});
 
         support::frame_at(app, machine, 1000);
 
@@ -905,7 +905,7 @@ fn void the_app_handles_a_request_to_exit() @test
 {
     support::@with_app(; app::Application* app, Machine* machine)
     {
-        test::eq(app.events.fire(null, { .code = APP_REQUEST_EXIT }), true);
+        test::eq(app.events.fire(null, (events::AppExitRequest){}), true);
     };
 }
 

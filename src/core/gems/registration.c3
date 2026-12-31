@@ -20,22 +20,13 @@ struct Registration
     gems::RegistrationKind kind;
     union
     {
-        gems::Listening listening;
+        events::Registration listening;
         gems::WatchedFile file_watch;
         debug::LogSink log_sink;
         cli::Command command;
         assets::Loader asset_loader;
         ecs::ComponentType component_type;
     }
-}
-
-<* One registration for events. *>
-struct Listening
-{
-    void* listener;
-    events::Hook hook;
-    events::Code code;
-    bool hears_each_event; // `code` has no meaning.
 }
 
 <* One watch of a file or a folder. *>
@@ -59,8 +50,7 @@ fn void Registration.undo(&self, app::Application* app)
     switch (self.kind)
     {
         case LISTENING:
-            gems::Listening listening = self.listening;
-            app.events.remove(listening.listener, listening.hook, listening.hears_each_event, listening.code);
+            app.events.remove(self.listening);
         case FILE_WATCH:
             app.files.remove_watch(self.file_watch.path, self.file_watch.listener, self.file_watch.hook);
         case LOG_SINK:

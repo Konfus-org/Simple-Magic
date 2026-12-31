@@ -457,7 +457,7 @@ fn bool open_window(platform::Window* window)
     Machine* machine = window.backend;
     if (machine.fires_on_open)
     {
-        machine.app.events.fire(null, { .code = WINDOW_OPENED });
+        machine.app.events.fire(null, (events::WindowOpened){});
     }
     return machine.did("open_window");
 }

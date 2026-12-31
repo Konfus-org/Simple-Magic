@@ -365,30 +365,30 @@ fn char[]? try_read_qa_file(platform::FileSystem* files, Allocator allocator, St
 fn void Qa.on_event(&self, app::Application* app, void* sender, events::Event* evt) @dynamic
 {
     self.events_heard++;
-    switch (evt.code)
+    if (try resize = evt.try_as(events::WindowResize))
     {
-        case WINDOW_RESIZED:
-            app.log.info("QA heard %s: %d x %d", evt.code, evt.data.resize.size.width, evt.data.resize.size.height);
-        case INPUT_PRESSED:
-        case INPUT_RELEASED:
-            app.log.info("QA heard %s: key %s, button %s", evt.code, evt.data.press.key, evt.data.press.button);
-        case INPUT_DEVICE_CONNECTED:
-        case INPUT_DEVICE_DISCONNECTED:
-            app.log.info("QA heard %s: %s", evt.code, evt.data.device.kind);
-        case INPUT_MOUSE_MOVED:
-            // Trace: the mouse fires many of these a frame.
-            events::MouseMove move = evt.data.move;
-            app.log.trace(
-                "QA heard %s: %.1f, %.1f (moved %.1f, %.1f)",
-                evt.code,
-                move.x,
-                move.y,
-                move.delta_x,
-                move.delta_y
-            );
-        default:
-            app.log.info("QA heard %s (%d)", evt.code, evt.code.ordinal);
+        app.log.info("QA heard %s: %d x %d", evt.type, resize.size.width, resize.size.height);
+        return;
     }
+    if (try press = evt.try_as(events::InputPress))
+    {
+        app.log.info("QA heard %s: key %s, button %s", evt.type, press.key, press.button);
+        return;
+    }
+    if (try move = evt.try_as(events::MouseMove))
+    {
+        // Trace: the mouse fires many of these a frame.
+        app.log.trace(
+            "QA heard %s: %.1f, %.1f (moved %.1f, %.1f)",
+            evt.type,
+            move.x,
+            move.y,
+            move.delta_x,
+            move.delta_y
+        );
+        return;
+    }
+    app.log.info("QA heard %s", evt.type);
 }
 
 <*

@@ -4,24 +4,26 @@ import std::collections::list, magic;
 
 // --- Types ---
 
-<* The listeners of each event code, and the events that wait for the end of the frame. *>
+<* The listeners, and the events that wait for the end of the frame. *>
 struct Registry
 {
-    List{events::Registration}[events::Code::len] by_code;
-    List{events::Registration} catch_all;
+    Allocator allocator;
+    List{events::Registration} listeners;
     List{events::Queued} pending;
 }
 
-struct Registration @private
+<* One listener of one type of event. `events::registration` makes it. *>
+struct Registration
 {
-    void* listener;
+    String type; // The name of the event type, with its module. Not owned.
+    void* listener; // Not owned.
     events::Hook hook;
 }
 
 struct Queued @private
 {
-    void* sender;
-    events::Event event;
+    void* sender; // Not owned.
+    events::Event event; // A copy of the name and the data, because a gem can unload before the event fires. Owned.
 }
 
 // --- Public API ---
@@ -29,106 +31,71 @@ struct Queued @private
 <* @param [&inout] self *>
 fn void Registry.init(&self, Allocator allocator)
 {
-    foreach (&list : self.by_code) list.init(allocator, 0);
-    self.catch_all.init(allocator, 0);
+    self.allocator = allocator;
+    self.listeners.init(allocator, 0);
     self.pending.init(allocator, 0);
 }
 
 <* @param [&inout] self *>
 fn void Registry.free(&self)
 {
-    foreach (&list : self.by_code) list.free();
-    self.catch_all.free();
+    foreach (queued : self.pending) self.free_event(queued.event);
+    self.listeners.free();
     self.pending.free();
 }
 
 <*
- Registers `hook` for the events of `code`, or for each event if there is no `code`.
- The hooks for each event run before the hooks of one code, and then in the order of registration.
+ Registers `hook` for the events of the type that it takes, or for each event if it takes an `events::Event`.
+ The hooks for each event run before the hooks of one type, and then in the order of registration.
 
-     fn bool Hud.on_resize(&self, void* sender, events::Event* evt) { ... }
+     fn bool Hud.on_resize(&self, void* sender, events::WindowResize* evt) { ... }
 
-     app.events.register(&hud, &Hud.on_resize, WINDOW_RESIZED);
+     app.events.register(&hud, &Hud.on_resize);
 
  @param [&inout] self
  @param listener : "given to the hook with each event; must stay in memory until `unregister`"
  @param hook : "an `events::ListenerHook` for the type of `listener`"
 *>
-macro void Registry.register(&self, listener, hook, events::Code code = ...)
-{
-    events::Hook untyped = events::untyped_hook(listener, hook);
-    $if $defined(code):
-        self.by_code[code.ordinal].push({ listener, untyped });
-    $else
-        self.catch_all.push({ listener, untyped });
-    $endif
-}
+macro void Registry.register(&self, listener, hook) => self.add(events::registration(listener, hook));
 
 <*
  Removes one registration. Give it the same arguments as `register`.
 
  @param [&inout] self
 *>
-macro void Registry.unregister(&self, listener, hook, events::Code code = ...)
-{
-    events::Hook untyped = events::untyped_hook(listener, hook);
-    $if $defined(code):
-        self.remove(listener, untyped, hears_each_event: false, code: code);
-    $else
-        self.remove(listener, untyped, hears_each_event: true);
-    $endif
-}
+macro void Registry.unregister(&self, listener, hook) => self.remove(events::registration(listener, hook));
 
 <*
- Does the work of `unregister` for a list of listeners of more than one type.
+ Gives `evt` now to the hooks of each event, then to the hooks of its type, until one handles it.
 
- @param [&inout] self
- @param [in] listener
- @param code : "has no meaning for a hook that hears each event"
-*>
-fn void Registry.remove(
-    &self,
-    void* listener,
-    events::Hook hook,
-    bool hears_each_event,
-    events::Code code = {})
-{
-    List{events::Registration}* list = hears_each_event ? &self.catch_all : &self.by_code[code.ordinal];
-    foreach (i, r : *list)
-    {
-        if (r.listener != listener || r.hook != hook) continue;
-        list.remove_at(i);
-        return;
-    }
-}
-
-<*
- Gives `evt` now to the hooks of each event, then to the hooks of its code, until one handles it.
+     app.events.fire(self, (events::WindowResize){ { 640, 480 } });
 
  @param [&in] self
- @param [in] sender
+ @param sender : "a pointer, or null"
  @return "true if a hook handled the event"
 *>
-fn bool Registry.fire(&self, void* sender, events::Event evt)
+macro bool Registry.fire(&self, sender, evt)
 {
-    foreach (r : self.catch_all)
-    {
-        if (r.hook(r.listener, sender, &evt)) return true;
-    }
-    foreach (r : self.by_code[evt.code.ordinal])
-    {
-        if (r.hook(r.listener, sender, &evt)) return true;
-    }
-    return false;
+    $assert $Typeof(evt) != events::Event : "Fire the event itself, and not an `Event` of it.";
+    $Typeof(evt) data = evt;
+    events::Event event = { $Typeof(evt)::cname, &data };
+    return self.fire_event(sender, &event);
 }
 
 <*
- Puts `evt` in the queue, which fires in order at the end of the frame.
+ Puts a copy of `evt` in the queue, which fires in order at the end of the frame. What `evt` points at must stay in
+ memory until then.
 
  @param [&inout] self
- @param [in] sender
+ @param sender : "a pointer that must stay in memory until the event fires, or null"
 *>
-fn void Registry.queue(&self, void* sender, events::Event evt) => self.pending.push({ sender, evt });
+macro void Registry.queue(&self, sender, evt)
+{
+    $assert $Typeof(evt) != events::Event : "Queue the event itself, and not an `Event` of it.";
+    $assert $Typeof(evt)::alignment <= MAX_ALIGNMENT : "The alignment of an event must be 16 or less.";
+    $Typeof(evt) data = evt;
+    self.queue_event(sender, { $Typeof(evt)::cname, &data }, $Typeof(evt)::size);
+}
 
 <*
  Fires each event of the queue in order, with the events that a hook adds during the call.
@@ -139,6 +106,84 @@ fn void Registry.process_queue(&self)
 {
     while (try queued = self.pending.pop_first())
     {
-        self.fire(queued.sender, queued.event);
+        self.fire_event(queued.sender, &queued.event);
+        self.free_event(queued.event);
     }
+}
+
+<* Gives the registration of a hook, after the compiler made sure that it takes `listener`. *>
+macro events::Registration registration(listener, hook)
+{
+    var $Evt = $Typefrom($Typeof(hook)::params[2].type.inner);
+    events::ListenerHook{$Typeof(*listener), $Evt} typed = hook;
+    return { $Evt::cname, listener, (events::Hook)typed };
+}
+
+<*
+ Does the work of `register`.
+
+ @param [&inout] self
+*>
+fn void Registry.add(&self, events::Registration registration) => self.listeners.push(registration);
+
+<*
+ Does the work of `unregister`.
+
+ @param [&inout] self
+*>
+fn void Registry.remove(&self, events::Registration registration)
+{
+    foreach (i, r : self.listeners)
+    {
+        if (r.type != registration.type) continue;
+        if (r.listener != registration.listener || r.hook != registration.hook) continue;
+        self.listeners.remove_at(i);
+        return;
+    }
+}
+
+// --- Private API ---
+
+module magic::events @private;
+import std::collections::list, magic;
+
+<* The largest alignment of an event, which each block of the heap has. *>
+const usz MAX_ALIGNMENT = 16;
+
+<*
+ @param [&in] self
+ @param [in] sender
+ @param [&in] event
+ @return "true if a hook handled the event"
+*>
+fn bool Registry.fire_event(&self, void* sender, events::Event* event)
+{
+    foreach (r : self.listeners)
+    {
+        if (r.type == events::Event::cname && r.hook(r.listener, sender, event)) return true;
+    }
+    foreach (r : self.listeners)
+    {
+        if (r.type == event.type && r.hook(r.listener, sender, event.data)) return true;
+    }
+    return false;
+}
+
+<*
+ @param [&inout] self
+ @param [in] sender
+ @param size : "of the data of the event, in bytes"
+*>
+fn void Registry.queue_event(&self, void* sender, events::Event event, sz size)
+{
+    void* data = alloc::malloc(self.allocator, size);
+    mem::copy(data, event.data, size);
+    self.pending.push({ sender, { event.type.copy(self.allocator), data } });
+}
+
+<* @param [&in] self *>
+fn void Registry.free_event(&self, events::Event event)
+{
+    event.type.free(self.allocator);
+    alloc::free(self.allocator, event.data);
 }
