@@ -90,6 +90,7 @@ fn void? try_read_value(json::JsonDeserializer* reader, Value* out) <Value>
     $switch:
         $case is_handle(Value):
             try_read_value{ulong}(reader, &out.id)!;
+            if (out.has_failed()) return json::INVALID_NUMBER~; // No meta file can have this id.
         $case Value == maths::Quaternion:
             maths::Vector3 angles;
             try_read_value{maths::Vector3}(reader, &angles)!;

@@ -2,6 +2,11 @@
 module magic::assets;
 import std::collections::list, magic;
 
+// --- Constants and faults ---
+
+<* The bit that `load` sets in the id of a handle that failed. No meta file can have an id with it. *>
+const ulong FAILED_BIT @private = 1UL << 63;
+
 // --- Types ---
 
 <*
@@ -26,6 +31,12 @@ attrdef @Lazy = @tag("lazy", true);
 
 <* Gives the name of the asset type with its module, such as `magic.assets.Material`. No other type has this name. *>
 macro String Handle.asset_type(self) => Asset::cname;
+
+<* Says if `load` found no asset for the handle. It then gives no asset, but it is not the same as an empty handle. *>
+fn bool Handle.has_failed(self) => (self.id & FAILED_BIT) != 0;
+
+<* Gives the id that a person wrote, also for a handle that failed. *>
+fn ulong Handle.asset_id(self) => self.id & ~FAILED_BIT;
 
 // --- Private API ---
 
@@ -98,12 +109,13 @@ macro bool has_handles($Type) @const
 fn void load_handle(void* context, ulong* id, String asset_type)
 {
     HandleUser* user = context;
+    *id &= ~FAILED_BIT; // The asset can be there now.
     if (@ok(user.registry.try_add_dependency(*id, asset_type)))
     {
         if (user.loaded) user.loaded.push(*id);
         return;
     }
-    *id = 0;
+    *id |= FAILED_BIT; // An `unload` thus takes no user from an asset that gets the id later.
     user.failures++;
 }
 

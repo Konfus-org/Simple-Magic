@@ -1,6 +1,6 @@
 <* The fake log and the fake machine that the unit tests share, so that no test uses a disk, a window or a library. *>
 module magic::tests::support;
-import std::collections::list, magic;
+import std::collections::list, magic, magic::ecs::components;
 
 // --- Constants and faults ---
 
@@ -8,9 +8,12 @@ const String GEM_FOLDER = "Gems";
 
 const String ASSET_FOLDER = "Assets";
 
+<* How many draws the fake renderer keeps. *>
+const usz MAX_DRAWS = 16;
+
 const usz MAX_LIBRARIES = 12;
 
-const usz MAX_FILES = 16;
+const usz MAX_FILES = 24;
 
 <* A command line with no options. *>
 const String[] NO_OPTIONS = { "app" };
@@ -63,16 +66,63 @@ const platform::LibrariesApi LIBRARIES = {
     .find_symbol = fn(l, library, name) => (void*)((FakeLibrary*)library).describe,
 };
 
+<* The code is the number of the compile, as long as nothing sets `shader_error`. *>
+const graphics::ShaderCompilerApi SHADER_COMPILER = {
+    .compile_shader = fn(compiler, allocator, path)
+    {
+        Machine* machine = compiler.backend;
+        machine.did("compile_shader %s", path);
+        if (machine.shader_error.len) return { .error = machine.shader_error.copy(allocator) };
+        char[] code = alloc::new_array(allocator, char, 1);
+        code[0] = (char)++machine.compiles;
+        return { .code = code };
+    },
+};
+
+<* Each upload gets the next number, so that a line of `calls` can name it. *>
 const graphics::Api RENDERER = {
     .init = fn(r, backend, window) => ((Machine*)r.backend).did("init %s", backend),
     .shutdown = fn(r) => (void)((Machine*)r.backend).did("shutdown"),
+    .upload_mesh = fn(r, model) => (graphics::Mesh)upload(r, "mesh"),
+    .drop_mesh = fn(r, mesh) => (void)((Machine*)r.backend).did("drop_mesh %d", (uptr)mesh),
+    .upload_texture = fn(r, texture, is_color) => (graphics::Texture)upload(r, is_color ? "colors" : "normals"),
+    .make_texture = fn(r, width, height)
+    {
+        ((Machine*)r.backend).did("make_texture %d x %d", width, height);
+        return (graphics::Texture)upload(r, "target");
+    },
+    .drop_texture = fn(r, texture) => (void)((Machine*)r.backend).did("drop_texture %d", (uptr)texture),
+    .upload_shader = fn(r, id, shader) => (graphics::Shader)upload(r, "shader"),
+    .drop_shader = fn(r, shader) => (void)((Machine*)r.backend).did("drop_shader %d", (uptr)shader),
     .begin_frame = fn(r, window) => ((Machine*)r.backend).did("begin_frame") && !((Machine*)r.backend).skips_frames,
-    .draw_frame = fn(r, dt)
+    .begin_scene = fn(r)
     {
         Machine* machine = r.backend;
         machine.updates_at_draw = machine.updates;
-        machine.did("draw_frame %s", dt);
+        machine.did("begin_scene");
     },
+    .add_sun = fn(r, rotation, color, intensity)
+    {
+        ((Machine*)r.backend).sun_rotation = rotation;
+        ((Machine*)r.backend).did("add_sun %.0f", intensity);
+    },
+    .add_point_light = fn(r, position, color, intensity, range)
+    {
+        ((Machine*)r.backend).did("add_point_light %.0f at %.0f to %.0f", intensity, position.x, range);
+    },
+    .add_spot_light = fn(r, position, rotation, color, intensity, range, angle)
+    {
+        ((Machine*)r.backend).spot_rotation = rotation;
+        ((Machine*)r.backend).did("add_spot_light %.0f at %.0f to %.0f of %.0f", intensity, position.x, range, angle);
+    },
+    .draw = &draw,
+    .end_scene = fn(r) => (void)((Machine*)r.backend).did("end_scene"),
+    .begin_view = fn(r, view, target)
+    {
+        ((Machine*)r.backend).view = *view;
+        ((Machine*)r.backend).did("begin_view at %.0f in %d", view.position.x, (uptr)target);
+    },
+    .end_view = fn(r) => (void)((Machine*)r.backend).did("end_view"),
     .present = fn(r) => (void)((Machine*)r.backend).did("present"),
 };
 
@@ -125,6 +175,17 @@ struct Machine (app::Hooks)
     bool refuses; // If set, the platform answers false to everything it can.
     bool running; // What pump answers: unset, the app exits on its first frame.
     bool skips_frames; // If set, the renderer begins no frame.
+    bool has_no_uploads; // If set, each upload gives null.
+    uint uploads; // The number of the last upload.
+    uint compiles; // The number of the last shader that compiled.
+    String shader_error; // If set, each compile gives it.
+    graphics::Material[components::MAX_MATERIALS + 1] materials; // Of the last draw. Its slices are not valid later.
+    components::Transform[MAX_DRAWS] drawn; // The first one of each draw, as a ring.
+    usz draws;
+    char layer; // Of the last draw.
+    maths::Quaternion sun_rotation; // Of the last sun.
+    maths::Quaternion spot_rotation; // Of the last spot light.
+    graphics::View view; // The last one.
 
     app::Platform platform; // The fakes, which find the machine through their backend.
     app::Application* app; // The app that `fires_on_open` fires into.
@@ -308,6 +369,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
         .files = FILES,
         .libraries = LIBRARIES,
         .threads = THREADS,
+        .shader_compiler = SHADER_COMPILER,
         .renderer = RENDERER,
         .entities = ecs::DEFAULTS,
         .backend = self,
@@ -424,7 +486,7 @@ fn void Machine.on_exit(&self, app::Application* app) @dynamic
 // --- Private API ---
 
 module magic::tests::support @private;
-import std::collections::list, magic;
+import std::collections::list, magic, magic::ecs::components;
 
 <*
  The library whose file `path` names, or a hot reload's numbered copy of it.
@@ -510,7 +572,7 @@ fn String[] read_dir(platform::FileSystem* files, Allocator allocator, String pa
     {
         return {};
     }
-    String[] names = alloc::new_array(allocator, String, MAX_LIBRARIES);
+    String[] names = alloc::new_array(allocator, String, MAX_LIBRARIES + MAX_FILES);
     usz count;
     if (path == ASSET_FOLDER)
     {
@@ -571,4 +633,35 @@ fn void*? try_open_library(platform::Libraries* libraries, String path)
     machine.did("try_open_library %s", library.file);
     if (!library.stamp) return platform::LIBRARY_NOT_OPENED~;
     return library;
+}
+
+<*
+ @param [&inout] renderer
+ @return "the number of the upload, or null"
+*>
+fn void* upload(graphics::Renderer* renderer, String what)
+{
+    Machine* machine = renderer.backend;
+    machine.did("upload %s", what);
+    return machine.has_no_uploads ? null : (void*)(uptr)++machine.uploads;
+}
+
+<*
+ @param [&inout] renderer
+ @param [in] materials
+ @param [in] transforms
+*>
+fn void draw(
+    graphics::Renderer* renderer,
+    graphics::Mesh mesh,
+    graphics::Material[] materials,
+    components::Transform[] transforms,
+    char layer
+)
+{
+    Machine* machine = renderer.backend;
+    machine.layer = layer;
+    machine.materials[:materials.len] = materials[..];
+    machine.drawn[machine.draws++ % MAX_DRAWS] = transforms[0];
+    machine.did("draw %d with %d, %d times", (uptr)mesh, materials[0].id, transforms.len);
 }

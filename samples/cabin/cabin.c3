@@ -90,7 +90,7 @@ fn void Cabin.on_init(&self, app::Application* app) @dynamic
     app.log.info("Fly with W, A, S and D, and faster with Shift. Look with the right mouse button. Escape exits.");
     // Before the cabin, which has a fire.
     app.world.register_component(ecs::component_type{Flicker}());
-    // If one does not load, the log of the assets says why.
+    // If one does not load, a cube with its name is there, and the log of the assets says why.
     foreach (domain : ALWAYS_THERE) (void)app.world.try_load(domain);
 
     self.player = app.world.create();

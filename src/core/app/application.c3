@@ -68,6 +68,7 @@ struct Application
     platform::FileSystem files;
     platform::Libraries libraries;
     platform::Threads threads;
+    graphics::ShaderCompiler shader_compiler;
     graphics::Renderer renderer;
     ecs::World world;
 }
@@ -97,6 +98,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .files = { .api = platform.files, .backend = platform.backend },
         .libraries = { .api = platform.libraries, .backend = platform.backend },
         .threads = { .api = platform.threads, .backend = platform.backend },
+        .shader_compiler = { .api = platform.shader_compiler, .backend = platform.backend },
         .renderer = { .api = platform.renderer, .backend = platform.backend },
         .world = { .entities = platform.entities, .backend = platform.backend },
     };
@@ -118,9 +120,17 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         // Before the search, so that a file that changes during it is a change.
         self.files.watch(self.dirs.asset_folder, &self.assets, &on_asset_file_changed);
     }
-    self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder, &self.events);
+    self.assets.init(
+        self.memory.allocator(ASSET),
+        &self.files,
+        &self.log,
+        self.dirs.asset_folder,
+        &self.events,
+        &self.shader_compiler
+    );
     // Before the gems, which can register a component type.
     self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
+    self.renderer.init(self.memory.allocator(RENDERING), &self.assets, &self.log);
     self.gems.init(self);
 
     if (!self.headless)
@@ -157,6 +167,7 @@ fn void Application.close(&self)
     // The renderer and the window run gem code, so they close before the gems unload.
     // The gems unload while the registries that they use are open.
     self.close_window();
+    self.renderer.free();
     self.window_title.free(self.memory.allocator(APPLICATION));
     // The entities are in a gem.
     self.world.unload_all();
@@ -181,7 +192,7 @@ fn void Application.close(&self)
 *>
 fn void Application.close_window(&self)
 {
-    self.renderer.api.shutdown(&self.renderer);
+    self.renderer.close();
     self.window.close();
 }
 
@@ -267,13 +278,7 @@ fn bool? Application.try_update(&self)
     // After each change of this turn, because `present` waits for the GPU: the next turn then starts with new input.
     // An app that exits or reloads draws no more, so that it does not wait for the GPU first.
     bool is_live = self.state == RUNNING || self.state == SUSPENDED;
-    // The backend returns false to skip a frame, such as when the window is minimized.
-    bool is_drawn = is_live && !self.headless && self.renderer.api.begin_frame(&self.renderer, &self.window);
-    if (is_drawn)
-    {
-        self.renderer.api.draw_frame(&self.renderer, self.frame.dt);
-        self.renderer.api.present(&self.renderer);
-    }
+    bool is_drawn = is_live && !self.headless && self.renderer.draw(&self.window, &self.world);
 
     if (is_live) self.refresh_title(now);
 

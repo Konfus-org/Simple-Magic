@@ -1,11 +1,18 @@
 <* The shader asset: a program for the GPU that says how a surface looks. *>
 module magic::assets;
+import magic;
+
+// --- Constants and faults ---
+
+<* The shader did not compile. The log says why. *>
+excuse BAD_SHADER;
 
 // --- Types ---
 
 <*
  A program that a material can name. A `.glsl` file has it in GLSL, with names of Magic and of no renderer, so that each
- renderer can use the same file. The gem of the renderer compiles and loads it, and the core does not read it.
+ renderer can use the same file. The file has this text or the compiled code of it, which `build.sh` makes. A text
+ compiles when it loads.
 
      #pragma lit
 
@@ -82,4 +89,69 @@ module magic::assets;
 struct Shader
 {
     char[] code; // What the renderer gives to the GPU. Owned.
+}
+
+// --- Public API ---
+
+<* Makes the loader of `.glsl` files, which each app has. *>
+fn assets::Loader shader_loader()
+{
+    return loader{Shader}({ "glsl" }, &try_load_shader, &unload_shader);
+}
+
+// --- Private API ---
+
+module magic::assets @private;
+import magic;
+
+<*
+ @param [&in] source
+ @param [&inout] shader
+ @return? BAD_SHADER
+*>
+fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
+{
+    assets::Registry* registry = source.registry;
+    if (is_compiled(source.data))
+    {
+        shader.code = alloc::new_array(registry.allocator, char, source.data.len);
+        shader.code[..] = source.data[..];
+        return;
+    }
+
+    graphics::ShaderCompiler* compiler = registry.shader_compiler;
+    if (!compiler)
+    {
+        registry.log.error("'%s' is not compiled, and there is no shader compiler.", source.path);
+        return BAD_SHADER~;
+    }
+    graphics::CompiledShader made = compiler.api.compile_shader(compiler, registry.allocator, source.path);
+    if (made.code.len)
+    {
+        shader.code = made.code;
+        return;
+    }
+    foreach (line : made.error.tsplit("\n")) if (line.len) registry.log.error("%s", line);
+    made.error.free(registry.allocator);
+    return BAD_SHADER~;
+}
+
+<*
+ @param [&in] registry
+ @param [&inout] shader
+*>
+fn void unload_shader(assets::Registry* registry, assets::Shader* shader)
+{
+    alloc::free(registry.allocator, shader.code);
+}
+
+<*
+ Says if `data` is compiled code. A text has no byte that is 0, and the code of each renderer has some.
+
+ @param [in] data
+*>
+fn bool is_compiled(char[] data)
+{
+    foreach (value : data) if (!value) return true;
+    return false;
 }

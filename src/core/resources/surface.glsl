@@ -1,5 +1,5 @@
 // The look of a material that names no shader. opaque.glsl and transparent.glsl include it, and the gem of each
-// renderer compiles those two. The uniforms have the names of the fields of `assets::Material`.
+// renderer compiles those two and placeholder.glsl. The uniforms have the names of the fields of `assets::Material`.
 uniform Params { vec4 color; float metallic; float roughness; } params;
 uniform sampler2D color_map;
 uniform sampler2D normal_map;

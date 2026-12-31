@@ -189,6 +189,7 @@ fn void a_value_that_does_not_fit_its_field_gives_a_fault() @test
     test::eq(fault_of(`{ "legs": [1, 2, 3] }`), encoding::MALFORMED_DATA);
     test::eq(fault_of(`{ "legs": [256] }`), json::INVALID_NUMBER);
     test::eq(fault_of(`{ "song": -1 }`), json::INVALID_NUMBER);
+    test::eq(fault_of(`{ "song": 9223372036854775809 }`), json::INVALID_NUMBER); // More than an id can be.
     test::eq(fault_of(`{ "speed": 1e60 }`), json::INVALID_NUMBER);
     test::eq(fault_of(`{ "mood": "HUNGRY" }`), encoding::MALFORMED_DATA);
     test::eq(fault_of(`{ "brain": 1 }`), encoding::MALFORMED_DATA);

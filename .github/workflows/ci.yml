@@ -56,6 +56,13 @@ jobs:
           SDL3_CMAKE_ARGS: ${{ runner.os == 'Linux' && '-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF' || '' }}
         run: for script in src/gems/*/deps.sh; do bash "$script"; done
 
+      # The cache gets deps/ at the end of the job. The package of Filament for Windows has each library four times, and
+      # the three that the build does not link are 600 MB of a cache of 720 MB.
+      - name: Make the cache smaller
+        if: runner.os == 'Windows'
+        timeout-minutes: 2
+        run: rm -rf deps/filament/package/lib/x86_64/{md,mdd,mtd}
+
       - name: Build and test
         timeout-minutes: 10
         run: ./build.sh

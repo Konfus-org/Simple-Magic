@@ -1,6 +1,6 @@
-<* A gem that implements the renderer with Filament: it draws the entities of the world from the camera. *>
+<* A gem that implements the renderer with Filament. *>
 module filament;
-import filament_c, magic;
+import filament::shaders, filament_c, magic, magic::ecs::components;
 
 // --- Types ---
 
@@ -9,25 +9,11 @@ struct Filament @private
 {
     app::Application* app; // Not owned.
     filament_c::State state; // Null while no window is open. Owned.
-    filament::Cache cache; // What the GPU has of the assets.
+    filament::Materials materials; // What the scene draws with.
     graphics::Backend backend; // The one that the app asked for.
     uint losses; // How many times the GPU was gone, each less than `LOSS_PERIOD` after the one before.
     chrono::Millis last_loss;
     bool must_open; // The window had no area at the init, so the first frame with an area opens Filament.
-}
-
-<* An entity that the gem draws. *>
-struct RendererRow @private
-{
-    components::Transform* transform; // Not owned.
-    components::Renderer* renderer; // Not owned.
-}
-
-<* An entity that lights the others. *>
-struct LightRow @private
-{
-    components::Transform* transform; // Not owned.
-    components::Light* light; // Not owned.
 }
 
 // --- Public API ---
@@ -47,10 +33,25 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
             (graphics::Api){
                 .init = &init,
                 .shutdown = &shutdown,
+                .upload_mesh = &upload_mesh,
+                .drop_mesh = &drop_mesh,
+                .upload_texture = &upload_texture,
+                .make_texture = &make_texture,
+                .drop_texture = &drop_texture,
+                .upload_shader = &upload_shader,
+                .drop_shader = &drop_shader,
                 .begin_frame = &begin_frame,
-                .draw_frame = &draw_frame,
+                .begin_scene = &begin_scene,
+                .add_sun = &add_sun,
+                .add_point_light = &add_point_light,
+                .add_spot_light = &add_spot_light,
+                .draw = &draw,
+                .end_scene = &end_scene,
+                .begin_view = &begin_view,
+                .end_view = fn(renderer) {}, // `present` draws the views.
                 .present = &present,
-            }
+            },
+            (graphics::ShaderCompilerApi){ .compile_shader = &compile_shader }
         ),
         state: gems::@state(Filament),
         // Filament has threads that run its library.
@@ -61,7 +62,7 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 // --- Private API ---
 
 module filament @private;
-import filament_c, magic;
+import filament_c, magic, magic::ecs::components;
 
 // --- Constants and faults ---
 
@@ -75,19 +76,23 @@ fn void on_load(gems::Gem* gem)
 {
     Filament* self = gem.state;
     self.app = gem.app;
-    self.cache.init(gem.memory.allocator(RENDERING), &gem.app.assets);
-    gem.register_asset_loader(assets::loader{assets::Shader}({ "glsl" }, &try_load_shader, &unload_shader));
+    self.materials.init(gem.memory.allocator(RENDERING), &gem.app.log);
     gem.app.renderer.backend = self;
+    gem.app.shader_compiler.backend = self;
 }
 
 <* @param [&inout] gem *>
 fn void on_unload(gems::Gem* gem)
 {
     Filament* self = gem.state;
-    self.close();
-    self.cache.free();
     // A gem that took over the renderer has its own data there.
-    if (gem.app.renderer.backend == gem.state) gem.app.renderer.backend = null;
+    if (gem.app.renderer.backend == gem.state)
+    {
+        gem.app.renderer.close();
+        gem.app.renderer.backend = null;
+    }
+    if (gem.app.shader_compiler.backend == gem.state) gem.app.shader_compiler.backend = null;
+    self.materials.free();
 }
 
 <*
@@ -140,7 +145,7 @@ fn bool Filament.open(&self, platform::Window* window)
         log.error("Filament did not start.");
         return false;
     }
-    self.cache.state = self.state;
+    self.materials.state = self.state;
     log.info("Filament draws with %s.", filament_c::backend_name(self.state));
     return true;
 }
@@ -173,7 +178,7 @@ fn bool begin_frame(graphics::Renderer* renderer, platform::Window* window)
 }
 
 <*
- Opens Filament again after the GPU is gone, such as after a reset of its driver. The cache then fills itself again
+ Opens Filament again after the GPU is gone, such as after a reset of its driver. The core then uploads what it draws
  from the assets, which are in memory.
 
  @param [&inout] self
@@ -186,6 +191,7 @@ fn bool Filament.start_again(&self, platform::Window* window)
     chrono::Millis now = self.app.clock.timestamp();
     self.losses = now - self.last_loss < LOSS_PERIOD ? self.losses + 1 : 1;
     self.last_loss = now;
+    self.app.renderer.resources.clear();
     self.close();
     if (self.losses >= MAX_LOSSES)
     {
@@ -196,115 +202,219 @@ fn bool Filament.start_again(&self, platform::Window* window)
     return self.open(window);
 }
 
-<* @param [&inout] renderer *>
-fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
+<*
+ @param [&inout] renderer
+ @param [&in] model
+*>
+fn graphics::Mesh upload_mesh(graphics::Renderer* renderer, assets::Model* model)
 {
     Filament* self = renderer.backend;
-    self.cache.drop_old();
-
-    self.light();
-    filament_c::start_draws(self.state);
-    self.app.world.@each(RendererRow; ecs::Entity entity, RendererRow it)
+    filament::Mesh* mesh = alloc::new(self.materials.allocator, filament::Mesh);
+    mesh.parts = alloc::new_array(self.materials.allocator, filament::MeshPart, model.meshes.len);
+    foreach (i, &part : model.meshes)
     {
-        self.draw(it);
-    };
-    filament_c::end_draws(self.state);
+        if (!part.indices.len) continue; // Filament refuses a mesh with no triangle.
+        mesh.parts[i] = {
+            .buffers = filament_c::create_mesh(
+                self.state,
+                part.vertices.ptr,
+                (uint)part.vertices.len,
+                part.indices.ptr,
+                (uint)part.indices.len
+            ),
+            .material_slot = part.material_slot,
+        };
+    }
+    return (graphics::Mesh)mesh;
 }
 
 <* @param [&inout] renderer *>
-fn void present(graphics::Renderer* renderer)
+fn void drop_mesh(graphics::Renderer* renderer, graphics::Mesh mesh)
 {
     Filament* self = renderer.backend;
-    ecs::Eye? eye = self.app.world.try_find_eye();
-    if (catch eye)
-    {
-        filament_c::present(self.state, false);
-        return;
-    }
-    filament_c::set_camera(
-        self.state,
-        (float*)&eye.transform.position,
-        (float*)&eye.transform.rotation,
-        eye.camera.field_of_view,
-        eye.camera.near,
-        eye.camera.far
-    );
-    filament_c::present(self.state, true);
+    filament::Mesh* dropped = (filament::Mesh*)mesh;
+    foreach (part : dropped.parts) if (part.buffers) filament_c::destroy_mesh(self.state, part.buffers);
+    alloc::free(self.materials.allocator, dropped.parts);
+    alloc::free(self.materials.allocator, dropped);
 }
 
 <*
- Gives Filament the lights of the world.
-
- @param [&inout] self
+ @param [&inout] renderer
+ @param [&in] texture
 *>
-fn void Filament.light(&self)
+fn graphics::Texture upload_texture(graphics::Renderer* renderer, assets::Texture* texture, bool is_color)
 {
-    components::Light sun = { .kind = SUN };
-    maths::Quaternion sun_rotation = maths::NO_ROTATION;
-    bool has_light;
+    Filament* self = renderer.backend;
+    return (graphics::Texture)filament_c::create_texture(
+        self.state,
+        texture.pixels.ptr,
+        texture.width,
+        texture.height,
+        is_color
+    );
+}
+
+<* @param [&inout] renderer *>
+fn graphics::Texture make_texture(graphics::Renderer* renderer, uint width, uint height)
+{
+    return (graphics::Texture)filament_c::create_target(((Filament*)renderer.backend).state, width, height);
+}
+
+<* @param [&inout] renderer *>
+fn void drop_texture(graphics::Renderer* renderer, graphics::Texture texture)
+{
+    filament_c::destroy_texture(((Filament*)renderer.backend).state, (filament_c::Texture)texture);
+}
+
+<*
+ @param [&inout] renderer
+ @param [&in] shader
+*>
+fn graphics::Shader upload_shader(graphics::Renderer* renderer, ulong id, assets::Shader* shader) => @pool()
+{
+    Filament* self = renderer.backend;
+    ZString name = string::tformat_zstr("%d", id);
+    return (graphics::Shader)filament_c::create_shader(self.state, name, shader.code.ptr, shader.code.len);
+}
+
+<* @param [&inout] renderer *>
+fn void drop_shader(graphics::Renderer* renderer, graphics::Shader shader)
+{
+    filament_c::destroy_shader(((Filament*)renderer.backend).state, (filament_c::Shader)shader);
+}
+
+<* @param [&inout] renderer *>
+fn void begin_scene(graphics::Renderer* renderer)
+{
+    Filament* self = renderer.backend;
+    self.materials.start_scene();
     filament_c::start_lamps(self.state);
-    self.app.world.@each(LightRow; ecs::Entity entity, LightRow it)
+    filament_c::start_draws(self.state);
+    // Filament has one sun, which is always there. It is off until `add_sun`.
+    maths::Quaternion rotation = maths::NO_ROTATION;
+    maths::Vector3 black;
+    filament_c::set_sun(self.state, (float*)&rotation, (float*)&black, 0);
+}
+
+<* @param [&inout] renderer *>
+fn void add_sun(graphics::Renderer* renderer, maths::Quaternion rotation, maths::Vector3 color, float intensity)
+{
+    filament_c::set_sun(((Filament*)renderer.backend).state, (float*)&rotation, (float*)&color, intensity);
+}
+
+<* @param [&inout] renderer *>
+fn void add_point_light(
+    graphics::Renderer* renderer,
+    maths::Vector3 position,
+    maths::Vector3 color,
+    float intensity,
+    float range
+)
+{
+    Filament* self = renderer.backend;
+    maths::Quaternion rotation = maths::NO_ROTATION;
+    filament_c::add_lamp(
+        self.state,
+        false,
+        (float*)&position,
+        (float*)&rotation,
+        (float*)&color,
+        intensity,
+        range,
+        0
+    );
+}
+
+<* @param [&inout] renderer *>
+fn void add_spot_light(
+    graphics::Renderer* renderer,
+    maths::Vector3 position,
+    maths::Quaternion rotation,
+    maths::Vector3 color,
+    float intensity,
+    float range,
+    float angle
+)
+{
+    Filament* self = renderer.backend;
+    filament_c::add_lamp(
+        self.state,
+        true,
+        (float*)&position,
+        (float*)&rotation,
+        (float*)&color,
+        intensity,
+        range,
+        angle
+    );
+}
+
+<*
+ @param [&inout] renderer
+ @param [in] materials
+ @param [in] transforms
+*>
+fn void draw(
+    graphics::Renderer* renderer,
+    graphics::Mesh mesh,
+    graphics::Material[] materials,
+    components::Transform[] transforms,
+    char layer
+)
+{
+    Filament* self = renderer.backend;
+    foreach (part : ((filament::Mesh*)mesh).parts)
     {
-        has_light = true;
-        if (it.light.kind != SUN)
+        if (!part.buffers) continue;
+        filament_c::Material material = self.materials.get(&materials[min(part.material_slot, materials.len - 1)]);
+        foreach (&transform : transforms)
         {
-            filament_c::add_lamp(
+            filament_c::draw(
                 self.state,
-                it.light.kind == SPOT,
-                (float*)&it.transform.position,
-                (float*)&it.transform.rotation,
-                (float*)&it.light.color,
-                it.light.intensity,
-                it.light.range,
-                it.light.angle
+                part.buffers,
+                material,
+                (float*)&transform.position,
+                (float*)&transform.rotation,
+                (float*)&transform.scale,
+                layer
             );
         }
-        else if (!sun.intensity)
-        {
-            sun = *it.light; // Filament has one sun, so the first one wins.
-            sun_rotation = it.transform.rotation;
-        }
-    };
-    filament_c::end_lamps(self.state);
-    if (!has_light)
-    {
-        // So that the first model of a new game is not black.
-        sun = components::DEFAULT_LIGHT;
-        sun_rotation = maths::rotation(50, 40);
     }
-    filament_c::set_sun(self.state, (float*)&sun_rotation, (float*)&sun.color, sun.intensity);
 }
 
-<*
- Draws each mesh of the model of an entity.
-
- @param [&inout] self
-*>
-fn void Filament.draw(&self, RendererRow it)
+<* @param [&inout] renderer *>
+fn void end_scene(graphics::Renderer* renderer)
 {
-    filament::GpuModel*? model = self.cache.try_model(it.renderer.model);
-    if (catch model) return; // The log of the assets says why.
-    foreach (mesh : model.meshes)
-    {
-        if (!mesh.buffers) continue;
-        filament_c::Material material = self.cache.plain();
-        if (mesh.material_slot < components::MAX_MATERIALS)
-        {
-            material = self.cache.material(it.renderer.materials[mesh.material_slot]);
-        }
-        filament_c::draw(
-            self.state,
-            mesh.buffers,
-            material,
-            (float*)&it.transform.position,
-            (float*)&it.transform.rotation,
-            (float*)&it.transform.scale
-        );
-    }
+    Filament* self = renderer.backend;
+    filament_c::end_lamps(self.state);
+    filament_c::end_draws(self.state); // Before the materials, which the drawables use.
+    self.materials.destroy_unused();
 }
 
 <*
- Closes Filament, if it is open.
+ @param [&inout] renderer
+ @param [&in] view
+*>
+fn void begin_view(graphics::Renderer* renderer, graphics::View* view, graphics::Texture target)
+{
+    filament_c::add_view(
+        ((Filament*)renderer.backend).state,
+        (filament_c::Texture)target,
+        (float*)&view.area,
+        view.layers,
+        (float*)&view.position,
+        (float*)&view.rotation,
+        view.field_of_view,
+        view.near,
+        view.far
+    );
+}
+
+<* @param [&inout] renderer *>
+fn void present(graphics::Renderer* renderer) => filament_c::present(((Filament*)renderer.backend).state);
+
+<*
+ Closes Filament, if it is open. The core drops each upload first.
 
  @param [&inout] self
 *>
@@ -312,7 +422,6 @@ fn void Filament.close(&self)
 {
     self.must_open = false;
     if (!self.state) return;
-    self.cache.clear();
     filament_c::close(self.state);
     self.state = {};
 }

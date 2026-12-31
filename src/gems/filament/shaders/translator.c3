@@ -95,6 +95,8 @@ struct Uniform
 struct Place
 {
     int nest; // The number of open brackets.
+    int braces; // The number of open braces in the text, with those of each branch and of the macros.
+    sz first_brace; // The line of the brace that is open the longest, as its index.
     int list_nest; // The depth of the list that declares names, such as `float a, b`. `NO_NEST` for none.
     int struct_nest; // The depth of the fields of a struct. `NO_NEST` for none.
     bool is_after_type; // The last token can be a type.
@@ -204,8 +206,10 @@ fn void? Translator.try_include(&self, String path, String name)
     {
         return self.fail(self.lines.len() - 1, "`%s` includes itself.", included)~;
     }
-    // Without a brace, because `matc` counts those in a comment too.
-    String shown = name.treplace("{", "").treplace("}", "");
+    // From the folder of the shader, where `explain` looks for it. Without a brace, because `matc` counts those in a
+    // comment too.
+    sz start = (self.paths[0].rindex_of("/") ?? -1) + 1;
+    String shown = included[start..].treplace("{", "").treplace("}", "");
     self.output.appendf("// File %d is %s.\n", self.paths.len(), shown);
     self.try_read_file(included)!;
 }
@@ -372,11 +376,25 @@ fn void? Translator.try_name_uniform(&self, sz at, String name, String value)
 fn void? Translator.try_read_names(&self)
 {
     bool in_directive; // A `\` at the end of a line makes the next one a part of the directive.
+    Place both; // The end of the lines before the parts. Each part has a copy of them, so its braces start there.
     foreach (i, &line : self.lines)
     {
         if (!i || line.stage != self.lines[i - 1].stage)
         {
-            self.place = { .list_nest = NO_NEST, .struct_nest = NO_NEST };
+            if (i && self.lines[i - 1].stage == BOTH)
+            {
+                both = self.place;
+            }
+            else
+            {
+                self.try_end_part()!;
+            }
+            self.place = {
+                .list_nest = NO_NEST,
+                .struct_nest = NO_NEST,
+                .braces = both.braces,
+                .first_brace = both.first_brace,
+            };
             self.place.statement.tinit();
         }
         line.read_tokens();
@@ -387,9 +405,34 @@ fn void? Translator.try_read_names(&self)
         }
         else
         {
-            self.read_code(line);
+            self.try_read_code(i, line)!;
         }
     }
+    self.try_end_part()!;
+}
+
+<*
+ Counts as Filament does, which looks for the end of a part in the text before it reads a directive.
+
+ @param [&inout] self
+ @return? BAD_SHADER
+*>
+fn void? Translator.try_count_brace(&self, sz at, String sign)
+{
+    Place* place = &self.place;
+    if (sign == "{" && !place.braces++) place.first_brace = at;
+    if (sign == "}" && --place.braces < 0) return self.fail(at, "This `}` has no `{`.")~;
+}
+
+<*
+ Finds a brace that nothing closes. The compiler of Filament would give a line of the material definition.
+
+ @param [&inout] self
+ @return? BAD_SHADER
+*>
+fn void? Translator.try_end_part(&self)
+{
+    if (self.place.braces > 0) return self.fail(self.place.first_brace, "The `{` of this line has no `}`.")~;
 }
 
 <*
@@ -416,6 +459,7 @@ fn void? Translator.try_read_directive(&self, sz at, Line* line, bool is_first)
             case token.kind == SPACE:
                 continue;
             case token.kind != NAME:
+                self.try_count_brace(at, text)!;
                 if (text == ")") self.in_macro_parameters = false;
             default:
                 words++;
@@ -471,8 +515,9 @@ fn void? Translator.try_add_define(&self, sz at, String name)
 
  @param [&inout] self
  @param [&inout] line
+ @return? BAD_SHADER
 *>
-fn void Translator.read_code(&self, Line* line)
+fn void? Translator.try_read_code(&self, sz at, Line* line)
 {
     Place* place = &self.place;
     foreach (&token : line.tokens)
@@ -504,7 +549,7 @@ fn void Translator.read_code(&self, Line* line)
         }
         else
         {
-            self.read_sign(text, line.stage);
+            self.try_read_sign(at, text, line.stage)!;
         }
         place.last_token = text;
     }
@@ -512,16 +557,26 @@ fn void Translator.read_code(&self, Line* line)
 
 <*
  @param [&inout] self
+ @return? BAD_SHADER
 *>
-fn void Translator.read_sign(&self, String sign, Stage stage)
+fn void? Translator.try_read_sign(&self, sz at, String sign, Stage stage)
 {
+    self.try_count_brace(at, sign)!;
     Place* place = &self.place;
     place.is_after_type = sign == "]";
     switch (sign)
     {
         case "{":
-            if (place.is_start_of("surface", "Surface")) self.has_surface[stage.ordinal] = true;
-            if (place.is_start_of("vertex", "Vertex")) self.has_vertex[stage.ordinal] = true;
+            bool is_surface = place.is_start_of("surface", "Surface");
+            bool is_vertex = place.is_start_of("vertex", "Vertex");
+            if ((is_surface || is_vertex) && self.if_nests.len())
+            {
+                // The compiler of Filament crashes if the branch is off, and with it the app.
+                String name = is_surface ? "surface" : "vertex";
+                return self.fail(at, "The function `%s` cannot be in an `#if`. Put the `#if` in it.", name)~;
+            }
+            if (is_surface) self.has_surface[stage.ordinal] = true;
+            if (is_vertex) self.has_vertex[stage.ordinal] = true;
             if (place.is_start_of_struct()) place.struct_nest = place.nest + 1;
         case "}":
             if (place.nest != place.struct_nest) break;

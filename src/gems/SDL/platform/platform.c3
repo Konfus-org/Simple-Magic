@@ -77,7 +77,7 @@ fn void on_unload(gems::Gem* gem)
     // Not `close_window`: a different gem can have the `Api` of the window while the renderer still draws on this one.
     if (sdl.window)
     {
-        gem.app.renderer.api.shutdown(&gem.app.renderer);
+        gem.app.renderer.close();
         sdl.destroy_window();
         gem.app.window.title = {}; // SDL freed it with the window.
     }

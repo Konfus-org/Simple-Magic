@@ -5,7 +5,7 @@
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
-#   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 830 MB
+#   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 850 MB
 #   ./build.sh template cubes                   # rebuild just those gems and samples
 #   ./build.sh --assets cubes                   # give a running sample its changed assets, and build no code
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
@@ -102,13 +102,13 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-# Copies the assets of one sample to a folder, and compiles the shaders in the copy. <sample> <folder>
+# Copies the assets of one sample to a folder, and compiles the shaders in the copy. <sample> <folder> [option of deps.sh]
 copy_assets() {
     # First without the assets of an older build, because one that has a new name would be there two times.
     rm -rf "${2:?}"
     mkdir -p "$2"
     cp -R "samples/$1/Assets/." "$2/"
-    if [[ "$filament" == yes ]]; then bash src/gems/filament/deps.sh --shaders "$2"; fi
+    if [[ "$filament" == yes ]]; then bash src/gems/filament/deps.sh "${3:---shaders}" "$2"; fi
 }
 
 # Builds one sample beside the QA app, so that it uses the same gems. <sample>
@@ -120,9 +120,11 @@ build_sample() {
 # Gives the sample in $out only the assets that changed, because a running app loads each file again that is new.
 # <sample>
 update_assets() {
-    local from="$obj/Assets/$1" to="$out/Assets/$1" changes="$obj/$1.changes" kind path
+    local from="$obj/Assets/$1" to="$out/Assets/$1" changes="$obj/$1.changes" kind path shaders=--shaders turn
+    # An app that is not a release compiles a shader that changed, and shows what is wrong with it.
+    if [[ "$config" != release ]]; then shaders=--texts; fi
     # In a different folder, so that the app does not read a shader before it is compiled.
-    copy_assets "$1" "$from"
+    copy_assets "$1" "$from" "$shaders"
     # Git and not `diff`, whose text is not safe to read if a name has a space. It gives 1 if there is a difference.
     # With no repository, whose attributes make a file with different line ends count as equal.
     GIT_DIR=/nonexistent git -c core.autocrlf=false diff --no-index --no-ext-diff --no-renames --name-status -z \
@@ -136,14 +138,22 @@ update_assets() {
     done < "$changes"
     # A folder can have the name of a new file.
     find "$to" -mindepth 1 -type d -empty -delete
-    while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
-        if [[ "$kind" == D ]]; then continue; fi
-        path="${path#"$to/"}"
-        path="${path#"$from/"}"
-        if [[ "$kind" == A ]]; then echo "New: $path"; else echo "Changed: $path"; fi
-        mkdir -p "$(dirname "$to/$path")"
-        cp "$from/$path" "$to/$path"
-    done < "$changes"
+    # The shaders last, because one that the app compiles needs the new text of the files that it includes.
+    for turn in others shaders; do
+        while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
+            if [[ "$kind" == D ]]; then continue; fi
+            path="${path#"$to/"}"
+            path="${path#"$from/"}"
+            if [[ "$path" == *.glsl && -f "$from/$path.meta" ]]; then
+                if [[ "$turn" == others ]]; then continue; fi
+            elif [[ "$turn" == shaders ]]; then
+                continue
+            fi
+            if [[ "$kind" == A ]]; then echo "New: $path"; else echo "Changed: $path"; fi
+            mkdir -p "$(dirname "$to/$path")"
+            cp "$from/$path" "$to/$path"
+        done < "$changes"
+    done
 }
 
 samples=(cubes cabin)
@@ -191,7 +201,7 @@ for gem in ${gems[@]+"${gems[@]}"}; do
     deps_script="src/gems/$gem/deps.sh"
     if [[ ! -f "$deps_script" ]]; then deps_script="src/gems/${gem%%_*}/deps.sh"; fi
     if [[ -f "$deps_script" ]]; then
-        deps_output="$(bash "$deps_script" "$out")"
+        deps_output="$(bash "$deps_script" "$out" "$config")"
         while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
     fi
     build_target "$gem" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}

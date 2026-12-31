@@ -16,6 +16,8 @@
             "Transform": { "position": [25, 2.5, 20], "scale": [1.5, 1.5, 1.5] },
             "Renderer": { "model": 110, "materials": [121] },
             "Spin": { "speed": 45 }
-        }
+        },
+        { "Transform": { "position": [28, 2, 12], "scale": [2.4, 1.6, 0.1] }, "Renderer": { "model": 110, "materials": [135] } },
+        { "Transform": { "position": [25, 14, 6], "rotation": [40, 0, 0] }, "Camera": { "target": 144 } }
     ]
 }

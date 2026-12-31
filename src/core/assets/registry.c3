@@ -26,6 +26,7 @@ struct Registry
     platform::FileSystem* files; // Not owned.
     debug::Log* log; // Not owned.
     events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
+    graphics::ShaderCompiler* shader_compiler; // Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
     List{assets::Loader} loaders; // The last one that can read a file loads it.
     ulong last_version; // The last version that an asset got.
@@ -65,6 +66,7 @@ struct File @private
  @param [&inout] log : "must stay in memory until the registry is free"
  @param folder : "empty for an app with no assets"
  @param [inout] events : "gets each `events::AssetChange`; must stay in memory until the registry is free, or null"
+ @param [inout] shader_compiler : "must stay in memory until the registry is free, or null"
 *>
 fn void Registry.init(
     &self,
@@ -72,16 +74,25 @@ fn void Registry.init(
     platform::FileSystem* files,
     debug::Log* log,
     String folder,
-    events::Registry* events = null
+    events::Registry* events = null,
+    graphics::ShaderCompiler* shader_compiler = null
 )
 {
-    *self = { .allocator = allocator, .files = files, .log = log, .events = events };
+    *self = {
+        .allocator = allocator,
+        .files = files,
+        .log = log,
+        .events = events,
+        .shader_compiler = shader_compiler,
+    };
     self.by_id.init(allocator);
     self.loaders.init(allocator, 0);
     // The first ones, so that a loader of a gem wins over them.
     self.register_loader(assets::model_loader());
     self.register_loader(assets::material_loader());
     self.register_loader(assets::domain_loader());
+    self.register_loader(assets::shader_loader());
+    self.register_loader(assets::texture_loader());
 
     if (!folder.len || !files.has_dir(folder)) return;
     @pool()
@@ -243,6 +254,21 @@ fn void Registry.reload(&self, String path) => @pool()
         return;
     }
     if (was_loaded && !file.asset) self.fire_change(id, REMOVED);
+}
+
+<*
+ Gives the name of the file of the asset, such as `tree.glb`, for a message.
+
+ @param [&in] self
+ @return "not owned, valid until the file moves"
+ @return? NOT_LOADED : "there is no such asset, or its file is gone"
+*>
+fn String? Registry.try_name_of(&self, ulong id)
+{
+    assets::File*? file = self.by_id.get_ref(id);
+    if (catch file) return NOT_LOADED~;
+    if (!file.path.len) return NOT_LOADED~;
+    return file.path[(file.path.rindex_of_char('/') ?? -1) + 1..];
 }
 
 // --- Private API ---
