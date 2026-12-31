@@ -30,12 +30,19 @@
         "samples/cabin/**"
       ]
     },
+    "magic-build": {
+      "type": "executable",
+      "sources": [
+        "tools/magic_build/**"
+      ]
+    },
     "magic-tests": {
       "type": "test",
       "test-sources": [
         "tests/unit/**",
         "src/gems/world_streaming/**",
-        "src/gems/filament/shaders/**"
+        "src/gems/filament/shaders/**",
+        "tools/magic_build/preparer.c3"
       ]
     },
     "glsl_to_mat": {
