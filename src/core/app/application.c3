@@ -78,6 +78,7 @@ struct Application
     platform::Clock clock;
     platform::FileSystem files;
     platform::Libraries libraries;
+    platform::Threads threads;
     graphics::Renderer renderer;
     ecs::World world;
 }
@@ -106,6 +107,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .clock = { .api = platform.clock, .backend = platform.backend },
         .files = { .api = platform.files, .backend = platform.backend },
         .libraries = { .api = platform.libraries, .backend = platform.backend },
+        .threads = { .api = platform.threads, .backend = platform.backend },
         .renderer = { .api = platform.renderer, .backend = platform.backend },
         .world = { .entities = platform.entities, .backend = platform.backend },
     };
@@ -114,6 +116,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     if (config.hooks && &config.hooks.on_open) config.hooks.on_open(self);
     self.memory.init(config.backing);
     self.files.init(self.memory.allocator(PLATFORM));
+    self.threads.init(self.memory.allocator(PLATFORM));
     self.commands.init(self, args);
     self.log.init(&self.files, &self.clock, self.dirs.root, self.name);
     self.events.init(self.memory.allocator(EVENT));
