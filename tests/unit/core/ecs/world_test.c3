@@ -87,7 +87,7 @@ fn void set_writes_the_value_into_the_component() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
     {
-        world.set(7, (Position){ 5, 6 });
+        test::eq(world.set(7, (Position){ 5, 6 }), true);
 
         test::eq(fake.positions[0].x, 5.0f);
         test::eq(fake.positions[0].y, 6.0f);
@@ -168,6 +168,7 @@ fn void each_tagged_gives_each_entity_with_the_tag() @test
         world.@each_tagged("enemy"; ecs::Entity entity) { sum += (ulong)entity; };
 
         test::eq(sum, 15UL);
+        test::eq(fake.machine.calls.count("query_start"), 1);
         test::eq(fake.machine.calls.count("query_end"), 1);
     };
 }

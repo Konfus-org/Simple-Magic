@@ -801,6 +801,7 @@ fn void a_gem_is_told_that_its_command_is_refused() @test
         bool registered = loaded(app, "commander").register_command({ .name = "shout", .action = &whisper });
 
         test::eq(registered, false);
+        test::eq(loaded(app, "commander").register_command({ .name = "murmur", .action = &whisper }), true);
     };
 }
 
@@ -976,13 +977,13 @@ fn void a_changed_file_reloads_only_its_gem() @test
 {
     @with_gems({ HOT, UNLOADER }; app::Application* app, Machine* machine)
     {
-        machine.library(HOT_FILE).stamp = 2;
+        machine.library(UNLOADER_FILE).stamp = 2;
 
         watch_at(app, { 0, 250, 500 });
 
-        test::eq(machine.heard.count("Gem file 'Gems/hot"), 1);
-        test::eq(machine.heard.count("Hot reloaded gem 'hot'"), 1);
-        test::eq(machine.heard.count("Hot reloaded gem 'unloader'"), 0);
+        test::eq(machine.heard.count("Gem file 'Gems/unloader"), 1);
+        test::eq(machine.heard.count("Hot reloaded gem 'unloader'"), 1);
+        test::eq(machine.heard.count("Hot reloaded gem 'hot'"), 0);
     };
 }
 

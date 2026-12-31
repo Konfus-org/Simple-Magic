@@ -142,6 +142,9 @@ fn void the_title_gets_the_frame_rate_after_a_second() @test
 
         support::check_title(app, "Tested", 2);
         test::eq(machine.calls.count("apply_window"), 1);
+
+        support::frame_at(app, machine, 2500);
+        test::eq(machine.calls.count("apply_window"), 1);
     };
 }
 
@@ -903,6 +906,20 @@ fn void the_app_handles_a_request_to_exit() @test
     support::@with_app(; app::Application* app, Machine* machine)
     {
         test::eq(app.events.fire(null, { .code = APP_REQUEST_EXIT }), true);
+    };
+}
+
+fn void a_frame_of_exactly_one_fixed_step_runs_one_fixed_update() @test
+{
+    support::@with_app(; app::Application* app, Machine* machine)
+    {
+        machine.running = true;
+        support::frame_at(app, machine, 1000);
+        app.frame.accumulator = chrono::FIXED_DT; // Not from the clock, whose difference is not exact.
+
+        support::frame_at(app, machine, 1000);
+
+        test::eq(machine.fixed_updates, (usz)1);
     };
 }
 

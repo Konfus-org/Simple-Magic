@@ -43,6 +43,8 @@ fn void a_command_that_is_not_registered_is_not_found() @test
 {
     @with_registry(; cli::Registry* registry, debug::Log* log, Heard* heard)
     {
+        registry.register({ .name = "leave", .action = &ignore }, log);
+
         cli::Command*? found = registry.try_find("greet");
 
         test::@error(found, NOT_FOUND);

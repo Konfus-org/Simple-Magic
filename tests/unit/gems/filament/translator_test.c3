@@ -177,7 +177,7 @@ fn void the_material_has_what_each_shader_needs() @test
     @with_material(SURFACE; String material)
     {
         test::eq(material.starts_with("material {\n    name : shader,\n"), true);
-        test::eq(material.ends_with("}\n"), true);
+        test::eq(material.ends_with("}\n}\n"), true);
         check_has(material, "    requires : [ uv0, tangents ],\n");
         check_has_not(material, "refractionMode");
     };

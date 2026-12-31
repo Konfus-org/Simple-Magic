@@ -997,6 +997,59 @@ fn void a_file_that_does_not_read_is_an_error() @test
     };
 }
 
+fn void init_looks_for_assets_in_each_folder_below_and_only_at_sidecars() @test
+{
+    FakeFile[*] files = { FIRST_FILE, FIRST_META, { "a.metal", "" } };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        test::eq(machine.calls.count("read_dir Assets and below"), 1);
+        test::eq(machine.heard.problems, 0); // A name that only has `.meta` in it is no sidecar.
+    };
+}
+
+fn void unregister_lets_an_asset_that_failed_load_again() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        assets::Loader broken = assets::loader{Note}({ "txt" }, &refuse_note);
+        registry.register(broken);
+        test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
+
+        registry.unregister(broken);
+
+        test::eq((assets::try_load(registry, FIRST) ?? &&(Note){}).text, "one");
+    };
+}
+
+fn void a_new_file_whose_sidecar_does_not_read_is_no_asset() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        machine.files[2] = { "b.txt", "two" };
+        machine.files[3] = { "b.txt.meta", "{" };
+
+        registry.on_file_changed("Assets/b.txt.meta", ADDED);
+
+        test::eq(machine.heard.count("'Assets/b.txt.meta' is not JSON"), 1);
+        test::eq(machine.heard.count("Found the asset"), 0);
+    };
+}
+
+fn void a_file_with_a_new_name_can_have_a_new_type() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        machine.files[0].name = "a.page";
+        machine.files[1] = { "a.page.meta", `{ "id": 1, "type": "Page" }` };
+
+        registry.on_file_changed("Assets/a.page", ADDED);
+
+        test::eq(machine.heard.count("Found the asset 'Assets/a.page'"), 1);
+        test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
+        test::eq(machine.heard.count("it is a 'Page', and the handle is of a"), 1);
+    };
+}
+
 // --- Private API ---
 
 <* A listener that keeps the last change of an asset. *>
@@ -1020,3 +1073,9 @@ fn bool Changes.on_asset(&self, void* sender, events::Event* evt)
     self.count++;
     return false;
 }
+
+<*
+ @param [&in] source
+ @param [&inout] note
+*>
+fn void? refuse_note(assets::Source* source, Note* note) => NOT_FOUND~;

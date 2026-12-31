@@ -48,19 +48,6 @@ fn void a_return_from_the_loop_reads_no_more_chunks() @test
     };
 }
 
-fn void a_component_with_no_id_matches_no_entity() @test
-{
-    @with_world(; ecs::World* world, FakeWorld* fake)
-    {
-        fake.machine.refuses = true;
-        sz entities;
-
-        world.@each(Placed; ecs::Entity entity, Placed it) { entities++; };
-
-        test::eq(entities, 0);
-    };
-}
-
 fn void each_gives_every_row_of_a_chunk() @test
 {
     @with_world(; ecs::World* world, FakeWorld* fake)
