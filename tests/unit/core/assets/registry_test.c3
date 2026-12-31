@@ -1321,6 +1321,25 @@ fn void a_move_to_a_different_folder_fires_two_events() @test
     };
 }
 
+fn void a_listener_can_register_the_asset_that_moves() @test
+{
+    support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
+    {
+        app.assets.register_loader(note_loader());
+        (void)assets::try_load(&app.assets, FIRST);
+        Changes changes = { .assets = &app.assets };
+        app.events.register(&changes, &Changes.on_asset);
+        app.events.register(&app.assets, &register_moved_note);
+        machine.files[0].name = "a/first.txt";
+        machine.files[1].name = "a/first.txt.meta";
+
+        app.assets.register("Assets/a/first.txt");
+
+        test::eq(text_of(&app.assets, FIRST), "one");
+        test::eq(changes.count, 2); // REMOVED, and one ADDED.
+    };
+}
+
 fn void a_move_of_a_broken_file_fires_that_the_asset_goes() @test
 {
     support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
@@ -1549,3 +1568,14 @@ struct NoteUser
  @param [&inout] page
 *>
 fn void unload_page_and_register(assets::Registry* registry, Page* page) => registry.register_loader(page_loader());
+
+<*
+ @param [&inout] registry
+ @param [in] sender
+ @param [&in] evt
+*>
+fn bool register_moved_note(assets::Registry* registry, void* sender, events::AssetChange* evt)
+{
+    if (evt.change == REMOVED) registry.register("Assets/a/first.txt");
+    return false;
+}
