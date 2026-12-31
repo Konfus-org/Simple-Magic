@@ -162,7 +162,7 @@ fn void Streaming.load(&self, LoadedChunk chunk)
     }
     else
     {
-        // The log of the assets says why a domain does not load.
+        // A domain that does not load is a cube at its place, and the log of the assets says why.
         chunk.domain = self.world.try_load(chunk.asset, chunk.corner) ?? 0;
     }
     self.chunks.push(chunk);

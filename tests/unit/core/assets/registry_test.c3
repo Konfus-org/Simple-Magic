@@ -1179,6 +1179,20 @@ fn void load_of_an_asset_whose_file_is_gone_gets_it_when_the_file_comes_back() @
     };
 }
 
+fn void an_asset_has_the_name_of_its_file_while_that_is_there() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        test::eq(registry.try_name_of(1) ?? "none", "first.txt");
+        test::@error(registry.try_name_of(99), assets::NOT_LOADED);
+        (void)assets::try_load(registry, FIRST);
+
+        registry.unregister("Assets/first.txt");
+
+        test::@error(registry.try_name_of(1), assets::NOT_LOADED);
+    };
+}
+
 fn void a_handle_that_failed_takes_no_user_from_a_later_asset() @test
 {
     @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)

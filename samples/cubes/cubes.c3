@@ -70,7 +70,7 @@ fn void Cubes.on_init(&self, app::Application* app) @dynamic
     app.log.info("Walk with W, A, S and D. Look with the arrow keys. Escape exits.");
     // Before the town, which has an entity that turns.
     app.world.register_component(ecs::component_type{Spin}());
-    // If it does not load, the log of the assets says why.
+    // If it does not load, a cube with its name is there, and the log of the assets says why.
     (void)app.world.try_load(START);
 
     self.player = app.world.create();

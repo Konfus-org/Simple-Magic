@@ -115,6 +115,9 @@ const uint8_t OPAQUE_PACKAGE[] = {
 const uint8_t TRANSPARENT_PACKAGE[] = {
 #include "transparent.inc"
 };
+const uint8_t PLACEHOLDER_PACKAGE[] = {
+#include "placeholder.inc"
+};
 
 // The sky gives this part of the light of the sun, so that a side in the shadow is not black.
 constexpr float SKY_PART = 0.25f;
@@ -205,6 +208,7 @@ struct State {
     IndirectLight* sky_light;
     Skybox* sky;
     Material* opaque;
+    Material* placeholder;
     Material* transparent;
     Texture* white;
     Texture* flat; // The normal map of a surface with no bumps.
@@ -535,6 +539,7 @@ void make_scene(State* state) {
 
     state->opaque = Material::Builder().package(OPAQUE_PACKAGE, sizeof(OPAQUE_PACKAGE)).build(engine);
     state->transparent = Material::Builder().package(TRANSPARENT_PACKAGE, sizeof(TRANSPARENT_PACKAGE)).build(engine);
+    state->placeholder = Material::Builder().package(PLACEHOLDER_PACKAGE, sizeof(PLACEHOLDER_PACKAGE)).build(engine);
     const uint8_t white[4] = {255, 255, 255, 255};
     state->white = make_texture(engine, white, 1, 1, true);
     const uint8_t flat[4] = {128, 128, 255, 255};
@@ -656,6 +661,7 @@ void close(State* state) {
         engine->destroy(state->white);
         engine->destroy(state->flat);
         engine->destroy(state->opaque);
+        engine->destroy(state->placeholder);
         engine->destroy(state->transparent);
         engine->destroy(state->sky);
         engine->destroy(state->sky_light);
@@ -928,7 +934,8 @@ EXPORT void mg_filament_destroy_shader(State* state, Material* shader) {
 
 // `shader` is null for the one of this file, and `color_map` can be null.
 EXPORT MaterialInstance* mg_filament_create_material(State* state, Material* shader, const float* color, float metallic,
-                                                     float roughness, Texture* color_map) {
+                                                     float roughness, Texture* color_map, bool is_placeholder) {
+    if (is_placeholder) shader = state->placeholder;
     if (!shader) shader = color[3] < 1 ? state->transparent : state->opaque;
     MaterialInstance* instance = shader->createInstance();
     for (const Material::ParameterInfo& parameter : parameters_of(shader)) {

@@ -132,7 +132,7 @@ if [[ "$(cat "$lib_out/version" 2>/dev/null || true)" != "$version" ]]; then
     rm -rf "${lib_out:?}" "$tmp"
     mkdir -p "$tmp" "$lib_out"
     build_tool
-    for look in opaque transparent; do
+    for look in opaque transparent placeholder; do
         "$tool" "$resources/$look.glsl" "$tmp/$look.mat" >&2
         "$package/$matc" "${matc_args[@]}" -f header -o "$tmp/$look.inc" "$tmp/$look.mat" >&2
     done
