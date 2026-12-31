@@ -15,7 +15,7 @@ The sample `cabin` keeps its large files in Git LFS. Without them it builds, but
 The filament gem uses the prebuilt libraries of Filament:
 
 - They are only for Windows x64, Linux x64 and macOS arm64. On a different machine, use `--no-filament`.
-- The package for Windows is a download of 830 MB. The build keeps 160 MB of it.
+- The package for Windows is a download of 850 MB, and takes 4.8 GB in `deps/`. The others take less than 0.4 GB.
 - On Linux, the gem needs `clang`, `libc++-dev` and `libc++abi-dev`. It draws on X11 and not on Wayland, so set
   `SDL_VIDEO_DRIVER=x11` when you run the app on Wayland.
 - `build.sh` compiles each `.glsl` file of a sample in the build output, so a mistake in a shader fails the build. To
