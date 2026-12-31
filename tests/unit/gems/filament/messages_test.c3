@@ -33,7 +33,7 @@ fn void an_output_that_names_no_line_stays_as_it_is() @test
 
 fn void a_file_that_is_not_there_does_not_hide_the_output() @test
 {
-    check_explained("ERROR: 9:1: wrong\n", "Assets/water.glsl: ERROR: 9:1: wrong\n");
+    check_explained("ERROR: 3:1: wrong\n", "Assets/water.glsl: ERROR: 3:1: wrong\n");
 }
 
 fn void the_messages_are_the_lines_of_the_log() @test => @pool()
@@ -57,6 +57,8 @@ import magic, filament::shaders;
 
 fn void check_explained(String output, String expected) => @pool()
 {
-    String material = "// File 1 is noise.glsl.\n// File 2 is waves.glsl.\nmaterial {\n    name : shader,\n}\n";
+    // Two lines are near the form of a name.
+    String material = "// This is old.\n// File 1 is noise.glsl.\n// File x is y\n"
+        +++ "// File 2 is waves.glsl.\nmaterial {\n    name : shader,\n}\n";
     test::eq(shaders::explain(tmem, material, "Assets/water.glsl", output), expected);
 }
