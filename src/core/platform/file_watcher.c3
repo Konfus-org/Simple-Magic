@@ -25,12 +25,12 @@ struct FileWatcher
     List{platform::FileWatch} watches;
     List{platform::WatchedPlace} places; // Each one is there one time, also if two watches need it.
     HashMap{String, platform::WatchedFile} files; // By path. It has its own copy of each path.
-    platform::StatDirFn clock; // The function that gave the stamps.
+    platform::StatDirFn last_stat_dir; // The function that gave the stamps.
     chrono::Millis interval; // The least time between two looks at one place.
     chrono::Millis settle_time; // A file must stay the same for this time, so that a program can complete its write.
     chrono::Millis next_round;
     sz next_place; // The one that the next update looks at.
-    ulong added; // The number of watches that were added, which is the number of the last one.
+    ulong last_number; // The number of watches that were added, which is the number of the last one.
     ulong looks; // The number of places that the updates looked at.
 }
 
@@ -39,7 +39,7 @@ struct FileWatch @private
 {
     String path; // Owned.
     void* listener;
-    platform::FileHook hook;
+    platform::FileListenerHook{void} hook;
     bool is_folder;
     ulong number; // A later watch has a larger one.
 }
@@ -54,9 +54,9 @@ struct WatchedPlace @private
 <* The stamps of one file. *>
 struct WatchedFile @private
 {
-    chrono::Nanos seen; // The stamp of the last change that the listeners know. 0 for no file.
-    chrono::Nanos changed; // The stamp that has not settled, if `is_changing`. 0 for no file.
-    chrono::Millis changed_since; // The time of the first look that gave `changed`.
+    chrono::Nanos seen_stamp; // The stamp of the last change that the listeners know. 0 for no file.
+    chrono::Nanos changed_stamp; // The stamp that has not settled, if `is_changing`. 0 for no file.
+    chrono::Millis changed_since; // The time of the first look that gave `changed_stamp`.
     ulong look; // The last look that found the file.
     bool is_changing;
 }
@@ -73,13 +73,6 @@ struct SettledFile @private
  @param path : "the file; the text is not there after the hook returns"
 *>
 alias FileListenerHook <Listener> = fn void(Listener* listener, String path, platform::FileChange change);
-
-<*
- A `FileListenerHook` with no type, because one list holds the hooks of all the listeners. `FileSystem.watch` makes it.
-
- @param [&inout] listener
-*>
-alias FileHook = fn void(void* listener, String path, platform::FileChange change);
 
 // --- Public API ---
 
@@ -147,10 +140,10 @@ macro void FileSystem.unwatch(&self, String path, listener, hook)
 }
 
 <* Gives `hook` no type, after the compiler made sure that it takes `listener`. *>
-macro platform::FileHook untyped_file_hook(listener, hook)
+macro platform::FileListenerHook{void} untyped_file_hook(listener, hook)
 {
     platform::FileListenerHook{$Typeof(*listener)} typed = hook;
-    return (platform::FileHook)typed;
+    return (platform::FileListenerHook{void})typed;
 }
 
 <*
@@ -161,7 +154,7 @@ macro platform::FileHook untyped_file_hook(listener, hook)
  @return "the copy of the path that the watch has, which is there until the watch goes; not owned"
  @require self.watcher.watches.is_initialized() : "call `init` before the first watch"
 *>
-fn String FileSystem.add_watch(&self, String path, void* listener, platform::FileHook hook)
+fn String FileSystem.add_watch(&self, String path, void* listener, platform::FileListenerHook{void} hook)
 {
     platform::FileWatcher* watcher = &self.watcher;
     platform::FileWatch watch = {
@@ -169,10 +162,10 @@ fn String FileSystem.add_watch(&self, String path, void* listener, platform::Fil
         .listener = listener,
         .hook = hook,
         .is_folder = self.has_dir(path),
-        .number = ++watcher.added,
+        .number = ++watcher.last_number,
     };
     watcher.watches.push(watch);
-    if (!watcher.clock) watcher.clock = self.api.stat_dir;
+    if (!watcher.last_stat_dir) watcher.last_stat_dir = self.api.stat_dir;
     sz first = watcher.places.len();
     watcher.add_place(path, watch.is_folder);
     self.learn_places(first);
@@ -185,7 +178,7 @@ fn String FileSystem.add_watch(&self, String path, void* listener, platform::Fil
  @param [&inout] self
  @param [in] listener
 *>
-fn void FileSystem.remove_watch(&self, String path, void* listener, platform::FileHook hook) => @pool()
+fn void FileSystem.remove_watch(&self, String path, void* listener, platform::FileListenerHook{void} hook) => @pool()
 {
     platform::FileWatcher* watcher = &self.watcher;
     // From the last one, because a gem removes its watches in that order and two can be equal.
@@ -215,9 +208,9 @@ fn void FileSystem.update(&self, chrono::Millis now)
 {
     platform::FileWatcher* watcher = &self.watcher;
     // Stamps from two functions do not compare, because a platform gem can give finer stamps than the default.
-    if (watcher.clock != self.api.stat_dir)
+    if (watcher.last_stat_dir != self.api.stat_dir)
     {
-        watcher.clock = self.api.stat_dir;
+        watcher.last_stat_dir = self.api.stat_dir;
         watcher.files.clear();
         self.learn_places(0);
     }
@@ -260,7 +253,7 @@ fn void FileSystem.learn_places(&self, sz first) => @pool()
     {
         foreach (file : self.files_of(watcher.places[i]))
         {
-            if (!watcher.files.has_key(file.name)) watcher.files.set(file.name, { .seen = file.modified });
+            if (!watcher.files.has_key(file.name)) watcher.files.set(file.name, { .seen_stamp = file.modified });
         }
     }
 }
@@ -319,7 +312,7 @@ fn void FileSystem.check_place(&self, platform::WatchedPlace place, chrono::Mill
         {
             platform::FileChange? change = watched.try_settle(0, now, watcher.settle_time);
             if (try change) removed.push({ entry.key.tcopy(), change });
-            if (!watched.seen) unknown.push(entry.key.tcopy());
+            if (!watched.seen_stamp) unknown.push(entry.key.tcopy());
         }
     };
     // Such as the copy of a gem, which gets a new name each time.
@@ -347,7 +340,7 @@ fn bool WatchedPlace.has(&self, String path)
 *>
 fn void FileWatcher.report(&self, SettledFile file)
 {
-    ulong last = self.added;
+    ulong last = self.last_number;
     ulong number;
     while (try watch = self.next_watch(file.path, number))
     {
@@ -383,22 +376,22 @@ fn platform::FileChange? WatchedFile.try_settle(
     chrono::Millis settle_time
 )
 {
-    if (stamp == self.seen)
+    if (stamp == self.seen_stamp)
     {
         self.is_changing = false;
         return NOT_FOUND~;
     }
-    if (!self.is_changing || stamp != self.changed)
+    if (!self.is_changing || stamp != self.changed_stamp)
     {
         self.is_changing = true;
-        self.changed = stamp;
+        self.changed_stamp = stamp;
         self.changed_since = now;
         return NOT_FOUND~;
     }
     if (now - self.changed_since < settle_time) return NOT_FOUND~;
 
-    platform::FileChange change = !self.seen ? ADDED : !stamp ? REMOVED : CHANGED;
-    self.seen = stamp;
+    platform::FileChange change = !self.seen_stamp ? ADDED : !stamp ? REMOVED : CHANGED;
+    self.seen_stamp = stamp;
     self.is_changing = false;
     return change;
 }

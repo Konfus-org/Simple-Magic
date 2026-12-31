@@ -4,7 +4,7 @@ import magic;
 
 // --- Constants and faults ---
 
-const usz HISTORY = 3;
+const usz HISTORY_LENGTH = 3;
 
 // The default reads no key, so an app with no platform gem has no input.
 const platform::InputApi INPUT_DEFAULTS = {
@@ -33,7 +33,7 @@ struct Input
 {
     platform::InputApi api;
     void* backend; // The data of the implementation.
-    platform::InputState[HISTORY] rows; // Row 0 is this frame, row 1 is the last frame.
+    platform::InputState[HISTORY_LENGTH] history; // Row 0 is this frame, row 1 is the last frame.
     maths::Size screen;
 }
 
@@ -76,12 +76,12 @@ fn float pack_mouse_pos(float x, float y, uint screen_width) => y * screen_width
 *>
 fn void Input.update(&self, maths::Size screen)
 {
-    for (usz row = HISTORY - 1; row > 0; row--)
+    for (usz row = HISTORY_LENGTH - 1; row > 0; row--)
     {
-        self.rows[row] = self.rows[row - 1];
+        self.history[row] = self.history[row - 1];
     }
     self.screen = screen; // Before the read, which packs the position of the mouse with it.
-    self.api.read(self, &self.rows[0]);
+    self.api.read(self, &self.history[0]);
 }
 
 <* @param [&in] self *>
@@ -129,11 +129,11 @@ fn bool Input.was_button_released(
 
  @param [&in] self
 *>
-fn float Input.tilt(
+fn float Input.axis_value(
     &self,
     platform::AxisCode axis,
     usz controller = 0
-) => controller < MAX_CONTROLLERS ? self.rows[0].analog[axis_index(controller, axis)] : 0;
+) => controller < MAX_CONTROLLERS ? self.history[0].analog[axis_index(controller, axis)] : 0;
 
 <*
  Gives the position of the mouse in this frame, in window pixels.
@@ -154,7 +154,7 @@ fn maths::Vector2 Input.mouse_delta(&self) => self.mouse_at(0) - self.mouse_at(1
 
  @param [&in] self
 *>
-fn float Input.mouse_wheel(&self) => self.rows[0].analog[axis_index(0, MOUSE_WHEEL)];
+fn float Input.mouse_wheel(&self) => self.history[0].analog[axis_index(0, MOUSE_WHEEL)];
 
 // --- Private API ---
 
@@ -162,7 +162,7 @@ module magic::platform @private;
 import magic;
 
 <* @param [&in] self *>
-fn float Input.key_at(&self, usz row, platform::KeyCode key) => self.rows[row].keyboard[key.ordinal];
+fn float Input.key_at(&self, usz row, platform::KeyCode key) => self.history[row].keyboard[key.ordinal];
 
 <*
  Gives the value of a button in a row, or 0 for a controller that is out of range.
@@ -174,13 +174,13 @@ fn float Input.button_at(
     usz row,
     usz controller,
     platform::ButtonCode button
-) => controller < MAX_CONTROLLERS ? self.rows[row].buttons[button_index(controller, button)] : 0;
+) => controller < MAX_CONTROLLERS ? self.history[row].buttons[button_index(controller, button)] : 0;
 
 <* @param [&in] self *>
 fn maths::Vector2 Input.mouse_at(
     &self,
     usz row
-) => unpack_mouse_pos(self.rows[row].analog[axis_index(0, MOUSE)], self.screen.width);
+) => unpack_mouse_pos(self.history[row].analog[axis_index(0, MOUSE)], self.screen.width);
 
 <*
  Gives the position that `pack_mouse_pos` packed, or the origin for a width of 0.

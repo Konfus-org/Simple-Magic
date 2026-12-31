@@ -424,7 +424,7 @@ fn void a_command_is_not_listed_with_no_help_on_the_command_line() @test
 {
     @with_commands({ "app" }; app::Application* app, Heard* heard)
     {
-        app.commands.registry.register({ .name = "greet", .desc = "Say hello", .action = &ignore }, &app.log);
+        app.commands.registry.register({ .name = "greet", .description = "Say hello", .action = &ignore }, &app.log);
 
         app.commands.process_queue(app);
 

@@ -6,7 +6,7 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "frame-cap",
-    .desc = "Hold the loop and the renderer to a frame rate: --frame-cap <frames per second>",
+    .description = "Hold the loop and the renderer to a frame rate: --frame-cap <frames per second>",
     .action = &run,
 };
 

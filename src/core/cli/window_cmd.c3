@@ -7,7 +7,7 @@ import magic;
 const cli::Command COMMAND = {
     .name = "window",
     .short_name = "w",
-    .desc = "Define window properties: --window <width> <height> <windowed|fullscreen>",
+    .description = "Define window properties: --window <width> <height> <windowed|fullscreen>",
     .action = &run,
 };
 

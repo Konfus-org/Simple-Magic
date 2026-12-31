@@ -19,7 +19,7 @@ import magic;
          ]
      }
 
- A component is one that `World.register` knows. A rotation is the three angles of `maths::rotation`. A position starts
+ A component is one that `World.register_component` got. A rotation is the three angles of `maths::rotation`. A position starts
  at the place where the domain loads.
 *>
 struct Domain

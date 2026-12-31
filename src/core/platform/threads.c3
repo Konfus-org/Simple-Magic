@@ -38,16 +38,17 @@ struct Threads
 <* One thread. It must stay at its place in memory from `try_start` to `try_join`. *>
 struct Thread
 {
-    platform::RunFn run;
+    platform::RunFn{void} run;
     void* data; // Not owned.
     void* handle; // The thread of the implementation, which owns it. Null if there is nothing to join.
 }
 
-<* The function of a thread, with no type. `Threads.try_start` makes it. *>
-alias RunFn = fn void(void* data);
+<*
+ The function of a thread. `Threads.try_start` checks the type of the data.
 
-<* The type that `Threads.try_start` checks `run` against. *>
-alias TypedRunFn <Data> = fn void(Data* data);
+ @param [&inout] data
+*>
+alias RunFn <Data> = fn void(Data* data);
 
 <*
  @param [&inout] threads
@@ -93,8 +94,8 @@ fn void Threads.init(&self, Allocator allocator)
 *>
 macro void? Threads.try_start(&self, platform::Thread* thread, run, data)
 {
-    platform::TypedRunFn{$Typeof(*data)} typed = run;
-    *thread = { .run = (platform::RunFn)typed, .data = data };
+    platform::RunFn{$Typeof(*data)} typed = run;
+    *thread = { .run = (platform::RunFn{void})typed, .data = data };
     return self.api.try_start(self, thread);
 }
 

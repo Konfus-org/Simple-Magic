@@ -5,7 +5,7 @@ import std::collections::list, magic;
 // --- Constants and faults ---
 
 <* Nearer than this, in metres, two places are the same one. A place that is a sum of others is not exact. *>
-const float SAME_PLACE = 0.01;
+const float SAME_PLACE_DISTANCE = 0.01;
 
 // --- Types ---
 
@@ -47,7 +47,7 @@ fn ecs::LoadedDomain? World.try_load(
 {
     assets::Domain* asset = assets::try_load(self.assets, domain)!;
     ecs::DomainEntities made = {
-        .id = (ecs::LoadedDomain)++self.loads,
+        .id = (ecs::LoadedDomain)++self.last_domain,
         .asset = domain,
         .position = position,
     };
@@ -116,7 +116,7 @@ fn bool World.is_loaded(&self, ecs::LoadedDomain domain)
 }
 
 <*
- Says if the domain is loaded with its start at `position`, or nearer to it than `SAME_PLACE`.
+ Says if the domain is loaded with its start at `position`, or nearer to it than `SAME_PLACE_DISTANCE`.
 
  @param [&in] self
 *>
@@ -124,7 +124,7 @@ fn bool World.is_loaded_at(&self, assets::Handle{assets::Domain} domain, maths::
 {
     foreach (loaded : self.domains)
     {
-        if (loaded.asset.id == domain.id && (loaded.position - position).length() < SAME_PLACE) return true;
+        if (loaded.asset.id == domain.id && (loaded.position - position).length() < SAME_PLACE_DISTANCE) return true;
     }
     return false;
 }
@@ -148,7 +148,7 @@ fn void World.make_entities(&self, ecs::DomainEntities* domain, assets::Domain* 
     domain.entities = alloc::new_array(allocator, ecs::Entity, asset.entities.len);
     domain.assets = {};
     domain.assets.init(allocator, 0);
-    foreach (i, text : asset.entities) domain.entities[i] = self.create_from(text, domain);
+    foreach (i, text : asset.entities) domain.entities[i] = self.create_entity_from(text, domain);
 }
 
 <*

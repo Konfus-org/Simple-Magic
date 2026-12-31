@@ -11,7 +11,7 @@ struct Eye
     components::Camera camera;
 }
 
-struct Seeing @private
+struct CameraRow @private
 {
     components::Transform* transform; // Not owned.
     components::Camera* camera; // Not owned.
@@ -28,7 +28,7 @@ struct Seeing @private
 *>
 fn ecs::Eye? World.try_find_eye(&self)
 {
-    self.@each(Seeing; ecs::Entity entity, Seeing it)
+    self.@each(CameraRow; ecs::Entity entity, CameraRow it)
     {
         if (can_see(it)) return { *it.transform, *it.camera };
     };
@@ -40,7 +40,7 @@ fn ecs::Eye? World.try_find_eye(&self)
 module magic::ecs @private;
 import std::math, magic, magic::ecs::components;
 
-fn bool can_see(ecs::Seeing it)
+fn bool can_see(ecs::CameraRow it)
 {
     components::Camera* camera = it.camera;
     maths::Vector3 place = it.transform.position;

@@ -17,14 +17,14 @@ struct Filament @private
 }
 
 <* An entity that the gem draws. *>
-struct Drawn @private
+struct RendererRow @private
 {
     components::Transform* transform; // Not owned.
     components::Renderer* renderer; // Not owned.
 }
 
 <* An entity that lights the others. *>
-struct Shining @private
+struct LightRow @private
 {
     components::Transform* transform; // Not owned.
     components::Light* light; // Not owned.
@@ -32,11 +32,11 @@ struct Shining @private
 
 // --- Public API ---
 
-<* @param [&out] desc *>
-fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
+<* @param [&out] out *>
+fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "filament",
         "1.0",
@@ -74,10 +74,10 @@ const chrono::Millis LOSS_PERIOD = 60_000;
 fn void on_load(gems::Gem* gem)
 {
     Filament* self = gem.state;
-    self.app = gem.owner;
-    self.cache.init(gem.memory.allocator(RENDERING), &gem.owner.assets);
+    self.app = gem.app;
+    self.cache.init(gem.memory.allocator(RENDERING), &gem.app.assets);
     gem.register_asset_loader(assets::loader{assets::Shader}({ "glsl" }, &try_load_shader, &unload_shader));
-    gem.owner.renderer.backend = self;
+    gem.app.renderer.backend = self;
 }
 
 <* @param [&inout] gem *>
@@ -87,7 +87,7 @@ fn void on_unload(gems::Gem* gem)
     self.close();
     self.cache.free();
     // A gem that took over the renderer has its own data there.
-    if (gem.owner.renderer.backend == gem.state) gem.owner.renderer.backend = null;
+    if (gem.app.renderer.backend == gem.state) gem.app.renderer.backend = null;
 }
 
 <*
@@ -204,7 +204,7 @@ fn void draw_frame(graphics::Renderer* renderer, chrono::Millis dt)
 
     self.light();
     filament_c::start_draws(self.state);
-    self.app.world.@each(Drawn; ecs::Entity entity, Drawn it)
+    self.app.world.@each(RendererRow; ecs::Entity entity, RendererRow it)
     {
         self.draw(it);
     };
@@ -243,7 +243,7 @@ fn void Filament.light(&self)
     maths::Quaternion sun_rotation = maths::NO_ROTATION;
     bool has_light;
     filament_c::start_lamps(self.state);
-    self.app.world.@each(Shining; ecs::Entity entity, Shining it)
+    self.app.world.@each(LightRow; ecs::Entity entity, LightRow it)
     {
         has_light = true;
         if (it.light.kind != SUN)
@@ -280,7 +280,7 @@ fn void Filament.light(&self)
 
  @param [&inout] self
 *>
-fn void Filament.draw(&self, Drawn it)
+fn void Filament.draw(&self, RendererRow it)
 {
     filament::GpuModel*? model = self.cache.try_model(it.renderer.model);
     if (catch model) return; // The log of the assets says why.

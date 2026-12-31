@@ -22,11 +22,11 @@ struct Options @private
 
 // --- Public API ---
 
-<* @param [&out] desc *>
-fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
+<* @param [&out] out *>
+fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "assimp",
         "1.0",

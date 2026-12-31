@@ -73,11 +73,11 @@ fn void the_component_types_of_a_gem_go_when_it_unloads() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        sz types = app.world.types.len();
+        sz types = app.world.component_types.len();
 
         app.gems.unload(loaded(app, "archive"));
 
-        test::eq(app.world.types.len(), types - 1);
+        test::eq(app.world.component_types.len(), types - 1);
     };
 }
 
@@ -115,14 +115,14 @@ fn void archive_on_load(gems::Gem* gem)
 *>
 fn void archive_on_unload(gems::Gem* gem)
 {
-    if (!tests::assets::text_of(&gem.owner.assets, tests::assets::FIRST).len) gem.owner.log.info("no assets are left");
+    if (!tests::assets::text_of(&gem.app.assets, tests::assets::FIRST).len) gem.app.log.info("no assets are left");
 }
 
-<* @param [&out] desc *>
-fn uint describe_archive(void* desc, uint abi)
+<* @param [&out] out *>
+fn uint describe_archive(void* out, uint abi)
 {
     return gems::describe(
-        desc,
+        out,
         abi,
         "archive",
         "1.0",

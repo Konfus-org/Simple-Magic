@@ -163,10 +163,10 @@ fn void Qa.check_gems(&self, app::Application* app) => @pool()
     }
     debug::@assert_true(
         &app.log,
-        files == app.gems.loaded.len(),
+        files == app.gems.loaded_gems.len(),
         "the gem folder has %d gems, and %d of them loaded",
         files,
-        app.gems.loaded.len()
+        app.gems.loaded_gems.len()
     );
 }
 

@@ -21,7 +21,7 @@ struct Registration
     union
     {
         events::Registration listening;
-        gems::WatchedFile file_watch;
+        gems::GemWatch file_watch;
         debug::LogSink log_sink;
         cli::Command command;
         assets::Loader asset_loader;
@@ -30,11 +30,11 @@ struct Registration
 }
 
 <* One watch of a file or a folder. *>
-struct WatchedFile
+struct GemWatch
 {
     String path; // Not owned.
     void* listener;
-    platform::FileHook hook;
+    platform::FileListenerHook{void} hook;
 }
 
 // --- Private API ---
@@ -50,7 +50,7 @@ fn void Registration.undo(&self, app::Application* app)
     switch (self.kind)
     {
         case LISTENING:
-            app.events.remove(self.listening);
+            app.events.remove_listener(self.listening);
         case FILE_WATCH:
             app.files.remove_watch(self.file_watch.path, self.file_watch.listener, self.file_watch.hook);
         case LOG_SINK:
@@ -65,6 +65,6 @@ fn void Registration.undo(&self, app::Application* app)
         case ASSET_LOADER:
             app.assets.unregister_loader(self.asset_loader);
         case COMPONENT_TYPE:
-            app.world.unregister(self.component_type);
+            app.world.unregister_component(self.component_type);
     }
 }

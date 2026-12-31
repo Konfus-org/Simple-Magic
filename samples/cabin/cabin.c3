@@ -44,7 +44,7 @@ struct Flicker
 }
 
 <* A light that flickers. *>
-struct Flickering
+struct FlickerRow
 {
     components::Light* light; // Not owned.
     Flicker* flicker; // Not owned.
@@ -89,7 +89,7 @@ fn void Cabin.on_init(&self, app::Application* app) @dynamic
 {
     app.log.info("Fly with W, A, S and D, and faster with Shift. Look with the right mouse button. Escape exits.");
     // Before the cabin, which has a fire.
-    app.world.register(ecs::component_type{Flicker}());
+    app.world.register_component(ecs::component_type{Flicker}());
     // If one does not load, the log of the assets says why.
     foreach (domain : ALWAYS_THERE) (void)app.world.try_load(domain);
 
@@ -98,7 +98,7 @@ fn void Cabin.on_init(&self, app::Application* app) @dynamic
     camera.far = 40000;
     app.world.set(self.player, camera);
     self.sun = app.world.create();
-    self.place(app);
+    self.place_player(app);
 }
 
 <*
@@ -112,12 +112,12 @@ fn void Cabin.on_update(&self, app::Application* app, chrono::Millis dt) @dynami
     self.hour += seconds * HOURS_PER_SECOND;
     if (self.hour >= 24) self.hour -= 24;
     self.move_player(app, (float)seconds);
-    self.place(app);
+    self.place_player(app);
 
     // Three waves that do not line up, so that nobody sees the flicker repeat.
     double t = self.seconds;
     float wave = (float)(math::sin(t * 7.1) + math::sin(t * 13.3) + math::sin(t * 23.7)) / 3;
-    app.world.@each(Flickering; ecs::Entity entity, Flickering it)
+    app.world.@each(FlickerRow; ecs::Entity entity, FlickerRow it)
     {
         it.light.intensity = it.flicker.intensity * (1 + it.flicker.depth * wave);
     };
@@ -134,8 +134,8 @@ fn void Cabin.on_update(&self, app::Application* app, chrono::Millis dt) @dynami
 fn void Cabin.move_player(&self, app::Application* app, float seconds)
 {
     platform::Input* input = &app.input;
-    self.yaw += push(input, RIGHT, LEFT) * TURN_SPEED * seconds;
-    self.pitch += push(input, DOWN, UP) * TURN_SPEED * seconds;
+    self.yaw += key_axis(input, RIGHT, LEFT) * TURN_SPEED * seconds;
+    self.pitch += key_axis(input, DOWN, UP) * TURN_SPEED * seconds;
     if (input.is_button_pressed(MOUSE_RIGHT))
     {
         maths::Vector2 moved = input.mouse_delta();
@@ -144,7 +144,7 @@ fn void Cabin.move_player(&self, app::Application* app, float seconds)
     }
     self.pitch = math::clamp(self.pitch, -MAX_PITCH, MAX_PITCH);
 
-    maths::Vector3 step = { push(input, D, A), 0, push(input, W, S) };
+    maths::Vector3 step = { key_axis(input, D, A), 0, key_axis(input, W, S) };
     float speed = input.is_key_pressed(LEFT_SHIFT) ? SPEED * FAST_FACTOR : SPEED;
     self.position += (double[<3>])(maths::rotation(self.pitch, self.yaw).rotate_vec3(step) * speed * seconds);
 }
@@ -155,7 +155,7 @@ fn void Cabin.move_player(&self, app::Application* app, float seconds)
  @param [&in] self
  @param [&inout] app
 *>
-fn void Cabin.place(&self, app::Application* app)
+fn void Cabin.place_player(&self, app::Application* app)
 {
     components::Transform eye = components::DEFAULT_TRANSFORM;
     eye.position = (maths::Vector3)self.position;
@@ -186,7 +186,7 @@ fn maths::Quaternion sun_rotation(float hour)
 
  @param [&in] input
 *>
-fn float push(platform::Input* input, platform::KeyCode more, platform::KeyCode less)
+fn float key_axis(platform::Input* input, platform::KeyCode more, platform::KeyCode less)
 {
     return (float)input.is_key_pressed(more) - (float)input.is_key_pressed(less);
 }

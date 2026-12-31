@@ -8,23 +8,23 @@ import magic;
 // --- Constants and faults ---
 
 <*
- A command of the gem. `--hello` runs it in the first frame, and `owner.commands.queue.push("hello", ...)` runs it at
+ A command of the gem. `--hello` runs it in the first frame, and `app.commands.queue.push("hello", ...)` runs it at
  a later time.
 *>
 const cli::Command HELLO @private = {
     .name = "hello",
-    .desc = "Log a line from the template gem: --hello [name]",
+    .description = "Log a line from the template gem: --hello [name]",
     .action = &hello,
 };
 
 // --- Public API ---
 
-<* @param [&out] desc *>
-fn uint describe(void* desc, uint abi) @export("mg_gem_describe")
+<* @param [&out] out *>
+fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 {
-    // `gems::describe` also takes `requires`, `implements`, `state` and `reload` (src/core/gems/desc.c3).
+    // `gems::describe` also takes `requires`, `implements`, `state` and `reload` (src/core/gems/description.c3).
     return gems::describe(
-        desc,
+        out,
         abi,
         "template",
         "1.0",
@@ -46,7 +46,7 @@ import magic;
 *>
 fn void on_load(gems::Gem* gem)
 {
-    // Register with `gem`, not with `gem.owner`: the engine then removes the command when the gem unloads.
+    // Register with `gem`, not with `gem.app`: the engine then removes the command when the gem unloads.
     gem.register_command(HELLO);
 }
 

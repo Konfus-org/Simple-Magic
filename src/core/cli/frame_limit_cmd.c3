@@ -6,7 +6,7 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "frames",
-    .desc = "Exit after a number of frames: --frames <count>",
+    .description = "Exit after a number of frames: --frames <count>",
     .action = &run,
 };
 

@@ -9,15 +9,15 @@ import std::collections::list, magic;
 <* The gems of one app. *>
 struct Loader
 {
-    List{gems::Gem*} loaded; // In the order of the loads.
-    List{gems::UnusedLibrary} unused; // They close at the end of the frame.
+    List{gems::Gem*} loaded_gems; // In the order of the loads.
+    List{gems::UnusedLibrary} unused_libraries; // They close at the end of the frame.
     uint copies; // The number of the next hot reload copy, so that each copy has a different name.
 }
 
 <* An open library that no gem uses. *>
 struct UnusedLibrary @private
 {
-    void* lib; // Null if the library did not open.
+    void* library; // Null if the library did not open.
     String loaded_from; // The copy of the file that is open. Empty if the file itself is open. Owned.
 }
 
@@ -32,11 +32,11 @@ struct UnusedLibrary @private
 fn void Loader.init(&self, app::Application* app)
 {
     *self = {};
-    self.loaded.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
-    self.unused.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
+    self.loaded_gems.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
+    self.unused_libraries.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
 
     // Before the gems open, so that a build that writes one of them now is a change.
-    if (build::HOT_RELOAD && app.dirs.gem_folder.len) app.files.watch(app.dirs.gem_folder, app, &reload);
+    if (build::HOT_RELOAD && app.dirs.gem_folder.len) app.files.watch(app.dirs.gem_folder, app, &on_gem_file_changed);
     self.load_all(app, app.dirs.gem_folder);
     self.close_unused(app);
 }
@@ -93,12 +93,12 @@ fn void Loader.load_all(&self, app::Application* app, String folder)
     foreach (gem : pool)
     {
         if (!gem) continue;
-        foreach (needed : gem.desc.requires())
+        foreach (needed : gem.description.requires())
         {
             if (self.find(needed)) continue;
             app.log.error(
                 "Gem '%s' is not loaded: it requires '%s', which %s.",
-                gem.desc.name,
+                gem.description.name,
                 needed,
                 is_waiting(pool.array_view(), needed)
                     ? "is itself waiting on a dependency cycle"
@@ -132,14 +132,15 @@ fn gems::Gem*? Loader.try_load(&self, app::Application* app, String path)
 *>
 fn void Loader.unload(&self, gems::Gem* gem)
 {
-    foreach (i, loaded : self.loaded)
+    foreach (i, loaded : self.loaded_gems)
     {
         if (loaded != gem) continue;
-        self.loaded.remove_at(i);
+        self.loaded_gems.remove_at(i);
         break;
     }
-    gem.owner.log.info("Unloading gem '%s' %s by %s.", gem.desc.name, gem.desc.version, gem.desc.author);
-    if (gem.has_the_entities()) gem.owner.world.unload_all();
+    gems::Description* about = &gem.description;
+    gem.app.log.info("Unloading gem '%s' %s by %s.", about.name, about.version, about.author);
+    if (gem.has_entities_api()) gem.app.world.unload_all();
     gem.unload();
     gem.free();
 }
@@ -152,10 +153,10 @@ fn void Loader.unload(&self, gems::Gem* gem)
 *>
 fn void Loader.unload_all(&self, app::Application* app)
 {
-    while (self.loaded.len()) self.unload(self.loaded[^1]);
+    while (self.loaded_gems.len()) self.unload(self.loaded_gems[^1]);
     self.close_unused(app);
-    self.loaded.free();
-    self.unused.free();
+    self.loaded_gems.free();
+    self.unused_libraries.free();
 }
 
 <*
@@ -165,7 +166,7 @@ fn void Loader.unload_all(&self, app::Application* app)
 *>
 fn gems::Gem* Loader.find(&self, String name)
 {
-    foreach (gem : self.loaded) if (gem.desc.name == name) return gem;
+    foreach (gem : self.loaded_gems) if (gem.description.name == name) return gem;
     return null;
 }
 
@@ -176,9 +177,9 @@ fn gems::Gem* Loader.find(&self, String name)
 *>
 fn void Loader.update_gems(&self)
 {
-    foreach (gem : self.loaded)
+    foreach (gem : self.loaded_gems)
     {
-        if (gem.desc.hooks.on_update) gem.desc.hooks.on_update(gem);
+        if (gem.description.hooks.on_update) gem.description.hooks.on_update(gem);
     }
 }
 
@@ -201,10 +202,10 @@ import std::collections::list, magic;
 
  @param [&inout] app
 *>
-fn void reload(app::Application* app, String path, platform::FileChange change)
+fn void on_gem_file_changed(app::Application* app, String path, platform::FileChange change)
 {
     if (change == REMOVED) return;
-    foreach (gem : app.gems.loaded)
+    foreach (gem : app.gems.loaded_gems)
     {
         if (gem.path != path) continue;
         app.log.info("Gem file '%s' changed.", path);
@@ -219,9 +220,9 @@ fn void reload(app::Application* app, String path, platform::FileChange change)
 *>
 fn void Loader.start(&self, gems::Gem* gem)
 {
-    if (gem.has_the_entities()) gem.owner.world.unload_all();
+    if (gem.has_entities_api()) gem.app.world.unload_all();
     gem.load();
-    self.loaded.push(gem);
+    self.loaded_gems.push(gem);
 }
 
 <*
@@ -232,14 +233,14 @@ fn void Loader.start(&self, gems::Gem* gem)
 *>
 fn void Loader.close_unused(&self, app::Application* app)
 {
-    foreach (library : self.unused)
+    foreach (library : self.unused_libraries)
     {
-        if (library.lib) app.libraries.close(library.lib);
+        if (library.library) app.libraries.close(library.library);
         if (!library.loaded_from) continue;
         app.files.delete_file(library.loaded_from);
-        library.loaded_from.free(self.unused.allocator);
+        library.loaded_from.free(self.unused_libraries.allocator);
     }
-    self.unused.clear();
+    self.unused_libraries.clear();
 }
 
 <*
@@ -250,12 +251,12 @@ fn void Loader.close_unused(&self, app::Application* app)
 *>
 fn gems::Gem* Loader.dependent_of(&self, gems::Gem* gem)
 {
-    foreach (other : self.loaded)
+    foreach (other : self.loaded_gems)
     {
         if (other == gem) continue;
-        foreach (needed : other.desc.requires())
+        foreach (needed : other.description.requires())
         {
-            if (needed == gem.desc.name) return other;
+            if (needed == gem.description.name) return other;
         }
     }
     return null;
@@ -269,7 +270,7 @@ fn gems::Gem* Loader.dependent_of(&self, gems::Gem* gem)
 *>
 fn bool Loader.has_requirements_of(&self, gems::Gem* gem)
 {
-    foreach (needed : gem.desc.requires()) if (!self.find(needed)) return false;
+    foreach (needed : gem.description.requires()) if (!self.find(needed)) return false;
     return true;
 }
 
@@ -282,12 +283,12 @@ fn bool Loader.has_requirements_of(&self, gems::Gem* gem)
 fn gems::Gem*? try_open_gem(app::Application* app, String path)
 {
     Allocator allocator = app.memory.allocator(DYNAMIC_LIBRARY);
-    gems::Gem* gem = alloc::new(allocator, gems::Gem, { .owner = app, .path = path.copy(allocator) });
+    gems::Gem* gem = alloc::new(allocator, gems::Gem, { .app = app, .path = path.copy(allocator) });
     gem.memory.init(allocator, allocator.type);
     gem.registrations.init(allocator, 0);
 
     defer catch gem.free();
-    if (catch err = gem.try_open_lib())
+    if (catch err = gem.try_open_library())
     {
         app.log.error("Gem '%s' did not open: %s", path, err);
         return err~;
@@ -302,6 +303,6 @@ fn gems::Gem*? try_open_gem(app::Application* app, String path)
 *>
 fn bool is_waiting(gems::Gem*[] pool, String name)
 {
-    foreach (gem : pool) if (gem && gem.desc.name == name) return true;
+    foreach (gem : pool) if (gem && gem.description.name == name) return true;
     return false;
 }

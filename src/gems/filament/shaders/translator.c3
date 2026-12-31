@@ -41,14 +41,14 @@ enum Extra : char (String name, String define)
 fn String? try_translate(Allocator allocator, platform::FileSystem* files, debug::Log* log, String path) => @pool()
 {
     Translator translator = { .files = files, .log = log };
-    translator.made.tinit();
+    translator.output.tinit();
     translator.header.tinit();
     translator.try_read_file(path)!;
     translator.try_read_header()!;
     translator.try_read_names()!;
     translator.try_check()!;
     translator.write();
-    return translator.made.str_view().copy(allocator);
+    return translator.output.str_view().copy(allocator);
 }
 
 // --- Private API ---
@@ -107,7 +107,7 @@ struct Translator
 {
     platform::FileSystem* files; // Not owned.
     debug::Log* log; // Not owned.
-    DString made; // The result.
+    DString output; // The result.
     DString header; // The parameters of the material.
 
     List{Line} lines; // With the lines of an included file in the place of its `#include`.
@@ -124,7 +124,7 @@ struct Translator
     List{Uniform} uniforms;
 
     // What the code declares.
-    List{String} own; // The names that Filament can also have, so they get a new name.
+    List{String} renamed; // The names that Filament can also have, so they get a new name.
     List{String} defines;
     List{String} macro_parameters; // Of the `#define` that is read now.
     bool in_macro_parameters;
@@ -206,7 +206,7 @@ fn void? Translator.try_include(&self, String path, String name)
     }
     // Without a brace, because `matc` counts those in a comment too.
     String shown = name.treplace("{", "").treplace("}", "");
-    self.made.appendf("// File %d is %s.\n", self.paths.len(), shown);
+    self.output.appendf("// File %d is %s.\n", self.paths.len(), shown);
     self.try_read_file(included)!;
 }
 
@@ -462,7 +462,7 @@ fn void? Translator.try_add_define(&self, sz at, String name)
     }
     if (self.uniform_value(name).len) return self.fail(at, "`%s` is also the name of a uniform.", name)~;
     if (is_one_of(name, &KEYWORDS)) return; // An old shader can define `highp` as nothing.
-    if (!self.own.contains(name)) self.own.push(name);
+    if (!self.renamed.contains(name)) self.renamed.push(name);
     self.defines.push(name);
 }
 
@@ -558,7 +558,7 @@ fn void Translator.declare(&self, String name)
     {
         foreach (c : name) if (c.is_lower()) return;
     }
-    if (!self.own.contains(name)) self.own.push(name);
+    if (!self.renamed.contains(name)) self.renamed.push(name);
 }
 
 <*
@@ -631,18 +631,18 @@ fn void? Translator.try_check(&self)
 <* @param [&inout] self *>
 fn void Translator.write(&self)
 {
-    self.made.append("material {\n    name : shader,\n");
-    if (self.header.len()) self.made.appendf("    parameters : [ %s ],\n", self.header.str_view());
-    self.made.append("    requires : [ uv0, tangents ],\n");
-    self.made.appendf("    shadingModel : %s,\n", self.shading.name);
+    self.output.append("material {\n    name : shader,\n");
+    if (self.header.len()) self.output.appendf("    parameters : [ %s ],\n", self.header.str_view());
+    self.output.append("    requires : [ uv0, tangents ],\n");
+    self.output.appendf("    shadingModel : %s,\n", self.shading.name);
     if (self.has(REFRACTION))
     {
-        self.made.append("    refractionMode : screenspace,\n    refractionType : solid,\n");
+        self.output.append("    refractionMode : screenspace,\n    refractionType : solid,\n");
     }
-    if (self.has(TWO_SIDED)) self.made.append("    doubleSided : true,\n");
-    if (self.has(CUTOUT)) self.made.append("    maskThreshold : 0.5,\n");
+    if (self.has(TWO_SIDED)) self.output.append("    doubleSided : true,\n");
+    if (self.has(CUTOUT)) self.output.append("    maskThreshold : 0.5,\n");
     String blending = self.has(TRANSPARENT) ? "fade" : self.has(CUTOUT) ? "masked" : "opaque";
-    self.made.appendf("    blending : %s\n}\n", blending);
+    self.output.appendf("    blending : %s\n}\n", blending);
     if (self.starts[Stage.VERTEX.ordinal]) self.write_stage(VERTEX, "vertex", VERTEX_PRELUDE);
     self.write_stage(FRAGMENT, "fragment", FRAGMENT_PRELUDE);
 }
@@ -650,12 +650,12 @@ fn void Translator.write(&self)
 <* @param [&inout] self *>
 fn void Translator.write_stage(&self, Stage stage, String name, String prelude)
 {
-    self.made.appendf("\n%s {\n", name);
+    self.output.appendf("\n%s {\n", name);
     foreach (extra : Extra::values)
     {
-        if (self.has(extra)) self.made.appendf("#define %s\n", extra.define);
+        if (self.has(extra)) self.output.appendf("#define %s\n", extra.define);
     }
-    self.made.append(prelude);
+    self.output.append(prelude);
     Line* last;
     foreach (&line : self.lines)
     {
@@ -663,13 +663,13 @@ fn void Translator.write_stage(&self, Stage stage, String name, String prelude)
         // An error of `matc` then has the number of the file, 0 for the shader itself, and the line in it.
         if (!last || line.file != last.file || line.number != last.number + 1)
         {
-            self.made.appendf("#line %d %d\n", line.number, line.file);
+            self.output.appendf("#line %d %d\n", line.number, line.file);
         }
         foreach (token : line.tokens) self.write_token(token);
-        self.made.append('\n');
+        self.output.append('\n');
         last = line;
     }
-    self.made.append("}\n");
+    self.output.append("}\n");
 }
 
 <*
@@ -683,15 +683,15 @@ fn void Translator.write_token(&self, Token token)
     String text = token.text;
     if (token.kind == FIELD && self.defines.contains(text) && !is_one_of(text, &CONTRACT_FIELDS))
     {
-        self.made.append(PREFIX);
+        self.output.append(PREFIX);
     }
     if (token.kind == NAME)
     {
         String value = self.uniform_value(text);
-        if (!value.len && self.own.contains(text)) self.made.append(PREFIX);
+        if (!value.len && self.renamed.contains(text)) self.output.append(PREFIX);
         text = value ?: text;
     }
-    self.made.append(text);
+    self.output.append(text);
 }
 
 <* @param [&in] self *>

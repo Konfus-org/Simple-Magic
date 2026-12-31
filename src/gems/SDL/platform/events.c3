@@ -12,7 +12,7 @@ fn void on_update(gems::Gem* gem)
     while (sdl3::poll_event(&event))
     {
         if (event.type == MOUSE_WHEEL) sdl.wheel_steps += event.wheel.y;
-        sdl.translate(&event, &gem.owner.events);
+        sdl.translate(&event, &gem.app.events);
     }
 }
 
@@ -29,7 +29,7 @@ fn void Sdl.translate(&self, sdl3::Event* event, events::Registry* events)
     {
         case QUIT:
         case WINDOW_CLOSE_REQUESTED:
-            self.running = false;
+            self.is_running = false;
             events.queue(null, (events::AppQuit){});
         case WINDOW_SHOWN:
             events.queue(null, (events::WindowOpened){});

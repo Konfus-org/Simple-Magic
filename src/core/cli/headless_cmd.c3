@@ -6,7 +6,7 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "headless",
-    .desc = "Run with no window and no renderer",
+    .description = "Run with no window and no renderer",
     .action = &run,
 };
 
