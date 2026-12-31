@@ -41,6 +41,17 @@ macro try_get(assets::Registry* registry, handle)
 }
 
 <*
+ Says if the registry has an asset for the handle, also one whose file is broken, and for a handle that failed before.
+ It writes nothing to the log.
+
+ @param [&in] registry
+*>
+macro bool is_asset(assets::Registry* registry, handle)
+{
+    return registry.is_asset(handle.asset_id(), handle.asset_type());
+}
+
+<*
  Gives a number that is new after each load of an asset that has a user. A renderer keeps it beside what it made from
  the asset, and so finds that the asset is no longer the same one.
 
@@ -175,6 +186,20 @@ fn void? Registry.try_add_dependency(&self, ulong id, String name)
 }
 
 <*
+ @param [&in] self
+ @param name : "of the asset type of the handle, with its module"
+*>
+fn bool Registry.is_asset(&self, ulong id, String name)
+{
+    assets::File*? file = self.by_id.get_ref(id);
+    if (catch file) return false;
+    if (!file.can_be(name)) return false;
+    // The type in the meta file or of a user is enough. A file that is gone has no extension, and its type is known
+    // when it comes back.
+    return file.state == MISSING || file.meta_type.len || file.users || !self.is_for_others(file, name);
+}
+
+<*
  Gives the file for a handle of the type `name`, or logs why there is none.
 
  @param [&inout] self
@@ -192,9 +217,7 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool(
         return NOT_LOADED~;
     }
     // Before the load, because a load that fails stops the next user, who can have the right handle.
-    // A file that is gone has no extension, and its type is known when it comes back.
-    bool is_wrong = file.state != MISSING && !file.meta_type.len && !file.users && self.is_for_others(file, name);
-    if (is_wrong || !file.can_be(name))
+    if (!self.is_asset(id, name))
     {
         String type = self.type_name_of(file);
         self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.label(id), type, name);

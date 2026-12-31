@@ -257,13 +257,6 @@ fn void Registry.reload(&self, String path) => @pool()
 }
 
 <*
- Says if an asset with this id has a file.
-
- @param [&in] self
-*>
-fn bool Registry.has_file(&self, ulong id) => @ok(self.try_name_of(id));
-
-<*
  Gives the name of the file of the asset, such as `tree.glb`, for a message.
 
  @param [&in] self

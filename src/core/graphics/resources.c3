@@ -286,7 +286,7 @@ fn graphics::Material Resources.material(&self, assets::Handle{assets::Material}
     };
     if (asset.shader.id && !material.shader)
     {
-        bool has_file = self.assets.has_file(asset.shader.asset_id());
+        bool has_file = @ok(self.assets.try_name_of(asset.shader.asset_id()));
         return self.cover(asset.shader, has_file ? SHADER_COMPILE : SHADER_LOAD, SHADER_DRAW);
     }
     if (asset.color_map.id && !material.color_map) return self.texture_cover(asset.color_map);

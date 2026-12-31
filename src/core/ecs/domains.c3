@@ -27,7 +27,6 @@ struct DomainEntities @private
     maths::Vector3 position; // Where the positions of the file start.
     ecs::Entity[] entities; // Owned.
     ulong version; // Of the asset.
-    bool is_unknown; // No asset had the id at the last load of `asset`.
     List{ulong} assets; // The ids of the assets that the components use, one for each user. Owned.
 }
 
@@ -61,7 +60,7 @@ fn ecs::LoadedDomain? World.try_load(
         .position = position,
     };
     // It stays also if it failed, so that its entities come when a person makes the file right.
-    self.load_asset(&made);
+    assets::load(self.assets, &made.asset);
     assets::Domain empty;
     self.make_entities(&made, assets::try_get(self.assets, made.asset) ?? &empty);
     self.domains.push(made);
@@ -109,8 +108,10 @@ fn void World.reload(&self)
 {
     foreach (&loaded : self.domains)
     {
-        // Only one time, because the log gets a line for each load that fails.
-        if (loaded.is_unknown && self.assets.has_file(loaded.asset.asset_id())) self.load_asset(loaded);
+        if (loaded.asset.has_failed() && assets::is_asset(self.assets, loaded.asset))
+        {
+            assets::load(self.assets, &loaded.asset); // A person made its meta file right.
+        }
         ulong version = assets::try_version(self.assets, loaded.asset) ?? 0;
         if (version == loaded.version) continue;
         ecs::DomainEntities old = *loaded;
@@ -163,18 +164,6 @@ fn void World.find_missing_domains(&self, List{ecs::MissingDomain}* missing)
 
 module magic::ecs @private;
 import std::collections::list, magic;
-
-<*
- Makes the world a user of the asset of the domain, or says in the log why it cannot be one.
-
- @param [&inout] self
- @param [&inout] domain
-*>
-fn void World.load_asset(&self, ecs::DomainEntities* domain)
-{
-    assets::load(self.assets, &domain.asset);
-    domain.is_unknown = domain.asset.has_failed() && !self.assets.has_file(domain.asset.asset_id());
-}
 
 <*
  Makes the entities of the file, and takes the version of the asset.
