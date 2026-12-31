@@ -303,6 +303,91 @@ fn void a_hook_can_remove_its_own_watch() @test
     };
 }
 
+fn void a_file_in_a_folder_below_the_watch_is_not_gone() @test
+{
+    support::@with_machine(; Machine* machine)
+    {
+        platform::FileSystem files = { .api = support::FILES, .backend = machine };
+        files.api.stat_dir = &stat_two_folders;
+        files.init(mem);
+        defer files.free();
+        Watching watching = { .files = &files };
+        watching.changes.init();
+        defer watching.changes.free();
+        files.watch("Assets", &watching, &Watching.on_change);
+
+        update_at(&files, { 0, 1, 250, 251, 500, 501, 750, 751 });
+
+        test::eq(watching.changes.len(), 0);
+        test::eq(files.watcher.files.len(), 2);
+    };
+}
+
+fn void a_change_that_comes_back_waits_again() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.file_stamps[0] = 2;
+        update_at(files, { 0 });
+        machine.file_stamps[0] = 1;
+        update_at(files, { 250 });
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 500 });
+        test::eq(watching.changes.len(), 0);
+        update_at(files, { 750 });
+
+        test::eq(watching.changes.len(), 1);
+    };
+}
+
+fn void the_settle_time_starts_at_the_change() @test
+{
+    @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        files.watcher.settle_time = 1000;
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 10000, 10250, 10500, 10750 });
+        test::eq(watching.changes.len(), 0);
+        update_at(files, { 11000 });
+
+        test::eq(watching.changes.len(), 1);
+    };
+}
+
+fn void the_last_unwatch_forgets_the_files() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        test::eq(files.watcher.files.len(), 2);
+
+        files.unwatch("Assets", watching, &Watching.stop); // A different hook.
+        test::eq(files.watcher.files.len(), 2);
+        files.unwatch("Assets", watching, &Watching.on_change);
+
+        test::eq(files.watcher.files.len(), 0);
+        test::eq(files.watcher.watches.len(), 0);
+    };
+}
+
+fn void a_watch_does_not_hear_a_folder_whose_name_starts_with_its_name() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        Watching other = { .files = files };
+        other.changes.init();
+        defer other.changes.free();
+        files.watch("Asset", &other, &Watching.on_change);
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 0, 1, 250, 251, 500, 501, 750, 751 });
+
+        test::eq(watching.changes.len(), 1);
+        test::eq(other.changes.len(), 0);
+    };
+}
+
 // --- Private API ---
 
 <* Runs the body with the files of a machine that holds `TWO_FILES`, and a watch of `path`. *>
@@ -352,4 +437,22 @@ fn FileStat[] another_clock(platform::FileSystem* files, Allocator allocator, St
     FileStat[] found = support::FILES.stat_dir(files, allocator, path);
     foreach (&file : found) file.modified += 99;
     return found;
+}
+
+<*
+ Gives the file `a.txt` in the folder `Assets`, and `b.txt` in the folder `sub` below it.
+
+ @param [&inout] files
+*>
+fn FileStat[] stat_two_folders(platform::FileSystem* files, Allocator allocator, String path)
+{
+    FileStat[] found = alloc::new_array(allocator, FileStat, 2);
+    if (path == "Assets")
+    {
+        found[0] = { "sub".copy(allocator), 0, true };
+        found[1] = { "a.txt".copy(allocator), 1, false };
+        return found;
+    }
+    found[0] = { "b.txt".copy(allocator), 1, false };
+    return found[:1];
 }

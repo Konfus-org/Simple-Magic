@@ -14,6 +14,8 @@ const FakeFile FIRST_FILE = { "first.txt", "one" };
 
 const FakeFile FIRST_META = { "first.txt.meta", `{ "id": 1, "type": "Note" }` };
 
+const FakeFile[*] NOTE_WITH_NO_TYPE = { FIRST_FILE, { "first.txt.meta", `{ "id": 1 }` } };
+
 const FakeFile PAGE_FILE = { "deep/a.page", "" };
 
 const FakeFile PAGE_META = { "deep/a.page.meta", `{ "id": 3, "type": "Page" }` };

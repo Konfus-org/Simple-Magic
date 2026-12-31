@@ -33,6 +33,21 @@ struct Trait
     float[] numbers; // Owned.
 }
 
+typedef Metres = float;
+
+<* A struct with a type that has a different type in it, and a slice whose items have no name. *>
+struct Wall
+{
+    Metres height;
+    Size[] bricks; // Owned.
+}
+
+struct Size
+{
+    String label; // Owned.
+    float width;
+}
+
 // --- Public API ---
 
 fn void json_fills_in_each_kind_of_field() @test
@@ -195,6 +210,7 @@ fn void json_that_is_cut_off_gives_a_fault() @test
     test::eq(@ok(fault_or_ok(`{ "memory": { "food": [`)), false);
     test::eq(@ok(fault_or_ok(`{ "eggs": [1, `)), false);
     test::eq(@ok(fault_or_ok(`{ "eggs": [1]`)), false);
+    test::eq(@ok(fault_or_ok(`{ "eggs": [1], "eggs": "x" }`)), false); // The first value is gone before the second.
     test::eq(@ok(fault_or_ok(`{ "speed":`)), false);
     test::eq(@ok(fault_or_ok("")), false);
 }
@@ -202,6 +218,41 @@ fn void json_that_is_cut_off_gives_a_fault() @test
 fn void text_after_the_json_gives_a_fault() @test
 {
     test::eq(fault_of(`{} {}`), json::UNEXPECTED_CHARACTER);
+}
+
+fn void json_reads_a_type_with_its_own_name_as_the_type_in_it() @test
+{
+    Wall wall;
+
+    test::eq(@ok(assets::try_read_json{Wall}(mem, `{ "height": 2.5 }`, &wall)), true);
+
+    test::eq((float)wall.height, 2.5f);
+}
+
+fn void an_object_is_one_item_if_the_items_have_no_name() @test
+{
+    Wall wall;
+    defer
+    {
+        foreach (brick : wall.bricks) alloc::free(mem, brick.label);
+        alloc::free(mem, wall.bricks);
+    }
+
+    bool is_read = @ok(assets::try_read_json{Wall}(mem, `{ "bricks": { "label": "a", "width": 2 } }`, &wall));
+    test::eq(is_read, true);
+
+    test::eq(wall.bricks.len, 1);
+    test::eq(wall.bricks[0].label, "a");
+    test::eq(wall.bricks[0].width, 2.0f);
+}
+
+fn void an_array_can_end_with_a_comma() @test
+{
+    Beast beast;
+
+    test::eq(@ok(try_read(`{ "legs": [4, 5,] }`, &beast)), true);
+
+    test::eq(beast.legs[1], (char)5);
 }
 
 // --- Private API ---

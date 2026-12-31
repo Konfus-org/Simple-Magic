@@ -79,6 +79,7 @@ fn void try_reload_of_an_asset_with_no_user_gives_a_fault() @test
         fault reason = @catch(assets::try_reload(registry, FIRST));
 
         test::eq(reason, assets::NOT_LOADED);
+        test::eq(machine.heard.problems, 0); // It is not a load that failed.
     };
 }
 

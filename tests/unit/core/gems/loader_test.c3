@@ -801,6 +801,7 @@ fn void a_gem_is_told_that_its_command_is_refused() @test
         bool registered = loaded(app, "commander").register_command({ .name = "shout", .action = &whisper });
 
         test::eq(registered, false);
+        test::eq(loaded(app, "commander").register_command({ .name = "murmur", .action = &whisper }), true);
     };
 }
 
@@ -835,6 +836,7 @@ fn void a_gem_whose_file_is_gone_stays_until_there_is_a_new_one() @test
         machine.library(HOT_FILE).stamp = 0;
         watch_at(app, { 0, 250, 500 });
         test::eq(machine.heard.count("hot: unloaded"), 0);
+        test::eq(machine.heard.problems, 0);
         machine.library(HOT_FILE).stamp = 2;
 
         watch_at(app, { 750, 1000 });
@@ -924,6 +926,86 @@ fn void a_change_while_the_gem_opens_is_a_change() @test
     };
 }
 
+fn void the_log_names_each_gem_that_loads_and_reloads() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("Loaded gem 'hot' 1.0 by The tests."), 1);
+
+        (void)loaded(app, "hot").try_reload();
+
+        test::eq(machine.heard.count("Hot reloaded gem 'hot' 1.0 by The tests."), 1);
+    };
+}
+
+fn void a_library_that_is_not_a_gem_is_an_error_with_the_cause() @test
+{
+    const FakeLibrary SILENT = { .file = "silent" +++ platform::LIBRARY_EXT, .describe = &describe_nothing };
+    @with_gems({ NOT_A_GEM, SILENT }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("' is not a gem: no "), 1);
+        test::eq(machine.heard.count(" described nothing."), 1);
+        test::eq(app.gems.loaded.len(), 0);
+    };
+}
+
+fn void the_log_says_why_a_gem_needs_a_warm_reload() @test
+{
+    @with_gems({ HOT, DEPENDENT }; app::Application* app, Machine* machine)
+    {
+        (void)loaded(app, "hot").try_reload();
+
+        test::eq(machine.heard.count("Warm reload requested: gem 'hot' is required by 'dependent'."), 1);
+    };
+}
+
+fn void a_gem_that_takes_a_function_of_a_different_gem_is_warned_about() @test
+{
+    @with_gems({ HOT }; app::Application* app, Machine* machine)
+    {
+        (void)loaded(app, "hot").try_reload();
+        test::eq(machine.heard.count("is taking over"), 0);
+        machine.libraries[1] = { .file = "taker" +++ platform::LIBRARY_EXT, .describe = &describe_taker, .stamp = 1 };
+
+        (void)app.gems.try_load(app, "Gems/taker" +++ platform::LIBRARY_EXT);
+
+        test::eq(machine.heard.count("Gem 'taker' is taking over 'magic::platform::WindowApi.apply'"), 1);
+    };
+}
+
+fn void a_changed_file_reloads_only_its_gem() @test
+{
+    @with_gems({ HOT, UNLOADER }; app::Application* app, Machine* machine)
+    {
+        machine.library(UNLOADER_FILE).stamp = 2;
+
+        watch_at(app, { 0, 250, 500 });
+
+        test::eq(machine.heard.count("Gem file 'Gems/unloader"), 1);
+        test::eq(machine.heard.count("Hot reloaded gem 'unloader'"), 1);
+        test::eq(machine.heard.count("Hot reloaded gem 'hot'"), 0);
+    };
+}
+
+fn void the_log_names_only_the_requirement_that_is_missing() @test
+{
+    const FakeLibrary GREEDY = { .file = "greedy" +++ platform::LIBRARY_EXT, .describe = &describe_greedy };
+    @with_gems({ GREEDY, HOT }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("Gem 'greedy' is not loaded: it requires 'none', which no gem in the folder"), 1);
+        test::eq(machine.heard.count("Gem 'greedy' is not loaded"), 1);
+    };
+}
+
+fn void the_log_says_that_a_gem_waits_for_itself() @test
+{
+    const FakeLibrary WAITING = { .file = "waiting" +++ platform::LIBRARY_EXT, .describe = &describe_waiting };
+    @with_gems({ WAITING }; app::Application* app, Machine* machine)
+    {
+        test::eq(machine.heard.count("requires 'waiting', which is itself waiting on a dependency cycle."), 1);
+    };
+}
+
 // --- Private API ---
 
 <*
@@ -935,4 +1017,34 @@ fn bool copy_during_a_build(platform::FileSystem* files, String from, String to)
 {
     ((Machine*)files.backend).library(HOT_FILE).stamp++;
     return true;
+}
+
+<* @param [&out] desc *>
+fn uint describe_nothing(void* desc, uint abi)
+{
+    *(gems::Desc*)desc = {};
+    return abi;
+}
+
+<* @param [&inout] window *>
+fn bool taker_apply(platform::Window* window) => true;
+
+<* @param [&out] desc *>
+fn uint describe_taker(void* desc, uint abi)
+{
+    return gems::describe(
+        desc,
+        abi,
+        "taker",
+        "1.0",
+        "Takes a function of the gem hot",
+        "The tests",
+        implements: gems::@implements((platform::WindowApi){ .apply = &taker_apply })
+    );
+}
+
+<* @param [&out] desc *>
+fn uint describe_greedy(void* desc, uint abi)
+{
+    return gems::describe(desc, abi, "greedy", "1.0", "Requires two gems", "The tests", requires: { "hot", "none" });
 }

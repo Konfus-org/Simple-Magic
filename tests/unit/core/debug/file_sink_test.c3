@@ -125,6 +125,40 @@ fn void the_file_name_has_no_character_that_a_file_name_cannot_have() @test
     };
 }
 
+fn void the_app_makes_the_folder_one_time_each_day() @test
+{
+    @with_log_file(; debug::Log* log, platform::Clock* clock, Machine* machine)
+    {
+        log.at(INFO, "a.c3", 7, "one");
+        test::eq(machine.calls.count("create_dir root/logs"), 1);
+
+        log.at(INFO, "a.c3", 7, "two");
+
+        test::eq(machine.calls.count("create_dir root/logs"), 1);
+    };
+}
+
+fn void a_name_that_is_almost_a_log_name_does_not_count() @test
+{
+    const String[*] NAMES = {
+        "xyz_2023-12-31.log",
+        "app_2023x12-31.log",
+        "app_2023-1a-31.log",
+        "app_2023-12-31.log.txt",
+    };
+    foreach (name : NAMES)
+    {
+        FakeLibrary[11] held = ELEVEN_LOGS[:11];
+        held[2].file = name;
+        @with_log_file(&held; debug::Log* log, platform::Clock* clock, Machine* machine)
+        {
+            log.at(INFO, "a.c3", 7, "hi");
+
+            test::eq(machine.calls.count("delete_file"), 0);
+        };
+    }
+}
+
 // --- Private API ---
 
 <* Run the body with a log that has a file of "app", on a machine that holds `held`. Its date is 2024-02-29. *>

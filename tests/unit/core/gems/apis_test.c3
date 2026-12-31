@@ -105,3 +105,20 @@ fn void tables_of_two_modules_with_one_name_keep_apart() @test
         test::eq(@ok(registry.try_find("magic::tests::gems::Api.init")), true);
     };
 }
+
+fn void each_table_of_the_app_is_registered() @test
+{
+    @with_apis(; gems::Apis* registry, debug::Log* log, Heard* heard)
+    {
+        const String[*] ENTRIES = {
+            "magic::platform::WindowApi.pump",
+            "magic::platform::InputApi.read",
+            "magic::platform::ClockApi.datetime",
+            "magic::platform::FileSystemApi.read_dir",
+            "magic::platform::LibrariesApi.find_symbol",
+            "magic::graphics::Api.present",
+            "magic::ecs::EntitiesApi.create",
+        };
+        foreach (name : ENTRIES) test::@check(@ok(registry.try_find(name)), "'%s' is not registered", name);
+    };
+}

@@ -103,3 +103,19 @@ fn void the_window_option_with_a_bad_size_changes_nothing() @test
         test::eq(app.window.mode, platform::WindowMode.WINDOWED);
     };
 }
+
+fn void the_window_option_warns_about_an_unknown_mode() @test
+{
+    @with_commands({ "app", "--window", "800", "600", "sideways" }; app::Application* app, Heard* heard)
+    {
+        test::eq(heard.count("--window: 'sideways' is not a window mode"), 1);
+    };
+}
+
+fn void the_window_option_warns_about_too_few_values() @test
+{
+    @with_commands({ "app", "--window", "800", "600" }; app::Application* app, Heard* heard)
+    {
+        test::eq(heard.count("--window needs 3 values"), 1);
+    };
+}

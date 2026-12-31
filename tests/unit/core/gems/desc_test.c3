@@ -77,6 +77,7 @@ fn void state_of_a_type_with_no_free_has_none() @test
     gems::State state = gems::@state(GrownHotState);
 
     test::eq((void*)state.free, null);
+    test::eq(state.size, GrownHotState::size);
 }
 
 fn void describe_keeps_the_state() @test

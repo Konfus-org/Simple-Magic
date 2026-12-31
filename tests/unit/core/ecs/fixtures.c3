@@ -40,6 +40,7 @@ struct FakeWorld
     Position[2] positions;
     ecs::Entity[2] entities;
     usz chunks_given;
+    bool has_one_chunk; // If set, one chunk has the two entities.
 }
 
 // --- Public API ---
@@ -81,6 +82,13 @@ fn bool query_next(ecs::World* world, ecs::Query* query)
     if (fake.chunks_given == fake.entities.len || !query.components[0])
     {
         return false;
+    }
+    if (fake.has_one_chunk)
+    {
+        fake.chunks_given = fake.entities.len;
+        query.entities = &fake.entities;
+        query.columns[0] = &fake.positions[0];
+        return true;
     }
     usz at = fake.chunks_given++;
     query.entities = fake.entities[at:1];

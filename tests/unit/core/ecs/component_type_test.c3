@@ -30,6 +30,56 @@ fn void a_component_type_with_the_name_of_another_is_refused() @test
     };
 }
 
+fn void a_refused_component_type_is_an_error_with_both_names() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        world.register(ecs::component_type{Mark}());
+
+        world.register(ecs::component_type{other::Mark}());
+
+        test::eq(machine.heard.count("domains.other.Mark' is not registered: '"), 1);
+    };
+}
+
+fn void an_entity_that_does_not_read_is_an_error_that_names_the_part() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        world.register(ecs::component_type{Mark}());
+        machine.files[0].text = `{ "entities": [
+            5, { "Mark": { "number": "x" } }, { "tags": 5 }, { "None": {} }, { "Mark": { "number": 9 } }] }`;
+
+        test::eq(@ok(world.try_load(FIRST)), true);
+
+        test::eq(machine.heard.count("an entity is not JSON"), 1);
+        test::eq(machine.heard.count("the 'Mark' of an entity did not read"), 1);
+        test::eq(machine.heard.count("the 'tags' of an entity did not read"), 1);
+        test::eq(machine.heard.count("the component 'None', which nothing registered"), 1);
+        test::ne((ulong)marked(world, 9), 0UL); // The others do not stop it.
+    };
+}
+
+fn void unregister_keeps_the_other_component_types() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        world.register(ecs::component_type{Mark}());
+        world.register(ecs::component_type{Extra}());
+
+        world.unregister(ecs::component_type{Mark}());
+
+        machine.files[0].text = `{ "entities": [{ "Extra": {} }] }`;
+        test::eq(@ok(world.try_load(FIRST)), true);
+        test::eq(machine.heard.count("which nothing registered"), 0);
+    };
+}
+
+struct Extra
+{
+    int size;
+}
+
 <* A type that has the name of a component in a different module. *>
 module magic::tests::ecs::domains::other;
 

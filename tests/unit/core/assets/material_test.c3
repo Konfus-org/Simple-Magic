@@ -35,12 +35,13 @@ fn void a_field_that_the_file_leaves_out_has_its_default() @test
 
 fn void a_material_has_the_values_of_its_shader() @test
 {
-    @with_material(`{ "values": { "speed": 2, "tint": [0, 0.5, 1] } }`; assets::Material* material)
+    @with_material(`{ "values": { "speed": 2, "tint": [0, 0.5, 1, 4] } }`; assets::Material* material)
     {
         test::eq(material.values.len, 2);
         test::eq(material.values[0].name, "speed");
         test::eq(material.values[0].numbers[0], 2.0f);
         test::eq(material.values[1].numbers[2], 1.0f);
+        test::eq(material.values[1].numbers[3], 4.0f);
     };
 }
 
