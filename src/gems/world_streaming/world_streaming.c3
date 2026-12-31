@@ -43,7 +43,7 @@ struct LoadedChunk @private
     ecs::Entity entity;
     assets::Handle{assets::Domain} asset;
     maths::Vector3 corner;
-    ecs::LoadedDomain domain; // 0 if it did not load. The gem tries again after the camera was far from the chunk.
+    ecs::LoadedDomain domain; // 0 for an empty handle and for a double.
     bool is_double; // The domain was there at the same place. The gem tries again when that one is gone.
     bool stays; // Set again in each frame.
 }

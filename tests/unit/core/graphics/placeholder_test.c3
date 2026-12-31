@@ -264,6 +264,56 @@ fn void a_placeholder_goes_when_its_asset_comes() @test
     };
 }
 
+fn void a_placeholder_is_uploaded_one_time() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        machine.files[PLAIN_FILE].text = "{";
+        add_model(app, 99, PLAIN);
+        add_model(app, HOUSE, PLAIN);
+        app.world.try_load({ 98 })!!;
+        draw(app);
+        sz uploads = machine.calls.count("upload");
+
+        for (usz i; i < 6; i++) draw(app);
+
+        test::eq(machine.calls.count("upload"), uploads);
+        test::eq(machine.calls.count("drop_"), 0);
+    };
+}
+
+fn void a_placeholder_gets_the_new_name_of_a_file() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        machine.files[HOUSE_FILE].text = "{";
+        add_model(app, HOUSE, PLAIN);
+        draw(app);
+        ulong old = machine.materials[0].id;
+
+        app.assets.unregister("Assets/house.model");
+        draw(app);
+        draw(app);
+
+        test::ne(machine.materials[0].id, old);
+        test::eq(machine.calls.count("upload colors"), 2);
+        test::eq(machine.calls.count("drop_texture"), 1);
+    };
+}
+
+fn void a_cube_has_no_placeholder_for_its_material() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        machine.files[PLAIN_FILE].text = "{";
+        add_model(app, 99, PLAIN);
+
+        draw(app);
+
+        test::eq(app.renderer.resources.covers.len(), 1);
+    };
+}
+
 fn void clear_drops_the_placeholders() @test
 {
     @with_scene(; app::Application* app, Machine* machine)
@@ -293,6 +343,7 @@ fn void a_domain_that_is_not_there_is_a_cube_at_its_place() @test
         test::eq(machine.materials[0].is_placeholder, true);
         test::eq(has_cover(app, 99, DOMAIN_LOAD), true);
         test::eq(machine.drawn[0].position == (maths::Vector3){ 7, 1, 0 }, true);
+        test::eq(machine.drawn[0].scale == (maths::Vector3){ 2, 2, 2 }, true);
 
         app.world.unload(domain);
         draw(app);

@@ -88,6 +88,7 @@ struct CoverKey
 struct Cover
 {
     graphics::Material material; // Its `color_map` has the message. Owned.
+    uint name; // The hash of the name in the message, because a file can move.
     bool is_used; // Something got it after the last `refresh`.
 }
 

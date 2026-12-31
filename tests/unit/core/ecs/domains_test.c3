@@ -135,6 +135,37 @@ fn void a_domain_with_an_unknown_id_is_loaded_with_no_entities() @test
     };
 }
 
+fn void a_domain_whose_id_comes_later_gets_its_entities() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        const assets::Handle{assets::Domain} NEW = { 77 };
+        ecs::LoadedDomain domain = world.try_load(NEW) ?? 0;
+        world.reload();
+        test::eq((ulong)marked(world, 7), 0UL);
+        machine.files[1].text = `{ "id": 77 }`;
+
+        app.assets.reload("Assets/a.domain");
+        world.reload();
+
+        test::ne((ulong)marked(world, 7), 0UL);
+        world.unload(domain);
+        test::@error(assets::try_get(&app.assets, NEW), assets::NOT_LOADED);
+    };
+}
+
+fn void a_domain_of_the_wrong_type_gives_one_error() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        test::eq(@ok(world.try_load({ PAINT.id })), true);
+
+        for (usz i; i < 3; i++) world.reload();
+
+        test::eq(machine.heard.problems, 1);
+    };
+}
+
 fn void an_empty_handle_loads_no_domain() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)

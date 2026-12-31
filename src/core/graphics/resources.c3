@@ -286,7 +286,7 @@ fn graphics::Material Resources.material(&self, assets::Handle{assets::Material}
     };
     if (asset.shader.id && !material.shader)
     {
-        bool has_file = @ok(self.assets.try_name_of(asset.shader.asset_id()));
+        bool has_file = self.assets.has_file(asset.shader.asset_id());
         return self.cover(asset.shader, has_file ? SHADER_COMPILE : SHADER_LOAD, SHADER_DRAW);
     }
     if (asset.color_map.id && !material.color_map) return self.texture_cover(asset.color_map);
@@ -367,12 +367,13 @@ fn graphics::Material Resources.texture_cover(&self, assets::Handle{assets::Text
 fn graphics::Material Resources.cover_of(&self, ulong id, graphics::Failure failure) => @pool()
 {
     graphics::CoverKey key = { id, failure.ordinal };
+    String name = self.assets.try_name_of(id) ?? string::tformat("asset %d", id);
     if (try known = self.covers.get_ref(key))
     {
         known.is_used = true;
-        return known.material;
+        if (known.name == name.hash()) return known.material;
+        self.old_textures.push(known.material.color_map);
     }
-    String name = self.assets.try_name_of(id) ?? string::tformat("asset %d", id);
     String message = string::tformat("%s: %s", failure.text, name);
     assets::Texture picture = draw_message(tmem, message, failure.color);
     graphics::Cover cover = {
@@ -383,6 +384,7 @@ fn graphics::Material Resources.cover_of(&self, ulong id, graphics::Failure fail
             .color_map = self.renderer.api.upload_texture(self.renderer, &picture, true),
             .roughness = 1,
         },
+        .name = name.hash(),
         .is_used = true,
     };
     self.covers.set(key, cover);

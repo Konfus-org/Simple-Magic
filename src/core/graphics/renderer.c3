@@ -231,7 +231,11 @@ fn void Renderer.draw_models(&self, ecs::World* world)
         if (entry.value.is_missing) entry.value.mesh = self.resources.missing_mesh();
         if (entry.value.mesh)
         {
-            entry.value.shader = self.resources.material({ entry.key.materials[0] }).shader;
+            entry.value.shader = {};
+            if (!entry.value.is_missing)
+            {
+                entry.value.shader = self.resources.material({ entry.key.materials[0] }).shader;
+            }
             self.order.push(&entry.value);
         }
         else
@@ -245,12 +249,15 @@ fn void Renderer.draw_models(&self, ecs::World* world)
     {
         // One more than an entity can have, for a slot of the model that is after them.
         graphics::Material[components::MAX_MATERIALS + 1] materials;
-        foreach (i, id : drawn.look.materials) materials[i] = self.resources.material({ id });
-        materials[^1] = self.resources.material({});
         if (drawn.is_missing)
         {
             graphics::Material cover = self.resources.missing_model({ drawn.look.model });
             foreach (&material : materials) *material = cover;
+        }
+        else
+        {
+            foreach (i, id : drawn.look.materials) materials[i] = self.resources.material({ id });
+            materials[^1] = self.resources.material({});
         }
         self.api.draw(self, drawn.mesh, &materials, drawn.transforms.array_view(), (char)drawn.look.layer);
         drawn.transforms.clear();
