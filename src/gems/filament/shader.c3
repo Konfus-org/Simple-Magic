@@ -14,7 +14,7 @@ import magic;
 *>
 fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
 {
-    // The cache makes sure that Filament can use the code, because that needs the GPU.
+    // `upload_shader` makes sure that Filament can use the code, because that needs the GPU.
     shader.code = alloc::new_array(source.registry.allocator, char, source.data.len);
     shader.code[..] = source.data[..];
 }
