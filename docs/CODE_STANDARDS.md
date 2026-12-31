@@ -38,8 +38,8 @@ Write the engine as data that flows through functions.
 - Put the script in `src/gems/<target>/`. For a target `<folder>_<part>`, put it in `src/gems/<folder>/`.
 - If a library has large structs or no C API, write a small C wrapper that `deps.sh` builds, as `src/gems/flecs` does.
 - Give an `Api` function the type of its table as the first parameter, such as the `Window`.
-- Increase `ABI_VERSION` when you change `Desc`, `Hooks`, an `Api` table, or a field of `Application` or of a struct
-  in it. A gem reads them at their place in memory.
+- Recommend a new `ABI_VERSION` when you change `Desc`, `Hooks`, an `Api` table, or a field of `Application` or of a
+  struct in it. A gem reads them at their place in memory. Only the user decides to change it.
 
 ### State and memory of a gem
 

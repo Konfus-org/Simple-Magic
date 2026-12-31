@@ -8,6 +8,8 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
   wait. Feedback is not a yes, also when it asks for a change. Put it in the plan, show the plan and ask again.
 - **One change, one topic.** If a request needs more than one logical change, propose the split first.
 - **Ask before a decision that is hard to reverse:** a public API, the gem ABI, a new dependency or a new module.
+- **Do not change `ABI_VERSION` before the user says so.** When a change breaks the gem ABI, you can recommend a new
+  version in the summary.
 - **Fix the cause.** Do not make a test weaker, skip it or delete it. Do not hide a warning or a fault.
 - **Fix the copies.** If the same bug is in other places, fix them in the same change.
 - **Simplest first.** Follow [Simplest First](.claude/skills/cleanup/SKILL.md#simplest-first).
