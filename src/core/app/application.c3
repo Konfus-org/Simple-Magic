@@ -279,6 +279,7 @@ fn bool? Application.try_update(&self)
 
     // Last, so that a gem or an asset reloads between two frames.
     self.files.update(now);
+    self.assets.reload_changed();
     self.world.reload_changed();
     self.gems.update(self);
 

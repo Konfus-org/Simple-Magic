@@ -120,32 +120,29 @@ build_sample() {
 # Gives the sample in $out only the assets that changed, because a running app loads each file again that is new.
 # <sample>
 update_assets() {
-    local from="$obj/Assets/$1" to="$out/Assets/$1" line folder path
+    local from="$obj/Assets/$1" to="$out/Assets/$1" changes="$obj/$1.changes" kind path
     # In a different folder, so that the app does not read a shader before it is compiled.
     copy_assets "$1" "$from"
-    # `diff` gives 1 if there is a difference.
-    { LC_ALL=C diff -rq "$from" "$to" || [[ $? -eq 1 ]]; } | while IFS= read -r line; do
-        case "$line" in
-            "Files $from/"*)
-                path="${line#"Files $from/"}"
-                path="${path%%" and $to/"*}"
-                echo "Changed: $path"
-                cp "$from/$path" "$to/$path"
-                ;;
-            "Only in $from"*)
-                folder="${line#"Only in $from"}"
-                path="${folder%%: *}/${folder#*: }"
-                echo "New: ${path#/}"
-                cp -R "$from$path" "$to$path"
-                ;;
-            "Only in $to"*)
-                folder="${line#"Only in $to"}"
-                path="${folder%%: *}/${folder#*: }"
-                echo "Gone: ${path#/}"
-                rm -rf "${to:?}$path"
-                ;;
-        esac
-    done
+    # Git and not `diff`, whose text is not safe to read if a name has a space. It gives 1 if there is a difference.
+    git -c core.autocrlf=false diff --no-index --no-ext-diff --no-renames --name-status -z "$to" "$from" > "$changes" ||
+        [[ $? -eq 1 ]]
+    # First the files that are gone, because a file with a new name can have the id only after the old one is gone.
+    while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
+        if [[ "$kind" != D ]]; then continue; fi
+        path="${path#"$to/"}"
+        echo "Gone: $path"
+        rm -f "${to:?}/$path"
+    done < "$changes"
+    # A folder can have the name of a new file.
+    find "$to" -mindepth 1 -type d -empty -delete
+    while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
+        if [[ "$kind" == D ]]; then continue; fi
+        path="${path#"$to/"}"
+        path="${path#"$from/"}"
+        if [[ "$kind" == A ]]; then echo "New: $path"; else echo "Changed: $path"; fi
+        mkdir -p "$(dirname "$to/$path")"
+        cp "$from/$path" "$to/$path"
+    done < "$changes"
 }
 
 samples=(cubes cabin)
