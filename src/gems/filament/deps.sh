@@ -50,7 +50,8 @@ if [[ "$(cat "$package/version" 2>/dev/null || true)" != "$package_version" ]]; 
     echo "$package_version" > "$package/version"
 fi
 
-# What `matc` needs for the materials in the library. `compiler.cpp` has the same for the shaders of an app. The UV 0, 0 of Magic is the top left corner, and so is the first pixel of a texture.
+# What `matc` needs for the materials in the library. `compiler.cpp` has the same settings for the shaders of an app.
+# The UV 0, 0 of Magic is the top left corner, and so is the first pixel of a texture.
 # The renderer uses none of the variants of the filter.
 matc_args=(-p desktop "${apis[@]}" -PflipUV=false -V skinning,vsm,ssr,stereo)
 

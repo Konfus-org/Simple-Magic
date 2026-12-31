@@ -130,7 +130,7 @@ preparing_gems=()
 if [[ "$filament" == yes ]]; then preparing_gems+=(filament); fi
 
 # Gives a number that is new after a change of a file in one of the folders. <folder or file>...
-version_of() { find "$@" -type f | LC_ALL=C sort | while IFS= read -r file; do echo "$file"; cat "$file"; done | cksum; }
+version_of() { find "$@" -type f -exec cksum {} + | LC_ALL=C sort | cksum; }
 
 # Builds magic-build and its gems into deps/magic-build, unless nothing that they are made of changed. They are not the
 # ones of the app: the gems of a release cannot prepare, and an app that runs holds its own.

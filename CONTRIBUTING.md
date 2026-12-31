@@ -18,13 +18,6 @@ The filament gem uses the prebuilt libraries of Filament:
 - The package for Windows is a download of 850 MB, and takes 4.8 GB in `deps/`. The others take less than 0.4 GB.
 - On Linux, the gem needs `clang`, `libc++-dev` and `libc++abi-dev`. It draws on X11 and not on Wayland, so set
   `SDL_VIDEO_DRIVER=x11` when you run the app on Wayland.
-- `build.sh` compiles each `.glsl` file of a sample in the build output, so a mistake in a shader fails the build.
-  `src/core/assets/shader.c3` says what a shader has in it.
-- To see a change of a shader, run `./build.sh --assets cubes` while the sample runs. The app then compiles the text
-  itself, which stops it for about a second. If the shader has a mistake, the log says where, and the app keeps the last
-  shader that was right. For an app of a different configuration, give its option too, such as `--optimized`. A release
-  has no shader compiler, so `build.sh` compiles for it.
-- For a program in another folder, run `src/gems/filament/deps.sh --shaders <folder>` on a copy of its assets.
 - They have no Direct3D. `--render-backend` takes `opengl`, `vulkan` and `metal`.
 
 ```sh
@@ -35,11 +28,27 @@ The filament gem uses the prebuilt libraries of Filament:
 ./build.sh template                        # rebuild just that gem
 ./build.sh cubes                           # rebuild just that sample
 ./build.sh --assets cubes                  # give the running sample its changed assets
+./build.sh --prepare build/game/Assets     # prepare a copy of the assets of a different program
 ```
 
 `build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app,
 runs the unit tests, and builds each sample and each gem.
 It must show no warning and no failed test.
+
+### Prepared assets
+
+Some assets need work before the app can use them, such as a shader, which must compile. `build.sh` does this with the
+program `magic-build`, so a mistake in such an asset fails the build.
+
+- `magic-build` loads the gems and calls the `prepare` of each `assets::Loader`. `src/core/assets/prepare.c3` says what
+  it does, and `src/core/assets/shader.c3` says what a shader has in it.
+- It is in `deps/magic-build/`, with gems of its own, because the `filament` gem of a release cannot compile a shader.
+  To add a gem that prepares assets, put its name in `preparing_gems` of `build.sh`.
+- It prepares a file again only after a change of the file, of a file that it includes, or of a gem that prepares.
+- To see a change, run `./build.sh --assets cubes` while the sample runs. The app then prepares the file itself. A
+  shader stops the app for about a second. If the file has a mistake, the log says where, and the app keeps the last
+  asset that was right. For an app of a different configuration, give its option too, such as `--optimized`.
+- A release loads only prepared files, so `build.sh --release --assets cubes` prepares them for it.
 
 ### The build output
 
@@ -84,6 +93,8 @@ You do not install `c3c` or a library that a gem links to. The build gets each o
 | --- | --- | --- |
 | `c3c` | `tools/c3c.sh` | `C3C_VERSION` in `tools/c3c.sh` |
 | The libraries of a gem, such as SDL 3 and Filament | The `deps.sh` in the folder of the gem | That `deps.sh` |
+
+`deps/` also has `magic-build`, which the build makes itself.
 
 - A gem gets its own libraries, so that a project that removes the gem also removes its downloads.
 - The `deps.sh` of a gem also copies the library that the app loads into `build/bin/<platform>/`.

@@ -133,6 +133,7 @@ goes around our modules. `build.sh` checks the first row.
 | `samples/<name>/` | One program that shows how to use Magic, with its assets in `Assets` |
 | `tests/unit/core/<module>/` | The unit tests of one module of the engine |
 | `tests/unit/gems/<gem>/` | The unit tests of one gem |
+| `tests/unit/tools/<program>/` | The unit tests of one program of `tools/` |
 | `tests/qa/` | The QA app |
 | `docs/` | The standards |
 
