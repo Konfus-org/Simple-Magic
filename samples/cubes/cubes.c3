@@ -75,6 +75,7 @@ fn void Cubes.on_init(&self, app::Application* app) @dynamic
 
     self.player = app.world.create();
     app.world.set(self.player, components::DEFAULT_CAMERA);
+    app.world.add_tag(self.player, "player"); // The town and the garden load near it.
     self.place_player(app);
 }
 

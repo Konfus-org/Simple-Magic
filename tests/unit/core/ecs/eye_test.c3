@@ -1,14 +1,16 @@
-<* Tests of the camera that the player looks through. *>
+<* Tests of the cameras that can see. *>
 module magic::tests::ecs::domains;
 import std::collections::list, magic, magic::ecs::components;
 
 // --- Public API ---
 
-fn void the_eye_is_the_first_camera_that_can_see() @test
+fn void only_a_camera_that_can_see_is_an_eye() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
-        test::@error(world.try_find_eye(), NOT_FOUND);
+        List{ecs::Eye} eyes;
+        eyes.init(mem);
+        defer eyes.free();
         ecs::Entity off = world.create();
         world.set(off, components::DEFAULT_TRANSFORM);
         world.set(off, (components::Camera){ .near = 1, .far = 10 });
@@ -19,14 +21,15 @@ fn void the_eye_is_the_first_camera_that_can_see() @test
         world.set(seeing, (components::Transform){ .position = { 4, 0, 0 } });
         world.set(seeing, components::DEFAULT_CAMERA);
 
-        ecs::Eye? eye = world.try_find_eye();
+        world.find_eyes(&eyes);
 
-        test::eq(@ok(eye), true);
-        test::eq((eye ?? (ecs::Eye){}).transform.position.x, 4.0f);
+        test::eq(eyes.len(), 1);
+        test::eq((ulong)eyes[0].entity, (ulong)seeing);
+        test::eq(eyes[0].transform.position.x, 4.0f);
     };
 }
 
-fn void a_camera_with_a_wrong_lens_is_not_the_eye() @test
+fn void a_camera_with_a_wrong_lens_is_no_eye() @test
 {
     const components::Camera[*] WRONG = {
         { .field_of_view = 0, .near = 1, .far = 10 },
@@ -38,44 +41,21 @@ fn void a_camera_with_a_wrong_lens_is_not_the_eye() @test
     };
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
+        List{ecs::Eye} eyes;
+        eyes.init(mem);
+        defer eyes.free();
         ecs::Entity camera = world.create();
         world.set(camera, components::DEFAULT_TRANSFORM);
         foreach (lens : WRONG)
         {
             world.set(camera, lens);
-            test::@error(world.try_find_eye(), NOT_FOUND);
+            world.find_eyes(&eyes);
+            test::eq(eyes.len(), 0);
         }
         world.set(camera, (components::Camera){ .field_of_view = 60, .near = 1, .far = 10 });
 
-        test::eq(@ok(world.try_find_eye()), true);
-    };
-}
-
-fn void the_eye_is_the_lowest_camera_of_the_window() @test
-{
-    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
-    {
-        add_camera(world, 1, { .order = 1 });
-        add_camera(world, 2);
-        add_camera(world, 3);
-        add_camera(world, 4, { .order = -1, .target = { 9 } });
-
-        ecs::Eye? eye = world.try_find_eye();
-
-        test::eq((eye ?? (ecs::Eye){}).transform.position.x, 2.0f);
-    };
-}
-
-fn void a_camera_with_a_target_is_not_the_eye() @test
-{
-    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
-    {
-        add_camera(world, 1, { .target = { 9 } });
-        components::Camera wrong = { .target = { 999 } };
-        test::eq(assets::load(&app.assets, &wrong), 1U);
-        add_camera(world, 2, wrong);
-
-        test::@error(world.try_find_eye(), NOT_FOUND);
+        world.find_eyes(&eyes);
+        test::eq(eyes.len(), 1);
     };
 }
 

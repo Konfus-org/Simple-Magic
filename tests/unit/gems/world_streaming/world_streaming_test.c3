@@ -70,6 +70,141 @@ fn void a_domain_unloads_when_the_camera_is_far() @test
     };
 }
 
+fn void each_camera_of_a_player_loads_the_domains_near_it() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_chunk(world, domains::SECOND, 500);
+        add_camera(world, -5);
+        ecs::Entity second = add_camera(world, 505);
+
+        app.gems.update_gems();
+        app.gems.update_gems();
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+        test::ne((ulong)domains::marked(world, 8), 0UL);
+
+        world.delete(second);
+        app.gems.update_gems();
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+        test::eq((ulong)domains::marked(world, 8), 0UL);
+    };
+}
+
+fn void the_domain_nearest_to_any_player_loads_first() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        add_chunk(world, domains::SECOND, 500);
+        add_camera(world, -5);
+        add_camera(world, 505);
+
+        app.gems.update_gems();
+
+        test::eq((ulong)domains::marked(world, 7), 0UL);
+        test::ne((ulong)domains::marked(world, 8), 0UL);
+    };
+}
+
+fn void a_camera_with_no_tag_loads_nothing() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        world.remove_tag(add_camera(world, 5), "player");
+        add_camera(world, 5000);
+
+        app.gems.update_gems();
+
+        test::eq(world.domains.len(), 0);
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void a_player_whose_camera_draws_into_a_texture_loads_domains() @test
+{
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity camera = add_camera(world, 5);
+        world.get(camera, components::Camera).target = { 9 };
+
+        app.gems.update_gems();
+
+        test::ne((ulong)domains::marked(world, 7), 0UL);
+    };
+}
+
+fn void a_world_with_no_camera_of_a_player_gets_one_warning() @test
+{
+    const String WARNING = "because no camera that can see has the tag 'player'";
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity camera = add_camera(world, 5);
+        world.remove_tag(camera, "player");
+        for (usz i; i < 3; i++) app.gems.update_gems();
+        test::eq(machine.heard.count(WARNING), 1);
+
+        world.add_tag(camera, "player");
+        app.gems.update_gems();
+        world.remove_tag(camera, "player");
+        for (usz i; i < 3; i++) app.gems.update_gems();
+
+        test::eq(machine.heard.count(WARNING), 2);
+    };
+}
+
+fn void a_chunk_that_goes_gives_no_second_warning() @test
+{
+    const String WARNING = "because no camera that can see has the tag 'player'";
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity chunk = add_chunk(world, domains::SECOND, 500);
+        ecs::Entity camera = add_camera(world, 505);
+        app.gems.update_gems();
+        world.delete(camera);
+        app.gems.update_gems();
+        test::eq(machine.heard.count(WARNING), 1);
+
+        world.delete(chunk);
+        for (usz i; i < 3; i++) app.gems.update_gems();
+
+        test::eq(world.domains.len(), 0);
+        test::eq(machine.heard.count(WARNING), 1);
+    };
+}
+
+fn void a_level_that_goes_with_its_player_gives_no_warning() @test
+{
+    domains::@with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.libraries[0] = STREAMING;
+        test::eq(@ok(app.gems.try_load(app, "Gems/" +++ STREAMING_FILE)), true);
+        machine.files[0].text = `{ "entities": [
+            { "Transform": {}, "Camera": {}, "tags": ["player"] }, { "Transform": {}, "Chunk": { "domain": 8 } }] }`;
+        machine.files[2].text = `{ "entities": [{ "Transform": {}, "Chunk": { "domain": 9 } }] }`;
+        ecs::LoadedDomain level = world.try_load(domains::FIRST) ?? 0;
+        for (usz i; i < 3; i++) app.gems.update_gems();
+        sz problems = machine.heard.problems;
+
+        world.unload(level);
+        for (usz i; i < 4; i++) app.gems.update_gems();
+
+        test::eq(world.domains.len(), 0);
+        test::eq(machine.heard.problems, problems);
+    };
+}
+
+fn void a_world_with_no_chunk_needs_no_camera_of_a_player() @test
+{
+    domains::@with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.libraries[0] = STREAMING;
+        test::eq(@ok(app.gems.try_load(app, "Gems/" +++ STREAMING_FILE)), true);
+
+        app.gems.update_gems();
+
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
 fn void nothing_loads_with_no_camera() @test
 {
     @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
@@ -85,7 +220,7 @@ fn void the_domains_go_with_a_level_that_had_the_only_camera() @test
     @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
     {
         machine.files[0].text = `{ "entities": [
-            { "Transform": {}, "Camera": {} }, { "Transform": {}, "Chunk": { "domain": 8 } }] }`;
+            { "Transform": {}, "Camera": {}, "tags": ["player"] }, { "Transform": {}, "Chunk": { "domain": 8 } }] }`;
         ecs::LoadedDomain level = world.try_load(domains::FIRST, { 0, 0, 5000 }) ?? 0;
         app.gems.update_gems();
         test::ne((ulong)domains::marked(world, 8), 0UL);
@@ -433,7 +568,7 @@ fn ecs::Entity add_chunk(ecs::World* world, assets::Handle{assets::Domain} domai
 }
 
 <*
- Puts a camera at `x`, 5 metres into the chunks in the other two directions.
+ Puts the camera of a player at `x`, 5 metres into the chunks in the other two directions.
 
  @param [&inout] world
 *>
@@ -442,5 +577,6 @@ fn ecs::Entity add_camera(ecs::World* world, float x)
     ecs::Entity camera = world.create();
     world.set(camera, components::DEFAULT_CAMERA);
     world.set(camera, (components::Transform){ .position = { x, 5, 5 } });
+    world.add_tag(camera, "player");
     return camera;
 }
