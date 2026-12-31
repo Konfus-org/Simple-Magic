@@ -9,7 +9,7 @@ import std::collections::list, magic;
 <* The gems of one app. *>
 struct Loader
 {
-    List{gems::Gem*} loaded_gems; // In the order of the loads.
+    List{gems::Gem*} gems; // In the order of the loads.
     List{gems::UnusedLibrary} unused_libraries; // They close at the end of the frame.
     uint copies; // The number of the next hot reload copy, so that each copy has a different name.
 }
@@ -32,7 +32,7 @@ struct UnusedLibrary @private
 fn void Loader.init(&self, app::Application* app)
 {
     *self = {};
-    self.loaded_gems.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
+    self.gems.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
     self.unused_libraries.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
 
     // Before the gems open, so that a build that writes one of them now is a change.
@@ -132,10 +132,10 @@ fn gems::Gem*? Loader.try_load(&self, app::Application* app, String path)
 *>
 fn void Loader.unload(&self, gems::Gem* gem)
 {
-    foreach (i, loaded : self.loaded_gems)
+    foreach (i, loaded : self.gems)
     {
         if (loaded != gem) continue;
-        self.loaded_gems.remove_at(i);
+        self.gems.remove_at(i);
         break;
     }
     gems::Description* about = &gem.description;
@@ -153,9 +153,9 @@ fn void Loader.unload(&self, gems::Gem* gem)
 *>
 fn void Loader.unload_all(&self, app::Application* app)
 {
-    while (self.loaded_gems.len()) self.unload(self.loaded_gems[^1]);
+    while (self.gems.len()) self.unload(self.gems[^1]);
     self.close_unused(app);
-    self.loaded_gems.free();
+    self.gems.free();
     self.unused_libraries.free();
 }
 
@@ -166,7 +166,7 @@ fn void Loader.unload_all(&self, app::Application* app)
 *>
 fn gems::Gem* Loader.find(&self, String name)
 {
-    foreach (gem : self.loaded_gems) if (gem.description.name == name) return gem;
+    foreach (gem : self.gems) if (gem.description.name == name) return gem;
     return null;
 }
 
@@ -177,7 +177,7 @@ fn gems::Gem* Loader.find(&self, String name)
 *>
 fn void Loader.update_gems(&self)
 {
-    foreach (gem : self.loaded_gems)
+    foreach (gem : self.gems)
     {
         if (gem.description.hooks.on_update) gem.description.hooks.on_update(gem);
     }
@@ -205,7 +205,7 @@ import std::collections::list, magic;
 fn void on_gem_file_changed(app::Application* app, String path, platform::FileChange change)
 {
     if (change == REMOVED) return;
-    foreach (gem : app.gems.loaded_gems)
+    foreach (gem : app.gems.gems)
     {
         if (gem.path != path) continue;
         app.log.info("Gem file '%s' changed.", path);
@@ -222,7 +222,7 @@ fn void Loader.start(&self, gems::Gem* gem)
 {
     if (gem.has_entities_api()) gem.app.world.unload_all();
     gem.load();
-    self.loaded_gems.push(gem);
+    self.gems.push(gem);
 }
 
 <*
@@ -251,7 +251,7 @@ fn void Loader.close_unused(&self, app::Application* app)
 *>
 fn gems::Gem* Loader.dependent_of(&self, gems::Gem* gem)
 {
-    foreach (other : self.loaded_gems)
+    foreach (other : self.gems)
     {
         if (other == gem) continue;
         foreach (needed : other.description.requires())

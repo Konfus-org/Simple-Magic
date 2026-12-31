@@ -43,7 +43,7 @@ fn void a_library_with_no_entry_point_is_not_loaded() @test
 {
     @with_gems({ NOT_A_GEM }; app::Application* app, Machine* machine)
     {
-        test::eq(app.gems.loaded_gems.len(), 0);
+        test::eq(app.gems.gems.len(), 0);
     };
 }
 
@@ -59,7 +59,7 @@ fn void a_gem_built_against_another_abi_is_not_loaded() @test
 {
     @with_gems({ ANOTHER_ABI }; app::Application* app, Machine* machine)
     {
-        test::eq(app.gems.loaded_gems.len(), 0);
+        test::eq(app.gems.gems.len(), 0);
     };
 }
 
@@ -894,7 +894,7 @@ fn void a_gem_that_reloads_can_unload_a_different_gem() @test
         watch_at(app, { 250, 500 });
 
         test::eq(machine.heard.count("warm: unloaded"), 1);
-        test::eq(app.gems.loaded_gems.len(), 1);
+        test::eq(app.gems.gems.len(), 1);
     };
 }
 
@@ -958,7 +958,7 @@ fn void a_library_that_is_not_a_gem_is_an_error_with_the_cause() @test
     {
         test::eq(machine.heard.count("' is not a gem: no "), 1);
         test::eq(machine.heard.count(" described nothing."), 1);
-        test::eq(app.gems.loaded_gems.len(), 0);
+        test::eq(app.gems.gems.len(), 0);
     };
 }
 
