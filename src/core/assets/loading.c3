@@ -135,9 +135,9 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name)
         self.log.error("No asset has the id %d.", id);
         return NOT_LOADED~;
     }
-    if (!file.path.len) self.log.error("The file of the asset %d is gone.", id);
     // Before the load, because a load that fails stops the next user, who can have the right handle.
-    bool is_wrong = !file.type.len && !file.users && self.is_for_others(file, name);
+    // A file that is gone has no extension, and its type is known when it comes back.
+    bool is_wrong = file.path.len && !file.type.len && !file.users && self.is_for_others(file, name);
     if (is_wrong || !file.is_of_type(name))
     {
         String type = self.type_name_of(file);
@@ -196,7 +196,18 @@ fn void? Registry.try_replace(&self, ulong id, String name)
     if (catch file) return NOT_LOADED~;
     self.retry_failed();
     if (!file.users || !file.is_of_type(name) || !file.can_load()) return NOT_LOADED~;
+    return self.try_load_again(file);
+}
 
+<*
+ Puts a new asset in the place of the old one, which stays if the file does not load.
+
+ @param [&inout] self
+ @param [&inout] file : "with users"
+ @return? NOT_LOADED
+*>
+fn void? Registry.try_load_again(&self, assets::File* file)
+{
     void* old = file.asset;
     self.try_load_file(file)!;
     // After the load, so that an asset that both need stays loaded.
@@ -252,7 +263,11 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 
     file.is_loading = true;
     // Not for a reload that failed: the old asset is there, and its version must stay the same.
-    defer catch if (!file.asset) file.failed_version = file.version;
+    defer catch if (!file.asset)
+    {
+        file.failed_version = file.version;
+        file.is_lost = true;
+    }
     self.loads++;
     defer
     {
@@ -285,6 +300,7 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     file.asset = asset;
+    file.is_lost = false;
     file.version = ++self.versions;
 }
 

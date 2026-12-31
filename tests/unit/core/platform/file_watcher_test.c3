@@ -388,6 +388,37 @@ fn void a_watch_does_not_hear_a_folder_whose_name_starts_with_its_name() @test
     };
 }
 
+fn void a_hook_that_adds_its_watch_again_runs_one_time() @test
+{
+    @with_watched("Assets/b.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        files.watch("Assets/a.txt", watching, &Watching.start_again);
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 0, 1, 250, 251, 500, 501 });
+
+        test::eq(watching.changes.len(), 1);
+    };
+}
+
+fn void a_hook_that_removes_two_watches_keeps_the_others() @test
+{
+    @with_watched("Assets/b.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        Watching other = { .files = files };
+        other.changes.init();
+        defer other.changes.free();
+        files.watch("Assets/a.txt", &other, &Watching.on_change);
+        files.watch("Assets/a.txt", &other, &Watching.stop_both);
+        files.watch("Assets/a.txt", watching, &Watching.on_change);
+        machine.file_stamps[0] = 2;
+
+        update_at(files, { 0, 1, 250, 251, 500, 501 });
+
+        test::eq(watching.changes.len(), 1);
+    };
+}
+
 // --- Private API ---
 
 <* Runs the body with the files of a machine that holds `TWO_FILES`, and a watch of `path`. *>
@@ -455,4 +486,20 @@ fn FileStat[] stat_two_folders(platform::FileSystem* files, Allocator allocator,
     }
     found[0] = { "b.txt".copy(allocator), 1, false };
     return found[:1];
+}
+
+<* @param [&inout] self *>
+fn void Watching.start_again(&self, String path, platform::FileChange change)
+{
+    self.on_change(path, change);
+    if (self.changes.len() > 50) return; // So that a fault does not run for ever.
+    self.files.unwatch("Assets/a.txt", self, &Watching.start_again);
+    self.files.watch("Assets/a.txt", self, &Watching.start_again);
+}
+
+<* @param [&inout] self *>
+fn void Watching.stop_both(&self, String path, platform::FileChange change)
+{
+    self.files.unwatch("Assets/a.txt", self, &Watching.stop_both);
+    self.files.unwatch("Assets/a.txt", self, &Watching.on_change);
 }

@@ -38,6 +38,7 @@ struct FileWatcher
     chrono::Millis settle_time; // A file must stay the same for this time, so that a program can complete its write.
     chrono::Millis next_round;
     sz next_place; // The one that the next update looks at.
+    ulong added; // The number of watches that were added, which is the number of the last one.
     ulong looks; // The number of places that the updates looked at.
 }
 
@@ -48,6 +49,7 @@ struct FileWatch @private
     void* listener;
     platform::FileHook hook;
     bool is_folder;
+    ulong number; // A later watch has a larger one.
 }
 
 <* One file, or one folder without the folders in it. An update looks at one place. *>
@@ -175,6 +177,7 @@ fn String FileSystem.add_watch(&self, String path, void* listener, platform::Fil
         .listener = listener,
         .hook = hook,
         .is_folder = self.has_dir(path),
+        .number = ++watcher.added,
     };
     watcher.watches.push(watch);
     if (!watcher.clock) watcher.clock = self.api.stat_dir;
@@ -313,14 +316,20 @@ fn void FileSystem.check_place(&self, platform::WatchedPlace place, chrono::Mill
         platform::FileChange? change = watched.try_settle(file.modified, now, watcher.settle_time);
         if (try change) settled.push({ file.name, change });
     }
-    foreach (path : watcher.files.tkeys())
+    List{String} unknown;
+    unknown.tinit();
+    watcher.files.@each_entry(; entry)
     {
-        platform::WatchedFile* watched = watcher.files.get_ref(path)!!;
-        if (watched.look == look || !place.has(path)) continue;
-        platform::FileChange? change = watched.try_settle(0, now, watcher.settle_time);
-        if (try change) settled.push({ path.tcopy(), change });
-        if (!watched.seen) watcher.files.remove(path); // Such as the copy of a gem, which gets a new name each time.
-    }
+        platform::WatchedFile* watched = &entry.value;
+        if (watched.look != look && place.has(entry.key))
+        {
+            platform::FileChange? change = watched.try_settle(0, now, watcher.settle_time);
+            if (try change) settled.push({ entry.key.tcopy(), change });
+            if (!watched.seen) unknown.push(entry.key.tcopy());
+        }
+    };
+    // Such as the copy of a gem, which gets a new name each time.
+    foreach (path : unknown) watcher.files.remove(path);
     // After the loops, because a hook can add and remove watches.
     foreach (file : settled) watcher.report(file);
 }
@@ -337,19 +346,32 @@ fn bool WatchedPlace.has(&self, String path)
 }
 
 <*
- Runs the hook of each watch that has the file.
+ Runs the hook of each watch that has the file, but not of one that a hook adds here.
 
  @param [&inout] self
 *>
 fn void FileWatcher.report(&self, SettledFile file)
 {
-    for (sz i; i < self.watches.len();)
+    ulong last = self.added;
+    ulong number;
+    while (try watch = self.next_watch(file.path, number))
     {
-        platform::FileWatch watch = self.watches[i];
-        if (watch.has(file.path)) watch.hook(watch.listener, file.path, file.change);
-        // The hook can remove its own watch, and then the next one is at this index.
-        if (i < self.watches.len() && self.watches[i].path.ptr == watch.path.ptr) i++;
+        if (watch.number > last) return;
+        number = watch.number;
+        watch.hook(watch.listener, file.path, file.change);
     }
+}
+
+<*
+ Gives the first watch after `number` that has the file. By number and not by index, because a hook can remove watches.
+
+ @param [&in] self
+ @return? NOT_FOUND
+*>
+fn platform::FileWatch? FileWatcher.next_watch(&self, String path, ulong number)
+{
+    foreach (watch : self.watches) if (watch.number > number && watch.has(path)) return watch;
+    return NOT_FOUND~;
 }
 
 <*

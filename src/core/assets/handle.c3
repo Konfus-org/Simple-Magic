@@ -38,6 +38,9 @@ macro Asset* Handle.typed(self, void* asset) => (Asset*)asset;
  Adds a user to the asset of each handle in `value` that is not `@Lazy`. An asset that does not load gets its user too,
  so that it is there after a person made its file right. A handle that names no asset of its type gets the id 0.
 
+ Two assets must not need each other. The log says that the second one needs itself. If it then loads after a file
+ changed, the two keep each other loaded until the app closes.
+
  @param [&inout] registry
  @param [&inout] value
  @param [inout] loaded : "gets the id of each asset, for `unload_ids`; null if the handles stay in `value`"

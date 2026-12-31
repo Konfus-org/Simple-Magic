@@ -472,6 +472,7 @@ fn void a_file_that_gets_an_extension_of_a_different_type_is_an_error() @test
         machine.files[1].name = "first.page.meta";
 
         registry.on_file_changed("Assets/first.page", ADDED);
+        registry.reload_changed();
 
         test::eq(text_of(registry, FIRST), "");
         test::eq(machine.heard.count("'Assets/first.page' did not load: no loader of '"), 1);
@@ -720,6 +721,7 @@ fn void a_changed_file_loads_its_asset_again() @test
         machine.files[0].text = "two";
 
         registry.on_file_changed("Assets/first.txt", CHANGED);
+        registry.reload_changed();
 
         test::eq(text_of(registry, FIRST), "two");
         test::eq(machine.heard.count("Asset file 'Assets/first.txt' changed."), 1);
@@ -735,6 +737,7 @@ fn void a_changed_sidecar_loads_its_asset_again() @test
         machine.files[1].text = `{ "id": 1, "type": "Note", "size": 4 }`;
 
         registry.on_file_changed("Assets/first.txt.meta", CHANGED);
+        registry.reload_changed();
 
         test::eq(text_of(registry, FIRST), `{ "id": 1, "type": "Note", "size": 4 }`);
     };
@@ -748,6 +751,7 @@ fn void a_changed_file_that_is_broken_keeps_the_asset() @test
         machine.files[0].text = "";
 
         registry.on_file_changed("Assets/first.txt", CHANGED);
+        registry.reload_changed();
 
         test::eq(text_of(registry, FIRST), "one");
         test::eq(machine.heard.count("'Assets/first.txt' did not load"), 1);
@@ -759,8 +763,11 @@ fn void a_changed_file_with_no_user_does_not_load() @test
     @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
     {
         registry.on_file_changed("Assets/first.txt", CHANGED);
+        registry.reload_changed();
 
-        test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 1); // The search at the start.
+        // Each read is of the sidecar: one at the start, and one for its id now.
+        test::eq(machine.calls.count("try_read_file"), 2);
+        test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
         test::eq(text_of(registry, FIRST), "");
     };
 }
@@ -773,6 +780,7 @@ fn void a_changed_file_that_failed_loads_for_its_next_user() @test
         machine.files[0].text = "two";
 
         registry.on_file_changed("Assets/first.txt", CHANGED);
+        registry.reload_changed();
 
         test::eq((assets::try_load(registry, FIRST) ?? &&(Note){}).text, "two");
     };
@@ -784,9 +792,11 @@ fn void a_new_file_with_a_sidecar_is_a_new_asset() @test
     {
         machine.files[2] = { "second.txt", "new" };
         registry.on_file_changed("Assets/second.txt", CHANGED); // Its sidecar is not there yet.
+        registry.reload_changed();
         machine.files[3] = { "second.txt.meta", `{ "id": 2, "type": "Note" }` };
 
         registry.on_file_changed("Assets/second.txt.meta", CHANGED);
+        registry.reload_changed();
 
         test::eq((assets::try_load(registry, SECOND) ?? &&(Note){}).text, "new");
         test::eq(machine.heard.problems, 0);
@@ -801,6 +811,7 @@ fn void a_sidecar_with_a_new_id_is_a_different_asset() @test
         machine.files[1].text = `{ "id": 2, "type": "Note" }`;
 
         registry.on_file_changed("Assets/first.txt.meta", CHANGED);
+        registry.reload_changed();
 
         test::eq(@catch(assets::try_get(registry, FIRST)), assets::NOT_LOADED);
         test::eq((assets::try_load(registry, SECOND) ?? &&(Note){}).text, "one");
@@ -815,10 +826,12 @@ fn void a_sidecar_with_a_new_type_frees_the_asset() @test
         machine.files[1].text = `{ "id": 1, "type": "Page" }`;
 
         registry.on_file_changed("Assets/first.txt.meta", CHANGED);
+        registry.reload_changed();
         test::eq(@catch(assets::try_get(registry, FIRST)), assets::NOT_LOADED);
         test::eq(machine.heard.count("is a 'Page' now"), 1);
         machine.files[1].text = `{ "id": 1, "type": "Note" }`;
         registry.on_file_changed("Assets/first.txt.meta", CHANGED);
+        registry.reload_changed();
 
         test::eq(text_of(registry, FIRST), "one");
     };
@@ -832,6 +845,7 @@ fn void a_file_with_a_new_type_loads_for_a_user_of_that_type() @test
         machine.files[1].text = `{ "id": 1, "type": "Page" }`;
 
         registry.on_file_changed("Assets/first.txt.meta", CHANGED);
+        registry.reload_changed();
 
         test::eq(@ok(assets::try_load(registry, (assets::Handle{Page}){ 1 })), true);
         test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
@@ -846,6 +860,7 @@ fn void a_file_that_is_gone_frees_its_asset() @test
         machine.file_stamps[0] = 0;
 
         registry.on_file_changed("Assets/first.txt", REMOVED);
+        registry.reload_changed();
 
         test::eq(text_of(registry, FIRST), "");
         test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
@@ -861,6 +876,7 @@ fn void a_sidecar_that_is_gone_frees_its_asset() @test
         machine.file_stamps[1] = 0;
 
         registry.on_file_changed("Assets/first.txt.meta", REMOVED);
+        registry.reload_changed();
 
         test::eq(text_of(registry, FIRST), "");
     };
@@ -873,10 +889,12 @@ fn void a_file_that_comes_back_gives_its_users_the_asset() @test
         (void)assets::try_load(registry, FIRST);
         machine.file_stamps[0] = 0;
         registry.on_file_changed("Assets/first.txt", REMOVED);
+        registry.reload_changed();
         machine.file_stamps[0] = 2;
         machine.files[0].text = "back";
 
         registry.on_file_changed("Assets/first.txt", ADDED);
+        registry.reload_changed();
 
         test::eq(text_of(registry, FIRST), "back");
         assets::unload(registry, FIRST);
@@ -894,9 +912,12 @@ fn void a_file_with_a_new_name_keeps_its_users() @test
         machine.files[1].name = "other.md.meta";
 
         registry.on_file_changed("Assets/other.md", ADDED); // The new name can come before the old one goes.
+        registry.reload_changed();
         registry.on_file_changed("Assets/first.txt", REMOVED);
+        registry.reload_changed();
         machine.files[0].text = "two";
         registry.on_file_changed("Assets/other.md", CHANGED);
+        registry.reload_changed();
 
         test::eq(text_of(registry, FIRST), "two");
         test::eq(machine.heard.problems, 0);
@@ -912,6 +933,7 @@ fn void a_copy_of_an_asset_with_the_same_id_is_an_error() @test
         machine.files[3] = { "copy.txt.meta", FIRST_META.text };
 
         registry.on_file_changed("Assets/copy.txt", ADDED);
+        registry.reload_changed();
 
         test::eq(machine.heard.count("'Assets/first.txt' has the id 1 too"), 1);
         test::eq(machine.heard.count("Found the asset"), 0);
@@ -930,6 +952,7 @@ fn void each_change_of_a_file_fires_an_event() @test
 
         machine.files[0].text = "two";
         app.assets.on_file_changed("Assets/first.txt", CHANGED);
+        app.assets.reload_changed();
         test::eq(changes.count, 1);
         test::eq(changes.last.id, 1UL);
         test::eq(changes.last.change, platform::FileChange.CHANGED);
@@ -937,12 +960,14 @@ fn void each_change_of_a_file_fires_an_event() @test
 
         machine.file_stamps[0] = 0;
         app.assets.on_file_changed("Assets/first.txt", REMOVED);
+        app.assets.reload_changed();
         test::eq(changes.count, 2);
         test::eq(changes.last.id, 1UL);
         test::eq(changes.last.change, platform::FileChange.REMOVED);
 
         machine.file_stamps[0] = 3;
         app.assets.on_file_changed("Assets/first.txt", ADDED);
+        app.assets.reload_changed();
         test::eq(changes.count, 3);
         test::eq(changes.last.id, 1UL);
         test::eq(changes.last.change, platform::FileChange.ADDED);
@@ -960,9 +985,318 @@ fn void a_file_that_does_not_load_fires_no_event() @test
         machine.files[0].text = "";
 
         app.assets.on_file_changed("Assets/first.txt", CHANGED);
+        app.assets.reload_changed();
 
         test::eq(changes.count, 0);
         test::eq(machine.heard.count("'Assets/first.txt' did not load"), 1);
+    };
+}
+
+fn void a_sidecar_that_moves_to_a_new_file_keeps_the_users() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[1].name = "other.md.meta";
+        machine.files[2] = { "other.md", "two" };
+
+        settle(app, machine, 300);
+
+        test::eq(text_of(&app.assets, FIRST), "two");
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void a_file_with_a_new_name_loads_one_time_and_fires_one_event() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[0].name = "other.md";
+        machine.files[1].name = "other.md.meta";
+
+        settle(app, machine, 300);
+
+        test::eq(text_of(&app.assets, FIRST), "one");
+        test::eq(machine.calls.count("try_read_file Assets/other.md.meta"), 2); // One for the id, one for the loader.
+        test::eq(changes.count, 1);
+        test::eq(changes.last.change, platform::FileChange.CHANGED);
+    };
+}
+
+fn void a_copy_is_the_asset_when_the_first_file_goes() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[2] = { "other.md", "two" };
+        machine.files[3] = { "other.md.meta", FIRST_META.text };
+        settle(app, machine, 300);
+        test::eq(text_of(&app.assets, FIRST), "one");
+        test::eq(machine.heard.count("has the id 1 too"), 1);
+        machine.file_stamps[0] = 0;
+        machine.file_stamps[1] = 0;
+
+        settle(app, machine, 2000);
+
+        test::eq(text_of(&app.assets, FIRST), "two");
+        test::eq(machine.heard.count("has the id 1 too"), 1);
+    };
+}
+
+fn void two_sidecars_can_swap_their_ids() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[2] = { "b.txt", "two" };
+        machine.files[3] = { "b.txt.meta", `{ "id": 2 }` };
+        settle(app, machine, 300);
+        (void)assets::try_load(&app.assets, SECOND);
+        machine.files[1].text = `{ "id": 2 }`;
+        machine.files[3].text = `{ "id": 1 }`;
+        machine.file_stamps[1] = 5;
+        machine.file_stamps[3] = 5;
+
+        settle(app, machine, 2000);
+
+        test::eq(text_of(&app.assets, FIRST), "two");
+        test::eq(text_of(&app.assets, SECOND), "one");
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void a_name_that_changes_only_its_letter_case_keeps_the_users() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        app.files.api.has_file = &has_file_in_any_case;
+        machine.files[0].name = "First.txt";
+        machine.files[1].name = "First.txt.meta";
+        settle(app, machine, 300);
+        machine.files[0].text = "two";
+        machine.file_stamps[0] = 9;
+
+        settle(app, machine, 2000);
+
+        test::eq(text_of(&app.assets, FIRST), "two");
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void a_new_asset_fires_one_event() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[2] = { "b.txt", "two" };
+        machine.files[3] = { "b.txt.meta", `{ "id": 2 }` };
+
+        settle(app, machine, 300);
+
+        test::eq(changes.count, 1);
+        test::eq(changes.last.id, 2UL);
+        test::eq(changes.last.change, platform::FileChange.ADDED);
+    };
+}
+
+fn void an_asset_that_goes_for_its_new_type_fires_an_event() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[1].text = `{ "id": 1, "type": "Page" }`;
+        machine.file_stamps[1] = 5;
+
+        settle(app, machine, 300);
+
+        test::eq(text_of(&app.assets, FIRST), "");
+        test::eq(changes.count, 1);
+        test::eq(changes.last.change, platform::FileChange.REMOVED);
+    };
+}
+
+fn void a_file_with_a_new_name_that_does_not_load_fires_an_event() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[0] = { "other.md", "" };
+        machine.files[1].name = "other.md.meta";
+
+        settle(app, machine, 300);
+        test::eq(changes.count, 1);
+        test::eq(changes.last.change, platform::FileChange.REMOVED);
+        machine.files[0].text = "two";
+        machine.file_stamps[0] = 5;
+        settle(app, machine, 2000);
+
+        test::eq(text_of(&app.assets, FIRST), "two");
+        test::eq(changes.count, 2);
+        test::eq(changes.last.change, platform::FileChange.ADDED);
+    };
+}
+
+fn void a_broken_file_whose_sidecar_loses_its_type_keeps_the_asset() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[0].text = "";
+        machine.file_stamps[0] = 5;
+        machine.files[1].text = `{ "id": 1 }`;
+        machine.file_stamps[1] = 5;
+
+        settle(app, machine, 300);
+
+        test::eq(text_of(&app.assets, FIRST), "one");
+        test::eq(changes.count, 0);
+    };
+}
+
+fn void a_sidecar_that_breaks_keeps_the_asset() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[1].text = "{";
+        machine.file_stamps[1] = 5;
+
+        settle(app, machine, 300);
+
+        test::eq(text_of(&app.assets, FIRST), "one");
+        test::eq(changes.count, 0);
+        test::eq(machine.heard.count("is not JSON"), 1);
+    };
+}
+
+fn void the_log_says_one_time_that_a_file_is_gone() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.file_stamps[0] = 0;
+        settle(app, machine, 300);
+
+        for (int i; i < 5; i++) (void)assets::try_load(&app.assets, FIRST);
+
+        test::eq(machine.heard.count("The file of the asset 1 is gone."), 1);
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void a_link_to_an_asset_whose_file_is_gone_gets_it_when_the_file_comes_back() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        assets::unload(&app.assets, FIRST);
+        machine.file_stamps[0] = 0;
+        settle(app, machine, 300);
+        NoteUser user = { .note = FIRST };
+
+        uint failures = assets::load_handles{NoteUser}(&app.assets, &user);
+
+        test::eq(failures, 0U);
+        test::eq(user.note.id, FIRST.id);
+        machine.file_stamps[0] = 5;
+        settle(app, machine, 2000);
+
+        test::eq(text_of(&app.assets, FIRST), "one");
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void a_broken_file_that_goes_is_in_the_log() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[0] = { "other.md", "" };
+        machine.files[1].name = "other.md.meta";
+        settle(app, machine, 300);
+        machine.file_stamps[0] = 0;
+
+        settle(app, machine, 2000);
+
+        test::eq(machine.heard.count("The file of the asset 1 is gone."), 1);
+        test::eq(changes.count, 1); // For the broken file.
+    };
+}
+
+fn void a_listener_that_unloads_an_asset_hides_no_event() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[2] = { "b.txt", "two" };
+        machine.files[3] = { "b.txt.meta", `{ "id": 2 }` };
+        settle(app, machine, 300);
+        (void)assets::try_load(&app.assets, SECOND);
+        app.events.listen(&app.assets, &unload_second, ASSET_CHANGED);
+        machine.file_stamps[0] = 5;
+        machine.files[3].text = `{ "id": 2, "type": "Page" }`;
+        machine.file_stamps[3] = 5;
+
+        settle(app, machine, 2000);
+
+        test::eq(changes.count, 3); // The new file, and then one for each asset.
+        test::eq(changes.last.id, 2UL);
+        test::eq(changes.last.change, platform::FileChange.REMOVED);
+        app.events.stop_listening(&app.assets, &unload_second, ASSET_CHANGED);
+    };
+}
+
+fn void a_waiting_sidecar_that_breaks_is_in_the_log_one_time() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        machine.files[2] = { "other.md", "two" };
+        machine.files[3] = { "other.md.meta", FIRST_META.text };
+        settle(app, machine, 300);
+        machine.files[3].text = "{";
+        machine.file_stamps[3] = 7;
+
+        settle(app, machine, 2000);
+
+        test::eq(machine.heard.count("'Assets/other.md.meta' is not JSON"), 1);
+    };
+}
+
+fn void a_file_that_changes_before_its_next_use_is_no_new_asset() @test
+{
+    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
+    {
+        app.assets.register(note_loader()); // Frees the asset until its next use.
+        machine.files[0].text = "two";
+        machine.file_stamps[0] = 5;
+
+        settle(app, machine, 300);
+
+        test::eq(text_of(&app.assets, FIRST), "two");
+        test::eq(changes.count, 1);
+        test::eq(changes.last.change, platform::FileChange.CHANGED);
+    };
+}
+
+fn void the_old_name_of_a_file_can_stay_when_only_its_letter_case_changes() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        // As Windows shows a folder with a new letter case: both names open the one file.
+        machine.files[2] = { "First.txt", "two" };
+        machine.files[3] = { "First.txt.meta", FIRST_META.text };
+
+        registry.on_file_changed("Assets/First.txt", ADDED);
+        registry.reload_changed();
+
+        test::eq(text_of(registry, FIRST), "two");
+        test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void two_files_whose_names_differ_in_letter_case_are_two_files() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        machine.files[2] = { "First.txt", "two" };
+        machine.files[3] = { "First.txt.meta", FIRST_META.text };
+        machine.file_stamps[2] = 9;
+
+        registry.on_file_changed("Assets/First.txt", ADDED);
+        registry.reload_changed();
+
+        test::eq(text_of(registry, FIRST), "one");
+        test::eq(machine.heard.count("has the id 1 too"), 1);
     };
 }
 
@@ -1029,6 +1363,7 @@ fn void a_new_file_whose_sidecar_does_not_read_is_no_asset() @test
         machine.files[3] = { "b.txt.meta", "{" };
 
         registry.on_file_changed("Assets/b.txt.meta", ADDED);
+        registry.reload_changed();
 
         test::eq(machine.heard.count("'Assets/b.txt.meta' is not JSON"), 1);
         test::eq(machine.heard.count("Found the asset"), 0);
@@ -1043,8 +1378,9 @@ fn void a_file_with_a_new_name_can_have_a_new_type() @test
         machine.files[1] = { "a.page.meta", `{ "id": 1, "type": "Page" }` };
 
         registry.on_file_changed("Assets/a.page", ADDED);
+        registry.reload_changed();
 
-        test::eq(machine.heard.count("Found the asset 'Assets/a.page'"), 1);
+        test::eq(machine.heard.count("Asset file 'Assets/a.page' changed."), 1);
         test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
         test::eq(machine.heard.count("it is a 'Page', and the handle is of a"), 1);
     };
@@ -1079,3 +1415,65 @@ fn bool Changes.on_asset(&self, void* sender, events::Event* evt)
  @param [&inout] note
 *>
 fn void? refuse_note(assets::Source* source, Note* note) => NOT_FOUND~;
+
+<* Runs the body with an app that runs frames and has a user of `FIRST`. `changes` has the events of the assets. *>
+macro @with_frames(; @body(app::Application* app, Machine* machine, Changes* changes))
+{
+    support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
+    {
+        app.assets.register(note_loader());
+        (void)assets::try_load(&app.assets, FIRST);
+        machine.running = true;
+        Changes changes = { .assets = &app.assets };
+        app.events.listen(&changes, &Changes.on_asset, ASSET_CHANGED);
+        support::frame_at(app, machine, 1);
+        @body(app, machine, &changes);
+    };
+}
+
+<*
+ Runs frames until each file that changed has settled.
+
+ @param [&inout] app
+ @param [&inout] machine
+*>
+fn void settle(app::Application* app, Machine* machine, chrono::Millis from)
+{
+    support::frame_at(app, machine, from);
+    support::frame_at(app, machine, from + 300);
+    support::frame_at(app, machine, from + 600);
+}
+
+<*
+ Finds a file as a disk of Windows does.
+
+ @param [&in] files
+*>
+fn bool has_file_in_any_case(platform::FileSystem* files, String path)
+{
+    Machine* machine = files.backend;
+    foreach (i, file : machine.files)
+    {
+        if (!file.name.len || !machine.file_stamps[i]) continue;
+        if (path.ends_with("/") || path.len != support::ASSET_FOLDER.len + 1 + file.name.len) continue;
+        if (!path[support::ASSET_FOLDER.len + 1..].compare_to_ignore_case(file.name)) return true;
+    }
+    return false;
+}
+
+<*
+ Unloads `SECOND` at the change of `FIRST`.
+
+ @param [&inout] registry
+ @param [&in] event
+*>
+fn bool unload_second(assets::Registry* registry, void* sender, events::Event* event)
+{
+    if (event.data.asset.id == FIRST.id) assets::unload(registry, SECOND);
+    return false;
+}
+
+struct NoteUser
+{
+    assets::Handle{Note} note;
+}
