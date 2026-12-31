@@ -247,7 +247,7 @@ fn FileStat[] std_stat_dir(platform::FileSystem* files, Allocator allocator, Str
 }
 
 <* Gives the nanoseconds of a time of Windows, which counts in units of 100. *>
-fn chrono::Nanos stamp_of(Win32_FILETIME time) @if(env::WIN32)
+fn chrono::Nanos stamp_of(Win32_FILETIME time) @feat(WIN32)
 {
     return (chrono::Nanos)(((ulong)time.dwHighDateTime << 32 | time.dwLowDateTime) * 100);
 }
@@ -257,7 +257,7 @@ fn chrono::Nanos stamp_of(Win32_FILETIME time) @if(env::WIN32)
 
  @return? platform::FILE_NOT_FOUND
 *>
-fn FileStat? std_stat(String path) @if(!env::WIN32)
+fn FileStat? std_stat(String path) @feat(!WIN32)
 {
     Stat stat;
     if (catch os::native_stat(&stat, path)) return platform::FILE_NOT_FOUND~;
