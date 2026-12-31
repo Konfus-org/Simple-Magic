@@ -293,7 +293,7 @@ fn void unregister_removes_the_loader_with_the_same_extensions() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        assets::Loader older = assets::loader{Note}({ "old" }, &try_load_meta, &free_note);
+        assets::Loader older = assets::loader{Note}({ "old" }, &try_load_meta, &unload_note);
         registry.register_loader(older);
         registry.register_loader(meta_loader());
 
@@ -457,7 +457,7 @@ fn void a_file_that_no_loader_reads_says_so_and_loads_when_there_is_one() @test
         test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
         test::eq(machine.heard.count("reads its extension"), 1);
 
-        registry.register_loader(assets::loader{Note}({ "tint" }, &try_load_note, &free_note));
+        registry.register_loader(assets::loader{Note}({ "tint" }, &try_load_note, &unload_note));
 
         test::eq(@ok(assets::try_load(registry, FIRST)), true);
     };
@@ -634,7 +634,7 @@ fn void an_unload_function_cannot_load_an_asset() @test
 {
     @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{Page}({ "page" }, &try_load_empty_page, &free_page_with_a_load));
+        registry.register_loader(assets::loader{Page}({ "page" }, &try_load_empty_page, &unload_page_with_a_load));
         (void)assets::try_load(registry, PAGE);
 
         assets::unload(registry, PAGE);
@@ -705,7 +705,7 @@ fn void a_loader_for_a_different_extension_leaves_the_asset_loaded() @test
     {
         (void)assets::try_load(registry, FIRST);
 
-        registry.register_loader(assets::loader{Note}({ "png" }, &try_load_meta, &free_note));
+        registry.register_loader(assets::loader{Note}({ "png" }, &try_load_meta, &unload_note));
 
         test::eq(text_of(registry, FIRST), "one");
         test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
@@ -1300,6 +1300,113 @@ fn void unregister_of_a_file_that_is_no_asset_does_nothing() @test
     };
 }
 
+fn void a_move_to_a_different_folder_fires_two_events() @test
+{
+    support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
+    {
+        app.assets.register_loader(note_loader());
+        (void)assets::try_load(&app.assets, FIRST);
+        Changes changes = { .assets = &app.assets };
+        app.events.register(&changes, &Changes.on_asset);
+        machine.files[0].name = "a/first.txt";
+        machine.files[1].name = "a/first.txt.meta";
+
+        app.assets.register("Assets/a/first.txt"); // The watcher can look at the new folder first.
+        app.assets.unregister("Assets/first.txt");
+
+        test::eq(text_of(&app.assets, FIRST), "one");
+        test::eq(changes.count, 2);
+        test::eq(changes.first, platform::FileChange.REMOVED);
+        test::eq(changes.last.change, platform::FileChange.ADDED);
+    };
+}
+
+fn void a_move_of_a_broken_file_fires_that_the_asset_goes() @test
+{
+    support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
+    {
+        app.assets.register_loader(note_loader());
+        (void)assets::try_load(&app.assets, FIRST);
+        Changes changes = { .assets = &app.assets };
+        app.events.register(&changes, &Changes.on_asset);
+        machine.files[0] = { "a/first.txt", "" };
+        machine.files[1].name = "a/first.txt.meta";
+
+        app.assets.register("Assets/a/first.txt");
+
+        test::eq(changes.count, 1);
+        test::eq(changes.last.change, platform::FileChange.REMOVED);
+    };
+}
+
+fn void a_new_asset_lets_one_that_needs_it_load() @test
+{
+    @with_assets({ PAGE_FILE, PAGE_META }; assets::Registry* registry, Machine* machine)
+    {
+        test::eq(@catch(assets::try_load(registry, PAGE)), assets::NOT_LOADED);
+        machine.files[2] = FIRST_FILE;
+        machine.files[3] = FIRST_META;
+
+        registry.register("Assets/first.txt");
+
+        test::eq(@ok(assets::try_load(registry, PAGE)), true);
+    };
+}
+
+fn void a_file_that_never_loaded_fires_no_event_when_it_stays_broken() @test
+{
+    support::@with_app(files: { { "first.txt", "" }, FIRST_META }; app::Application* app, Machine* machine)
+    {
+        app.assets.register_loader(note_loader());
+        NoteUser user = { .note = FIRST };
+        assets::load(&app.assets, &user);
+        Changes changes = { .assets = &app.assets };
+        app.events.register(&changes, &Changes.on_asset);
+
+        app.assets.reload("Assets/first.txt");
+
+        test::eq(changes.count, 0);
+    };
+}
+
+fn void an_error_about_an_asset_whose_file_is_gone_has_its_id() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        (void)assets::try_load(registry, FIRST);
+        registry.unregister("Assets/first.txt");
+
+        (void)assets::try_load(registry, (assets::Handle{Page}){ 1 });
+
+        test::eq(machine.heard.count("'asset 1' did not load: it is a"), 1);
+    };
+}
+
+fn void unload_of_ids_with_no_user_is_an_error() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        ulong[] ids = { FIRST.id };
+
+        assets::unload(registry, ids);
+
+        test::eq(machine.heard.count("more times than"), 1);
+    };
+}
+
+fn void register_loader_refuses_a_loader_during_a_free() @test
+{
+    @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register_loader(assets::loader{Page}({ "page" }, &try_load_empty_page, &unload_page_and_register));
+        (void)assets::try_load(registry, PAGE);
+
+        assets::unload(registry, PAGE);
+
+        test::eq(machine.heard.count("during a load or a free"), 1);
+    };
+}
+
 fn void init_looks_for_assets_in_each_folder_below_and_only_at_meta_files() @test
 {
     FakeFile[*] files = { FIRST_FILE, FIRST_META, { "a.metal", "" } };
@@ -1434,3 +1541,11 @@ struct NoteUser
 {
     assets::Handle{Note} note;
 }
+
+<*
+ Breaks the rule that a loader registers no loader.
+
+ @param [&inout] registry
+ @param [&inout] page
+*>
+fn void unload_page_and_register(assets::Registry* registry, Page* page) => registry.register_loader(page_loader());

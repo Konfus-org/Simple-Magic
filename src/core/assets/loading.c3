@@ -11,7 +11,7 @@ excuse NOT_LOADED;
 
 <*
  Adds a user to the asset, and loads it if it is not loaded. Call `unload` one time for each load. A file that failed
- is not read again before a call of `try_reload` or a change of the loaders.
+ is not read again before a call of `try_reload`, or a change of a file or of the loaders.
 
      Material* material = assets::try_load(&app.assets, brass)!;
      defer assets::unload(&app.assets, brass);
@@ -87,6 +87,7 @@ macro void? try_reload(assets::Registry* registry, handle)
 *>
 macro uint load(assets::Registry* registry, value, List{ulong}* loaded = null)
 {
+    $assert !$defined((*value).array_view()) : "Give a struct or an array, and not a list.";
     HandleUser user = { .registry = registry, .loaded = loaded };
     assets::visit_handles{$Typeof(*value)}(value, &assets::load_handle, &user);
     return user.failures;
@@ -107,6 +108,7 @@ macro void unload(assets::Registry* registry, value)
         $case $Typeof(value) == ulong[]:
             foreach (id : value) registry.unload(id, registry.type_of(id));
         $case $Typeof(value)::kind == POINTER:
+            $assert !$defined((*value).array_view()) : "Give the `array_view()` of a list of ids.";
             HandleUser user = { .registry = registry };
             assets::visit_handles{$Typeof(*value)}(value, &assets::unload_handle, &user);
         $default:
@@ -168,7 +170,7 @@ fn void? Registry.try_add_dependency(&self, ulong id, String name)
  @param name : "with its module"
  @return? NOT_LOADED
 *>
-fn assets::File*? Registry.try_find_file(&self, ulong id, String name)
+fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool()
 {
     if (!id) return NOT_LOADED~; // An empty slot is not a mistake, so it gets no line in the log.
     assets::File*? file = self.by_id.get_ref(id);
@@ -183,7 +185,7 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name)
     if (is_wrong || !file.is_of_type(name))
     {
         String type = self.type_name_of(file);
-        self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.path, type, name);
+        self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.label(id), type, name);
         return NOT_LOADED~;
     }
     return file;
@@ -260,19 +262,19 @@ fn void? Registry.try_load_again(&self, assets::File* file)
  @param [&inout] self
  @param name : "of the asset type of the handle, with its module"
 *>
-fn void Registry.unload(&self, ulong id, String name)
+fn void Registry.unload(&self, ulong id, String name) => @pool()
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return;
+    if (!file.users)
+    {
+        self.log.error("'%s' was unloaded more times than it was loaded.", file.label(id));
+        return;
+    }
     if (!file.is_of_type(name))
     {
         String type = self.type_name_of(file);
-        self.log.error("'%s' keeps its user: it is a '%s', and the handle is of a '%s'.", file.path, type, name);
-        return;
-    }
-    if (!file.users)
-    {
-        self.log.error("'%s' was unloaded more times than it was loaded.", file.path);
+        self.log.error("'%s' keeps its user: it is a '%s', and the handle is of a '%s'.", file.label(id), type, name);
         return;
     }
 

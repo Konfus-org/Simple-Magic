@@ -68,7 +68,7 @@ Write the engine as data that flows through functions.
   and handle the null.
 - Say `Owned` or `Not owned` in the comment of each pointer or slice in a struct. The owner frees it.
 - Use a generic or a typed macro, not a `void*`. The exception is data for a gem or a C library, because a function
-  pointer cannot be generic. Give the caller a typed function around it, such as `World.@each` or `events.listen`.
+  pointer cannot be generic. Give the caller a typed function around it, such as `World.@each` or `events.register`.
 - Do not guard against a case that cannot occur.
 - Log what occurred and to what, one time. A line that repeats each frame is `trace`.
 - Use `log.debug` only for a temporary line, and delete it before you commit.

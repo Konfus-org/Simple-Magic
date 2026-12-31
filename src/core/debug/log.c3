@@ -25,7 +25,7 @@ struct Line
 interface LogSink
 {
     <*
-     It must not add or remove a sink.
+     It must not register or unregister a sink.
 
      @param [&in] line
     *>
@@ -82,7 +82,7 @@ fn void Log.free(&self)
 
  @param [&inout] self
  @param sink : "must stay in memory until `unregister_sink`, or until the log is free"
- @require sink != null : "Tried to add a null sink"
+ @require sink != null : "Tried to register a null sink"
 *>
 fn void Log.register_sink(&self, debug::LogSink sink)
 {
