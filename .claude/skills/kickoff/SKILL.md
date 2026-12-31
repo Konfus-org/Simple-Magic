@@ -1,6 +1,6 @@
 ---
 name: kickoff
-description: Use before the first edit of each change to behaviour, a public API, the gem ABI, a rule or the structure of the code, also when the request looks clear or small. Goes over the design with the user and waits for a yes.
+description: Use before the first edit of each change to behaviour, a public API, the binary interface, a rule or the structure of the code, also when the request looks clear or small. Goes over the design with the user and waits for a yes.
 ---
 
 # Kickoff

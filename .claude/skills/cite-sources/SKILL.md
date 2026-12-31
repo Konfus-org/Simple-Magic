@@ -16,8 +16,8 @@ Code names the source of each method and each value that it takes from a differe
    - The version, the tag or the commit. For a paper or a talk, give the year.
    - The link to that exact version, not to a branch.
 
-   ```c3
-   // After SDL's SDL_GetPerformanceCounter (src/timer/SDL_timer.c, SDL 3.4.16,
-   // https://github.com/libsdl-org/SDL/blob/release-3.4.16/src/timer/SDL_timer.c).
+   ```c
+   // After <the name> of <the project> (<the file>, <the version>,
+   // https://github.com/<owner>/<repo>/blob/<tag>/<the file>).
    ```
 5. **Keep the citation correct.** When the code moves to a newer version of its source, change the version and the link.
