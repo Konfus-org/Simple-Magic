@@ -114,15 +114,29 @@ fn void a_camera_whose_texture_is_not_there_draws_nothing() @test
 {
     @with_scene(; app::Application* app, Machine* machine)
     {
-        ecs::Entity camera = add_camera(app, 2);
-        components::Camera lens = components::DEFAULT_CAMERA;
-        lens.target = { 99 }; // Not there. A load would make it 0.
-        app.world.set(camera, lens);
+        add_camera(app, 2, { .target = { 99 } });
+        add_camera(app, 3);
 
         draw(app);
 
+        test::eq(machine.calls.count("begin_view at 2"), 0);
+        test::eq(machine.calls.count("begin_view at 3 in 0"), 1);
+    };
+}
+
+fn void a_target_that_the_renderer_cannot_have_gets_no_view() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        machine.has_no_uploads = true;
+        add_camera(app, 2, { .target = { SCREEN } });
+
+        draw(app);
+        draw(app);
+
+        test::eq(machine.calls.count("make_texture"), 1);
         test::eq(machine.calls.count("begin_view"), 0);
-        test::eq(machine.calls.count("present"), 1);
+        test::eq(machine.heard.count("is a picture"), 0);
     };
 }
 
@@ -251,7 +265,7 @@ fn void draws_with_one_shader_keep_their_order() @test
         {
             ecs::Entity entity = add_model(app, HOUSE, PLAIN, (float)(i + 1));
             components::Renderer look = { .model = { HOUSE } };
-            look.materials[0] = { 100 + i }; // Not there. A load would make it 0.
+            look.materials[0] = { 100 + i }; // Not there.
             app.world.set(entity, look);
         }
 

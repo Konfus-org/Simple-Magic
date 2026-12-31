@@ -133,7 +133,7 @@ fn void an_entity_uses_its_assets_until_its_domain_unloads() @test
     };
 }
 
-fn void an_asset_that_does_not_load_leaves_its_slot_empty() @test
+fn void a_handle_to_no_asset_keeps_its_id() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
@@ -141,7 +141,8 @@ fn void an_asset_that_does_not_load_leaves_its_slot_empty() @test
 
         components::Renderer* renderer = world.get(marked(world, 10), components::Renderer);
 
-        test::eq(renderer.model.id, 0UL);
+        test::eq(renderer.model.has_failed(), true);
+        test::eq(renderer.model.asset_id(), 99UL);
         test::eq(renderer.materials[0].id, 5UL);
     };
 }

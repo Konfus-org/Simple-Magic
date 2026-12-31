@@ -1179,6 +1179,30 @@ fn void load_of_an_asset_whose_file_is_gone_gets_it_when_the_file_comes_back() @
     };
 }
 
+fn void a_handle_that_failed_takes_no_user_from_a_later_asset() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        NoteUser user = { .note = { 99 } };
+        test::eq(assets::load(registry, &user), 1U);
+        test::eq(user.note.has_failed(), true);
+        test::eq(user.note.asset_id(), 99UL);
+        test::@error(assets::try_load(registry, user.note), assets::NOT_LOADED);
+        test::eq(machine.heard.count("No asset has the id"), 1);
+        machine.files[0] = { "later.txt", "later" };
+        machine.files[1] = { "later.txt.meta", `{ "id": 99 }` };
+        registry.register("Assets/later.txt");
+        test::eq(@ok(assets::try_load(registry, (assets::Handle{Note}){ 99 })), true);
+
+        assets::unload(registry, &user);
+
+        test::eq(text_of(registry, { 99 }), "later");
+        test::eq(assets::load(registry, &user), 0U);
+        test::eq(user.note.has_failed(), false);
+        test::eq(user.note.id, 99UL);
+    };
+}
+
 fn void a_broken_file_that_goes_is_in_the_log() @test
 {
     @with_frames(; app::Application* app, Machine* machine, Changes* changes)

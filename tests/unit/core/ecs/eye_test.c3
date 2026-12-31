@@ -71,6 +71,9 @@ fn void a_camera_with_a_target_is_not_the_eye() @test
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
         add_camera(world, 1, { .target = { 9 } });
+        components::Camera wrong = { .target = { 999 } };
+        test::eq(assets::load(&app.assets, &wrong), 1U);
+        add_camera(world, 2, wrong);
 
         test::@error(world.try_find_eye(), NOT_FOUND);
     };

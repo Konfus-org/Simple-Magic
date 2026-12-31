@@ -245,9 +245,10 @@ alias DrawFn = fn void(
 );
 
 <*
- Draws the scene into the window or into a texture. A later view draws over the ones before it, and shows what they drew
- into a texture. The part of the window that no view fills is black. A view does not show a model whose material has
- `target`, because the GPU cannot read a texture and draw into it at the same time.
+ Draws the scene into the window or into a texture. A later view draws over the ones before it, and shows what they
+ drew into a texture. The part of the window that no view fills is black, and that of a texture stays as it was. A view
+ does not show a model whose material has `target`, because the GPU cannot read a texture and draw into it at the same
+ time.
 
  @param [&inout] renderer
  @param [&in] view
