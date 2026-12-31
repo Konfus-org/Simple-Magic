@@ -75,7 +75,8 @@ fn void a_loader_of_a_different_type_does_not_prepare_the_file() @test
 
 fn void a_prepared_file_loads_as_the_build_made_it() @test
 {
-    @with_preparer({ { "first.txt", "\0magic prepared\nbad" }, FIRST_META }; assets::Registry* registry, Machine* machine)
+    FakeFile[*] files = { { "first.txt", "\0magic prepared\nbad" }, FIRST_META };
+    @with_preparer(files[..]; assets::Registry* registry, Machine* machine)
     {
         test::eq(assets::try_load(registry, FIRST)!!.text, "bad"); // A second time would find the mistake.
     };

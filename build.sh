@@ -8,6 +8,7 @@
 #   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 850 MB
 #   ./build.sh template cubes                   # rebuild just those gems and samples
 #   ./build.sh --assets cubes                   # give a running sample its changed assets, and build no code
+#   ./build.sh --prepare build/game/Assets      # prepare the assets of a different program, in their place
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -48,21 +49,29 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
-# The arguments: a configuration, --no-sdl, --no-filament, --assets, or the names of gems and samples.
+# The arguments: a configuration, --no-sdl, --no-filament, --assets, --prepare with a folder, or the names of gems and samples.
 config=debug
 only_assets=no
 sdl=yes
 filament=yes
+to_prepare=
 named=()
-for arg in "$@"; do
+while [[ $# -gt 0 ]]; do
+    arg="$1"
+    shift
     case "$arg" in
         --debug | --optimized | --release) config="${arg#--}" ;;
         --no-sdl) sdl=no ;;
         --no-filament) filament=no ;;
         --assets) only_assets=yes ;;
+        --prepare)
+            to_prepare="${1:-}"
+            if [[ ! -d "$to_prepare" ]]; then echo "Name a folder: ./build.sh --prepare build/game/Assets" >&2; exit 1; fi
+            shift
+            ;;
         -*)
             echo "Unknown option '$arg'." \
-                "The options are --debug, --optimized, --release, --no-sdl, --no-filament and --assets." >&2
+                "The options are --debug, --optimized, --release, --no-sdl, --no-filament, --assets and --prepare." >&2
             exit 1
             ;;
         *) named+=("$arg") ;;
@@ -102,13 +111,64 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-# Copies the assets of one sample to a folder, and compiles the shaders in the copy. <sample> <folder> [option of deps.sh]
+# Builds one gem into the Gems folder of $out. <gem>
+build_gem() {
+    # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
+    # and prints the c3c arguments that link to the libraries.
+    # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
+    local deps_args=() deps_script="src/gems/$1/deps.sh" deps_output arg
+    if [[ ! -f "$deps_script" ]]; then deps_script="src/gems/${1%%_*}/deps.sh"; fi
+    if [[ -f "$deps_script" ]]; then
+        deps_output="$(bash "$deps_script" "$out" "$config")"
+        while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
+    fi
+    build_target "$1" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
+}
+
+# The gems whose loaders have a `prepare`, for magic-build.
+preparing_gems=()
+if [[ "$filament" == yes ]]; then preparing_gems+=(filament); fi
+
+# Gives a number that is new after a change of a file in one of the folders. <folder or file>...
+version_of() { find "$@" -type f | LC_ALL=C sort | while IFS= read -r file; do echo "$file"; cat "$file"; done | cksum; }
+
+# Builds magic-build and its gems into deps/magic-build, unless nothing that they are made of changed. They are not the
+# ones of the app: the gems of a release cannot prepare, and an app that runs holds its own.
+build_preparer() {
+    local out=deps/magic-build config=optimized config_args=(-O1) gem version folders=()
+    local obj="$out/obj"
+    for gem in "${preparing_gems[@]}"; do folders+=("src/gems/$gem"); done
+    version="$C3C $(cat deps/c3c/version 2>/dev/null || true) ${preparing_gems[*]} \
+        $(version_of project.json src/core tools/magic_build "${folders[@]}")"
+    [[ "$(cat "$out/version" 2>/dev/null || true)" == "$version" ]] && return 0
+    echo "Building magic-build"
+    # Not the cache: a change of the engine does not change what the gems prepare.
+    rm -rf "$out/version" "$out/Gems" "$obj"
+    mkdir -p "$out/Gems" "$obj"
+    build_target magic-build "$out"
+    for gem in "${preparing_gems[@]}"; do build_gem "$gem"; done
+    echo "$version" > "$out/version"
+}
+
+# Prepares the assets in a folder, in their place. With a file for the list, an asset that changed stays as it is, for a
+# running app to prepare. <folder> [file for the list]
+prepare_assets() {
+    if [[ ${#preparing_gems[@]} -eq 0 ]]; then return 0; fi
+    build_preparer
+    local gem folders=()
+    for gem in "${preparing_gems[@]}"; do folders+=("src/gems/$gem"); done
+    # The name of the folder is the one of the sample, so that each sample has its own cache.
+    deps/magic-build/magic-build "$1" "deps/magic-build/cache/$(basename "$1")" \
+        "$(version_of src/core/assets/prepare.c3 src/core/assets/shader.c3 "${folders[@]}")" ${2+"$2"}
+}
+
+# Copies the assets of one sample to a folder, and prepares the copy. <sample> <folder> [file for the list]
 copy_assets() {
     # First without the assets of an older build, because one that has a new name would be there two times.
     rm -rf "${2:?}"
     mkdir -p "$2"
     cp -R "samples/$1/Assets/." "$2/"
-    if [[ "$filament" == yes ]]; then bash src/gems/filament/deps.sh "${3:---shaders}" "$2"; fi
+    prepare_assets "$2" ${3+"$3"}
 }
 
 # Builds one sample beside the QA app, so that it uses the same gems. <sample>
@@ -120,15 +180,28 @@ build_sample() {
 # Gives the sample in $out only the assets that changed, because a running app loads each file again that is new.
 # <sample>
 update_assets() {
-    local from="$obj/Assets/$1" to="$out/Assets/$1" changes="$obj/$1.changes" kind path shaders=--shaders turn
-    # An app that is not a release compiles a shader that changed, and shows what is wrong with it.
-    if [[ "$config" != release ]]; then shaders=--texts; fi
-    # In a different folder, so that the app does not read a shader before it is compiled.
-    copy_assets "$1" "$from" "$shaders"
+    local from="$obj/Assets/$1" to="$out/Assets/$1" changes="$obj/$1.changes" list="$obj/$1.list" kind path turn
+    # In a different folder, so that the app does not read an asset before it is prepared.
+    if [[ "$config" == release ]]; then
+        copy_assets "$1" "$from"
+    else
+        # An app that is not a release prepares what changed, and shows what is wrong with it.
+        rm -f "$list.new"
+        copy_assets "$1" "$from" "$list.new"
+    fi
     # Git and not `diff`, whose text is not safe to read if a name has a space. It gives 1 if there is a difference.
     # With no repository, whose attributes make a file with different line ends count as equal.
     GIT_DIR=/nonexistent git -c core.autocrlf=false diff --no-index --no-ext-diff --no-renames --name-status -z \
         "$to" "$from" > "$changes" || [[ $? -eq 1 ]]
+    # An asset is also a change if only a file that it includes changed: its line in the list is then a new one.
+    if [[ -f "$list.new" ]]; then
+        touch "$list"
+        while IFS= read -r path; do
+            path="${path#* }"
+            if cmp -s "$from/$path" "$to/$path"; then printf 'M\0%s\0' "$to/$path" >> "$changes"; fi
+        done < <(grep -vxFf "$list" "$list.new" || true)
+        mv "$list.new" "$list"
+    fi
     # First the files that are gone, because a file with a new name can have the id only after the old one is gone.
     while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
         if [[ "$kind" != D ]]; then continue; fi
@@ -138,15 +211,15 @@ update_assets() {
     done < "$changes"
     # A folder can have the name of a new file.
     find "$to" -mindepth 1 -type d -empty -delete
-    # The shaders last, because one that the app compiles needs the new text of the files that it includes.
-    for turn in others shaders; do
+    # The assets last, because one that the app prepares needs the new text of the files that it includes.
+    for turn in others assets; do
         while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
             if [[ "$kind" == D ]]; then continue; fi
             path="${path#"$to/"}"
             path="${path#"$from/"}"
-            if [[ "$path" == *.glsl && -f "$from/$path.meta" ]]; then
+            if [[ -f "$from/$path.meta" ]]; then
                 if [[ "$turn" == others ]]; then continue; fi
-            elif [[ "$turn" == shaders ]]; then
+            elif [[ "$turn" == assets ]]; then
                 continue
             fi
             if [[ "$kind" == A ]]; then echo "New: $path"; else echo "Changed: $path"; fi
@@ -160,6 +233,11 @@ samples=(cubes cabin)
 gems=(template world_streaming flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
+
+if [[ -n "$to_prepare" ]]; then
+    prepare_assets "$to_prepare"
+    exit 0
+fi
 
 if [[ "$only_assets" == yes ]]; then
     if [[ ${#named[@]} -eq 0 ]]; then echo "Name a sample: ./build.sh --assets cubes" >&2; exit 1; fi
@@ -193,19 +271,7 @@ else
 fi
 mkdir -p "$out/Gems" "$obj"
 for sample in ${samples[@]+"${samples[@]}"}; do build_sample "$sample"; done
-for gem in ${gems[@]+"${gems[@]}"}; do
-    # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
-    # and prints the c3c arguments that link to the libraries.
-    # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
-    deps_args=()
-    deps_script="src/gems/$gem/deps.sh"
-    if [[ ! -f "$deps_script" ]]; then deps_script="src/gems/${gem%%_*}/deps.sh"; fi
-    if [[ -f "$deps_script" ]]; then
-        deps_output="$(bash "$deps_script" "$out" "$config")"
-        while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
-    fi
-    build_target "$gem" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
-done
+for gem in ${gems[@]+"${gems[@]}"}; do build_gem "$gem"; done
 
 echo
 echo "Run it:  cd $out && ./cubes, ./cabin or ./magic-qa"
