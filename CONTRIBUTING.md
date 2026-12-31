@@ -48,6 +48,8 @@ program `magic-build`, so a mistake in such an asset fails the build.
 - To see a change, run `./build.sh --assets cubes` while the sample runs. The app then prepares the file itself. A
   shader stops the app for about a second. If the file has a mistake, the log says where, and the app keeps the last
   asset that was right. For an app of a different configuration, give its option too, such as `--optimized`.
+- An app cannot prepare a changed shader that includes a shader with a meta file. That one needs a new build. Include a
+  file with no meta file, as `pixel_art.glsl` of `cabin`.
 - A release loads only prepared files, so `build.sh --release --assets cubes` prepares them for it.
 
 ### The build output

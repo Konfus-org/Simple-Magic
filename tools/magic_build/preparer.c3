@@ -7,6 +7,7 @@
      1.77.0 4021190877
      9ae16a3b2f90404f water.glsl
      05b4a1ff2b1e7c10 waves.glsl
+     end
 *>
 module magic_build;
 import std::collections::list, std::hash::fnv64a, magic;
@@ -95,9 +96,20 @@ fn String[] Preparer.preparable_names(&self)
     {
         if (!name.ends_with(assets::META_EXT)) continue;
         name = name[:name.len - assets::META_EXT.len];
-        if (self.assets.can_prepare(self.path_of(name))) names.push(name);
+        if (self.assets.can_prepare(self.path_of(name)) && !self.is_done(name)) names.push(name);
     }
     return names.array_view();
+}
+
+<*
+ Says if the file is prepared already, such as by a run before this one on the same folder.
+
+ @param [&in] self
+*>
+fn bool Preparer.is_done(&self, String name) => @pool()
+{
+    String? data = self.assets.files.try_read_text(tmem, self.path_of(name));
+    return @ok(data) && assets::is_prepared((char[])data ?? {});
 }
 
 <*
@@ -127,13 +139,11 @@ fn bool Preparer.is_cached(&self, String name) => @pool()
     String? needs = self.assets.files.try_read_text(tmem, self.entry_of(name, "needs"));
     if (catch needs) return false;
     String[] lines = needs.tsplit("\n", skip_empty: true);
+    // With no `end`, the write of the file stopped part way.
+    if (lines.len < 3 || lines[0] != self.version || lines[^1] != "end") return false;
     // Two names can have the same hash, and the first file that it needs is the asset itself.
-    if (lines.len < 2 || lines[0] != self.version || !lines[1].ends_with(string::tformat(" %s", name))) return false;
-    foreach (line : lines[1..])
-    {
-        if (line.len < 18) return false; // The write of the file stopped part way.
-        if (line != self.need_of(line[17..])) return false;
-    }
+    if (!lines[1].ends_with(string::tformat(" %s", name))) return false;
+    foreach (line : lines[1..^2]) if (line != self.need_of(line[17..])) return false;
     return self.assets.files.has_file(self.entry_of(name, "data"));
 }
 
@@ -191,6 +201,7 @@ fn bool Preparer.fill_cache(&self, String name) => @pool()
         }
         needs.appendf("%s\n", self.need_of(path[self.folder.len + 1..]));
     }
+    needs.append("end\n");
     // The needs last, so that an entry whose write stopped part way does not count.
     files.delete_file(self.entry_of(name, "needs"));
     return self.write(self.entry_of(name, "data"), data)

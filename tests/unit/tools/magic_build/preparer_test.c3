@@ -209,6 +209,41 @@ fn void an_entry_whose_write_stopped_part_way_does_not_count() @test
     };
 }
 
+fn void an_entry_that_stopped_after_a_full_line_does_not_count() @test
+{
+    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    {
+        preparer.prepare_all();
+        disk.write("Assets/a.poem", "use line.txt");
+        disk.write("Assets/line.txt", "two");
+        foreach (&file : disk.files)
+        {
+            if (!file.path.ends_with(".needs")) continue;
+            // The hash of the last file has 16 signs, and the line before it is whole.
+            String part = file.text[:(file.text.index_of(" line.txt") ?? 0) - 16].copy(mem);
+            file.text.free(mem);
+            file.text = part;
+        }
+
+        preparer.prepare_all();
+
+        test::eq(disk.read("Assets/a.poem"), "\0magic prepared\nTWO");
+    };
+}
+
+fn void a_folder_that_is_prepared_stays_as_it_is() @test
+{
+    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    {
+        preparer.prepare_all();
+
+        test::eq(preparer.prepare_all(), true);
+
+        test::eq(disk.prepares, 1);
+        test::eq(disk.read("Assets/a.poem"), "\0magic prepared\nONE");
+    };
+}
+
 fn void a_file_can_need_one_that_is_prepared_too() @test
 {
     @with_disk(; Disk* disk, magic_build::Preparer* preparer)
@@ -259,6 +294,22 @@ fn void list_changed_takes_what_the_cache_has() @test
         test::eq(disk.read("Assets/a.poem"), "\0magic prepared\nONE");
         test::eq(disk.read(LIST).contains("a.poem"), false);
         test::eq(disk.read(LIST).ends_with(" b.poem\n"), true);
+    };
+}
+
+fn void list_changed_says_if_a_file_does_not_take_its_data() @test
+{
+    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    {
+        preparer.prepare_all();
+        disk.write("Assets/a.poem", "use line.txt");
+        disk.refused = "Assets/a.poem";
+        test::eq(preparer.list_changed(LIST), false);
+
+        disk.write("Assets/a.poem", "use line.txt");
+        disk.refused = LIST;
+
+        test::eq(preparer.list_changed(LIST), false);
     };
 }
 

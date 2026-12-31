@@ -200,7 +200,6 @@ update_assets() {
             path="${path#* }"
             if cmp -s "$from/$path" "$to/$path"; then printf 'M\0%s\0' "$to/$path" >> "$changes"; fi
         done < <(grep -vxFf "$list" "$list.new" || true)
-        mv "$list.new" "$list"
     fi
     # First the files that are gone, because a file with a new name can have the id only after the old one is gone.
     while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
@@ -227,6 +226,8 @@ update_assets() {
             cp "$from/$path" "$to/$path"
         done < "$changes"
     done
+    # After the copies, so that the next run gives what a copy that failed did not.
+    if [[ -f "$list.new" ]]; then mv "$list.new" "$list"; fi
 }
 
 samples=(cubes cabin)
