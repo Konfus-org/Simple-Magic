@@ -66,6 +66,19 @@ const platform::LibrariesApi LIBRARIES = {
     .find_symbol = fn(l, library, name) => (void*)((FakeLibrary*)library).describe,
 };
 
+<* The code is the number of the compile, as long as nothing sets `shader_error`. *>
+const graphics::ShaderCompilerApi SHADER_COMPILER = {
+    .compile_shader = fn(compiler, allocator, path)
+    {
+        Machine* machine = compiler.backend;
+        machine.did("compile_shader %s", path);
+        if (machine.shader_error.len) return { .error = machine.shader_error.copy(allocator) };
+        char[] code = alloc::new_array(allocator, char, 1);
+        code[0] = (char)++machine.compiles;
+        return { .code = code };
+    },
+};
+
 <* Each upload gets the next number, so that a line of `calls` can name it. *>
 const graphics::Api RENDERER = {
     .init = fn(r, backend, window) => ((Machine*)r.backend).did("init %s", backend),
@@ -159,6 +172,8 @@ struct Machine (app::Hooks)
     bool skips_frames; // If set, the renderer begins no frame.
     bool has_no_uploads; // If set, each upload gives null.
     uint uploads; // The number of the last upload.
+    uint compiles; // The number of the last shader that compiled.
+    String shader_error; // If set, each compile gives it.
     graphics::Material[components::MAX_MATERIALS + 1] materials; // Of the last draw. Its slices are not valid later.
     components::Transform[MAX_DRAWS] drawn; // The first one of each draw, as a ring.
     usz draws;
@@ -348,6 +363,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
         .files = FILES,
         .libraries = LIBRARIES,
         .threads = THREADS,
+        .shader_compiler = SHADER_COMPILER,
         .renderer = RENDERER,
         .entities = ecs::DEFAULTS,
         .backend = self,

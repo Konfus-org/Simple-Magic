@@ -18,10 +18,13 @@ The filament gem uses the prebuilt libraries of Filament:
 - The package for Windows is a download of 850 MB, and takes 4.8 GB in `deps/`. The others take less than 0.4 GB.
 - On Linux, the gem needs `clang`, `libc++-dev` and `libc++abi-dev`. It draws on X11 and not on Wayland, so set
   `SDL_VIDEO_DRIVER=x11` when you run the app on Wayland.
-- `build.sh` compiles each `.glsl` file of a sample in the build output, so a mistake in a shader fails the build. To
-  see a change, run `./build.sh --assets cubes` while the sample runs. For a program in another folder, run
-  `src/gems/filament/deps.sh --shaders <folder>` on a copy of its assets. `src/core/assets/shader.c3` says what a
-  shader has in it.
+- `build.sh` compiles each `.glsl` file of a sample in the build output, so a mistake in a shader fails the build.
+  `src/core/assets/shader.c3` says what a shader has in it.
+- To see a change of a shader, run `./build.sh --assets cubes` while the sample runs. The app then compiles the text
+  itself, which stops it for about a second. If the shader has a mistake, the log says where, and the app keeps the last
+  shader that was right. For an app of a different configuration, give its option too, such as `--optimized`. A release
+  has no shader compiler, so `build.sh` compiles for it.
+- For a program in another folder, run `src/gems/filament/deps.sh --shaders <folder>` on a copy of its assets.
 - They have no Direct3D. `--render-backend` takes `opengl`, `vulkan` and `metal`.
 
 ```sh

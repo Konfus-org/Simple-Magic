@@ -100,7 +100,7 @@ fn void a_macro_parameter_keeps_its_name() @test
 
 fn void each_branch_of_an_if_starts_at_the_same_depth() @test
 {
-    const String SHADER = "#pragma fragment\n#ifdef A\nvoid first() {\n#else\nvoid second() {\n#endif\n}\nfloat last;\n"
+    const String SHADER = "#pragma fragment\n#ifdef A\nfloat first(\n#else\nfloat second(\n#endif\n);\nfloat last;\n"
         +++ SURFACE[17..];
     @with_material(SHADER; String material)
     {
@@ -296,8 +296,8 @@ fn void a_macro_that_stands_for_a_field_has_one_name() @test
 
 fn void an_if_in_an_if_keeps_the_depth() @test
 {
-    const String SHADER = "#pragma fragment\n#ifdef A\nvoid first() {\n#ifdef B\nfloat x;\n#endif\n#else\n"
-        +++ "void second() {\n#endif\n}\nfloat last;\n" +++ SURFACE[17..];
+    const String SHADER = "#pragma fragment\n#ifdef A\nfloat first(\n#ifdef B\nfloat x\n#endif\n#else\n"
+        +++ "float second(\n#endif\n);\nfloat last;\n" +++ SURFACE[17..];
     @with_material(SHADER; String material)
     {
         check_has(material, "float userlast;");
@@ -413,6 +413,71 @@ fn void a_vertex_part_needs_its_own_function() @test
 {
     const String REASON = "This part needs `void vertex(inout Vertex vertex) { ... }`.";
     check_refused("#pragma vertex\nvoid other() { }\n" +++ SURFACE, REASON, 1);
+}
+
+fn void a_function_of_the_contract_in_a_branch_is_refused() @test
+{
+    const String SURFACE_IN_IF = "#pragma fragment\n#ifdef A\n" +++ SURFACE[17..] +++ "#endif\n";
+    check_refused(SURFACE_IN_IF, "The function `surface` cannot be in an `#if`. Put the `#if` in it.", 4);
+    const String VERTEX_IN_ELSE = "#pragma vertex\n#ifdef A\n#else\nvoid vertex(inout Vertex vertex)\n{\n}\n#endif\n";
+    check_refused(VERTEX_IN_ELSE +++ SURFACE, "The function `vertex` cannot be in an `#if`. Put the `#if` in it.", 5);
+}
+
+fn void a_function_after_a_branch_is_not_refused() @test
+{
+    @with_material("#pragma fragment\n#ifdef A\n#endif\n" +++ SURFACE[17..]; String material)
+    {
+        check_has(material, "void surface(inout Surface surface)");
+    };
+}
+
+fn void a_brace_with_no_partner_is_refused() @test
+{
+    const String OPEN = "The `{` of this line has no `}`.";
+    const String CLOSE = "This `}` has no `{`.";
+    check_refused("#pragma fragment\nvoid surface(inout Surface surface)\n{\n    if (true) {\n}\n", OPEN, 3);
+    check_refused(SURFACE +++ "}\n", CLOSE, 5);
+    check_refused("float a() {\n#pragma vertex\n" +++ SURFACE, OPEN, 1);
+    const String TWO_IN_BRANCHES = "#pragma fragment\n#ifdef A\nvoid f() {\n#else\nvoid g() {\n#endif\n}\n";
+    check_refused(TWO_IN_BRANCHES +++ SURFACE[17..], OPEN, 3);
+}
+
+fn void a_brace_can_have_its_partner_in_a_different_branch_or_a_macro() @test
+{
+    const String IN_BRANCHES = "#pragma fragment\nvoid f() {\n#ifdef A\nif (true) {\n#else\nint i;\n#endif\n"
+        +++ "#ifdef A\n}\n#endif\n}\n" +++ SURFACE[17..];
+    @with_material(IN_BRANCHES; String material)
+    {
+        check_has(material, "if (true) {\n");
+    };
+
+    const String IN_MACRO = "#pragma fragment\n#define LOOP for (;;) {\nvoid f() { LOOP } }\n" +++ SURFACE[17..];
+    @with_material(IN_MACRO; String material)
+    {
+        check_has(material, "{ userLOOP } }");
+    };
+
+    // Each part has the lines before the first one, so each one closes the brace.
+    const String BEFORE_PARTS = "#define LOOP for (;;) {\n#pragma vertex\nvoid vertex(inout Vertex vertex) { LOOP } }\n"
+        +++ "#pragma fragment\nvoid surface(inout Surface surface) { LOOP } }\n";
+    @with_material(BEFORE_PARTS; String material)
+    {
+        check_has(material, "surface) { userLOOP } }");
+    };
+    check_refused("\n#define LOOP for (;;) {\n" +++ SURFACE, "The `{` of this line has no `}`.", 2);
+}
+
+fn void an_include_in_an_include_has_its_folder() @test
+{
+    const FakeFile[*] FILES = {
+        { "water.glsl", "#include \"lib/b.glsl\"\n" +++ SURFACE },
+        { "lib/b.glsl", "#include \"c.glsl\"\n" },
+        { "lib/c.glsl", "float x;\n" },
+    };
+    @with_files(FILES[..]; String material, Machine* machine)
+    {
+        check_has(material, "// File 1 is lib/b.glsl.\n// File 2 is lib/c.glsl.\n");
+    };
 }
 
 // --- Private API ---

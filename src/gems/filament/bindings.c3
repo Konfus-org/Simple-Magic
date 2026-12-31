@@ -42,6 +42,15 @@ extern fn Texture create_texture(
 ) @cname("mg_filament_create_texture");
 extern fn void destroy_texture(State state, Texture texture) @cname("mg_filament_destroy_texture");
 extern fn Shader create_shader(State state, ZString name, char* code, usz size) @cname("mg_filament_create_shader");
+extern fn char* compile_shader(
+    State state,
+    char* text,
+    usz size,
+    usz* code_size,
+    LogFn log,
+    void* log_context
+) @cname("mg_filament_compile_shader");
+extern fn void free_code(char* code) @cname("mg_filament_free_code");
 extern fn void destroy_shader(State state, Shader shader) @cname("mg_filament_destroy_shader");
 extern fn Material create_material(
     State state,

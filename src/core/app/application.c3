@@ -68,6 +68,7 @@ struct Application
     platform::FileSystem files;
     platform::Libraries libraries;
     platform::Threads threads;
+    graphics::ShaderCompiler shader_compiler;
     graphics::Renderer renderer;
     ecs::World world;
 }
@@ -97,6 +98,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .files = { .api = platform.files, .backend = platform.backend },
         .libraries = { .api = platform.libraries, .backend = platform.backend },
         .threads = { .api = platform.threads, .backend = platform.backend },
+        .shader_compiler = { .api = platform.shader_compiler, .backend = platform.backend },
         .renderer = { .api = platform.renderer, .backend = platform.backend },
         .world = { .entities = platform.entities, .backend = platform.backend },
     };
@@ -118,7 +120,14 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         // Before the search, so that a file that changes during it is a change.
         self.files.watch(self.dirs.asset_folder, &self.assets, &on_asset_file_changed);
     }
-    self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder, &self.events);
+    self.assets.init(
+        self.memory.allocator(ASSET),
+        &self.files,
+        &self.log,
+        self.dirs.asset_folder,
+        &self.events,
+        &self.shader_compiler
+    );
     // Before the gems, which can register a component type.
     self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
     self.renderer.init(self.memory.allocator(RENDERING), &self.assets, &self.log);
