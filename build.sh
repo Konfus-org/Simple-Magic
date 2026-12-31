@@ -5,7 +5,7 @@
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
-#   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 830 MB
+#   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 850 MB
 #   ./build.sh template cubes                   # rebuild just those gems and samples
 #   ./build.sh --assets cubes                   # give a running sample its changed assets, and build no code
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one

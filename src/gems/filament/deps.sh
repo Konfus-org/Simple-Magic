@@ -19,13 +19,13 @@ tmp=deps/filament.tmp
 # A library comes before the ones that it uses, as the linker of Linux needs.
 libs=(filament backend bluegl bluevk filabridge filaflat geometry smol-v zstd utils abseil)
 
-# What is different on each system: the package, the folder that it has around its files, the folder of its libraries,
-# their names, and the graphics libraries that the materials are for.
+# What is different on each system: the package, the folders around its files, the folder of its libraries, their
+# names, and the graphics libraries that the materials are for.
 system="$(uname -s)-$(uname -m)"
 case "$system" in
-    Linux-x86_64) name=linux top=filament/ lib_dir=lib/x86_64 lib_form=lib%s.a apis=(-a opengl -a vulkan) ;;
-    Darwin-arm64) name=mac top=filament/ lib_dir=lib/arm64 lib_form=lib%s.a apis=(-a opengl -a metal -a vulkan) ;;
-    MINGW*-x86_64 | MSYS*-x86_64) name=windows top= lib_dir=lib/x86_64/mt lib_form=%s.lib apis=(-a opengl -a vulkan) ;;
+    Linux-x86_64) name=linux strip=1 lib_dir=lib/x86_64 lib_form=lib%s.a apis=(-a opengl -a vulkan) ;;
+    Darwin-arm64) name=mac strip=1 lib_dir=lib/arm64 lib_form=lib%s.a apis=(-a opengl -a metal -a vulkan) ;;
+    MINGW*-x86_64 | MSYS*-x86_64) name=windows strip=0 lib_dir=lib/x86_64/mt lib_form=%s.lib apis=(-a opengl -a vulkan) ;;
     *)
         echo "Filament has no package for $system. To build with no renderer, run ./build.sh --no-filament." >&2
         exit 1
@@ -34,25 +34,19 @@ esac
 matc=bin/matc
 if [[ "$name" == windows ]]; then matc=bin/matc.exe; fi
 
-# Apart from the wrapper, so that a change of the wrapper does not get the package again: it is 830 MB for Windows.
+# Apart from the wrapper, so that a change of the wrapper does not get the package again: it is 850 MB for Windows.
+# For the same reason all of it stays here, also what no gem uses yet, such as the library of the material compiler.
 # The version file is the last thing written, so a download that stopped part way starts again.
-if [[ "$(cat "$package/version" 2>/dev/null || true)" != "$FILAMENT_VERSION" ]]; then
+package_version="all of $FILAMENT_VERSION"
+if [[ "$(cat "$package/version" 2>/dev/null || true)" != "$package_version" ]]; then
     echo "Getting Filament $FILAMENT_VERSION into $package" >&2
     rm -rf "$package"
     mkdir -p "$package"
-    # Only what the wrapper uses: the package also has tools, and each library in more than one form.
-    files=("${top}include" "$top$matc" "${top}LICENSE")
-    for lib in "${libs[@]}"; do
-        # shellcheck disable=SC2059 # The form is not from outside.
-        files+=("$top$lib_dir/$(printf "$lib_form" "$lib")")
-    done
-    strip=0
-    if [[ -n "$top" ]]; then strip=1; fi
     base="https://github.com/google/filament/releases/download/v$FILAMENT_VERSION"
     # As root, tar gives each file its owner on the build machine of Filament, and a container can refuse that.
     curl -fsSL "$base/filament-v$FILAMENT_VERSION-$name.tgz" |
-        tar -xz --no-same-owner -C "$package" --strip-components="$strip" "${files[@]}"
-    echo "$FILAMENT_VERSION" > "$package/version"
+        tar -xz --no-same-owner -C "$package" --strip-components="$strip"
+    echo "$package_version" > "$package/version"
 fi
 
 # What `matc` needs for each shader. The UV 0, 0 of Magic is the top left corner, and so is the first pixel of a texture.
