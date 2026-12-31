@@ -92,6 +92,7 @@ fn void Registry.init(
     self.register_loader(assets::material_loader());
     self.register_loader(assets::domain_loader());
     self.register_loader(assets::shader_loader());
+    self.register_loader(assets::texture_loader());
 
     if (!folder.len || !files.has_dir(folder)) return;
     @pool()

@@ -13,7 +13,7 @@ const usz MAX_DRAWS = 16;
 
 const usz MAX_LIBRARIES = 12;
 
-const usz MAX_FILES = 16;
+const usz MAX_FILES = 24;
 
 <* A command line with no options. *>
 const String[] NO_OPTIONS = { "app" };
@@ -86,6 +86,11 @@ const graphics::Api RENDERER = {
     .upload_mesh = fn(r, model) => (graphics::Mesh)upload(r, "mesh"),
     .drop_mesh = fn(r, mesh) => (void)((Machine*)r.backend).did("drop_mesh %d", (uptr)mesh),
     .upload_texture = fn(r, texture, is_color) => (graphics::Texture)upload(r, is_color ? "colors" : "normals"),
+    .make_texture = fn(r, width, height)
+    {
+        ((Machine*)r.backend).did("make_texture %d x %d", width, height);
+        return (graphics::Texture)upload(r, "target");
+    },
     .drop_texture = fn(r, texture) => (void)((Machine*)r.backend).did("drop_texture %d", (uptr)texture),
     .upload_shader = fn(r, id, shader) => (graphics::Shader)upload(r, "shader"),
     .drop_shader = fn(r, shader) => (void)((Machine*)r.backend).did("drop_shader %d", (uptr)shader),
@@ -112,10 +117,10 @@ const graphics::Api RENDERER = {
     },
     .draw = &draw,
     .end_scene = fn(r) => (void)((Machine*)r.backend).did("end_scene"),
-    .begin_view = fn(r, view)
+    .begin_view = fn(r, view, target)
     {
         ((Machine*)r.backend).view = *view;
-        ((Machine*)r.backend).did("begin_view at %.0f of %.0f", view.position.x, view.field_of_view);
+        ((Machine*)r.backend).did("begin_view at %.0f in %d", view.position.x, (uptr)target);
     },
     .end_view = fn(r) => (void)((Machine*)r.backend).did("end_view"),
     .present = fn(r) => (void)((Machine*)r.backend).did("present"),
@@ -177,6 +182,7 @@ struct Machine (app::Hooks)
     graphics::Material[components::MAX_MATERIALS + 1] materials; // Of the last draw. Its slices are not valid later.
     components::Transform[MAX_DRAWS] drawn; // The first one of each draw, as a ring.
     usz draws;
+    char layer; // Of the last draw.
     maths::Quaternion sun_rotation; // Of the last sun.
     maths::Quaternion spot_rotation; // Of the last spot light.
     graphics::View view; // The last one.
@@ -649,10 +655,12 @@ fn void draw(
     graphics::Renderer* renderer,
     graphics::Mesh mesh,
     graphics::Material[] materials,
-    components::Transform[] transforms
+    components::Transform[] transforms,
+    char layer
 )
 {
     Machine* machine = renderer.backend;
+    machine.layer = layer;
     machine.materials[..] = materials[..];
     machine.drawn[machine.draws++ % MAX_DRAWS] = transforms[0];
     machine.did("draw %d with %d, %d times", (uptr)mesh, materials[0].id, transforms.len);

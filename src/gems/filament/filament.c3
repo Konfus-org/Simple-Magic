@@ -13,7 +13,6 @@ struct Filament @private
     graphics::Backend backend; // The one that the app asked for.
     uint losses; // How many times the GPU was gone, each less than `LOSS_PERIOD` after the one before.
     chrono::Millis last_loss;
-    bool has_view; // False for a frame that is black.
     bool must_open; // The window had no area at the init, so the first frame with an area opens Filament.
 }
 
@@ -37,6 +36,7 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
                 .upload_mesh = &upload_mesh,
                 .drop_mesh = &drop_mesh,
                 .upload_texture = &upload_texture,
+                .make_texture = &make_texture,
                 .drop_texture = &drop_texture,
                 .upload_shader = &upload_shader,
                 .drop_shader = &drop_shader,
@@ -48,7 +48,7 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
                 .draw = &draw,
                 .end_scene = &end_scene,
                 .begin_view = &begin_view,
-                .end_view = fn(renderer) {}, // `present` draws the one view that a frame has.
+                .end_view = fn(renderer) {}, // `present` draws the views.
                 .present = &present,
             },
             (graphics::ShaderCompilerApi){ .compile_shader = &compile_shader }
@@ -255,6 +255,12 @@ fn graphics::Texture upload_texture(graphics::Renderer* renderer, assets::Textur
 }
 
 <* @param [&inout] renderer *>
+fn graphics::Texture make_texture(graphics::Renderer* renderer, uint width, uint height)
+{
+    return (graphics::Texture)filament_c::create_target(((Filament*)renderer.backend).state, width, height);
+}
+
+<* @param [&inout] renderer *>
 fn void drop_texture(graphics::Renderer* renderer, graphics::Texture texture)
 {
     filament_c::destroy_texture(((Filament*)renderer.backend).state, (filament_c::Texture)texture);
@@ -352,7 +358,8 @@ fn void draw(
     graphics::Renderer* renderer,
     graphics::Mesh mesh,
     graphics::Material[] materials,
-    components::Transform[] transforms
+    components::Transform[] transforms,
+    char layer
 )
 {
     Filament* self = renderer.backend;
@@ -368,7 +375,8 @@ fn void draw(
                 material,
                 (float*)&transform.position,
                 (float*)&transform.rotation,
-                (float*)&transform.scale
+                (float*)&transform.scale,
+                layer
             );
         }
     }
@@ -387,12 +395,13 @@ fn void end_scene(graphics::Renderer* renderer)
  @param [&inout] renderer
  @param [&in] view
 *>
-fn void begin_view(graphics::Renderer* renderer, graphics::View* view)
+fn void begin_view(graphics::Renderer* renderer, graphics::View* view, graphics::Texture target)
 {
-    Filament* self = renderer.backend;
-    self.has_view = true;
-    filament_c::set_camera(
-        self.state,
+    filament_c::add_view(
+        ((Filament*)renderer.backend).state,
+        (filament_c::Texture)target,
+        (float*)&view.area,
+        view.layers,
         (float*)&view.position,
         (float*)&view.rotation,
         view.field_of_view,
@@ -402,12 +411,7 @@ fn void begin_view(graphics::Renderer* renderer, graphics::View* view)
 }
 
 <* @param [&inout] renderer *>
-fn void present(graphics::Renderer* renderer)
-{
-    Filament* self = renderer.backend;
-    filament_c::present(self.state, self.has_view);
-    self.has_view = false;
-}
+fn void present(graphics::Renderer* renderer) => filament_c::present(((Filament*)renderer.backend).state);
 
 <*
  Closes Filament, if it is open. The core drops each upload first.

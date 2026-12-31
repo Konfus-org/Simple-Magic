@@ -53,6 +53,38 @@ fn void a_new_version_of_a_shader_is_uploaded_again() @test
     };
 }
 
+fn void a_material_shows_what_a_camera_draws() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_camera(app, 2, { .target = { SCREEN } });
+        add_model(app, HOUSE, MONITOR);
+
+        draw(app);
+
+        test::eq(machine.calls.count("make_texture"), 1);
+        test::eq((uptr)machine.materials[0].color_map == 2, true);
+        test::eq((uptr)machine.materials[0].normal_map == 2, true);
+        test::eq(machine.calls.count("begin_view at 2 in 2"), 1);
+    };
+}
+
+fn void a_target_with_a_new_size_is_made_again() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_camera(app, 2, { .target = { SCREEN } });
+        draw(app);
+        change(app, machine, SCREEN_FILE, `{ "width": 8, "height": 8 }`);
+
+        draw(app);
+
+        test::eq(machine.calls.count("make_texture 8 x 8"), 1);
+        test::eq(machine.calls.count("drop_texture 1"), 1);
+        test::eq(machine.calls.count("begin_view at 2 in 2"), 1);
+    };
+}
+
 fn void two_materials_share_their_shader_and_their_textures() @test
 {
     @with_scene(; app::Application* app, Machine* machine)

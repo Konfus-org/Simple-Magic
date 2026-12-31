@@ -22,11 +22,12 @@ fn void init_registers_the_loaders_of_the_engine() @test
         registry.init(mem, &files, &log, "");
         defer registry.free();
 
-        test::eq(registry.loaders.len(), 4);
+        test::eq(registry.loaders.len(), 5);
         test::@check(registry.loaders[0].can_read("a.model"), "no loader reads a model");
         test::@check(registry.loaders[1].can_read("a.material"), "no loader reads a material");
         test::@check(registry.loaders[2].can_read("a.domain"), "no loader reads a domain");
         test::@check(registry.loaders[3].can_read("a.glsl"), "no loader reads a shader");
+        test::@check(registry.loaders[4].can_read("a.texture"), "no loader reads a texture");
     };
 }
 
@@ -1175,6 +1176,30 @@ fn void load_of_an_asset_whose_file_is_gone_gets_it_when_the_file_comes_back() @
 
         test::eq(text_of(&app.assets, FIRST), "one");
         test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void a_handle_that_failed_takes_no_user_from_a_later_asset() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        NoteUser user = { .note = { 99 } };
+        test::eq(assets::load(registry, &user), 1U);
+        test::eq(user.note.has_failed(), true);
+        test::eq(user.note.asset_id(), 99UL);
+        test::@error(assets::try_load(registry, user.note), assets::NOT_LOADED);
+        test::eq(machine.heard.count("No asset has the id"), 1);
+        machine.files[0] = { "later.txt", "later" };
+        machine.files[1] = { "later.txt.meta", `{ "id": 99 }` };
+        registry.register("Assets/later.txt");
+        test::eq(@ok(assets::try_load(registry, (assets::Handle{Note}){ 99 })), true);
+
+        assets::unload(registry, &user);
+
+        test::eq(text_of(registry, { 99 }), "later");
+        test::eq(assets::load(registry, &user), 0U);
+        test::eq(user.note.has_failed(), false);
+        test::eq(user.note.id, 99UL);
     };
 }
 

@@ -68,8 +68,8 @@ macro void? try_reload(assets::Registry* registry, handle)
 
 <*
  Loads each asset that `value` has a handle to, such as the model and the materials of a `Renderer`, but not one of a
- handle that is `@Lazy`. An asset that does not load is there after a person made its file right. A handle fails and
- gets the id 0, such as the `icon` of a `Spell` with `"icon": 12`, if:
+ handle that is `@Lazy`. An asset that does not load is there after a person made its file right. A handle fails, such
+ as the `icon` of a `Spell` with `"icon": 12`, and then names no asset before the next `load`, if:
 
  - No asset has the id 12.
  - The asset 12 is a model, and `icon` is a `Handle{Texture}`.
@@ -183,7 +183,8 @@ fn void? Registry.try_add_dependency(&self, ulong id, String name)
 *>
 fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool()
 {
-    if (!id) return NOT_LOADED~; // An empty slot is not a mistake, so it gets no line in the log.
+    // An empty slot is not a mistake, and the log has the line of a handle that failed.
+    if (!id || id & FAILED_BIT) return NOT_LOADED~;
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file)
     {
