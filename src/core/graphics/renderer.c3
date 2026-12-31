@@ -14,6 +14,7 @@ struct Renderer
     HashMap{graphics::Look, graphics::Group} groups; // What the last scene drew, which keeps its memory for the next.
     List{graphics::Group*} order; // The groups in the order of their draws. Not owned.
     ulong last_group; // The number of the last new group.
+    List{ecs::Eye} eyes; // The cameras of the last frame.
     bool has_extra_suns; // The log has the warning about them.
 }
 
@@ -22,6 +23,7 @@ struct Look @private
 {
     ulong model;
     ulong[components::MAX_MATERIALS] materials;
+    ulong layer; // As large as the others, because `hash` reads each byte.
 }
 
 <* The entities with one look, which one call draws. *>
@@ -62,6 +64,7 @@ fn void Renderer.init(&self, Allocator allocator, assets::Registry* assets, debu
     self.resources.init(allocator, self, assets);
     self.groups.init(allocator);
     self.order.init(allocator, 0);
+    self.eyes.init(allocator, 0);
 }
 
 <*
@@ -86,10 +89,11 @@ fn void Renderer.free(&self)
     self.groups.@each_entry(; entry) { entry.value.transforms.free(); };
     self.groups.free();
     self.order.free();
+    self.eyes.free();
 }
 
 <*
- Draws the world as its camera sees it, and shows the frame.
+ Draws the world as each of its cameras sees it, and shows the frame.
 
  @param [&inout] self
  @param [&in] window
@@ -107,16 +111,25 @@ fn bool Renderer.draw(&self, platform::Window* window, ecs::World* world)
     self.api.end_scene(self);
     self.resources.drop_old();
 
-    if (try eye = world.try_find_eye())
+    world.find_eyes(&self.eyes);
+    foreach (&eye : self.eyes)
     {
+        graphics::Texture target;
+        if (eye.camera.target.id)
+        {
+            target = self.resources.target(eye.camera.target);
+            if (!target) continue; // The log says why.
+        }
         graphics::View view = {
             .position = eye.transform.position,
             .rotation = eye.transform.rotation,
             .field_of_view = eye.camera.field_of_view,
             .near = eye.camera.near,
             .far = eye.camera.far,
+            .area = eye.camera.area,
+            .layers = eye.camera.layers,
         };
-        self.api.begin_view(self, &view);
+        self.api.begin_view(self, &view, target);
         self.api.end_view(self);
     }
     self.api.present(self);
@@ -127,7 +140,10 @@ fn bool Renderer.draw(&self, platform::Window* window, ecs::World* world)
 fn uint Look.hash(&self) => ((char*)self)[:Look::size].hash();
 
 <* @param [&in] self *>
-fn bool Look.equals(&self, graphics::Look other) => self.model == other.model && self.materials == other.materials;
+fn bool Look.equals(&self, graphics::Look other)
+{
+    return self.model == other.model && self.layer == other.layer && self.materials == other.materials;
+}
 
 // --- Private API ---
 
@@ -194,7 +210,7 @@ fn void Renderer.draw_models(&self, ecs::World* world)
     graphics::Group* group;
     world.@each(ModelRow; ecs::Entity entity, ModelRow it)
     {
-        graphics::Look look = { .model = it.renderer.model.id };
+        graphics::Look look = { .model = it.renderer.model.id, .layer = it.renderer.layer };
         foreach (i, handle : it.renderer.materials) look.materials[i] = handle.id;
         // The entities of one look are most often one after the other.
         if (!group || !group.look.equals(look)) group = self.group_of(look);
@@ -223,7 +239,7 @@ fn void Renderer.draw_models(&self, ecs::World* world)
         graphics::Material[components::MAX_MATERIALS + 1] materials;
         foreach (i, id : drawn.look.materials) materials[i] = self.resources.material({ id });
         materials[^1] = self.resources.material({});
-        self.api.draw(self, drawn.mesh, &materials, drawn.transforms.array_view());
+        self.api.draw(self, drawn.mesh, &materials, drawn.transforms.array_view(), (char)drawn.look.layer);
         drawn.transforms.clear();
     }
     self.order.clear();

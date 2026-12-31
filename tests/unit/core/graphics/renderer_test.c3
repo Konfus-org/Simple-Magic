@@ -23,7 +23,7 @@ fn void a_frame_calls_the_api_in_its_order() @test
             "upload mesh",
             "draw 1 with 3, 1 times",
             "end_scene",
-            "begin_view at 9 of 60",
+            "begin_view at 9 in 0",
             "end_view",
             "present",
         };
@@ -67,8 +67,93 @@ fn void the_view_is_what_the_camera_sees() @test
         draw(app);
 
         test::eq(machine.view.rotation.k, 3.0f);
+        test::eq(machine.view.field_of_view, 60.0f);
         test::eq(machine.view.near, 2.0f);
         test::eq(machine.view.far, 30.0f);
+        test::eq(machine.view.area.x + machine.view.area.y, 0.0f);
+        test::eq(machine.view.area.width, 1.0f);
+        test::eq(machine.view.area.height, 1.0f);
+        test::eq(machine.view.layers, components::ALL_LAYERS);
+    };
+}
+
+fn void each_camera_gets_its_view() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_camera(app, 1, { .order = 2, .layers = 5, .area = { 0.5, 0, 0.5, 1 } });
+        add_camera(app, 2, { .order = 1 });
+
+        draw(app);
+
+        test::eq(machine.calls.count("begin_scene"), 1);
+        test::eq(place_of(machine, "begin_view at 1 in 0") > place_of(machine, "begin_view at 2 in 0"), true);
+        test::eq(machine.calls.count("end_view"), 2);
+        test::eq(machine.view.layers, (char)5);
+        test::eq(machine.view.area.x, 0.5f);
+    };
+}
+
+fn void a_camera_with_a_target_draws_into_its_texture() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_camera(app, 1);
+        add_camera(app, 2, { .target = { SCREEN } });
+
+        draw(app);
+        draw(app);
+
+        test::eq(machine.calls.count("make_texture 4 x 2"), 1);
+        test::eq(machine.calls.count("begin_view at 2 in 1"), 2);
+        test::eq(machine.calls.count("begin_view at 1 in 0"), 2);
+    };
+}
+
+fn void a_camera_whose_texture_is_not_there_draws_nothing() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        ecs::Entity camera = add_camera(app, 2);
+        components::Camera lens = components::DEFAULT_CAMERA;
+        lens.target = { 99 }; // Not there. A load would make it 0.
+        app.world.set(camera, lens);
+
+        draw(app);
+
+        test::eq(machine.calls.count("begin_view"), 0);
+        test::eq(machine.calls.count("present"), 1);
+    };
+}
+
+fn void a_camera_does_not_draw_into_a_picture() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_camera(app, 2, { .target = { PICTURE } });
+
+        draw(app);
+        draw(app);
+
+        test::eq(machine.calls.count("begin_view"), 0);
+        test::eq(machine.heard.count("A camera cannot draw into the asset 5, because it is a picture."), 1);
+    };
+}
+
+fn void entities_in_two_layers_get_two_draws() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, PLAIN);
+        ecs::Entity hidden = add_model(app, HOUSE, PLAIN);
+        components::Renderer look = { .model = { HOUSE }, .layer = 3 };
+        look.materials[0] = { PLAIN };
+        app.world.set(hidden, look);
+
+        draw(app);
+
+        test::eq(machine.calls.count("draw 1 with 3, 1 times"), 2);
+        test::eq(machine.layer, (char)3);
     };
 }
 

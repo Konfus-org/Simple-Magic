@@ -4,6 +4,8 @@
 // Filament has -Z forward and the front counterclockwise, so this file turns the Z of each value around.
 #include <filament/Box.h>
 #include <filament/Camera.h>
+#include <filament/ColorGrading.h>
+#include <filament/ColorSpace.h>
 #include <filament/Engine.h>
 #include <filament/IndexBuffer.h>
 #include <filament/IndirectLight.h>
@@ -12,6 +14,7 @@
 #include <filament/MaterialChunkType.h>
 #include <filament/MaterialEnums.h>
 #include <filament/MaterialInstance.h>
+#include <filament/RenderTarget.h>
 #include <filament/RenderableManager.h>
 #include <filament/Renderer.h>
 #include <filament/Scene.h>
@@ -43,6 +46,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #if defined(HAS_COMPILER)
@@ -141,6 +145,7 @@ struct Drawable {
     utils::Entity entity;
     const Mesh* mesh;
     const MaterialInstance* material;
+    uint8_t layers; // The one bit of its layer.
 };
 
 struct Line {
@@ -168,6 +173,14 @@ struct Lamp {
     bool is_spot;
 };
 
+// What draws one camera of the game. The next frame can use it for a different one.
+struct Eye {
+    View* view;
+    utils::Entity camera;
+    Texture* target; // Null for the window.
+    uint8_t layers;
+};
+
 struct State {
     Lines lines;
     LogFn log;
@@ -179,9 +192,14 @@ struct State {
     SwapChain* swap_chain;
     Renderer* renderer;
     Scene* scene;
-    View* view;
-    Camera* camera;
-    utils::Entity camera_entity;
+    std::vector<Eye> eyes;
+    size_t seen; // The eyes that this frame uses.
+    uint32_t width; // Of the window.
+    uint32_t height;
+    std::unordered_map<const Texture*, RenderTarget*> targets; // For each texture that a camera can draw into.
+    ColorGrading* target_colors;
+    // The targets that each material shows.
+    std::unordered_map<const MaterialInstance*, std::vector<const Texture*>> screens;
     utils::Entity sun;
     Texture* sky_map;
     IndirectLight* sky_light;
@@ -378,8 +396,13 @@ void log_panic(void* context, const utils::Panic& panic) {
     }
 }
 
+// The levels of a texture, of which the smallest is one pixel.
+uint8_t level_count(uint32_t width, uint32_t height) {
+    return (uint8_t)(std::floor(std::log2((double)std::max(width, height))) + 1);
+}
+
 Texture* make_texture(Engine& engine, const uint8_t* pixels, uint32_t width, uint32_t height, bool is_color) {
-    uint8_t levels = (uint8_t)(std::floor(std::log2((double)std::max(width, height))) + 1);
+    uint8_t levels = level_count(width, height);
     Texture* texture = Texture::Builder()
                            .width(width)
                            .height(height)
@@ -489,17 +512,16 @@ Texture* make_sky_map(Engine& engine) {
 void make_scene(State* state) {
     Engine& engine = *state->engine;
     state->scene = engine.createScene();
-    state->camera_entity = utils::EntityManager::get().create();
-    state->camera = engine.createCamera(state->camera_entity);
-    state->view = engine.createView();
-    state->view->setScene(state->scene);
-    state->view->setCamera(state->camera);
+    // A material reads linear colours from a texture, and not those for a screen.
+    state->target_colors =
+        ColorGrading::Builder().outputColorSpace(color::Rec709 - color::Linear - color::D65).build(engine);
 
     state->sky_map = make_sky_map(engine);
     // The light that comes from above and from below, as spherical harmonics. The order is 1, y, z, x.
     const float3 light[4] = {{0.55f, 0.62f, 0.72f}, {0.18f, 0.24f, 0.34f}, {0, 0, 0}, {0, 0, 0}};
     state->sky_light = IndirectLight::Builder().reflections(state->sky_map).irradiance(2, light).build(engine);
     state->sky = Skybox::Builder().environment(state->sky_map).showSun(true).build(engine);
+    state->sky->setLayerMask(0xFF, 0xFF); // A camera that sees any layer sees it.
     state->scene->setIndirectLight(state->sky_light);
     state->scene->setSkybox(state->sky);
 
@@ -598,13 +620,19 @@ const Texture* default_texture(const State* state, const char* name) {
     return strcmp(name, "normal_map") ? state->white : state->flat;
 }
 
-bool set_texture(MaterialInstance* instance, const char* name, const Texture* texture) {
+bool set_texture(State* state, MaterialInstance* instance, const char* name, const Texture* texture) {
     for (const Material::ParameterInfo& parameter : parameters_of(instance->getMaterial())) {
         if (strcmp(parameter.name, name) || !parameter.isSampler) continue;
         instance->setParameter(name, texture, smooth_sampler());
+        if (state->targets.count(texture)) state->screens[instance].push_back(texture);
         return true;
     }
     return false;
+}
+
+void show(State* state, const Drawable& drawable, bool is_shown) {
+    RenderableManager& renderables = state->engine->getRenderableManager();
+    renderables.setLayerMask(renderables.getInstance(drawable.entity), 0xFF, is_shown ? drawable.layers : 0);
 }
 
 void remove_drawable(State* state, const Drawable& drawable) {
@@ -632,9 +660,12 @@ void close(State* state) {
         engine->destroy(state->sky);
         engine->destroy(state->sky_light);
         engine->destroy(state->sky_map);
-        engine->destroy(state->view);
-        engine->destroyCameraComponent(state->camera_entity);
-        utils::EntityManager::get().destroy(state->camera_entity);
+        for (const Eye& eye : state->eyes) {
+            engine->destroy(eye.view);
+            engine->destroyCameraComponent(eye.camera);
+            utils::EntityManager::get().destroy(eye.camera);
+        }
+        engine->destroy(state->target_colors);
         engine->destroy(state->scene);
         engine->destroy(state->renderer);
         engine->destroy(state->swap_chain);
@@ -782,20 +813,54 @@ EXPORT void mg_filament_destroy_mesh(State* state, Mesh* mesh) {
     delete mesh;
 }
 
+static bool can_have_texture(State* state, uint32_t width, uint32_t height) {
+    size_t most = Texture::getMaxTextureSize(*state->engine, Texture::Sampler::SAMPLER_2D);
+    if (width && height && width <= most && height <= most) return true;
+    std::string size = std::to_string(width) + " x " + std::to_string(height);
+    state->lines.add(true, ("The GPU cannot have a picture of " + size + ", so it is not drawn.").c_str());
+    return false;
+}
+
 // Gives null if the GPU cannot have the picture.
 EXPORT Texture* mg_filament_create_texture(State* state, const uint8_t* pixels, uint32_t width, uint32_t height,
                                            bool is_color) {
-    size_t most = Texture::getMaxTextureSize(*state->engine, Texture::Sampler::SAMPLER_2D);
-    if (!width || !height || width > most || height > most) {
-        std::string size = std::to_string(width) + " x " + std::to_string(height);
-        state->lines.add(true, ("The GPU cannot have a picture of " + size + ", so it is not drawn.").c_str());
-        return nullptr;
-    }
+    if (!can_have_texture(state, width, height)) return nullptr;
     return make_texture(*state->engine, pixels, width, height, is_color);
 }
 
+// Makes a black texture that a camera can draw into. Gives null if the GPU cannot have it.
+EXPORT Texture* mg_filament_create_target(State* state, uint32_t width, uint32_t height) {
+    Engine& engine = *state->engine;
+    if (!can_have_texture(state, width, height)) return nullptr;
+    // It keeps linear colours, and 8 bits are too few for the dark ones.
+    Texture* texture = Texture::Builder()
+                           .width(width)
+                           .height(height)
+                           .levels(level_count(width, height))
+                           .sampler(Texture::Sampler::SAMPLER_2D)
+                           .format(Texture::InternalFormat::R11F_G11F_B10F)
+                           .usage(Texture::Usage::DEFAULT | Texture::Usage::COLOR_ATTACHMENT |
+                                  Texture::Usage::GEN_MIPMAPPABLE)
+                           .build(engine);
+    size_t count = (size_t)width * height;
+    texture->setImage(engine, 0,
+                      Texture::PixelBufferDescriptor(new uint32_t[count](), count * sizeof(uint32_t),
+                                                     Texture::Format::RGB, Texture::Type::UINT_10F_11F_11F_REV,
+                                                     free_array<uint32_t>));
+    if (texture->getLevels() > 1) texture->generateMipmaps(engine);
+    state->targets[texture] =
+        RenderTarget::Builder().texture(RenderTarget::AttachmentPoint::COLOR, texture).build(engine);
+    return texture;
+}
+
 EXPORT void mg_filament_destroy_texture(State* state, Texture* texture) {
-    if (texture) state->engine->destroy(texture);
+    if (!texture) return;
+    auto target = state->targets.find(texture);
+    if (target != state->targets.end()) {
+        state->engine->destroy(target->second);
+        state->targets.erase(target);
+    }
+    state->engine->destroy(texture);
 }
 
 // `code` is what `matc` made from a `.glsl` file. Gives null if Filament cannot draw a model with it. The log then says
@@ -871,7 +936,7 @@ EXPORT MaterialInstance* mg_filament_create_material(State* state, Material* sha
         instance->setParameter(parameter.name, default_texture(state, parameter.name), smooth_sampler());
     }
     // A shader does not need to have these.
-    if (color_map) set_texture(instance, "color_map", color_map);
+    if (color_map) set_texture(state, instance, "color_map", color_map);
     if (!set_value(instance, "color", color, 4)) set_value(instance, "color", color, 3);
     set_value(instance, "metallic", &metallic, 1);
     set_value(instance, "roughness", &roughness, 1);
@@ -886,10 +951,11 @@ EXPORT bool mg_filament_set_value(MaterialInstance* material, const char* name, 
 // Gives false if the shader of the material has no texture with this name. A null texture is white, or
 // flat for a normal map.
 EXPORT bool mg_filament_set_texture(State* state, MaterialInstance* material, const char* name, Texture* texture) {
-    return set_texture(material, name, texture ? texture : default_texture(state, name));
+    return set_texture(state, material, name, texture ? texture : default_texture(state, name));
 }
 
 EXPORT void mg_filament_destroy_material(State* state, MaterialInstance* material) {
+    state->screens.erase(material);
     state->engine->destroy(material);
 }
 
@@ -912,19 +978,63 @@ EXPORT bool mg_filament_begin_frame(State* state, uint32_t width, uint32_t heigh
 #endif
     if (!mg_filament_has_area(state->window)) return false;
     if (!width || !height) return false;
-    state->view->setViewport({0, 0, width, height});
+    state->width = width;
+    state->height = height;
+    state->seen = 0;
     return true;
 }
 
-// The rotation has the order x, y, z, w.
-EXPORT void mg_filament_set_camera(State* state, const float* position, const float* rotation, float field_of_view,
-                                   float near_distance, float far_distance) {
-    const Viewport& viewport = state->view->getViewport();
-    double aspect = (double)viewport.width / viewport.height;
-    state->camera->setProjection(field_of_view, aspect, near_distance, far_distance, Camera::Fov::VERTICAL);
+// Gives the next eye, which sees nothing and draws over the whole window or texture.
+static Eye& add_eye(State* state, Texture* target) {
+    Engine& engine = *state->engine;
+    if (state->seen == state->eyes.size()) {
+        utils::Entity camera = utils::EntityManager::get().create();
+        View* view = engine.createView();
+        view->setScene(state->scene);
+        view->setCamera(engine.createCamera(camera));
+        state->eyes.push_back({view, camera, nullptr, 0});
+    }
+    Eye& eye = state->eyes[state->seen++];
+    eye.target = target;
+    eye.layers = 0;
+    eye.view->setViewport({0, 0, state->width, state->height});
+    eye.view->setFrontFaceWindingInverted(false);
+    eye.view->setColorGrading(target ? state->target_colors : nullptr);
+    // FXAA would make a step of 8 bits before the texture.
+    eye.view->setAntiAliasing(target ? AntiAliasing::NONE : AntiAliasing::FXAA);
+    eye.view->setMultiSampleAntiAliasingOptions({.enabled = target != nullptr});
+    return eye;
+}
+
+// `area` is the x, the y, the width and the height of the part that the view fills, from the top left corner. The whole
+// target is 1 wide and 1 high. The rotation has the order x, y, z, w. A null target is the window.
+EXPORT void mg_filament_add_view(State* state, Texture* target, const float* area, uint8_t layers,
+                                 const float* position, const float* rotation, float field_of_view,
+                                 float near_distance, float far_distance) {
+    uint32_t width = target ? (uint32_t)target->getWidth() : state->width;
+    uint32_t height = target ? (uint32_t)target->getHeight() : state->height;
+    // Two areas that touch have no gap, because both round the same edge.
+    auto pixel = [](float place, uint32_t size) { return std::min((uint32_t)std::lround(place * size), size); };
+    uint32_t left = pixel(area[0], width);
+    uint32_t right = pixel(area[0] + area[2], width);
+    uint32_t top = pixel(area[1], height);
+    uint32_t bottom = pixel(area[1] + area[3], height);
+    if (left == right || top == bottom) return;
+
+    Eye& eye = add_eye(state, target);
+    eye.layers = layers;
+    // The first row of a texture is its top one, but OpenGL draws the lowest row first. So the picture goes upside down.
+    bool is_flipped = target && state->engine->getBackend() == Engine::Backend::OPENGL;
+    uint32_t low = is_flipped ? top : height - bottom;
+    eye.view->setViewport({(int32_t)left, (int32_t)low, right - left, bottom - top});
+    eye.view->setFrontFaceWindingInverted(is_flipped);
+    Camera* camera = state->engine->getCameraComponent(eye.camera);
+    double aspect = (double)(right - left) / (bottom - top);
+    camera->setProjection(field_of_view, aspect, near_distance, far_distance, Camera::Fov::VERTICAL);
+    camera->setScaling({1, is_flipped ? -1 : 1});
     quatf turn = to_filament(quatf(rotation[3], rotation[0], rotation[1], rotation[2]));
     float3 place = to_filament(float3(position[0], position[1], position[2]));
-    state->camera->setModelMatrix(mat4f::translation(place) * mat4f(turn));
+    camera->setModelMatrix(mat4f::translation(place) * mat4f(turn));
 }
 
 EXPORT void mg_filament_set_sun(State* state, const float* rotation, const float* color, float intensity) {
@@ -972,10 +1082,11 @@ EXPORT void mg_filament_end_lamps(State* state) {
 EXPORT void mg_filament_start_draws(State* state) { state->drawn = 0; }
 
 EXPORT void mg_filament_draw(State* state, const Mesh* mesh, const MaterialInstance* material, const float* position,
-                             const float* rotation, const float* scale) {
+                             const float* rotation, const float* scale, uint8_t layer) {
     Engine& engine = *state->engine;
+    uint8_t layers = layer < 8 ? (uint8_t)(1u << layer) : 0;
     if (state->drawn == state->drawables.size()) {
-        state->drawables.push_back({utils::EntityManager::get().create(), nullptr, nullptr});
+        state->drawables.push_back({utils::EntityManager::get().create(), nullptr, nullptr, 0});
         state->scene->addEntity(state->drawables.back().entity);
     }
     Drawable& drawable = state->drawables[state->drawn++];
@@ -989,7 +1100,13 @@ EXPORT void mg_filament_draw(State* state, const Mesh* mesh, const MaterialInsta
             .boundingBox(mesh->box)
             .castShadows(true)
             .receiveShadows(true)
+            .layerMask(0xFF, layers)
             .build(engine, drawable.entity);
+        drawable.layers = layers;
+    }
+    if (drawable.layers != layers) {
+        drawable.layers = layers;
+        show(state, drawable, true);
     }
 
     TransformManager& transforms = engine.getTransformManager();
@@ -1034,13 +1151,43 @@ static void wait_for_gpu(State* state) {
     state->is_behind = false;
 }
 
-// Shows the frame and waits until the GPU can take the next one. With no camera, the frame is black.
-EXPORT void mg_filament_present(State* state, bool has_camera) {
+// Shows or hides each drawable whose material shows the texture.
+static void show_screens(State* state, const Texture* texture, bool is_shown) {
+    if (state->screens.empty()) return;
+    for (const Drawable& drawable : state->drawables) {
+        auto screen = state->screens.find(drawable.material);
+        if (screen == state->screens.end()) continue;
+        const std::vector<const Texture*>& textures = screen->second;
+        if (std::find(textures.begin(), textures.end(), texture) != textures.end()) show(state, drawable, is_shown);
+    }
+}
+
+static void render(State* state, const Eye& eye) {
+    eye.view->setVisibleLayers(0xFF, eye.layers);
+    if (!eye.target) {
+        state->renderer->render(eye.view);
+        return;
+    }
+    // The GPU cannot read a texture and draw into it at the same time.
+    show_screens(state, eye.target, false);
+    eye.view->setRenderTarget(state->targets.at(eye.target));
+    state->renderer->render(eye.view);
+    eye.view->setRenderTarget(nullptr);
+    show_screens(state, eye.target, true);
+    if (eye.target->getLevels() > 1) eye.target->generateMipmaps(*state->engine);
+}
+
+// Draws each view, shows the frame, and waits until the GPU can take the next one. With no view in the window, the
+// window is black.
+EXPORT void mg_filament_present(State* state) {
+    bool has_window = false;
+    for (size_t i = 0; i < state->seen; i++) has_window = has_window || !state->eyes[i].target;
+    // With no layer the view has nothing, not even the sky. It still clears the old picture.
+    if (!has_window) add_eye(state, nullptr);
+
     // False if the GPU is still behind after the longest wait, and then the next frame shows what changed.
     if (state->renderer->beginFrame(state->swap_chain)) {
-        // With no layer the view has nothing, not even the sky. It still clears the old picture.
-        state->view->setVisibleLayers(0xFF, has_camera ? 0xFF : 0);
-        state->renderer->render(state->view);
+        for (size_t i = 0; i < state->seen; i++) render(state, state->eyes[i]);
         state->renderer->endFrame();
     }
     wait_for_gpu(state);

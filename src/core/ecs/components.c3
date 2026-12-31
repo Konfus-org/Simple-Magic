@@ -7,6 +7,12 @@ import magic;
 <* The largest number of materials of one entity. *>
 const usz MAX_MATERIALS = 8;
 
+<* The number of layers that an entity can be in. *>
+const uint MAX_LAYERS = 8;
+
+<* The `layers` of a camera that sees each layer. *>
+const char ALL_LAYERS = 0xFF;
+
 <* The transform of an entity at the origin, with the size and the direction of its model. *>
 const components::Transform DEFAULT_TRANSFORM = { .rotation = maths::NO_ROTATION, .scale = { 1, 1, 1 } };
 
@@ -39,14 +45,25 @@ struct Renderer
     assets::Handle{assets::Model} model;
     // The materials of the slots of the model. A slot with no material looks as `assets::DEFAULT_MATERIAL`.
     assets::Handle{assets::Material}[MAX_MATERIALS] materials;
+    char layer; // From 0 to 7. Only a camera that sees the layer shows the entity.
 }
 
-<* The eye of the player, on an entity that also has a `Transform`. It looks along its +Z. *>
+<*
+ From where a person sees the world, on an entity that also has a `Transform`. It looks along its +Z. With only the
+ first three fields, it fills the window. More cameras make a split screen, a map in a corner or the picture on a
+ screen.
+*>
 struct Camera
 {
     float field_of_view; // From the bottom to the top of the picture, in degrees.
     float near; // The distance where the picture starts, in metres. More than 0.
     float far; // The distance where the picture ends, in metres.
+    // The texture that the camera draws into, which a material can show. None for the window. It must be a texture with
+    // no pixels, and must have a user. A model that shows it is not in the picture of this camera.
+    assets::Handle{assets::Texture} target;
+    maths::Area area; // The part of the window or the texture that it fills. All zero for the whole of it.
+    int order; // A camera with a higher one draws over the others.
+    char layers; // The layers that it sees: 1 for layer 0, 2 for layer 1, 4 for layer 2, and their sum. 0 for each one.
 }
 
 <* What a `Light` is. *>

@@ -42,6 +42,8 @@ struct TextureCopy @private
     graphics::Texture normals; // The same picture for a normal map, whose numbers are not colours.
     bool has_colors; // Also true for a picture that the renderer cannot have, so that it is asked only one time.
     bool has_normals;
+    bool is_target; // `colors` is from `make_texture`, and there are no `normals`.
+    bool is_refused; // The log has the error of a camera that wants to draw into a picture.
     ulong version; // Of the asset.
 }
 
@@ -229,6 +231,26 @@ fn graphics::Material Resources.material(&self, assets::Handle{assets::Material}
     return material;
 }
 
+<*
+ Gives the texture that a camera draws into.
+
+ @param [&inout] self
+ @return "null if the asset is not there or is a picture; the log says why"
+*>
+fn graphics::Texture Resources.target(&self, assets::Handle{assets::Texture} handle)
+{
+    graphics::Texture texture = self.texture(handle);
+    graphics::TextureCopy*? copy = self.textures.get_ref(handle.id);
+    if (catch copy) return {};
+    if (copy.is_target) return texture;
+    if (!copy.is_refused)
+    {
+        self.renderer.log.error("A camera cannot draw into the asset %d, because it is a picture.", handle.id);
+        copy.is_refused = true;
+    }
+    return {};
+}
+
 // --- Private API ---
 
 module magic::graphics @private;
@@ -266,13 +288,17 @@ fn graphics::Shader Resources.shader(&self, assets::Handle{assets::Shader} handl
 fn graphics::Texture Resources.texture(&self, assets::Handle{assets::Texture} handle, bool is_color = true)
 {
     graphics::TextureCopy copy = self.textures.get(handle.id) ?? {};
+    if (copy.is_target) return copy.colors;
     if (is_color ? copy.has_colors : copy.has_normals) return is_color ? copy.colors : copy.normals;
 
     assets::Texture*? texture = assets::try_get(self.assets, handle);
     if (catch texture) return {};
-    graphics::Texture uploaded = self.renderer.api.upload_texture(self.renderer, texture, is_color);
+    copy.is_target = !texture.pixels.len;
+    graphics::Texture uploaded = copy.is_target
+        ? self.renderer.api.make_texture(self.renderer, texture.width, texture.height)
+        : self.renderer.api.upload_texture(self.renderer, texture, is_color);
     copy.version = self.version_of(handle);
-    if (is_color)
+    if (is_color || copy.is_target)
     {
         copy.colors = uploaded;
         copy.has_colors = true;

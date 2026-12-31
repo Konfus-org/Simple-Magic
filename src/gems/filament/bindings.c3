@@ -40,6 +40,7 @@ extern fn Texture create_texture(
     uint height,
     bool is_color
 ) @cname("mg_filament_create_texture");
+extern fn Texture create_target(State state, uint width, uint height) @cname("mg_filament_create_target");
 extern fn void destroy_texture(State state, Texture texture) @cname("mg_filament_destroy_texture");
 extern fn Shader create_shader(State state, ZString name, char* code, usz size) @cname("mg_filament_create_shader");
 extern fn char* compile_shader(
@@ -75,14 +76,17 @@ extern fn bool set_texture(
 extern fn void destroy_material(State state, Material material) @cname("mg_filament_destroy_material");
 extern fn bool has_area(void* window) @cname("mg_filament_has_area");
 extern fn bool begin_frame(State state, uint width, uint height) @cname("mg_filament_begin_frame");
-extern fn void set_camera(
+extern fn void add_view(
     State state,
+    Texture target,
+    float* area,
+    char layers,
     float* position,
     float* rotation,
     float field_of_view,
     float near,
     float far
-) @cname("mg_filament_set_camera");
+) @cname("mg_filament_add_view");
 extern fn void set_sun(State state, float* rotation, float* color, float intensity) @cname("mg_filament_set_sun");
 extern fn void start_lamps(State state) @cname("mg_filament_start_lamps");
 extern fn void add_lamp(
@@ -103,7 +107,8 @@ extern fn void draw(
     Material material,
     float* position,
     float* rotation,
-    float* scale
+    float* scale,
+    char layer
 ) @cname("mg_filament_draw");
 extern fn void end_draws(State state) @cname("mg_filament_end_draws");
-extern fn void present(State state, bool has_camera) @cname("mg_filament_present");
+extern fn void present(State state) @cname("mg_filament_present");

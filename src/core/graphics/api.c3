@@ -10,6 +10,7 @@ const graphics::Api DEFAULTS = {
     .upload_mesh = fn(renderer, model) => {},
     .drop_mesh = fn(renderer, mesh) {},
     .upload_texture = fn(renderer, texture, is_color) => {},
+    .make_texture = fn(renderer, width, height) => {},
     .drop_texture = fn(renderer, texture) {},
     .upload_shader = fn(renderer, id, shader) => {},
     .drop_shader = fn(renderer, shader) {},
@@ -18,9 +19,9 @@ const graphics::Api DEFAULTS = {
     .add_sun = fn(renderer, rotation, color, intensity) {},
     .add_point_light = fn(renderer, position, color, intensity, range) {},
     .add_spot_light = fn(renderer, position, rotation, color, intensity, range, angle) {},
-    .draw = fn(renderer, mesh, materials, transforms) {},
+    .draw = fn(renderer, mesh, materials, transforms, layer) {},
     .end_scene = fn(renderer) {},
-    .begin_view = fn(renderer, view) {},
+    .begin_view = fn(renderer, view, target) {},
     .end_view = fn(renderer) {},
     .present = fn(renderer) {},
 };
@@ -46,8 +47,7 @@ enum Backend : char
        begin_scene
          add_sun  add_point_light  add_spot_light  draw
        end_scene
-       begin_view
-       end_view
+       begin_view  end_view    for each camera
      present
 *>
 struct Api
@@ -64,6 +64,7 @@ struct Api
     graphics::UploadMeshFn upload_mesh;
     graphics::DropMeshFn drop_mesh;
     graphics::UploadTextureFn upload_texture;
+    graphics::MakeTextureFn make_texture;
     graphics::DropTextureFn drop_texture;
     graphics::UploadShaderFn upload_shader;
     graphics::DropShaderFn drop_shader;
@@ -112,7 +113,7 @@ struct ShaderTexture
     graphics::Texture texture; // Null for white, or flat for the name `normal_map`.
 }
 
-<* From where a view sees the scene. *>
+<* From where a view sees the scene, and what of it. *>
 struct View
 {
     maths::Vector3 position;
@@ -120,6 +121,8 @@ struct View
     float field_of_view; // From the bottom to the top of the picture, in degrees.
     float near; // In metres.
     float far; // In metres.
+    maths::Area area; // The part of the window or the texture that it fills.
+    char layers; // One bit for each layer that it sees. The lowest bit is layer 0.
 }
 
 <*
@@ -146,6 +149,15 @@ alias DropMeshFn = fn void(graphics::Renderer* renderer, graphics::Mesh mesh);
  @param is_color : "false for numbers that are not colours, such as those of a normal map"
 *>
 alias UploadTextureFn = fn graphics::Texture(graphics::Renderer* renderer, assets::Texture* texture, bool is_color);
+
+<*
+ Makes a texture that a view can draw into. It is black until then. `drop_texture` drops it.
+
+ @param [&inout] renderer
+ @param width : "in pixels, more than 0"
+ @param height : "in pixels, more than 0"
+*>
+alias MakeTextureFn = fn graphics::Texture(graphics::Renderer* renderer, uint width, uint height);
 
 <* @param [&inout] renderer *>
 alias DropTextureFn = fn void(graphics::Renderer* renderer, graphics::Texture texture);
@@ -222,21 +234,26 @@ alias AddSpotLightFn = fn void(
  @param mesh : "not null"
  @param [in] materials : "one for each slot of the mesh; the last one is for each slot after them"
  @param [in] transforms
+ @param layer : "only a view that sees it shows the model; no view sees one that is more than 7"
 *>
 alias DrawFn = fn void(
     graphics::Renderer* renderer,
     graphics::Mesh mesh,
     graphics::Material[] materials,
-    components::Transform[] transforms
+    components::Transform[] transforms,
+    char layer
 );
 
 <*
- Draws the scene into the window. A frame with no view is black.
+ Draws the scene into the window or into a texture. A later view draws over the ones before it, and shows what they drew
+ into a texture. The part of the window that no view fills is black. A view does not show a model whose material has
+ `target`, because the GPU cannot read a texture and draw into it at the same time.
 
  @param [&inout] renderer
  @param [&in] view
+ @param target : "from `make_texture`, or null for the window"
 *>
-alias BeginViewFn = fn void(graphics::Renderer* renderer, graphics::View* view);
+alias BeginViewFn = fn void(graphics::Renderer* renderer, graphics::View* view, graphics::Texture target);
 
 <* @param [&inout] renderer *>
 alias EndViewFn = fn void(graphics::Renderer* renderer);

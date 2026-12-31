@@ -22,11 +22,12 @@ fn void init_registers_the_loaders_of_the_engine() @test
         registry.init(mem, &files, &log, "");
         defer registry.free();
 
-        test::eq(registry.loaders.len(), 4);
+        test::eq(registry.loaders.len(), 5);
         test::@check(registry.loaders[0].can_read("a.model"), "no loader reads a model");
         test::@check(registry.loaders[1].can_read("a.material"), "no loader reads a material");
         test::@check(registry.loaders[2].can_read("a.domain"), "no loader reads a domain");
         test::@check(registry.loaders[3].can_read("a.glsl"), "no loader reads a shader");
+        test::@check(registry.loaders[4].can_read("a.texture"), "no loader reads a texture");
     };
 }
 
