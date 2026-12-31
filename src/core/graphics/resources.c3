@@ -192,7 +192,7 @@ fn graphics::Mesh Resources.mesh(&self, assets::Handle{assets::Model} handle)
  Gives the material with its textures and its shader on the GPU.
 
  @param [&inout] self
- @return "`assets::DEFAULT_MATERIAL` if the asset is not there; the slices are valid until the next `refresh`"
+ @return "`assets::DEFAULT_MATERIAL` if the asset is not there; the slices are valid until it changes or `refresh` runs"
 *>
 fn graphics::Material Resources.material(&self, assets::Handle{assets::Material} handle)
 {

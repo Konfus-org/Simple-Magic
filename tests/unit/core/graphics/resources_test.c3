@@ -21,6 +21,38 @@ fn void an_asset_is_uploaded_one_time() @test
     };
 }
 
+fn void a_new_version_of_a_model_is_uploaded_again() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, PLAIN);
+        draw(app);
+        change(app, machine, HOUSE_FILE, "{ }");
+
+        draw(app);
+
+        test::eq(machine.calls.count("drop_mesh 1"), 1);
+        test::eq(machine.calls.count("draw 2 with 3, 1 times"), 1);
+    };
+}
+
+fn void a_new_version_of_a_shader_is_uploaded_again() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, WAVE);
+        draw(app);
+        graphics::Shader old = machine.materials[0].shader;
+        change(app, machine, PROGRAM_FILE, "new code");
+
+        draw(app);
+
+        test::eq(machine.calls.count("upload shader"), 2);
+        test::eq(machine.calls.count("drop_shader"), 1);
+        test::eq(machine.materials[0].shader != old, true);
+    };
+}
+
 fn void two_materials_share_their_shader_and_their_textures() @test
 {
     @with_scene(; app::Application* app, Machine* machine)

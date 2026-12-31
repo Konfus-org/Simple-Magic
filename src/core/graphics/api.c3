@@ -54,7 +54,9 @@ struct Api
 {
     // The app calls `init` only when it opens. It calls `shutdown` before each close of the window and when the app
     // closes, so a renderer must take a second `shutdown`. To replace the renderer of an open app, call
-    // `Renderer.close` before the load of the new gem and `init` after it, or the old renderer leaks its device.
+    // `Renderer.close` before the load of the new gem and `init` after it, or the new renderer gets the meshes of the
+    // old one to drop, and the device of the old one stays open. For the same reason, a gem that still has the renderer
+    // calls `Renderer.close` in its `on_unload`, while its functions are still here.
     graphics::InitFn init;
     graphics::ShutdownFn shutdown;
 

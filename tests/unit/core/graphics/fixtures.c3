@@ -39,6 +39,8 @@ const FakeFile[*] FILES = {
 };
 
 <* The places in `FILES` of what a test changes. *>
+const usz HOUSE_FILE = 0;
+
 const usz PLAIN_FILE = 4;
 
 const usz PICTURE_FILE = 8;

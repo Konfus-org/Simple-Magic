@@ -11,7 +11,7 @@ struct Renderer
     void* backend; // The data of the backend, such as the device of a graphics gem.
     graphics::Resources resources;
     debug::Log* log; // Not owned.
-    HashMap{graphics::Look, graphics::Group} groups; // What the last scene drew. They keep their memory.
+    HashMap{graphics::Look, graphics::Group} groups; // What the last scene drew, which keeps its memory for the next.
     List{graphics::Group*} order; // The groups in the order of their draws. Not owned.
     ulong last_group; // The number of the last new group.
     bool has_extra_suns; // The log has the warning about them.

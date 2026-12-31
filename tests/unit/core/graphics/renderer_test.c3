@@ -56,6 +56,34 @@ fn void a_world_with_no_camera_shows_a_frame_with_no_view() @test
     };
 }
 
+fn void the_view_is_what_the_camera_sees() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        ecs::Entity camera = app.world.create();
+        app.world.set(camera, (components::Transform){ .rotation = { 1, 2, 3, 4 } });
+        app.world.set(camera, (components::Camera){ .field_of_view = 60, .near = 2, .far = 30 });
+
+        draw(app);
+
+        test::eq(machine.view.rotation.k, 3.0f);
+        test::eq(machine.view.near, 2.0f);
+        test::eq(machine.view.far, 30.0f);
+    };
+}
+
+fn void a_model_is_drawn_at_its_place() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, PLAIN, 12);
+
+        draw(app);
+
+        test::eq(machine.drawn[0].position.x, 12.0f);
+    };
+}
+
 fn void one_call_draws_all_entities_that_look_the_same() @test
 {
     @with_scene(; app::Application* app, Machine* machine)
@@ -129,6 +157,30 @@ fn void the_draws_with_one_shader_come_one_after_the_other() @test
     };
 }
 
+fn void draws_with_one_shader_keep_their_order() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        // The hash of the looks gives these a different order.
+        for (ulong i = 0; i < 9; i++)
+        {
+            ecs::Entity entity = add_model(app, HOUSE, PLAIN, (float)(i + 1));
+            components::Renderer look = { .model = { HOUSE } };
+            look.materials[0] = { 100 + i }; // Not there. A load would make it 0.
+            app.world.set(entity, look);
+        }
+
+        draw(app);
+
+        float last;
+        foreach (transform : machine.drawn[:9])
+        {
+            test::eq(transform.position.x, last + 1);
+            last = transform.position.x;
+        }
+    };
+}
+
 fn void a_model_that_the_renderer_cannot_draw_gets_no_draw() @test
 {
     @with_scene(; app::Application* app, Machine* machine)
@@ -188,6 +240,43 @@ fn void each_light_gives_what_its_kind_uses() @test
         test::eq(machine.calls.count("add_point_light 8 at 1 to 3"), 1);
         test::eq(machine.calls.count("add_spot_light 9 at 2 to 4 of 30"), 1);
         test::eq(machine.calls.count("add_"), 3);
+    };
+}
+
+fn void a_light_shines_where_its_entity_points() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        ecs::Entity sun = app.world.create();
+        app.world.set(sun, (components::Transform){ .rotation = { 1, 2, 3, 4 } });
+        app.world.set(sun, (components::Light){ .kind = SUN, .intensity = 7 });
+        ecs::Entity spot = app.world.create();
+        app.world.set(spot, (components::Transform){ .rotation = { 5, 6, 7, 8 } });
+        app.world.set(spot, (components::Light){ .kind = SPOT, .intensity = 9 });
+
+        draw(app);
+
+        test::eq(machine.sun_rotation.k, 3.0f);
+        test::eq(machine.spot_rotation.k, 7.0f);
+    };
+}
+
+fn void a_second_sun_that_comes_back_gives_a_new_warning() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_light(app, { .kind = SUN, .intensity = 7 });
+        ecs::Entity second = app.world.create();
+        app.world.set(second, components::DEFAULT_TRANSFORM);
+        app.world.set(second, (components::Light){ .kind = SUN, .intensity = 8 });
+        draw(app);
+        app.world.set(second, (components::Light){ .kind = SUN });
+        draw(app);
+        app.world.set(second, (components::Light){ .kind = SUN, .intensity = 8 });
+
+        draw(app);
+
+        test::eq(machine.heard.count("The world has 2 suns"), 2);
     };
 }
 
