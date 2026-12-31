@@ -192,21 +192,8 @@ fn void a_frame_is_drawn_between_its_begin_and_present() @test
         support::frame_at(app, machine, 1000);
 
         test::eq(machine.calls.at(2), "begin_frame");
-        test::eq(machine.calls.at(3), "draw_frame 0.000000");
-        test::eq(machine.calls.at(4), "present");
-    };
-}
-
-fn void a_frame_is_drawn_with_the_time_since_the_last() @test
-{
-    support::@with_app(; app::Application* app, Machine* machine)
-    {
-        machine.running = true;
-        support::frame_at(app, machine, 1000);
-
-        support::frame_at(app, machine, 1016);
-
-        test::eq(machine.calls.count("draw_frame 16.000000"), 1);
+        test::eq(machine.calls.at(3), "begin_scene");
+        test::eq(machine.calls.at(machine.calls.messages.len() - 1), "present");
     };
 }
 
@@ -219,7 +206,7 @@ fn void a_frame_the_renderer_skips_is_not_drawn() @test
 
         support::frame_at(app, machine, 1000);
 
-        test::eq(machine.calls.count("draw_frame") + machine.calls.count("present"), 0);
+        test::eq(machine.calls.count("begin_scene") + machine.calls.count("present"), 0);
     };
 }
 

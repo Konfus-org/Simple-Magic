@@ -1,0 +1,234 @@
+<* Tests of the renderer of the core: what it tells the `Api` to draw for a world. *>
+module magic::tests::graphics;
+import magic, magic::ecs::components, magic::tests::ecs::domains;
+
+// --- Public API ---
+
+fn void a_frame_calls_the_api_in_its_order() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, PLAIN);
+        ecs::Entity camera = app.world.create();
+        app.world.set(camera, (components::Transform){ .position = { 9, 0, 0 } });
+        app.world.set(camera, components::DEFAULT_CAMERA);
+        sz start = machine.calls.len();
+
+        test::eq(draw(app), true);
+
+        const String[*] CALLS = {
+            "begin_frame",
+            "begin_scene",
+            "add_sun 100000",
+            "upload mesh",
+            "draw 1 with 3, 1 times",
+            "end_scene",
+            "begin_view at 9 of 60",
+            "end_view",
+            "present",
+        };
+        test::eq(machine.calls.len(), start + CALLS.len);
+        foreach (i, call : CALLS) test::eq(machine.calls.at(start + i), call);
+    };
+}
+
+fn void a_skipped_frame_draws_nothing() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, PLAIN);
+        machine.skips_frames = true;
+
+        test::eq(draw(app), false);
+
+        test::eq(machine.calls.count("begin_scene") + machine.calls.count("present"), 0);
+    };
+}
+
+fn void a_world_with_no_camera_shows_a_frame_with_no_view() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        draw(app);
+
+        test::eq(machine.calls.count("begin_view"), 0);
+        test::eq(machine.calls.count("present"), 1);
+    };
+}
+
+fn void one_call_draws_all_entities_that_look_the_same() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, TREE, PLAIN, 1);
+        add_model(app, HOUSE, PLAIN);
+        add_model(app, TREE, PLAIN, 2);
+        add_model(app, TREE, BRICK, 3);
+
+        draw(app);
+
+        test::eq(machine.calls.count("draw "), 3);
+        test::eq(machine.calls.count("with 3, 2 times"), 1);
+        test::eq(machine.calls.count("with 4, 1 times"), 1);
+    };
+}
+
+fn void each_frame_draws_the_entities_of_that_frame() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, TREE, PLAIN);
+        ecs::Entity gone = add_model(app, TREE, PLAIN);
+        draw(app);
+        app.world.delete(gone);
+
+        draw(app);
+
+        test::eq(machine.calls.count("draw 1 with 3, 2 times"), 1);
+        test::eq(machine.calls.count("draw 1 with 3, 1 times"), 1);
+    };
+}
+
+fn void a_look_that_no_entity_has_is_forgotten() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        ecs::Entity gone = add_model(app, TREE, PLAIN);
+        draw(app);
+        app.world.delete(gone);
+
+        draw(app);
+
+        test::eq(machine.calls.count("draw "), 1);
+        test::eq(app.renderer.groups.len(), 0);
+    };
+}
+
+fn void the_draws_with_one_shader_come_one_after_the_other() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, TREE, PLAIN);
+        add_model(app, TREE, WAVE);
+        add_model(app, HOUSE, PLAIN);
+        add_model(app, HOUSE, WAVE);
+
+        draw(app);
+
+        sz first;
+        foreach (i, call : machine.calls.messages)
+        {
+            if (!call.starts_with("draw ")) continue;
+            first = i;
+            break;
+        }
+        test::eq(machine.calls.at(first).contains("with 3"), true);
+        test::eq(machine.calls.at(first + 1).contains("with 3"), true);
+        test::eq(machine.calls.at(first + 2).contains("with 6"), true);
+        test::eq(machine.calls.at(first + 3).contains("with 6"), true);
+    };
+}
+
+fn void a_model_that_the_renderer_cannot_draw_gets_no_draw() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        machine.has_no_uploads = true;
+        add_model(app, HOUSE, PLAIN);
+
+        draw(app);
+        draw(app);
+
+        test::eq(machine.calls.count("draw "), 0);
+        test::eq(machine.calls.count("upload mesh"), 1);
+    };
+}
+
+fn void a_slot_with_no_material_gets_the_default_one() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, BRICK);
+
+        draw(app);
+
+        test::eq(machine.materials[0].id, BRICK);
+        test::eq(machine.materials[1].id, 0UL);
+        test::eq(machine.materials[1].roughness, 1.0f);
+        test::eq(machine.materials[^1].color.x, 1.0f);
+    };
+}
+
+fn void each_light_gives_what_its_kind_uses() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_light(app, { .kind = SUN, .intensity = 7 });
+        add_light(app, { .kind = POINT, .intensity = 8, .range = 3 }, 1);
+        add_light(app, { .kind = SPOT, .intensity = 9, .range = 4, .angle = 30 }, 2);
+
+        draw(app);
+
+        test::eq(machine.calls.count("add_sun 7"), 1);
+        test::eq(machine.calls.count("add_point_light 8 at 1 to 3"), 1);
+        test::eq(machine.calls.count("add_spot_light 9 at 2 to 4 of 30"), 1);
+        test::eq(machine.calls.count("add_"), 3);
+    };
+}
+
+fn void a_second_sun_gives_one_warning() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_light(app, { .kind = SUN, .intensity = 7 });
+        add_light(app, { .kind = SUN, .intensity = 8 });
+
+        draw(app);
+        draw(app);
+
+        test::eq(machine.calls.count("add_sun 7"), 2);
+        test::eq(machine.calls.count("add_sun 8"), 0);
+        test::eq(machine.heard.count("The world has 2 suns"), 1);
+    };
+}
+
+fn void a_sun_that_is_off_leaves_the_place_to_the_next_one() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_light(app, { .kind = SUN });
+        add_light(app, { .kind = SUN, .intensity = 8 });
+
+        draw(app);
+
+        test::eq(machine.calls.count("add_sun 8"), 1);
+        test::eq(machine.heard.count("suns"), 0);
+    };
+}
+
+fn void a_world_with_its_sun_off_is_dark() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_light(app, { .kind = SUN });
+
+        draw(app);
+
+        test::eq(machine.calls.count("add_sun"), 0);
+    };
+}
+
+fn void close_drops_each_upload_before_the_shutdown() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        add_model(app, HOUSE, WAVE);
+        draw(app);
+
+        app.renderer.close();
+
+        test::eq(machine.calls.count("upload "), 4);
+        test::eq(machine.calls.count("drop_"), 4);
+        test::eq(machine.calls.at(machine.calls.len() - 1), "shutdown");
+    };
+}

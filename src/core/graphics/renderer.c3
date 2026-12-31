@@ -1,0 +1,275 @@
+<* The renderer of the app: it reads the world and says to the `Api` what to draw. *>
+module magic::graphics;
+import std::collections::list, std::collections::map, std::sort, magic, magic::ecs::components;
+
+// --- Types ---
+
+<* The `Api` of a renderer, the data of its implementation, and what the core keeps between two frames. *>
+struct Renderer
+{
+    graphics::Api api;
+    void* backend; // The data of the backend, such as the device of a graphics gem.
+    graphics::Resources resources;
+    debug::Log* log; // Not owned.
+    HashMap{graphics::Look, graphics::Group} groups; // What the last scene drew. They keep their memory.
+    List{graphics::Group*} order; // The groups in the order of their draws. Not owned.
+    ulong last_group; // The number of the last new group.
+    bool has_extra_suns; // The log has the warning about them.
+}
+
+<* What makes two entities look the same. *>
+struct Look @private
+{
+    ulong model;
+    ulong[components::MAX_MATERIALS] materials;
+}
+
+<* The entities with one look, which one call draws. *>
+struct Group @private
+{
+    graphics::Look look;
+    ulong number; // Keeps the order of two groups the same in each frame.
+    // Both are only for the scene that the renderer draws now.
+    graphics::Mesh mesh;
+    graphics::Shader shader; // Of its first material.
+    List{components::Transform} transforms; // Empty between two frames.
+}
+
+struct ModelRow @private
+{
+    components::Transform* transform; // Not owned.
+    components::Renderer* renderer; // Not owned.
+}
+
+struct LightRow @private
+{
+    components::Transform* transform; // Not owned.
+    components::Light* light; // Not owned.
+}
+
+// --- Public API ---
+
+<*
+ Gets the renderer ready for its `Api`, which must be set.
+
+ @param [&inout] self
+ @param [&inout] assets : "must stay in memory until `free`"
+ @param [&inout] log : "must stay in memory until `free`"
+*>
+fn void Renderer.init(&self, Allocator allocator, assets::Registry* assets, debug::Log* log)
+{
+    self.log = log;
+    self.resources.init(allocator, self, assets);
+    self.groups.init(allocator);
+    self.order.init(allocator, 0);
+}
+
+<*
+ Closes the device of the renderer, after each thing that the GPU has. It can be closed already.
+
+ @param [&inout] self
+*>
+fn void Renderer.close(&self)
+{
+    self.resources.clear();
+    self.api.shutdown(self);
+}
+
+<*
+ Frees what the core keeps. Call `close` first.
+
+ @param [&inout] self
+*>
+fn void Renderer.free(&self)
+{
+    self.resources.free();
+    self.groups.@each_entry(; entry) { entry.value.transforms.free(); };
+    self.groups.free();
+    self.order.free();
+}
+
+<*
+ Draws the world as its camera sees it, and shows the frame.
+
+ @param [&inout] self
+ @param [&in] window
+ @param [&inout] world
+ @return "false if the renderer skipped the frame, such as when the window is minimized"
+*>
+fn bool Renderer.draw(&self, platform::Window* window, ecs::World* world)
+{
+    if (!self.api.begin_frame(self, window)) return false;
+
+    self.resources.refresh();
+    self.api.begin_scene(self);
+    self.add_lights(world);
+    self.draw_models(world);
+    self.api.end_scene(self);
+    self.resources.drop_old();
+
+    if (try eye = world.try_find_eye())
+    {
+        graphics::View view = {
+            .position = eye.transform.position,
+            .rotation = eye.transform.rotation,
+            .field_of_view = eye.camera.field_of_view,
+            .near = eye.camera.near,
+            .far = eye.camera.far,
+        };
+        self.api.begin_view(self, &view);
+        self.api.end_view(self);
+    }
+    self.api.present(self);
+    return true;
+}
+
+<* @param [&in] self *>
+fn uint Look.hash(&self) => ((char*)self)[:Look::size].hash();
+
+<* @param [&in] self *>
+fn bool Look.equals(&self, graphics::Look other) => self.model == other.model && self.materials == other.materials;
+
+// --- Private API ---
+
+module magic::graphics @private;
+import std::collections::list, std::collections::map, std::sort, magic, magic::ecs::components;
+
+<*
+ Gives the scene the lights of the world. A world with no light gets a bright day, so that the first model of a new game
+ is not black.
+
+ @param [&inout] self
+ @param [&inout] world
+*>
+fn void Renderer.add_lights(&self, ecs::World* world)
+{
+    bool has_light;
+    uint suns;
+    world.@each(LightRow; ecs::Entity entity, LightRow it)
+    {
+        has_light = true;
+        components::Light* light = it.light;
+        maths::Vector3 position = it.transform.position;
+        maths::Quaternion rotation = it.transform.rotation;
+        switch (light.kind)
+        {
+            case SUN:
+                if (!light.intensity) break; // It is off, such as at night.
+                if (!suns++) self.api.add_sun(self, rotation, light.color, light.intensity);
+            case POINT:
+                self.api.add_point_light(self, position, light.color, light.intensity, light.range);
+            case SPOT:
+                self.api.add_spot_light(
+                    self,
+                    position,
+                    rotation,
+                    light.color,
+                    light.intensity,
+                    light.range,
+                    light.angle
+                );
+        }
+    };
+    if (!has_light)
+    {
+        components::Light day = components::DEFAULT_LIGHT;
+        self.api.add_sun(self, maths::rotation(50, 40), day.color, day.intensity);
+    }
+    if (suns > 1 && !self.has_extra_suns)
+    {
+        self.log.warn("The world has %d suns, and the renderer shows only the first one.", suns);
+    }
+    self.has_extra_suns = suns > 1;
+}
+
+<*
+ Draws the entities that have a model. One call draws all that look the same, and those with one shader come one after
+ the other, because a change of the shader is slow for the GPU.
+
+ @param [&inout] self
+ @param [&inout] world
+*>
+fn void Renderer.draw_models(&self, ecs::World* world)
+{
+    graphics::Group* group;
+    world.@each(ModelRow; ecs::Entity entity, ModelRow it)
+    {
+        graphics::Look look = { .model = it.renderer.model.id };
+        foreach (i, handle : it.renderer.materials) look.materials[i] = handle.id;
+        // The entities of one look are most often one after the other.
+        if (!group || !group.look.equals(look)) group = self.group_of(look);
+        group.transforms.push(*it.transform);
+    };
+
+    self.remove_empty_groups();
+    self.groups.@each_entry(; entry)
+    {
+        entry.value.mesh = self.resources.mesh({ entry.key.model });
+        if (entry.value.mesh)
+        {
+            entry.value.shader = self.resources.material({ entry.key.materials[0] }).shader;
+            self.order.push(&entry.value);
+        }
+        else
+        {
+            entry.value.transforms.clear(); // The log of the assets says why there is no mesh.
+        }
+    };
+    sort::quicksort(self.order.array_view(), &compare_groups);
+
+    foreach (Group* drawn : self.order)
+    {
+        // One more than an entity can have, for a slot of the model that is after them.
+        graphics::Material[components::MAX_MATERIALS + 1] materials;
+        foreach (i, id : drawn.look.materials) materials[i] = self.resources.material({ id });
+        materials[^1] = self.resources.material({});
+        self.api.draw(self, drawn.mesh, &materials, drawn.transforms.array_view());
+        drawn.transforms.clear();
+    }
+    self.order.clear();
+}
+
+<*
+ @param [&inout] self
+ @return "not owned, valid until `remove_empty_groups`"
+*>
+fn graphics::Group* Renderer.group_of(&self, graphics::Look look)
+{
+    graphics::Group* group = self.groups.get_or_create_ref(look);
+    if (!group.number) // It is new.
+    {
+        *group = { .look = look, .number = ++self.last_group };
+        group.transforms.init(self.groups.allocator, 0);
+    }
+    return group;
+}
+
+<*
+ Forgets each look that no entity has now.
+
+ @param [&inout] self
+*>
+fn void Renderer.remove_empty_groups(&self) => @pool()
+{
+    List{graphics::Look} empty;
+    empty.tinit();
+    self.groups.@each_entry(; entry)
+    {
+        if (!entry.value.transforms.len()) empty.push(entry.key);
+    };
+    foreach (look : empty)
+    {
+        if (try group = self.groups.get_ref(look)) group.transforms.free();
+        self.groups.remove(look);
+    }
+}
+
+<*
+ @param [&in] a
+ @param [&in] b
+*>
+fn int compare_groups(graphics::Group* a, graphics::Group* b)
+{
+    if (a.shader != b.shader) return (uptr)a.shader < (uptr)b.shader ? -1 : 1;
+    return a.number < b.number ? -1 : 1;
+}
