@@ -1,8 +1,16 @@
-<* A gem that streams the world: it loads the domains near the camera, and unloads the ones that are far from it. *>
+<* A gem that streams the world: it loads the domains near the players, and unloads the ones that are far from them. *>
 module world_streaming;
 import std::collections::list, magic, magic::ecs::components;
 
 // --- Constants and faults ---
+
+<*
+ The tag of each camera that the gem follows. A world can have more than one, such as for a split screen, and a camera
+ without the tag, such as one for a map, loads nothing.
+
+     app.world.add_tag(camera, world_streaming::PLAYER);
+*>
+const String PLAYER = "player";
 
 <*
  A chunk unloads at this many times its distance. A camera that goes to and fro at the distance thus does not load the
@@ -15,8 +23,9 @@ const Chunk DEFAULT_CHUNK @private = { .distance = 100 };
 // --- Types ---
 
 <*
- A place where a domain loads when the camera comes near, on an entity that also has a `Transform`. The place is a cube.
- The `Transform` has its corner with the lowest numbers, which is also where the positions of the domain start.
+ A place where a domain loads when a camera with the tag `PLAYER` comes near, on an entity that also has a `Transform`.
+ The place is a cube. The `Transform` has its corner with the lowest numbers, which is also where the positions of the
+ domain start.
 
      { "Transform": { "position": [50, 0, 0] }, "Chunk": { "domain": 102, "size": 50, "distance": 20 } }
 
@@ -28,7 +37,7 @@ struct Chunk
 {
     assets::Handle{assets::Domain} domain @Lazy;
     float size; // The length of each side of the cube, in metres.
-    float distance; // How near the camera comes to the cube before the domain loads, in metres.
+    float distance; // How near a camera comes to the cube before the domain loads, in metres.
 }
 
 struct ChunkRow @private
@@ -53,6 +62,8 @@ struct Streaming @private
 {
     ecs::World* world; // Not owned.
     List{LoadedChunk} chunks;
+    List{ecs::Eye} eyes; // The cameras of the players in this frame.
+    bool has_no_player; // The log has the warning about it.
 }
 
 // --- Public API ---
@@ -65,7 +76,7 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
         abi,
         "world_streaming",
         "1.0",
-        "Loads the domains near the camera",
+        "Loads the domains near the players",
         "Jeremy Hummel",
         hooks: { .on_load = &on_load, .on_update = &on_update },
         state: gems::@state(Streaming)
@@ -86,6 +97,7 @@ fn void on_load(gems::Gem* gem)
     {
         self.world = &gem.app.world;
         self.chunks.init(gem.memory.allocator(ENTITY), 0);
+        self.eyes.init(gem.memory.allocator(ENTITY), 0);
     }
     gem.register_component(ecs::component_type{Chunk}(&DEFAULT_CHUNK));
 }
@@ -95,28 +107,36 @@ fn void Streaming.free(&self)
 {
     foreach (loaded : self.chunks) self.world.unload(loaded.domain);
     self.chunks.free();
+    self.eyes.free();
 }
 
 <*
- Unloads the chunks that are far from the camera, and loads the nearest one that is missing. It is only one in each
- frame, because a load takes time. With no camera, only the chunks that are gone or that changed unload.
+ Unloads the chunks that are far from each player, and loads the one that is missing and nearest to a player. It is
+ only one in each frame, because a load takes time. With no camera of a player, only the chunks that are gone or that
+ changed unload.
 
  @param [&inout] gem
 *>
 fn void on_update(gems::Gem* gem)
 {
     Streaming* self = gem.state;
-    ecs::Eye? found = self.world.try_find_eye();
-    bool has_eye = @ok(found);
-    maths::Vector3 eye = (found ?? (ecs::Eye){}).transform.position;
+    self.world.find_eyes(&self.eyes);
+    foreach_r (i, eye : self.eyes) if (!self.world.has_tag(eye.entity, PLAYER)) self.eyes.remove_at(i);
+    bool has_eye = self.eyes.len() > 0;
 
     foreach (&loaded : self.chunks) loaded.stays = false;
     LoadedChunk nearest;
     float least = float::inf;
+    bool has_chunk;
     self.world.@each(ChunkRow; ecs::Entity entity, ChunkRow it)
     {
+        has_chunk = true;
         maths::Vector3 corner = it.transform.position;
-        float distance = distance_to(corner, it.chunk.size, eye);
+        float distance = float::inf; // To the nearest player.
+        foreach (&eye : self.eyes)
+        {
+            distance = math::min(distance, distance_to(corner, it.chunk.size, eye.transform.position));
+        }
         LoadedChunk* loaded = self.find(entity);
         if (loaded)
         {
@@ -130,6 +150,13 @@ fn void on_update(gems::Gem* gem)
             nearest = { .entity = entity, .asset = it.chunk.domain, .corner = corner };
         }
     };
+
+    bool has_no_player = has_chunk && !has_eye;
+    if (has_no_player && !self.has_no_player)
+    {
+        self.world.log.warn("No chunk loads, because no camera that can see has the tag '%s'.", PLAYER);
+    }
+    self.has_no_player = has_no_player;
 
     bool has_unloaded;
     foreach_r (i, loaded : self.chunks)

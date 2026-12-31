@@ -97,6 +97,7 @@ fn void Cabin.on_init(&self, app::Application* app) @dynamic
     components::Camera camera = components::DEFAULT_CAMERA;
     camera.far = 40000;
     app.world.set(self.player, camera);
+    app.world.add_tag(self.player, "player"); // The chunks load near it.
     self.sun = app.world.create();
     self.place_player(app);
 }

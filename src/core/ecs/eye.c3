@@ -1,4 +1,4 @@
-<* The cameras that can see. A renderer and a gem that streams the world must agree on the one of the player. *>
+<* The cameras that can see. The renderer and a gem that streams the world must agree on them. *>
 module magic::ecs;
 import std::collections::list, std::math, std::sort, magic, magic::ecs::components;
 
@@ -7,6 +7,7 @@ import std::collections::list, std::math, std::sort, magic, magic::ecs::componen
 <* A copy of the components of a camera. Its `area` and `layers` are set, also when the camera leaves them out. *>
 struct Eye
 {
+    ecs::Entity entity; // The one that has the camera.
     components::Transform transform;
     components::Camera camera;
 }
@@ -18,30 +19,6 @@ struct CameraRow @private
 }
 
 // --- Public API ---
-
-<*
- Gives the camera that the player looks through: the one with the lowest `order` of those that draw into the window, or
- the first of them if two have it. `find_eyes` says which cameras can see.
-
- @param [&inout] self
- @return? NOT_FOUND
-*>
-fn ecs::Eye? World.try_find_eye(&self)
-{
-    ecs::Eye found;
-    bool has_found;
-    self.@each(CameraRow; ecs::Entity entity, CameraRow it)
-    {
-        ecs::Eye eye = eye_of(it);
-        bool is_lower = !has_found || eye.camera.order < found.camera.order;
-        if (is_lower && !eye.camera.target.id && eye.can_see())
-        {
-            found = eye;
-            has_found = true;
-        }
-    };
-    return has_found ? found : NOT_FOUND~;
-}
 
 <*
  Gives each camera that can see, in the order of their draws: first those that draw into a texture, which a camera after
@@ -56,7 +33,7 @@ fn void World.find_eyes(&self, List{ecs::Eye}* eyes)
     eyes.clear();
     self.@each(CameraRow; ecs::Entity entity, CameraRow it)
     {
-        ecs::Eye eye = eye_of(it);
+        ecs::Eye eye = eye_of(entity, it);
         if (eye.can_see()) eyes.push(eye);
     };
     sort::insertionsort(eyes.array_view(), &compare_eyes); // It keeps the order of two that are equal.
@@ -67,9 +44,9 @@ fn void World.find_eyes(&self, List{ecs::Eye}* eyes)
 module magic::ecs @private;
 import std::math, magic, magic::ecs::components;
 
-fn ecs::Eye eye_of(ecs::CameraRow it)
+fn ecs::Eye eye_of(ecs::Entity entity, ecs::CameraRow it)
 {
-    ecs::Eye eye = { *it.transform, *it.camera };
+    ecs::Eye eye = { entity, *it.transform, *it.camera };
     maths::Area* area = &eye.camera.area;
     if (!area.x && !area.y && !area.width && !area.height) *area = { .width = 1, .height = 1 };
     if (!eye.camera.layers) eye.camera.layers = components::ALL_LAYERS;
