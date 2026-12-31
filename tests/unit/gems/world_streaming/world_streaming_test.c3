@@ -151,6 +151,27 @@ fn void a_world_with_no_camera_of_a_player_gets_one_warning() @test
     };
 }
 
+fn void a_level_that_goes_with_its_player_gives_no_warning() @test
+{
+    domains::@with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        machine.libraries[0] = STREAMING;
+        test::eq(@ok(app.gems.try_load(app, "Gems/" +++ STREAMING_FILE)), true);
+        machine.files[0].text = `{ "entities": [
+            { "Transform": {}, "Camera": {}, "tags": ["player"] }, { "Transform": {}, "Chunk": { "domain": 8 } }] }`;
+        machine.files[2].text = `{ "entities": [{ "Transform": {}, "Chunk": { "domain": 9 } }] }`;
+        ecs::LoadedDomain level = world.try_load(domains::FIRST) ?? 0;
+        for (usz i; i < 3; i++) app.gems.update_gems();
+        sz problems = machine.heard.problems;
+
+        world.unload(level);
+        for (usz i; i < 4; i++) app.gems.update_gems();
+
+        test::eq(world.domains.len(), 0);
+        test::eq(machine.heard.problems, problems);
+    };
+}
+
 fn void a_world_with_no_chunk_needs_no_camera_of_a_player() @test
 {
     domains::@with_world(; app::Application* app, ecs::World* world, Machine* machine)

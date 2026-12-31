@@ -151,13 +151,6 @@ fn void on_update(gems::Gem* gem)
         }
     };
 
-    bool has_no_player = has_chunk && !has_eye;
-    if (has_no_player && !self.has_no_player)
-    {
-        self.world.log.warn("No chunk loads, because no camera that can see has the tag '%s'.", PLAYER);
-    }
-    self.has_no_player = has_no_player;
-
     bool has_unloaded;
     foreach_r (i, loaded : self.chunks)
     {
@@ -166,6 +159,14 @@ fn void on_update(gems::Gem* gem)
         self.world.unload(loaded.domain);
         self.chunks.remove_at(i);
     }
+    // The chunks in a domain that is gone now are not the ones of a world with no player.
+    bool has_no_player = has_chunk && !has_eye && !has_unloaded;
+    if (has_no_player && !self.has_no_player)
+    {
+        self.world.log.warn("No chunk loads, because no camera that can see has the tag '%s'.", PLAYER);
+    }
+    self.has_no_player = has_no_player;
+
     // The nearest chunk can be in a domain that is gone now, or that goes in the next frame. Domains that name each
     // other would else load again and again.
     if (nearest.entity && !has_unloaded) self.load(nearest);
