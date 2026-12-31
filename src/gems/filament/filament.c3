@@ -1,6 +1,6 @@
 <* A gem that implements the renderer with Filament. *>
 module filament;
-import filament_c, magic, magic::ecs::components;
+import filament::shaders, filament_c, magic, magic::ecs::components;
 
 // --- Types ---
 
@@ -50,7 +50,8 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
                 .begin_view = &begin_view,
                 .end_view = fn(renderer) {}, // `present` draws the one view that a frame has.
                 .present = &present,
-            }
+            },
+            (graphics::ShaderCompilerApi){ .compile_shader = &compile_shader }
         ),
         state: gems::@state(Filament),
         // Filament has threads that run its library.
@@ -76,8 +77,8 @@ fn void on_load(gems::Gem* gem)
     Filament* self = gem.state;
     self.app = gem.app;
     self.materials.init(gem.memory.allocator(RENDERING), &gem.app.log);
-    gem.register_asset_loader(assets::loader{assets::Shader}({ "glsl" }, &try_load_shader, &unload_shader));
     gem.app.renderer.backend = self;
+    gem.app.shader_compiler.backend = self;
 }
 
 <* @param [&inout] gem *>
@@ -90,6 +91,7 @@ fn void on_unload(gems::Gem* gem)
         gem.app.renderer.close();
         gem.app.renderer.backend = null;
     }
+    if (gem.app.shader_compiler.backend == gem.state) gem.app.shader_compiler.backend = null;
     self.materials.free();
 }
 

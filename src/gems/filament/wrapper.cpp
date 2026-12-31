@@ -45,6 +45,11 @@
 #include <thread>
 #include <vector>
 
+#if defined(HAS_COMPILER)
+// In compiler.cpp.
+std::vector<uint8_t> compile_material(filament::Engine& engine, const char* text, size_t size, std::string& error);
+#endif
+
 #if defined(_WIN32)
 #define EXPORT extern "C" __declspec(dllexport)
 #else
@@ -816,6 +821,40 @@ EXPORT Material* mg_filament_create_shader(State* state, const char* name, const
     write_lines(state);
     return nullptr;
 }
+
+// Compiles a material definition for the graphics library of `state`, or for each one if it is null. Gives null if it does
+// not compile, and `log` then gets why. `mg_filament_free_code` frees the code.
+EXPORT uint8_t* mg_filament_compile_shader(State* state, const char* text, size_t size, size_t* code_size, LogFn log,
+                                           void* log_context) {
+#if defined(HAS_COMPILER)
+    // The compiler writes each mistake to the log of Filament.
+    Lines lines;
+    route_log(&lines);
+    Engine* engine = state ? state->engine : Engine::create(Engine::Backend::NOOP); // It needs the threads of one.
+    std::string error;
+    std::vector<uint8_t> code;
+    if (engine) code = compile_material(*engine, text, size, error);
+    if (engine && !state) Engine::destroy(&engine);
+    route_log(state ? &state->lines : nullptr);
+
+    if (!code.empty()) {
+        uint8_t* copy = new uint8_t[code.size()];
+        memcpy(copy, code.data(), code.size());
+        *code_size = code.size();
+        return copy;
+    }
+    if (!error.empty()) log(log_context, true, error.c_str());
+    std::lock_guard<std::mutex> guard(lines.mutex);
+    for (const Line& line : lines.lines) {
+        if (line.is_error) log(log_context, true, line.text.c_str());
+    }
+#else
+    log(log_context, true, "This build has no shader compiler. ./build.sh compiles the shaders of a sample.");
+#endif
+    return nullptr;
+}
+
+EXPORT void mg_filament_free_code(uint8_t* code) { delete[] code; }
 
 // No material can use the shader.
 EXPORT void mg_filament_destroy_shader(State* state, Material* shader) {

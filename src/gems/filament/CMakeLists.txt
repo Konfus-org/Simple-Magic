@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 project(filament_c CXX)
 
 # FILAMENT_DIR is the folder of the package, FILAMENT_LIBS are its libraries in that folder, and
-# MATERIAL_DIR has the materials that deps.sh compiled.
+# MATERIAL_DIR has the materials that deps.sh compiled. HAS_COMPILER puts the shader compiler in.
 # Not `filament`: Windows then takes the library of the gem for this one, because the two have one name.
 list(TRANSFORM FILAMENT_LIBS PREPEND ${FILAMENT_DIR}/)
 add_library(filament_c SHARED wrapper.cpp)
@@ -15,6 +15,10 @@ set_target_properties(filament_c PROPERTIES
     # The C runtime goes into the library, so that the app needs no debug runtime of Visual Studio.
     MSVC_RUNTIME_LIBRARY MultiThreaded
 )
+if(HAS_COMPILER)
+    target_sources(filament_c PRIVATE compiler.cpp)
+    target_compile_definitions(filament_c PRIVATE HAS_COMPILER)
+endif()
 target_link_libraries(filament_c PRIVATE ${FILAMENT_LIBS})
 
 if(WIN32)

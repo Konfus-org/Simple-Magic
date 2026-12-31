@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Gets Filament for the filament gem, builds it with the wrapper of the gem and puts the library in deps/filament.
 # Prints the c3c arguments that link to it, one on each line. build.sh runs this script before it builds the gem,
-# and gives it the folder of the app. The library goes into that folder.
+# and gives it the folder of the app. The library goes into that folder. The one for the configuration `debug`, which is
+# the default, has the shader compiler.
 #
-#   deps.sh [folder of the app]
+#   deps.sh [folder of the app] [configuration]
 #   deps.sh --shaders <folder>    # only compile each shader in the folder, in its place
+#   deps.sh --texts <folder>      # the same, but a shader that changed stays a text, for a debug app to compile
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -17,6 +19,7 @@ package=deps/filament/package
 tmp=deps/filament.tmp
 
 # A library comes before the ones that it uses, as the linker of Linux needs.
+compiler_libs=(matp filamat shaders)
 libs=(filament backend bluegl bluevk filabridge filaflat geometry smol-v zstd utils abseil)
 
 # What is different on each system: the package, the folders around its files, the folder of its libraries, their
@@ -68,7 +71,7 @@ build_tool() {
     echo "$version" > "$dir/tool/version"
 }
 
-if [[ "${1:-}" == --shaders ]]; then
+if [[ "${1:-}" == --shaders || "${1:-}" == --texts ]]; then
     build_tool
     # A shader takes a second or more, so the ones that did not change come from the last time.
     mkdir -p "$dir/shaders"
@@ -76,12 +79,22 @@ if [[ "${1:-}" == --shaders ]]; then
     find "$2" -type f -name '*.glsl' | while IFS= read -r shader; do
         [[ -f "$shader.meta" ]] || continue
         # Before a shader is compiled in its place, because it can also be one that a different shader includes.
-        "$tool" "$shader" "$shader.mat" >&2
+        if ! "$tool" "$shader" "$shader.mat" >&2; then
+            # The app says it too, where the person looks.
+            [[ "$1" == --texts ]] || exit 1
+            rm -f "$shader.mat"
+        fi
     done
     find "$2" -type f -name '*.glsl.mat' | while IFS= read -r material; do
         shader="${material%.mat}"
         key="$({ echo "$FILAMENT_VERSION ${matc_args[*]}"; cat "$material"; } | git hash-object --stdin)"
         compiled="$dir/shaders/$key"
+        if [[ ! -f "$compiled" && "$1" == --texts ]]; then
+            # The app loads only a file that changed, and here the change can be in a file that the shader includes.
+            printf '\n// %s\n' "$key" >> "$shader"
+            rm "$material"
+            continue
+        fi
         if [[ ! -f "$compiled" ]]; then
             echo "Compiling $shader" >&2
             if ! "$package/$matc" "${matc_args[@]}" -o "$compiled.tmp" "$material" >&2; then
@@ -98,13 +111,23 @@ if [[ "${1:-}" == --shaders ]]; then
     exit 0
 fi
 
+out="${1:-}"
+# Only a debug app compiles shaders, because the compiler is larger than the rest of the library.
+lib_out="$dir/lib"
+has_compiler=OFF
+if [[ "${2:-debug}" == debug ]]; then
+    lib_out="$dir/lib-debug"
+    has_compiler=ON
+    libs=("${compiler_libs[@]}" "${libs[@]}")
+fi
+
 # A change of the wrapper or of what makes its materials builds the library again, as a new version of Filament does.
 resources=src/core/resources
-version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
-if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$version" ]]; then
+version="$FILAMENT_VERSION $(cat "$source_dir"/{wrapper.cpp,compiler.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
+if [[ "$(cat "$lib_out/version" 2>/dev/null || true)" != "$version" ]]; then
     echo "Building the wrapper of Filament" >&2
-    rm -rf "${dir:?}/lib" "$dir/version" "$tmp"
-    mkdir -p "$tmp" "$dir/lib"
+    rm -rf "${lib_out:?}" "$tmp"
+    mkdir -p "$tmp" "$lib_out"
     build_tool
     for look in opaque transparent; do
         "$tool" "$resources/$look.glsl" "$tmp/$look.mat" >&2
@@ -118,14 +141,14 @@ if [[ "$(cat "$dir/version" 2>/dev/null || true)" != "$version" ]]; then
     # Filament is made with clang and its C++ library, and the default compiler of Linux has a different one.
     if [[ "$name" == linux ]]; then export CXX="${CXX:-clang++}"; fi
     cmake --no-warn-unused-cli -S "$source_dir" -B "$tmp/build" -DCMAKE_BUILD_TYPE=Release \
-        -DFILAMENT_DIR="$PWD/$package" -DFILAMENT_LIBS="${paths%;}" -DMATERIAL_DIR="$PWD/$tmp" >&2
+        -DFILAMENT_DIR="$PWD/$package" -DFILAMENT_LIBS="${paths%;}" -DMATERIAL_DIR="$PWD/$tmp" -DHAS_COMPILER="$has_compiler" >&2
     cmake --build "$tmp/build" --config Release --parallel >&2
     # Visual Studio puts the files in a folder for the configuration.
     find "$tmp/build" -type f \
         \( -name filament_c.dll -o -name filament_c.lib -o -name libfilament_c.so -o -name libfilament_c.dylib \) \
-        -exec cp {} "$dir/lib/" \;
+        -exec cp {} "$lib_out/" \;
     rm -rf "$tmp"
-    echo "$version" > "$dir/version"
+    echo "$version" > "$lib_out/version"
 fi
 
 # Copies the library into the folder of the app, unless the same file is there.
@@ -133,11 +156,10 @@ fi
 copy_to_app() {
     [[ -n "$out" ]] || return 0
     mkdir -p "$out"
-    cmp -s "$dir/lib/$1" "$out/$1" || cp "$dir/lib/$1" "$out/"
+    cmp -s "$lib_out/$1" "$out/$1" || cp "$lib_out/$1" "$out/"
 }
 
-out="${1:-}"
-printf '%s\n' -L "$dir/lib"
+printf '%s\n' -L "$lib_out"
 # A gem is in the Gems folder of the app, so it looks for the library one folder up.
 case "$name" in
     linux)

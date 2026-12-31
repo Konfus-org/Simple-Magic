@@ -13,6 +13,7 @@ const app::Platform DEFAULT_PLATFORM @private = {
     .files = platform::FILE_SYSTEM_DEFAULTS,
     .libraries = platform::LIBRARIES_DEFAULTS,
     .threads = platform::THREADS_DEFAULTS,
+    .shader_compiler = graphics::COMPILER_DEFAULTS,
     .renderer = graphics::DEFAULTS,
     .entities = ecs::DEFAULTS,
 };
@@ -40,6 +41,7 @@ struct Platform
     platform::FileSystemApi files;
     platform::LibrariesApi libraries;
     platform::ThreadsApi threads;
+    graphics::ShaderCompilerApi shader_compiler;
     graphics::Api renderer;
     ecs::EntitiesApi entities;
     void* backend; // Each part gets it as its `backend`.
