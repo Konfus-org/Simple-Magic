@@ -34,6 +34,7 @@ fn void Apis.init(&self, app::Application* app)
     self.register(&app.clock.api, &app.log);
     self.register(&app.files.api, &app.log);
     self.register(&app.libraries.api, &app.log);
+    self.register(&app.threads.api, &app.log);
     self.register(&app.renderer.api, &app.log);
     self.register(&app.world.entities, &app.log);
 }

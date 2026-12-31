@@ -12,6 +12,7 @@ const app::Platform DEFAULT_PLATFORM @private = {
     .clock = platform::CLOCK_DEFAULTS,
     .files = platform::FILE_SYSTEM_DEFAULTS,
     .libraries = platform::LIBRARIES_DEFAULTS,
+    .threads = platform::THREADS_DEFAULTS,
     .renderer = graphics::DEFAULTS,
     .entities = ecs::DEFAULTS,
 };
@@ -38,6 +39,7 @@ struct Platform
     platform::ClockApi clock;
     platform::FileSystemApi files;
     platform::LibrariesApi libraries;
+    platform::ThreadsApi threads;
     graphics::Api renderer;
     ecs::EntitiesApi entities;
     void* backend; // Each part gets it as its `backend`.

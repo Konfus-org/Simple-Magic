@@ -116,6 +116,7 @@ fn void each_table_of_the_app_is_registered() @test
             "magic::platform::ClockApi.datetime",
             "magic::platform::FileSystemApi.read_dir",
             "magic::platform::LibrariesApi.find_symbol",
+            "magic::platform::ThreadsApi.try_join",
             "magic::graphics::Api.present",
             "magic::ecs::EntitiesApi.create",
         };

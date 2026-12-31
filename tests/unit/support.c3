@@ -49,6 +49,14 @@ const platform::FileSystemApi FILES = {
     .write_file = fn(f, path, data) => machine_of(f).did("write_file %s %s", path, (String)data),
 };
 
+const platform::ThreadsApi THREADS = {
+    .try_start = fn(t, thread) {
+        (void)machine_of(t).did("start_thread");
+        thread.run(thread.data); // Here and not on a thread, so that each test run is the same.
+    },
+    .try_join = fn(t, thread) => (void)machine_of(t).did("join_thread"),
+};
+
 const platform::LibrariesApi LIBRARIES = {
     .try_open = &try_open_library,
     .close = fn(l, library) => (void)machine_of(l).did("close_library %s", ((FakeLibrary*)library).file),
@@ -299,6 +307,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
         .clock = CLOCK,
         .files = FILES,
         .libraries = LIBRARIES,
+        .threads = THREADS,
         .renderer = RENDERER,
         .entities = ecs::DEFAULTS,
         .backend = self,

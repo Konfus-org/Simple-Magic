@@ -85,7 +85,7 @@ All code runs on Linux, macOS and Windows.
 
 | For | Use | Do not use |
 | --- | --- | --- |
-| Disk, clock, dynamic libraries | `FileSystem`, `Clock`, `Libraries` | `std::io`, `std::os`, `std::time`, `libc` |
+| Disk, clock, dynamic libraries, threads | `FileSystem`, `Clock`, `Libraries`, `Threads` | `std::io`, `std::os`, `std::time`, `std::thread`, `libc` |
 | Output | The log of the app, such as `app.log.info` | A print. Only a log sink calls `platform::write_console`. |
 | Extension of a library | `platform::LIBRARY_EXT` | The text of the extension |
 | Code for one OS | `env::LINUX`, `env::DARWIN`, `env::WIN32` | The name of an OS |
