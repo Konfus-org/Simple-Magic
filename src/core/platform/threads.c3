@@ -17,7 +17,10 @@ excuse THREAD_NOT_JOINED;
 
 // --- Types ---
 
-<* The functions of the threads. *>
+<*
+ The functions of the threads. A gem that replaces them must have the reload `WARM`, and no thread can run when it loads
+ or unloads, because the implementation that started a thread must also join it.
+*>
 struct ThreadsApi
 {
     platform::StartThreadFn try_start; // Calls `thread.run(thread.data)` on a new thread.
@@ -42,6 +45,9 @@ struct Thread
 
 <* The function of a thread, with no type. `Threads.try_start` makes it. *>
 alias RunFn = fn void(void* data);
+
+<* The type that `Threads.try_start` checks `run` against. *>
+alias TypedRunFn <Data> = fn void(Data* data);
 
 <*
  @param [&inout] threads
@@ -76,6 +82,8 @@ fn void Threads.init(&self, Allocator allocator)
 
  `run` can use an allocator of the ledger that the caller got for it. It must not use a different part of the app, such
  as the log or the events, because they are not safe for threads.
+ If `run` needs `tmem` or `@pool`, put its body in `@pool_init(mem, 65536) { ... };`, because C3 makes the temporary
+ allocator only for the main thread.
 
  @param [&inout] self
  @param [&inout] thread
@@ -98,9 +106,6 @@ macro void? Threads.try_start(&self, platform::Thread* thread, run, data)
  @return? platform::THREAD_NOT_JOINED
 *>
 fn void? Threads.try_join(&self, platform::Thread* thread) => self.api.try_join(self, thread);
-
-<* The type that `Threads.try_start` checks `run` against. *>
-alias TypedRunFn <Data> = fn void(Data* data);
 
 // --- Private API ---
 
