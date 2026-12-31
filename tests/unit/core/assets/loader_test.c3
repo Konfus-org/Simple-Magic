@@ -110,7 +110,7 @@ fn void a_json_asset_that_needs_an_asset_that_is_not_there_keeps_no_user() @test
     };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register(assets::json_loader{Pair}());
+        registry.register_loader(assets::json_loader{Pair}());
 
         test::eq(@catch(assets::try_load(registry, (assets::Handle{Pair}){ 9 })), assets::NOT_LOADED);
 
@@ -123,7 +123,7 @@ fn void a_json_asset_that_needs_itself_does_not_load() @test
     FakeFile[*] files = { { "a.ring", `{ "next": 9 }` }, { "a.ring.meta", `{ "id": 9 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register(assets::json_loader{Ring}());
+        registry.register_loader(assets::json_loader{Ring}());
 
         test::eq(@catch(assets::try_load(registry, (assets::Handle{Ring}){ 9 })), assets::NOT_LOADED);
 
@@ -139,7 +139,7 @@ macro @with_json(String text; @body(assets::Registry* registry, Machine* machine
     FakeFile[*] files = { { "a.note", text }, { "a.note.meta", FIRST_META.text } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register(assets::json_loader{Note}());
+        registry.register_loader(assets::json_loader{Note}());
         @body(registry, machine);
     };
 }

@@ -125,6 +125,20 @@ fn void a_file_that_stays_gone_is_removed_one_time() @test
     };
 }
 
+fn void a_file_with_a_new_name_is_removed_before_it_is_added() @test
+{
+    @with_watched("Assets"; platform::FileSystem* files, Machine* machine, Watching* watching)
+    {
+        machine.files[0].name = "c.txt";
+
+        update_at(files, { 0, 250 });
+
+        test::eq(watching.changes.len(), 2);
+        test::eq(watching.changes.at(0), "REMOVED Assets/a.txt");
+        test::eq(watching.changes.at(1), "ADDED Assets/c.txt");
+    };
+}
+
 fn void a_watch_of_one_file_hears_that_it_goes_and_comes() @test
 {
     @with_watched("Assets/a.txt"; platform::FileSystem* files, Machine* machine, Watching* watching)

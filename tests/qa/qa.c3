@@ -251,7 +251,7 @@ fn void Qa.check_loaders(&self, app::Application* app)
     assets::Registry registry;
     registry.init(app.memory.allocator(ASSET), &files, &app.log, "QA");
     defer registry.free();
-    foreach (loader : app.assets.loaders) registry.register(loader);
+    foreach (loader : app.assets.loaders) registry.register_loader(loader);
 
     if (app.gems.find("assimp"))
     {

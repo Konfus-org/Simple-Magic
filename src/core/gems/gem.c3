@@ -189,7 +189,7 @@ fn bool Gem.register_command(&self, cli::Command command)
 *>
 fn bool Gem.register_asset_loader(&self, assets::Loader loader)
 {
-    if (!self.owner.assets.register(loader)) return false;
+    if (!self.owner.assets.register_loader(loader)) return false;
     self.registrations.push({ .kind = ASSET_LOADER, .asset_loader = loader });
     return true;
 }
@@ -255,7 +255,7 @@ fn gems::ReloadKind? Gem.try_hot_reload(&self) => @pool()
  @param from_copy : "so that a build can write the file while the gem is loaded"
  @return? NOT_A_GEM, WRONG_ABI, platform::FILE_NOT_FOUND, platform::LIBRARY_NOT_OPENED
 *>
-fn void? Gem.try_open_lib(&self, bool from_copy = platform::HOT_RELOAD) => @pool()
+fn void? Gem.try_open_lib(&self, bool from_copy = app::HOT_RELOAD) => @pool()
 {
     String opened = self.path;
     if (from_copy)

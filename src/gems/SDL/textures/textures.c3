@@ -32,7 +32,7 @@ import sdl3, magic;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    gem.register_asset_loader(assets::loader{assets::Texture}({ "png", "bmp" }, &try_load_texture, &free_texture));
+    gem.register_asset_loader(assets::loader{assets::Texture}({ "png", "bmp" }, &try_load_texture, &unload_texture));
 }
 
 <*
@@ -63,7 +63,7 @@ fn void? try_load_texture(assets::Source* source, assets::Texture* texture)
  @param [&in] registry
  @param [&inout] texture
 *>
-fn void free_texture(assets::Registry* registry, assets::Texture* texture)
+fn void unload_texture(assets::Registry* registry, assets::Texture* texture)
 {
     alloc::free(registry.allocator, texture.pixels);
 }

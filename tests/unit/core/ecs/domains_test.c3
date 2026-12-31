@@ -250,9 +250,8 @@ fn void a_changed_domain_makes_its_entities_again_at_its_place() @test
         machine.files[2].text = `{ "entities": [
             { "Transform": { "position": [4, 0, 0] }, "Mark": { "number": 21 } }, { "Mark": { "number": 22 } }] }`;
 
-        app.assets.on_file_changed("Assets/b.domain", CHANGED);
-        app.assets.reload_changed();
-        world.reload_changed();
+        app.assets.reload("Assets/b.domain");
+        world.reload();
 
         test::eq((ulong)marked(world, 8), 0UL);
         test::eq(world.get(marked(world, 21), components::Transform).position, (maths::Vector3){ 14, 0, -5 });
@@ -265,14 +264,14 @@ fn void a_changed_domain_makes_its_entities_again_at_its_place() @test
     };
 }
 
-fn void reload_changed_leaves_a_domain_that_did_not_change() @test
+fn void reload_leaves_a_domain_that_did_not_change() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
         test::eq(@ok(world.try_load(FIRST)), true);
         ecs::Entity made = marked(world, 7);
 
-        world.reload_changed();
+        world.reload();
 
         test::eq((ulong)marked(world, 7), (ulong)made);
     };
@@ -286,9 +285,8 @@ fn void a_changed_domain_that_is_broken_keeps_its_entities() @test
         ecs::Entity made = marked(world, 7);
         machine.files[0].text = `{ "entities": [`;
 
-        app.assets.on_file_changed("Assets/a.domain", CHANGED);
-        app.assets.reload_changed();
-        world.reload_changed();
+        app.assets.reload("Assets/a.domain");
+        world.reload();
 
         test::eq((ulong)marked(world, 7), (ulong)made);
     };
@@ -300,16 +298,14 @@ fn void a_domain_whose_file_is_gone_has_no_entities_until_it_is_back() @test
     {
         ecs::LoadedDomain domain = world.try_load(FIRST) ?? 0;
         machine.file_stamps[0] = 0;
-        app.assets.on_file_changed("Assets/a.domain", REMOVED);
-        app.assets.reload_changed();
-        world.reload_changed();
+        app.assets.unregister("Assets/a.domain");
+        world.reload();
         test::eq((ulong)marked(world, 7), 0UL);
         test::eq(world.is_loaded(domain), true);
         machine.file_stamps[0] = 2;
 
-        app.assets.on_file_changed("Assets/a.domain", ADDED);
-        app.assets.reload_changed();
-        world.reload_changed();
+        app.assets.register("Assets/a.domain");
+        world.reload();
 
         test::ne((ulong)marked(world, 7), 0UL);
         world.unload(domain);
@@ -324,9 +320,8 @@ fn void a_changed_domain_keeps_an_asset_that_it_still_uses() @test
         ecs::LoadedDomain third = world.try_load(THIRD) ?? 0;
         ulong version = assets::try_version(&app.assets, PAINT) ?? 0;
 
-        app.assets.on_file_changed("Assets/c.domain", CHANGED);
-        app.assets.reload_changed();
-        world.reload_changed();
+        app.assets.reload("Assets/c.domain");
+        world.reload();
 
         test::ne(version, 0UL);
         test::eq(assets::try_version(&app.assets, PAINT) ?? 0, version);
@@ -345,8 +340,7 @@ fn void an_entity_keeps_the_id_of_an_asset_that_is_broken() @test
         test::eq(@catch(assets::try_get(&app.assets, PAINT)), assets::NOT_LOADED);
         machine.files[6].text = "{}";
 
-        app.assets.on_file_changed("Assets/c.material", CHANGED);
-        app.assets.reload_changed();
+        app.assets.reload("Assets/c.material");
 
         test::eq(@ok(assets::try_get(&app.assets, PAINT)), true);
     };

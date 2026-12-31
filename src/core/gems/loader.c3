@@ -36,7 +36,7 @@ fn void Loader.init(&self, app::Application* app)
     self.unused.init(app.memory.allocator(DYNAMIC_LIBRARY), 0);
 
     // Before the gems open, so that a build that writes one of them now is a change.
-    if (platform::HOT_RELOAD && app.dirs.gem_folder.len) app.files.watch(app.dirs.gem_folder, app, &reload_changed);
+    if (app::HOT_RELOAD && app.dirs.gem_folder.len) app.files.watch(app.dirs.gem_folder, app, &reload);
     self.load_all(app, app.dirs.gem_folder);
     self.close_unused(app);
 }
@@ -201,7 +201,7 @@ import std::collections::list, magic;
 
  @param [&inout] app
 *>
-fn void reload_changed(app::Application* app, String path, platform::FileChange change)
+fn void reload(app::Application* app, String path, platform::FileChange change)
 {
     if (change == REMOVED) return;
     foreach (gem : app.gems.loaded)

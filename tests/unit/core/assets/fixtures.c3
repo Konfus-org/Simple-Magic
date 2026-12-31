@@ -53,8 +53,8 @@ macro @with_assets(FakeFile[] files; @body(assets::Registry* registry, Machine* 
 {
     support::@with_app(files: files; app::Application* app, Machine* machine)
     {
-        app.assets.register(note_loader());
-        app.assets.register(page_loader());
+        app.assets.register_loader(note_loader());
+        app.assets.register_loader(page_loader());
         @body(&app.assets, machine);
     };
 }
@@ -90,7 +90,7 @@ fn void? try_load_note(assets::Source* source, Note* note)
 fn void free_note(assets::Registry* registry, Note* note) => note.text.free(registry.allocator);
 
 <*
- Keeps the text of the sidecar in place of the data.
+ Keeps the text of the meta file in place of the data.
 
  @param [&in] source
  @param [&inout] note
@@ -154,7 +154,7 @@ fn void free_page_with_a_load(assets::Registry* registry, Page* page) => (void)a
 *>
 fn void? try_load_page_and_register(assets::Source* source, Page* page)
 {
-    source.registry.register(page_loader());
+    source.registry.register_loader(page_loader());
 }
 
 <*
