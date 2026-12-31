@@ -151,6 +151,26 @@ fn void a_world_with_no_camera_of_a_player_gets_one_warning() @test
     };
 }
 
+fn void a_chunk_that_goes_gives_no_second_warning() @test
+{
+    const String WARNING = "because no camera that can see has the tag 'player'";
+    @with_chunks(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::Entity chunk = add_chunk(world, domains::SECOND, 500);
+        ecs::Entity camera = add_camera(world, 505);
+        app.gems.update_gems();
+        world.delete(camera);
+        app.gems.update_gems();
+        test::eq(machine.heard.count(WARNING), 1);
+
+        world.delete(chunk);
+        for (usz i; i < 3; i++) app.gems.update_gems();
+
+        test::eq(world.domains.len(), 0);
+        test::eq(machine.heard.count(WARNING), 1);
+    };
+}
+
 fn void a_level_that_goes_with_its_player_gives_no_warning() @test
 {
     domains::@with_world(; app::Application* app, ecs::World* world, Machine* machine)
