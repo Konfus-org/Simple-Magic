@@ -33,7 +33,7 @@ struct DomainEntities @private
      ecs::LoadedDomain south = app.world.try_load(HOUSE, { 0, 0, -40 })!;
      app.world.unload(north);
 
- If the asset loads again, `reload_changed` makes the entities again.
+ If the asset loads again, `reload` makes the entities again.
 
  @param [&inout] self
  @param position : "is added to the position of each `Transform` of the file"
@@ -93,7 +93,7 @@ fn void World.unload_all(&self)
 
  @param [&inout] self
 *>
-fn void World.reload_changed(&self)
+fn void World.reload(&self)
 {
     foreach (&loaded : self.domains)
     {
@@ -160,7 +160,7 @@ fn void World.make_entities(&self, ecs::DomainEntities* domain, assets::Domain* 
 fn void World.free_entities(&self, ecs::DomainEntities* domain)
 {
     foreach (entity : domain.entities) self.delete(entity);
-    assets::unload_ids(self.assets, domain.assets.array_view());
+    assets::unload(self.assets, domain.assets.array_view());
     domain.assets.free();
     alloc::free(self.domains.allocator, domain.entities);
 }

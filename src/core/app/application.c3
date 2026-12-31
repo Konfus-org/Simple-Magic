@@ -7,6 +7,14 @@ import std::core::env, magic;
 <* The build configuration in the title of the window. *>
 const String BUILD_MODE = env::COMPILER_OPT_LEVEL == O0 ? "Debug" : "Optimized";
 
+$featdef MAGIC_HOT_RELOAD;
+
+<*
+ True if a gem or an asset reloads when its file changes: with the compiler checks, or with the flag. A gem then loads
+ from a copy, so that a build can write its file.
+*>
+const bool HOT_RELOAD = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD);
+
 <* The app is in the ERROR state. *>
 excuse FAILED;
 
@@ -113,10 +121,10 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.apis.init(self);
     // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
     // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
-    if (platform::HOT_RELOAD && self.dirs.asset_folder.len && self.files.has_dir(self.dirs.asset_folder))
+    if (HOT_RELOAD && self.dirs.asset_folder.len && self.files.has_dir(self.dirs.asset_folder))
     {
         // Before the search, so that a file that changes during it is a change.
-        self.files.watch(self.dirs.asset_folder, &self.assets, &assets::Registry.on_file_changed);
+        self.files.watch(self.dirs.asset_folder, &self.assets, &on_asset_file);
     }
     self.assets.init(self.memory.allocator(ASSET), &self.files, &self.log, self.dirs.asset_folder, &self.events);
     // Before the gems, which can register a component type.
@@ -279,8 +287,7 @@ fn bool? Application.try_update(&self)
 
     // Last, so that a gem or an asset reloads between two frames.
     self.files.update(now);
-    self.assets.reload_changed();
-    self.world.reload_changed();
+    self.world.reload();
     self.gems.update(self);
 
     if (self.frame_limit && --self.frame_limit == 0) self.state = EXITING;
@@ -359,6 +366,20 @@ fn bool forward_event(app::Application* app, void* sender, events::Event* evt)
 {
     app.config.hooks.on_event(app, sender, evt);
     return false; // The program hears the event, and the other listeners get it too.
+}
+
+<*
+ @param [&inout] assets
+ @param path : "of an asset file or a meta file"
+*>
+fn void on_asset_file(assets::Registry* assets, String path, platform::FileChange change)
+{
+    switch (change)
+    {
+        case ADDED: assets.register(path);
+        case CHANGED: assets.reload(path);
+        case REMOVED: assets.unregister(path);
+    }
 }
 
 <*

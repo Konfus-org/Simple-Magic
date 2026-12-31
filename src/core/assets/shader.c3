@@ -43,7 +43,7 @@ module magic::assets;
  - `time` is the time in seconds that the renderer runs.
  - An argument of a macro cannot be the name of a field if the shader also has that name for a uniform, for a global
    or, in capital letters, for a local variable.
- - `#include "noise.glsl"` puts in the text of a file beside the shader. Such a file has no sidecar.
+ - `#include "noise.glsl"` puts in the text of a file beside the shader. Such a file has no meta file.
 
  The fields of `Vertex`, which the function changes:
 

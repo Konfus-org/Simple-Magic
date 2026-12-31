@@ -73,7 +73,7 @@ fn void Registration.undo(&self, app::Application* app)
                 app.commands.registry.unregister(self.command.name);
             }
         case ASSET_LOADER:
-            app.assets.unregister(self.asset_loader);
+            app.assets.unregister_loader(self.asset_loader);
         case COMPONENT_TYPE:
             app.world.unregister(self.component_type);
     }

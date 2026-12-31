@@ -4,14 +4,6 @@ import std::collections::list, std::collections::map, magic;
 
 // --- Constants and faults ---
 
-$featdef MAGIC_HOT_RELOAD_GEMS;
-
-<*
- True if a gem or an asset reloads when its file changes: with the compiler checks, or with the flag. A gem then loads
- from a copy, so that a build can write its file.
-*>
-const bool HOT_RELOAD = env::COMPILER_SAFE_MODE || $feat(MAGIC_HOT_RELOAD_GEMS);
-
 const chrono::Millis WATCH_INTERVAL @private = 250;
 
 const chrono::Millis WATCH_SETTLE_TIME @private = 250;
@@ -308,6 +300,8 @@ fn void FileSystem.check_place(&self, platform::WatchedPlace place, chrono::Mill
     platform::FileWatcher* watcher = &self.watcher;
     List{SettledFile} settled;
     settled.tinit();
+    List{SettledFile} removed;
+    removed.tinit();
     ulong look = ++watcher.looks;
     foreach (file : self.files_of(place))
     {
@@ -324,13 +318,14 @@ fn void FileSystem.check_place(&self, platform::WatchedPlace place, chrono::Mill
         if (watched.look != look && place.has(entry.key))
         {
             platform::FileChange? change = watched.try_settle(0, now, watcher.settle_time);
-            if (try change) settled.push({ entry.key.tcopy(), change });
+            if (try change) removed.push({ entry.key.tcopy(), change });
             if (!watched.seen) unknown.push(entry.key.tcopy());
         }
     };
     // Such as the copy of a gem, which gets a new name each time.
     foreach (path : unknown) watcher.files.remove(path);
     // After the loops, because a hook can add and remove watches.
+    foreach (file : removed) watcher.report(file); // First, so that a file with a new name does not have its old one.
     foreach (file : settled) watcher.report(file);
 }
 

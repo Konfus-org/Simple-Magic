@@ -68,7 +68,7 @@ makes its code with LLVM.
 - A release app has no console, so it shows no log. Read its log in the `logs` folder of the app.
 - The log has one file for each day, and the app keeps the last 10 files.
 - The compiler checks are the contracts, the bounds checks and the null checks. The reload of gems and assets is on
-  with them, or with the `MAGIC_HOT_RELOAD_GEMS` flag.
+  with them, or with the `MAGIC_HOT_RELOAD` flag.
 - `build.sh` sets the subsystem of Windows at the link step. Do not use `@winmain`: it removes the name of the
   program from the arguments, and the engine then ignores the first option.
 - The unit tests always run with the compiler checks on.
@@ -105,7 +105,7 @@ Give a flag to `c3c` as `-D NAME`.
 | Flag | Effect |
 | --- | --- |
 | `MAGIC_LOG_DEBUG`, `MAGIC_LOG_VERBOSE`, `MAGIC_LOG_TRACE`, `MAGIC_LOG_QUIET` | Sets the level of the log. |
-| `MAGIC_HOT_RELOAD_GEMS` | Keeps the reload of gems and assets on in a release build. The other builds always have it on. |
+| `MAGIC_HOT_RELOAD` | Keeps the reload of gems and assets on in a release build. The other builds always have it on. |
 
 ## Make a change
 

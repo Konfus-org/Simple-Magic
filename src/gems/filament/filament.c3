@@ -76,7 +76,7 @@ fn void on_load(gems::Gem* gem)
     Filament* self = gem.state;
     self.app = gem.owner;
     self.cache.init(gem.memory.allocator(RENDERING), &gem.owner.assets);
-    gem.register_asset_loader(assets::loader{assets::Shader}({ "glsl" }, &try_load_shader, &free_shader));
+    gem.register_asset_loader(assets::loader{assets::Shader}({ "glsl" }, &try_load_shader, &unload_shader));
     gem.owner.renderer.backend = self;
 }
 

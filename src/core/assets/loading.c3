@@ -1,6 +1,6 @@
 <* Loads, gives and unloads the assets that the handles name. *>
 module magic::assets;
-import magic;
+import std::collections::list, magic;
 
 // --- Constants and faults ---
 
@@ -25,7 +25,7 @@ excuse NOT_LOADED;
 *>
 macro try_load(assets::Registry* registry, handle)
 {
-    return handle.typed(registry.try_add_user(handle.id, handle.type_name()))!;
+    return handle.typed(registry.try_load(handle.id, handle.type_name()))!;
 }
 
 <*
@@ -37,7 +37,7 @@ macro try_load(assets::Registry* registry, handle)
 *>
 macro try_get(assets::Registry* registry, handle)
 {
-    return handle.typed(registry.try_use(handle.id, handle.type_name()))!;
+    return handle.typed(registry.try_get(handle.id, handle.type_name()))!;
 }
 
 <*
@@ -49,7 +49,7 @@ macro try_get(assets::Registry* registry, handle)
 *>
 macro ulong? try_version(assets::Registry* registry, handle)
 {
-    registry.try_use(handle.id, handle.type_name())!;
+    registry.try_get(handle.id, handle.type_name())!;
     return registry.version_of(handle.id);
 }
 
@@ -63,15 +63,56 @@ macro ulong? try_version(assets::Registry* registry, handle)
 *>
 macro void? try_reload(assets::Registry* registry, handle)
 {
-    return registry.try_replace(handle.id, handle.type_name());
+    return registry.try_reload(handle.id, handle.type_name());
 }
 
 <*
- Removes a user from the asset, and frees it if that was the last one.
+ Loads each asset that `value` has a handle to, such as the model and the materials of a `Renderer`, but not one of a
+ handle that is `@Lazy`. An asset that does not load is there after a person made its file right. A handle fails and
+ gets the id 0, such as the `icon` of a `Spell` with `"icon": 12`, if:
+
+ - No asset has the id 12.
+ - The asset 12 is a model, and `icon` is a `Handle{Texture}`.
+ - The asset 12 loads now, because it needs this spell.
+
+ Two assets must not need each other. If the second one loads after a file changed, the two keep each other loaded until
+ the app closes.
+
+     assets::load(&app.assets, &renderer);
+
+ @param [&inout] registry
+ @param [&inout] value : "a struct or an array"
+ @param [inout] loaded : "gets the id of each asset, for an `unload` with no `value`; null if the handles stay there"
+ @return "the number of handles that failed; the log says why"
+*>
+macro uint load(assets::Registry* registry, value, List{ulong}* loaded = null)
+{
+    HandleUser user = { .registry = registry, .loaded = loaded };
+    assets::visit_handles{$Typeof(*value)}(value, &assets::load_handle, &user);
+    return user.failures;
+}
+
+<*
+ Removes a user from an asset, and frees the asset if that was the last one.
+
+     assets::unload(&app.assets, brass); // One handle, after `try_load`.
+     assets::unload(&app.assets, &renderer); // Each handle in a value, after `load`.
+     assets::unload(&app.assets, ids); // The `ulong[]` that `load` gave.
 
  @param [&inout] registry
 *>
-macro void unload(assets::Registry* registry, handle) => registry.remove_user(handle.id, handle.type_name());
+macro void unload(assets::Registry* registry, value)
+{
+    $switch:
+        $case $Typeof(value) == ulong[]:
+            foreach (id : value) registry.unload(id, registry.type_of(id));
+        $case $Typeof(value)::kind == POINTER:
+            HandleUser user = { .registry = registry };
+            assets::visit_handles{$Typeof(*value)}(value, &assets::unload_handle, &user);
+        $default:
+            registry.unload(value.id, value.type_name());
+    $endswitch
+}
 
 // --- Private API ---
 
@@ -83,35 +124,36 @@ import magic;
  @param name : "of the asset type of the handle, with its module"
  @return? NOT_LOADED
 *>
-fn void*? Registry.try_add_user(&self, ulong id, String name)
+fn void*? Registry.try_load(&self, ulong id, String name)
 {
     assets::File* file = self.try_find_file(id, name)!;
     // A file that loads now can have failed before, and then the log must say that it needs itself.
-    if (!file.asset && !file.is_loading && !file.can_load()) return NOT_LOADED~;
+    if (!file.asset && file.state != LOADING && !file.can_load()) return NOT_LOADED~;
 
     // The first user sets the type. A copy, because the text can be in the library of a gem.
-    bool is_first = !file.users && !file.is_loading;
+    bool is_first = !file.users && file.state != LOADING;
     if (is_first) file.loaded_as = name.copy(self.allocator);
     defer catch if (is_first) self.forget_type(file);
 
     // An asset that reloads is there, but it must not become its own user: that user would never leave.
-    if (!file.asset || file.is_loading) self.try_load_file(file)!;
+    if (!file.asset || file.state == LOADING) self.try_load_file(file)!;
     file.users++;
     return file.asset;
 }
 
 <*
- Adds a user to the asset, also if it does not load. `try_use` gives the asset after a person made its file right.
+ Adds a user to the asset that an asset or an entity needs, also if it does not load. `try_get` gives it after a person
+ made its file right.
 
  @param [&inout] self
  @param name : "of the asset type of the handle, with its module"
  @return? NOT_LOADED : "there is no such asset, or it needs itself; it then has no new user"
 *>
-fn void? Registry.try_link(&self, ulong id, String name)
+fn void? Registry.try_add_dependency(&self, ulong id, String name)
 {
     assets::File* file = self.try_find_file(id, name)!;
     // Its new user would be the asset itself, and would never leave. The load says so in the log.
-    if (file.is_loading) return self.try_load_file(file);
+    if (file.state == LOADING) return self.try_load_file(file);
 
     if (!file.users) file.loaded_as = name.copy(self.allocator);
     // The log says why it did not load.
@@ -137,7 +179,7 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name)
     }
     // Before the load, because a load that fails stops the next user, who can have the right handle.
     // A file that is gone has no extension, and its type is known when it comes back.
-    bool is_wrong = file.path.len && !file.type.len && !file.users && self.is_for_others(file, name);
+    bool is_wrong = file.state != MISSING && !file.type.len && !file.users && self.is_for_others(file, name);
     if (is_wrong || !file.is_of_type(name))
     {
         String type = self.type_name_of(file);
@@ -152,7 +194,7 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name)
  @param name : "of the asset type of the handle, with its module"
  @return? NOT_LOADED
 *>
-fn void*? Registry.try_use(&self, ulong id, String name)
+fn void*? Registry.try_get(&self, ulong id, String name)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
@@ -160,7 +202,7 @@ fn void*? Registry.try_use(&self, ulong id, String name)
     if (!file.asset)
     {
         // A caller can ask in each frame, and the log needs the cause one time.
-        if (file.is_loading || !file.can_load()) return NOT_LOADED~;
+        if (!file.can_load()) return NOT_LOADED~;
         self.try_load_file(file)!;
     }
     return file.asset;
@@ -190,7 +232,7 @@ fn ulong Registry.version_of(&self, ulong id)
  @param name : "of the asset type of the handle, with its module"
  @return? NOT_LOADED
 *>
-fn void? Registry.try_replace(&self, ulong id, String name)
+fn void? Registry.try_reload(&self, ulong id, String name)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
@@ -218,7 +260,7 @@ fn void? Registry.try_load_again(&self, assets::File* file)
  @param [&inout] self
  @param name : "of the asset type of the handle, with its module"
 *>
-fn void Registry.remove_user(&self, ulong id, String name)
+fn void Registry.unload(&self, ulong id, String name)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return;
@@ -255,23 +297,18 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
         self.log.error("'%s' did not load: a loader frees an asset now.", file.path);
         return NOT_LOADED~;
     }
-    if (file.is_loading)
+    if (file.state == LOADING)
     {
         self.log.error("'%s' did not load: it needs itself.", file.path);
         return NOT_LOADED~;
     }
 
-    file.is_loading = true;
-    // Not for a reload that failed: the old asset is there, and its version must stay the same.
-    defer catch if (!file.asset)
-    {
-        file.failed_version = file.version;
-        file.is_lost = true;
-    }
+    file.state = LOADING;
     self.loads++;
     defer
     {
-        file.is_loading = false;
+        // A reload that failed keeps the old asset.
+        file.state = file.asset ? LOADED : FAILED;
         self.loads--;
     }
 
@@ -281,11 +318,11 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
         self.log.error("'%s' did not load: no loader of '%s' reads its extension.", file.path, file.loaded_as);
         return NOT_LOADED~;
     }
-    String? meta = self.files.try_read_text(tmem, string::tformat("%s%s", file.path, SIDECAR_EXT));
+    String? meta = self.files.try_read_text(tmem, string::tformat("%s%s", file.path, META_EXT));
     String? data = self.files.try_read_text(tmem, file.path);
     if (catch meta, data)
     {
-        self.log.error("'%s' did not load: the file or its sidecar did not read.", file.path);
+        self.log.error("'%s' did not load: the file or its meta file did not read.", file.path);
         return NOT_LOADED~;
     }
 
@@ -300,7 +337,6 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     file.asset = asset;
-    file.is_lost = false;
     file.version = ++self.versions;
 }
 
@@ -315,6 +351,7 @@ fn void Registry.drop_asset(&self, assets::File* file)
     if (!file.asset) return;
     void* asset = file.asset;
     file.asset = null;
+    if (file.state == LOADED) file.state = UNLOADED;
     self.free_asset(file, asset);
 }
 
@@ -331,7 +368,7 @@ fn void Registry.free_asset(&self, assets::File* file, void* asset)
     defer self.frees--;
     // Its loader is there: the registry drops the assets of a loader before a different one takes its place.
     assets::Loader* loader = self.loader_of(file);
-    if (loader && loader.free) loader.free(self, asset);
+    if (loader && loader.unload) loader.unload(self, asset);
     alloc::free(self.allocator, asset);
 }
 
