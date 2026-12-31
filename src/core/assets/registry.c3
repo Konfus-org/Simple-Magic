@@ -286,6 +286,7 @@ fn assets::File*? Registry.add(&self, String path) => @pool()
         }
         // It moved, or two meta files have each the id of the other one now.
         self.unregister(file.path);
+        if (file.state != MISSING) return NOT_LOADED~; // A listener of the event registered it.
     }
     file.path = path.copy(self.allocator);
     file.state = UNLOADED;
