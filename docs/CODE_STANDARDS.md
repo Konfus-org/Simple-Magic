@@ -159,7 +159,8 @@ after it.
 
 ### Text
 
-`build.sh` checks the first four rules. `.editorconfig` and `.c3fmt` set these rules for your tools.
+`build.sh` checks the first four rules. `.editorconfig` sets them for your editor. Do not run a formatter on a `.c3`
+file: `c3ls` 1.4.20 and `c3fmt` 0.3.6 break these rules.
 
 - Indent with 4 spaces, not with a tab.
 - Write 120 characters or fewer on a line, with no space at the end.
@@ -169,7 +170,6 @@ after it.
   the result.
 - Put one space after `if`, `for`, `foreach` and `while`, and around an operator. Put none inside parentheses.
 - Put `*` and `[]` against the type: `Window* window`, `char[] data`.
-- Use `// c3fmt off` and `// c3fmt on` only around a layout that has a meaning.
 
 ### Braces and long lines
 
