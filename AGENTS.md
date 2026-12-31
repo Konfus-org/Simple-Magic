@@ -10,6 +10,8 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
 - **Ask before a decision that is hard to reverse:** a public API, the gem ABI, a new dependency or a new module.
 - **Do not change `ABI_VERSION` before the user says so.** When a change breaks the gem ABI, you can recommend a new
   version in the summary.
+- **Rebuild each gem after a change of the gem ABI,** in each configuration that has a folder in `build/bin`. The version
+  stays the same, so the engine does not refuse an old gem, which then reads the wrong memory.
 - **Fix the cause.** Do not make a test weaker, skip it or delete it. Do not hide a warning or a fault.
 - **Fix the copies.** If the same bug is in other places, fix them in the same change.
 - **Simplest first.** Follow [Simplest First](.claude/skills/cleanup/SKILL.md#simplest-first).
