@@ -80,9 +80,20 @@ if [[ "${2:-debug}" != release ]]; then
     libs=("${compiler_libs[@]}" "${libs[@]}")
 fi
 
+# A file that is not there does not bake the shaders again after a change.
+for file in "$source_dir"/shaders/*; do
+    if ! grep -qF "\$embed(\"shaders/$(basename "$file")\")" "$source_dir/compiler.c3"; then
+        echo "compiler_version in $source_dir/compiler.c3 does not have $file." >&2
+        exit 1
+    fi
+done
+
 # A change of the wrapper or of what makes its materials builds the library again, as a new version of Filament does.
 resources=src/core/resources
-version="$FILAMENT_VERSION $has_compiler $(cat "$source_dir"/{wrapper.cpp,compiler.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
+version_now() {
+    echo "$FILAMENT_VERSION $has_compiler $(cat "$source_dir"/{wrapper.cpp,compiler.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
+}
+version="$(version_now)"
 if [[ "$(cat "$lib_out/version" 2>/dev/null || true)" != "$version" ]]; then
     echo "Building the wrapper of Filament" >&2
     rm -rf "${lib_out:?}" "$tmp"
@@ -107,6 +118,11 @@ if [[ "$(cat "$lib_out/version" 2>/dev/null || true)" != "$version" ]]; then
         \( -name filament_c.dll -o -name filament_c.lib -o -name libfilament_c.so -o -name libfilament_c.dylib \) \
         -exec cp {} "$lib_out/" \;
     rm -rf "$tmp"
+    if [[ "$(version_now)" != "$version" ]]; then
+        # The gem takes the texts of these files for the version of its compiler, so they must be the ones in the library.
+        echo "A file changed during the build of the wrapper, so it starts again." >&2
+        exec bash "$0" "$@"
+    fi
     echo "$version" > "$lib_out/version"
 fi
 

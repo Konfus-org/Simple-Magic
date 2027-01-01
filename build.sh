@@ -122,8 +122,13 @@ build_gem() {
 bake_assets() {
     # With no renderer, nothing compiles a shader.
     if [[ "$filament" == no ]]; then return 0; fi
+    local app="build/bin/$platform-${config/release/optimized}"
+    if [[ -z "$(find "$app/Gems" -name '*filament*')" ]]; then
+        echo "The assets of '$1' need the gem 'filament' to bake. Build it too: ./build.sh --$config filament $1" >&2
+        exit 1
+    fi
     # There is no window, so a machine with no screen can bake.
-    (cd "build/bin/$platform-${config/release/optimized}" && SDL_VIDEODRIVER=dummy "./$1" --bake ${2+"$2"})
+    (cd "$app" && SDL_VIDEODRIVER=dummy "./$1" --bake ${2+"$2"})
 }
 
 # Builds one sample beside the QA app, so that it uses the same gems, which it needs to bake its assets. <sample>
@@ -154,8 +159,9 @@ if [[ ${#named[@]} -gt 0 ]]; then
     done
 fi
 
-# A release cannot bake, so the same optimized samples and gems bake its assets.
-if [[ "$config" == release && "$filament" == yes && ${#samples[@]} -gt 0 ]]; then
+# A release cannot bake, so the same optimized samples and gems bake its assets. Also for a gem alone, so that the next
+# sample does not get what the old one baked.
+if [[ "$config" == release && "$filament" == yes ]]; then
     ./build.sh --optimized ${options[@]+"${options[@]}"}
 fi
 

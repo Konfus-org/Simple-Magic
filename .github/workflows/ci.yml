@@ -72,7 +72,7 @@ jobs:
         env:
           SDL_VIDEODRIVER: dummy
         run: |
-          # The folder runs as it is, with no library path: it is what a release puts in a zip.
+          # The apps run with no library path, as in a release.
           cd build/bin/*/
           ./magic-qa --headless --frames "$QA_FRAMES" --frame-cap 240
           ./cubes --headless --frames "$QA_FRAMES" --frame-cap 240

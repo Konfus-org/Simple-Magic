@@ -64,7 +64,7 @@ fn bool Registry.bake_all(&self, String folder, String output = "") => @pool()
 // --- Private API ---
 
 module magic::assets @private;
-import std::collections::list, std::hash::fnv64a, magic;
+import std::collections::list, magic;
 
 <*
  Bakes the file at `path` with `loader`, or takes the data from the cache.
@@ -76,11 +76,11 @@ import std::collections::list, std::hash::fnv64a, magic;
 *>
 fn char[]? Registry.try_bake_with(&self, Allocator allocator, assets::Loader* loader, String path) => @pool()
 {
-    List{String} reads;
+    List{platform::FileRead} reads;
     reads.init(mem); // Not the temporary allocator, because a loader can read in a `@pool` of its own.
     defer
     {
-        foreach (read : reads) read.free(mem);
+        foreach (read : reads) read.path.free(mem);
         reads.free();
     }
     char[]? cached = self.try_read_cache(allocator, loader, path, &reads);
@@ -90,10 +90,10 @@ fn char[]? Registry.try_bake_with(&self, Allocator allocator, assets::Loader* lo
         return cached;
     }
 
-    foreach (read : reads) read.free(mem);
+    foreach (read : reads) read.path.free(mem);
     reads.clear();
     self.log.info("Baking '%s'.", path);
-    List{String}* outer = self.files.reads;
+    List{platform::FileRead}* outer = self.files.reads;
     self.files.reads = &reads;
     char[]? made = self.try_make(allocator, loader, path);
     self.files.reads = outer;
@@ -133,13 +133,13 @@ fn char[]? Registry.try_make(&self, Allocator allocator, assets::Loader* loader,
  @param [&inout] self
  @param [in] needs
 *>
-fn void Registry.set_needs(&self, String path, String[] needs) => @pool()
+fn void Registry.set_needs(&self, String path, platform::FileRead[] needs) => @pool()
 {
     assets::File*? file = self.by_id.get_ref(self.id_of(path));
     if (catch file) return;
     file.free_needs(self.allocator);
     file.needs = alloc::new_array(self.allocator, String, needs.len);
-    foreach (i, need : needs) file.needs[i] = plain_path(need).copy(self.allocator);
+    foreach (i, need : needs) file.needs[i] = plain_path(need.path).copy(self.allocator);
 }
 
 <*
@@ -153,6 +153,7 @@ fn String plain_path(String path)
     parts.tinit();
     foreach (part : path.tsplit("/"))
     {
+        if (part == ".") continue;
         if (part == ".." && parts.len() && parts[^1] != "..")
         {
             parts.remove_last();
@@ -204,7 +205,7 @@ fn bool File.is_made_of(&self, String path)
 *>
 fn String Registry.entry_of(&self, String path)
 {
-    return string::tformat("%s/%016x.baked", self.cache_folder, fnv64a::hash((char[])path));
+    return string::tformat("%s/%016x.baked", self.cache_folder, platform::hash_of((char[])path));
 }
 
 <*
@@ -221,11 +222,8 @@ fn String Registry.baker_line(&self, assets::Loader* loader)
     return string::tformat("%s %x %016x", loader.name, loader.bake_version, compiler_version);
 }
 
-<*
- @param [&in] self
- @return "the line of a file in an entry, from the temporary allocator"
-*>
-fn String Registry.need_line(&self, String path) => string::tformat("%016x %s", self.hash_of(path), path);
+<* @return "the line of a file in an entry, from the temporary allocator" *>
+fn String need_line(platform::FileRead need) => string::tformat("%016x %s", need.hash, need.path);
 
 <*
  @param [&in] self
@@ -235,7 +233,7 @@ fn ulong Registry.hash_of(&self, String path) => @pool()
 {
     String? text = self.files.try_read_text(tmem, path);
     if (catch text) return 0;
-    return fnv64a::hash((char[])text);
+    return platform::hash_of((char[])text);
 }
 
 <*
@@ -243,7 +241,7 @@ fn ulong Registry.hash_of(&self, String path) => @pool()
 
  @param [&in] self
  @param [&in] loader
- @param [&inout] needs : "gets a copy of each path, from its allocator"
+ @param [&inout] needs : "gets each file that the data is made of"
  @return "from `allocator`"
  @return? NOT_FOUND, platform::FILE_NOT_FOUND
 *>
@@ -252,7 +250,7 @@ fn char[]? Registry.try_read_cache(
     Allocator allocator,
     assets::Loader* loader,
     String path,
-    List{String}* needs
+    List{platform::FileRead}* needs
 ) => @pool()
 {
     if (!self.cache_folder.len) return NOT_FOUND~;
@@ -264,15 +262,17 @@ fn char[]? Registry.try_read_cache(
         if (line.starts_with("data "))
         {
             // Two paths can have the same hash, and the first file is the asset itself.
-            if (!needs.len() || needs.first()! != path) return NOT_FOUND~;
+            if (!needs.len() || needs.first()!.path != path) return NOT_FOUND~;
             // A write that stopped part way, or two apps that wrote at the same time, give a different hash.
             if (line != data_line((char[])rest)) return NOT_FOUND~;
             return (char[])rest.copy(allocator);
         }
         if (line.len < 18) return NOT_FOUND~;
-        String need = line[17..];
-        if (line != self.need_line(need)) return NOT_FOUND~;
-        needs.push(need.copy(needs.allocator));
+        platform::FileRead need = { .path = line[17..] };
+        need.hash = self.hash_of(need.path);
+        if (line != need_line(need)) return NOT_FOUND~;
+        need.path = need.path.copy(needs.allocator);
+        needs.push(need);
     }
 }
 
@@ -280,7 +280,7 @@ fn char[]? Registry.try_read_cache(
  @param [in] data
  @return "from the temporary allocator"
 *>
-fn String data_line(char[] data) => string::tformat("data %016x", fnv64a::hash(data));
+fn String data_line(char[] data) => string::tformat("data %016x", platform::hash_of(data));
 
 <*
  Gives the first line of `text` and takes it away from there.
@@ -305,13 +305,19 @@ fn String? try_take_line(String* text)
  @param [in] needs
  @param [in] data
 *>
-fn void Registry.write_cache(&self, assets::Loader* loader, String path, String[] needs, char[] data) => @pool()
+fn void Registry.write_cache(
+    &self,
+    assets::Loader* loader,
+    String path,
+    platform::FileRead[] needs,
+    char[] data
+) => @pool()
 {
     if (!self.cache_folder.len) return;
     DString entry;
     entry.tinit();
     entry.appendf("%s\n", self.baker_line(loader));
-    foreach (need : needs) entry.appendf("%s\n", self.need_line(need));
+    foreach (need : needs) entry.appendf("%s\n", need_line(need));
     entry.appendf("%s\n", data_line(data));
     entry.append((String)data);
     self.files.create_dir(self.cache_folder);

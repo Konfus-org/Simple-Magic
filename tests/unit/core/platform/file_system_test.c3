@@ -238,21 +238,36 @@ fn void read_dir_with_a_filter_gives_the_names_that_have_it_and_frees_the_others
     };
 }
 
-fn void try_read_text_keeps_each_path_one_time_for_who_asks() @test => @pool()
+fn void try_read_text_keeps_each_file_one_time_for_who_asks() @test => @pool()
 {
-    platform::FileSystem files = { .api = { .try_read_file = fn(f, allocator, path) => platform::FILE_NOT_FOUND~ } };
-    List{String} reads;
+    String text = "one";
+    platform::FileSystem files = {
+        .api.try_read_file = fn(f, allocator, path)
+        {
+            if (path == "gone") return platform::FILE_NOT_FOUND~;
+            return (char[])(*(String*)f.backend).copy(allocator);
+        },
+        .backend = &text,
+    };
+    List{platform::FileRead} reads;
     reads.tinit();
     (void)files.try_read_text(tmem, "before");
     files.reads = &reads;
 
     (void)files.try_read_text(tmem, "a");
-    (void)files.try_read_text(tmem, "b");
+    (void)files.try_read_text(tmem, "gone");
     (void)files.try_read_text(tmem, "a");
 
     test::eq(reads.len(), 2);
-    test::eq(reads[0], "a");
-    test::eq(reads[1], "b");
+    test::eq(reads[0].path, "a");
+    test::eq(reads[0].hash, platform::hash_of("one"));
+    test::eq(reads[1].path, "gone");
+    test::eq(reads[1].hash, 0ul);
+
+    text = "two";
+    (void)files.try_read_text(tmem, "a");
+
+    test::eq(reads[0].hash, platform::HASH_OF_TWO);
 }
 
 // --- Private API ---

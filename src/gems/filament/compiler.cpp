@@ -33,26 +33,18 @@ struct Settings : matp::Config {
     std::string toPIISafeString() const noexcept override { return ""; }
 };
 
-// The compiler of one shader is for one graphics library, which takes half the time of two.
-MaterialBuilder::TargetApi api_of(filament::Engine::Backend backend) {
-    using Api = MaterialBuilder::TargetApi;
-    switch (backend) {
-        case filament::Engine::Backend::OPENGL: return Api::OPENGL;
-        case filament::Engine::Backend::VULKAN: return Api::VULKAN;
-        case filament::Engine::Backend::METAL: return Api::METAL;
-        default: break;
-    }
+// For each graphics library, and not only for the one of the app: the cache of the app gives the shader to the next app
+// and to a release, which can draw with a different one.
 #if defined(__APPLE__)
-    return Api::OPENGL | Api::VULKAN | Api::METAL;
+constexpr auto APIS = MaterialBuilder::TargetApi::OPENGL | MaterialBuilder::TargetApi::VULKAN |
+                      MaterialBuilder::TargetApi::METAL;
 #else
-    return Api::OPENGL | Api::VULKAN;
+constexpr auto APIS = MaterialBuilder::TargetApi::OPENGL | MaterialBuilder::TargetApi::VULKAN;
 #endif
-}
 
 } // namespace
 
-// Gives the code for the graphics library of the engine, or for each one if the engine draws with none. The code is
-// empty if the material does not compile. `error` or the log of Filament then says why.
+// Gives the code, which is empty if the material does not compile. `error` or the log of Filament then says why.
 std::vector<uint8_t> compile_material(filament::Engine& engine, const char* text, size_t size, std::string& error) {
     std::unique_ptr<char[]> copy(new char[size + 1]);
     memcpy(copy.get(), text, size);
@@ -65,7 +57,7 @@ std::vector<uint8_t> compile_material(filament::Engine& engine, const char* text
     {
         MaterialBuilder builder;
         matp::MaterialParser parser;
-        utils::Status status = parser.parse(builder, Settings(api_of(engine.getBackend())), length, buffer);
+        utils::Status status = parser.parse(builder, Settings(APIS), length, buffer);
         if (status.isOk()) {
             filamat::Package package = builder.build(engine.getJobSystem());
             if (package.isValid()) code.assign(package.getData(), package.getEnd());

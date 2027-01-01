@@ -56,6 +56,12 @@ struct Poem
     String text; // Owned.
 }
 
+<* A value with a handle. *>
+struct Shelf
+{
+    assets::Handle{Poem} poem;
+}
+
 struct DiskFile
 {
     String path; // Owned.
@@ -70,6 +76,8 @@ struct Disk
     platform::FileSystem system;
     support::Heard* heard; // Not owned.
     String refused; // A path that takes no data.
+    DiskFile saved_in_bake; // A file that a person saves while the loader bakes. Empty for none. Not owned.
+    debug::Log* log; // Not owned.
     int bakes; // How many times the loader baked a file.
 }
 
@@ -355,6 +363,7 @@ fn void a_plain_path_keeps_the_folders_above_the_first() @test => @pool()
     test::eq(assets::plain_path("../../a/b/../c.txt"), "../../a/c.txt");
     test::eq(assets::plain_path("a/b/../../c.txt"), "c.txt");
     test::eq(assets::plain_path("a/b.txt"), "a/b.txt");
+    test::eq(assets::plain_path("a/./b.txt"), "a/b.txt");
 }
 
 fn void an_included_file_with_a_mistake_loads_the_asset_after_the_repair() @test
@@ -365,6 +374,74 @@ fn void an_included_file_with_a_mistake_loads_the_asset_after_the_repair() @test
         disk.write("Assets/line.txt", "bad");
         registry.update("Assets/line.txt", CHANGED);
         test::eq(assets::try_get(registry, POEM)!!.text, "ONE");
+        disk.write("Assets/line.txt", "two");
+
+        registry.update("Assets/line.txt", CHANGED);
+
+        test::eq(assets::try_get(registry, POEM)!!.text, "TWO");
+    };
+}
+
+fn void a_save_during_a_bake_does_not_give_the_old_data_to_the_cache() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.saved_in_bake = { "Assets/line.txt", "two" };
+        assets::try_load(registry, POEM)!!;
+        test::eq(assets::try_get(registry, POEM)!!.text, "ONE");
+
+        registry.update("Assets/line.txt", CHANGED);
+
+        test::eq(assets::try_get(registry, POEM)!!.text, "TWO");
+    };
+}
+
+fn void an_asset_whose_first_load_failed_loads_after_the_repair_of_an_included_file() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/line.txt", "bad");
+        Shelf shelf = { .poem = POEM };
+        assets::load(registry, &shelf);
+        defer assets::unload(registry, &shelf);
+        test::@error(assets::try_get(registry, POEM), assets::NOT_LOADED);
+        disk.write("Assets/line.txt", "two");
+
+        registry.update("Assets/line.txt", CHANGED);
+
+        // `update` made the asset, and not this call.
+        int bakes = disk.bakes;
+        test::eq(assets::try_get(registry, POEM)!!.text, "TWO");
+        test::eq(disk.bakes, bakes);
+    };
+}
+
+fn void a_file_that_the_asset_no_longer_includes_loads_nothing_again() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.bake_all(FOLDER);
+        assets::try_load(registry, POEM)!!;
+        disk.write("Assets/a.poem", "alone");
+        registry.update("Assets/a.poem", CHANGED);
+        ulong before = assets::try_version(registry, POEM)!!;
+        disk.write("Assets/line.txt", "two");
+
+        registry.update("Assets/line.txt", CHANGED);
+
+        test::eq(assets::try_version(registry, POEM)!!, before);
+    };
+}
+
+fn void an_app_that_starts_from_the_cache_loads_an_asset_again_after_a_change_of_an_included_file() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.bake_all(FOLDER);
+        registry.free(); // A new app has only what is on the disk.
+        disk.open();
+        assets::try_load(registry, POEM)!!;
+        test::eq(disk.bakes, 1);
         disk.write("Assets/line.txt", "two");
 
         registry.update("Assets/line.txt", CHANGED);
@@ -415,8 +492,8 @@ macro @with_disk(; @body(Disk* disk, assets::Registry* registry))
         disk.write("Assets/a.poem", "use line.txt");
         disk.write("Assets/a.poem.meta", `{ "id": 1 }`);
         disk.write("Assets/line.txt", "one");
-        disk.assets.init(mem, &disk.system, log, FOLDER, cache_folder: "Cache");
-        disk.assets.register_loader(assets::loader{Poem}({ "poem" }, &try_load_poem, &unload_poem, &try_bake_poem));
+        disk.log = log;
+        disk.open();
         defer disk.free();
         @body(&disk, &disk.assets);
     };
@@ -459,7 +536,9 @@ fn char[]? try_bake_poem(assets::Source* source, Allocator allocator)
     String text = ((String)source.data).trim();
     if (text.starts_with("use ")) text = files.try_read_text(tmem, string::tformat("Assets/%s", text[4..].trim()))!;
     if (text.starts_with("from ")) text = files.try_read_text(tmem, text[5..])!;
-    disk_of(source).bakes++;
+    Disk* disk = disk_of(source);
+    disk.bakes++;
+    if (disk.saved_in_bake.path) disk.write(disk.saved_in_bake.path, disk.saved_in_bake.text);
     if (text == "bad")
     {
         source.registry.log.error("%s:1: It is bad.", source.path);
@@ -470,6 +549,13 @@ fn char[]? try_bake_poem(assets::Source* source, Allocator allocator)
 
 <* @param [&in] source *>
 fn Disk* disk_of(assets::Source* source) => (Disk*)source.registry;
+
+<* @param [&inout] self *>
+fn void Disk.open(&self)
+{
+    self.assets.init(mem, &self.system, self.log, FOLDER, cache_folder: "Cache");
+    self.assets.register_loader(assets::loader{Poem}({ "poem" }, &try_load_poem, &unload_poem, &try_bake_poem));
+}
 
 <* @param [&inout] self *>
 fn void Disk.add_poem(&self, String name, uint id, String text) => @pool()
