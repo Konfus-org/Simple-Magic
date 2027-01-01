@@ -120,7 +120,7 @@ fn assets::Mesh simplify(Allocator allocator, assets::Mesh* mesh, Target target)
         return reduce(allocator, mesh, triangles, error, meshopt_c::PRUNE, stays.ptr);
     }
     // First a simpler form of each leaf, so that more of them can stay.
-    sz simpler = (sz)(whole * math::sqrt(target.part) / 2);
+    sz simpler = max((sz)(whole * math::sqrt(target.part) / 2), (sz)pieces::MIN_KEPT * 2);
     assets::Mesh flat = reduce(tmem, mesh, simpler, 1, 0, null);
     shape = pieces::find(&flat);
     return shape.thin(allocator, &flat, triangles, pieces::area(mesh));
