@@ -112,6 +112,7 @@ fn void each_table_of_the_app_is_registered() @test
     {
         const String[*] ENTRIES = {
             "magic::platform::WindowApi.pump",
+            "magic::assets::SimplifierApi.make_levels",
             "magic::platform::InputApi.read",
             "magic::platform::ClockApi.datetime",
             "magic::platform::FileSystemApi.read_dir",

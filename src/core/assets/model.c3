@@ -4,7 +4,7 @@ import magic;
 
 // --- Constants and faults ---
 
-<* An index of a mesh is past its vertices, or the indices are not triangles. *>
+<* An index of a mesh is past its vertices, the indices are not triangles, or the levels are not in their order. *>
 excuse BAD_MESH;
 
 // --- Types ---
@@ -15,6 +15,17 @@ excuse BAD_MESH;
 *>
 struct Model
 {
+    assets::Mesh[] meshes; // Owned.
+    assets::ModelLevel[] levels; // The simpler versions, from the largest `size` to the smallest. Owned.
+}
+
+<*
+ A version of a model with fewer triangles, for an entity that is small in the picture. A gem such as `meshopt` makes
+ the levels when the model bakes.
+*>
+struct ModelLevel
+{
+    float size; // An entity that takes less than this part of the height of the window has this level.
     assets::Mesh[] meshes; // Owned.
 }
 
@@ -51,6 +62,13 @@ fn assets::Loader model_loader()
 fn void? Model.try_check(&self)
 {
     foreach (&mesh : self.meshes) mesh.try_check()!;
+    float last = float::inf;
+    foreach (&level : self.levels)
+    {
+        if (!(level.size > 0 && level.size < last)) return BAD_MESH~;
+        last = level.size;
+        foreach (&mesh : level.meshes) mesh.try_check()!;
+    }
 }
 
 <*

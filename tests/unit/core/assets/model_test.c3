@@ -43,6 +43,29 @@ fn void a_model_with_part_of_a_triangle_does_not_load() @test
     };
 }
 
+fn void a_model_whose_levels_are_not_from_large_to_small_does_not_load() @test
+{
+    String[*] levels = {
+        `[{ "size": 0.1 }, { "size": 0.3 }]`, `[{ "size": 0.1 }, { "size": 0.1 }]`, `[{ "size": 0 }]`
+    };
+    foreach (wrong : levels)
+    {
+        @with_model(string::tformat(`{ "levels": %s }`, wrong); assets::Registry* registry)
+        {
+            test::@error(assets::try_load(registry, MODEL), assets::NOT_LOADED);
+        };
+    }
+}
+
+fn void a_level_with_an_index_past_its_vertices_does_not_load() @test
+{
+    const String LEVEL = `{ "levels": [{ "size": 0.1, "meshes": [{ "indices": [0, 1, 2] }] }] }`;
+    @with_model(LEVEL; assets::Registry* registry)
+    {
+        test::@error(assets::try_load(registry, MODEL), assets::NOT_LOADED);
+    };
+}
+
 // --- Private API ---
 
 <* Runs the body with the registry of an app that has one model. The app stops if the model does not free its memory. *>

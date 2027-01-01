@@ -13,7 +13,7 @@ struct Resources
     Allocator allocator;
     graphics::Renderer* renderer; // Not owned.
     assets::Registry* assets; // Not owned.
-    HashMap{ulong, graphics::MeshCopy} meshes;
+    HashMap{ulong, graphics::ModelCopy} models; // Each one owns the slice of its `levels`.
     HashMap{ulong, graphics::Material} materials; // Each one owns the slice of its `textures`.
     HashMap{ulong, graphics::ShaderCopy} shaders;
     HashMap{ulong, graphics::TextureCopy} textures;
@@ -28,10 +28,18 @@ struct Resources
     List{graphics::Texture} old_textures;
 }
 
-struct MeshCopy @private
+struct ModelCopy @private
+{
+    graphics::LevelMesh[] levels; // From the full model to the simplest one. Empty if the asset is not there.
+    maths::Vector3 middle; // Of the sphere around the model, in the space of the model.
+    float radius; // Of that sphere, in metres.
+    ulong version; // Of the asset.
+}
+
+struct LevelMesh @private
 {
     graphics::Mesh mesh;
-    ulong version; // Of the asset.
+    float size; // As in `assets::ModelLevel`. It does not count for the full model.
 }
 
 struct ShaderCopy @private
@@ -61,7 +69,7 @@ struct TextureCopy @private
 fn void Resources.init(&self, Allocator allocator, graphics::Renderer* renderer, assets::Registry* assets)
 {
     *self = { .allocator = allocator, .renderer = renderer, .assets = assets };
-    self.meshes.init(allocator);
+    self.models.init(allocator);
     self.materials.init(allocator);
     self.shaders.init(allocator);
     self.textures.init(allocator);
@@ -77,7 +85,7 @@ fn void Resources.init(&self, Allocator allocator, graphics::Renderer* renderer,
 *>
 fn void Resources.free(&self)
 {
-    self.meshes.free();
+    self.models.free();
     self.materials.free();
     self.shaders.free();
     self.textures.free();
@@ -101,7 +109,7 @@ fn void Resources.clear(&self)
     self.renderer.api.begin_scene(self.renderer);
     self.renderer.api.end_scene(self.renderer);
 
-    self.meshes.@each(; ulong id, graphics::MeshCopy copy) { self.old_meshes.push(copy.mesh); };
+    self.models.@each(; ulong id, graphics::ModelCopy copy) { self.retire(copy); };
     self.materials.@each(; ulong id, graphics::Material material) { alloc::free(self.allocator, material.textures); };
     self.shaders.@each(; ulong id, graphics::ShaderCopy copy) { self.old_shaders.push(copy.shader); };
     self.textures.@each(; ulong id, graphics::TextureCopy copy)
@@ -117,7 +125,7 @@ fn void Resources.clear(&self)
     self.cube = {};
     self.has_cube = false;
     self.covers.clear();
-    self.meshes.clear();
+    self.models.clear();
     self.materials.clear();
     self.shaders.clear();
     self.textures.clear();
@@ -127,7 +135,7 @@ fn void Resources.clear(&self)
 <* @param [&in] self *>
 fn bool Resources.has_copies(&self)
 {
-    return self.meshes.len() || self.materials.len() || self.shaders.len() || self.textures.len()
+    return self.models.len() || self.materials.len() || self.shaders.len() || self.textures.len()
         || self.covers.len() || self.has_cube
         || self.old_meshes.len() || self.old_shaders.len() || self.old_textures.len();
 }
@@ -140,12 +148,12 @@ fn bool Resources.has_copies(&self)
 *>
 fn void Resources.refresh(&self) => @pool()
 {
-    foreach (id : self.meshes.tkeys())
+    foreach (id : self.models.tkeys())
     {
-        graphics::MeshCopy copy = self.meshes.get(id) ?? {};
+        graphics::ModelCopy copy = self.models.get(id) ?? {};
         if (copy.version == self.version_of((assets::Handle{assets::Model}){ id })) continue;
-        self.old_meshes.push(copy.mesh);
-        self.meshes.remove(id);
+        self.retire(copy);
+        self.models.remove(id);
     }
     foreach (id : self.materials.tkeys())
     {
@@ -200,22 +208,16 @@ fn void Resources.drop_old(&self)
 }
 
 <*
- Gives the meshes of a model, and uploads them at the first use.
+ Gives the meshes of one level of a model, and uploads all its levels at the first use.
 
  @param [&inout] self
+ @param level : "0 for the full model"
  @return "null if the asset is not there, or if the renderer cannot draw it; the log says why"
 *>
-fn graphics::Mesh Resources.mesh(&self, assets::Handle{assets::Model} handle)
+fn graphics::Mesh Resources.mesh(&self, assets::Handle{assets::Model} handle, uint level = 0)
 {
-    if (try known = self.meshes.get(handle.id)) return known.mesh;
-
-    assets::Model*? model = assets::try_get(self.assets, handle);
-    if (catch model) return {};
-    graphics::MeshCopy copy = {
-        .mesh = self.renderer.api.upload_mesh(self.renderer, model), .version = self.version_of(handle)
-    };
-    self.meshes.set(handle.id, copy);
-    return copy.mesh;
+    graphics::ModelCopy copy = self.model(handle);
+    return level < copy.levels.len ? copy.levels[level].mesh : {};
 }
 
 <*
@@ -333,12 +335,73 @@ fn graphics::Texture Resources.target(&self, assets::Handle{assets::Texture} han
 // --- Private API ---
 
 module magic::graphics @private;
-import magic;
+import std::math, magic;
 
 // --- Constants and faults ---
 
 <* The name of the texture of a shader that has directions and not colours. *>
 const String NORMAL_MAP = "normal_map";
+
+<*
+ Gives the copy of a model, and uploads its levels at the first use.
+
+ @param [&inout] self
+ @return "valid until `refresh`"
+*>
+fn graphics::ModelCopy Resources.model(&self, assets::Handle{assets::Model} handle)
+{
+    if (try known = self.models.get(handle.id)) return known;
+
+    assets::Model*? model = assets::try_get(self.assets, handle);
+    if (catch model) return {};
+    graphics::ModelCopy copy = {
+        .levels = alloc::new_array(self.allocator, graphics::LevelMesh, 1 + model.levels.len),
+        .version = self.version_of(handle),
+    };
+    copy.levels[0].mesh = self.renderer.api.upload_mesh(self.renderer, model);
+    foreach (i, level : model.levels)
+    {
+        assets::Model simpler = { .meshes = level.meshes };
+        copy.levels[i + 1] = { self.renderer.api.upload_mesh(self.renderer, &simpler), level.size };
+    }
+    copy.measure(model);
+    self.models.set(handle.id, copy);
+    return copy;
+}
+
+<*
+ Takes the sphere around the box of the model.
+
+ @param [&inout] self
+ @param [&in] model
+*>
+fn void ModelCopy.measure(&self, assets::Model* model)
+{
+    maths::Vector3 low = float::inf;
+    maths::Vector3 high = -float::inf;
+    foreach (&mesh : model.meshes)
+    {
+        foreach (&vertex : mesh.vertices)
+        {
+            low = math::min(low, vertex.position);
+            high = math::max(high, vertex.position);
+        }
+    }
+    if (low.x > high.x) return; // It has no vertex.
+    self.middle = (low + high) * 0.5f;
+    self.radius = (high - low).length() * 0.5f;
+}
+
+<*
+ Keeps the meshes of a copy until `drop_old`, and frees the copy.
+
+ @param [&inout] self
+*>
+fn void Resources.retire(&self, graphics::ModelCopy copy)
+{
+    foreach (level : copy.levels) self.old_meshes.push(level.mesh);
+    alloc::free(self.allocator, copy.levels);
+}
 
 <*
  Gives the material that says what failed.

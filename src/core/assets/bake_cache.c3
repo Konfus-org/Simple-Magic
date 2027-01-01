@@ -4,7 +4,7 @@
  An entry of the cache is one file. Its first line says what baked it. Then it has each file that the data is made of
  with its hash, the hash of the data, and the data:
 
-     magic.assets.Shader 0 4f1be0aa27c0d3c5
+     magic.assets.Shader 0 4f1be0aa27c0d3c5 1d7a90c2be63f8a4
      9ae16a3b2f90404f Assets/water.glsl
      05b4a1ff2b1e7c10 Assets/waves.glsl
      data c96c5795d7870f42
@@ -219,7 +219,15 @@ fn String Registry.baker_line(&self, assets::Loader* loader)
 {
     graphics::ShaderCompiler* compiler = self.shader_compiler;
     ulong compiler_version = compiler ? compiler.api.version(compiler) : 0;
-    return string::tformat("%s %x %016x", loader.name, loader.bake_version, compiler_version);
+    assets::Simplifier* simplifier = self.simplifier;
+    ulong simplifier_version = simplifier ? simplifier.api.version(simplifier) : 0;
+    return string::tformat(
+        "%s %x %016x %016x",
+        loader.name,
+        loader.bake_version,
+        compiler_version,
+        simplifier_version
+    );
 }
 
 <* @return "the line of a file in an entry, from the temporary allocator" *>

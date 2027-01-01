@@ -5,13 +5,13 @@
 You need `bash`, `curl`, `git`, `cmake` and a C++ compiler. On Windows, use Git Bash, and get the compiler with the
 C++ tools of Visual Studio.
 
-The flecs gem and the assimp gem build their libraries from source. On Linux and macOS, SDL also has no
+The flecs, assimp and meshopt gems build their libraries from source. On Linux and macOS, SDL also has no
 prebuilt library. On Linux, the build of SDL also needs the development packages of X11, which the
 [SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
 `SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
 
-The sample `cabin` keeps its large files in Git LFS. Without them it builds, but it does not show its models,
-and a full release build fails.
+The sample `cabin` keeps its large files in Git LFS. Without them it builds, but its assets do not bake, it
+does not show its models, and a full release build fails.
 
 The filament gem uses the prebuilt libraries of Filament:
 
@@ -36,20 +36,22 @@ It must show no warning and no failed test.
 
 ### Baked assets
 
-Some assets need work before the app can use them, such as a shader, which must compile. An asset that is ready for the
-app is baked. `src/core/assets/bake.c3` says how a loader bakes, and `src/core/assets/shader.c3` says what a shader has
-in it.
+Some assets need work before the app can use them, such as a shader, which must compile, or a model, which gets its
+levels. A level is a simpler version of a model, which the renderer draws when the model is small in the window. An
+asset that is ready for the app is baked. `src/core/assets/bake.c3` says how a loader bakes, `src/core/assets/shader.c3` says
+what a shader has in it, and `src/core/assets/model.c3` says what a level is.
 
 - A debug or optimized sample reads the files in `samples/<name>/Assets`. Save a file while the sample runs, and it
   loads again. The app bakes a changed shader itself and stops for about a second. If the file has a mistake, the log says
   where, and the app keeps the last asset that was right.
 - `build.sh` runs each sample with the option `--bake`, so a mistake in an asset that bakes also fails the build.
 - The cache is in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, or of
-  what bakes it: the sources of the shader compiler, or the `bake_version` of the loader.
+  what bakes it: the sources of the shader compiler, the sources of the gem `meshopt`, which makes the levels, or the
+  `bake_version` of the loader.
 - A release loads only baked files, and has no `--bake`. So `build.sh --release` first does an optimized build, which
   then bakes a copy of the assets for the release.
 - No asset loads in an app that bakes, so `on_init` must accept an asset that does not load.
-- With `--no-filament`, the build bakes nothing.
+- With `--no-filament`, the build bakes nothing, so such a release shows no model.
 - For a program of your own, set `cache_folder` in the `dirs` of its `app::Config`. For its release, copy the assets and
   run `./game --bake <the copy>`.
 

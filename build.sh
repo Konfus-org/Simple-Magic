@@ -123,10 +123,18 @@ build_gem() {
 bake_assets() {
     # With no renderer, nothing compiles a shader.
     if [[ "$filament" == no ]]; then return 0; fi
-    local app="build/bin/$platform-${config/release/optimized}"
-    if [[ -z "$(find "$app/Gems" -name '*filament*')" ]]; then
-        echo "The assets of '$1' need the gem 'filament' to bake. Add 'filament' to the names after ./build.sh." >&2
-        exit 1
+    local app="build/bin/$platform-${config/release/optimized}" gem
+    for gem in filament assimp meshopt; do
+        if [[ -z "$(find "$app/Gems" -name "*$gem*")" ]]; then
+            echo "The assets of '$1' need the gem '$gem' to bake. Add '$gem' to the names after ./build.sh." >&2
+            exit 1
+        fi
+    done
+    # Without Git LFS, git writes a few lines of text in the place of each large file, and no loader can read them.
+    if [[ -n "$(find "samples/$1/Assets" -type f -size -2 -exec grep -l '^version https://git-lfs' {} +)" ]]; then
+        echo "The assets of '$1' do not bake, because they need Git LFS. Run 'git lfs pull' to get them." >&2
+        if [[ "$config" == release ]]; then exit 1; fi
+        return 0
     fi
     # There is no window, so a machine with no screen can bake.
     (cd "$app" && SDL_VIDEODRIVER=dummy "./$1" --bake ${2+"$2"})
@@ -169,6 +177,8 @@ samples=(cubes cabin)
 gems=(template world_streaming flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
+# It only bakes, and a release has its models baked.
+if [[ "$config" != release ]]; then gems+=(meshopt); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
     # Just the ones named: the way to rebuild a gem while the app runs.

@@ -371,6 +371,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
         .libraries = LIBRARIES,
         .threads = THREADS,
         .shader_compiler = SHADER_COMPILER,
+        .simplifier = assets::SIMPLIFIER_DEFAULTS,
         .renderer = RENDERER,
         .entities = ecs::DEFAULTS,
         .backend = self,

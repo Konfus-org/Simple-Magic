@@ -208,6 +208,20 @@ fn void a_new_version_of_the_shader_compiler_bakes_each_file_again() @test
     };
 }
 
+fn void a_new_version_of_the_simplifier_bakes_each_file_again() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.bake_all(FOLDER);
+        assets::Simplifier simplifier = { .api.version = fn(simplifier) => 12 };
+        registry.simplifier = &simplifier;
+
+        registry.bake_all(FOLDER);
+
+        test::eq(disk.bakes, 2);
+    };
+}
+
 fn void a_mistake_in_one_file_changes_no_file_and_each_mistake_is_in_the_log() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)
