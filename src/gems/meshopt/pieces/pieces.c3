@@ -7,6 +7,9 @@ import std::collections::list, std::collections::map, std::math, std::sort, magi
 <* The fewest pieces that are leaves, and not the parts of a thing. *>
 const uint MIN_LEAVES = 64;
 
+<* The fewest pieces that `thin` keeps, so that a small bush does not lose all its leaves. *>
+const uint MIN_KEPT = 16;
+
 <* The largest part of the area that one leaf has. The trunk of a tree has more. *>
 const float MAX_LEAF_AREA = 0.05;
 
@@ -69,6 +72,7 @@ fn bool Shape.is_leaves(&self, assets::Mesh* mesh) => @pool()
         largest = max(largest, area);
         if (is_open[piece]) open += area;
     }
+    if (whole <= 0) return false;
     return largest <= whole * MAX_LEAF_AREA && open >= whole * MIN_OPEN_AREA;
 }
 
@@ -114,7 +118,7 @@ fn char[] Shape.find_seams(&self, assets::Mesh* mesh)
 
  @param [&in] self
  @param [&in] mesh
- @param triangles : "about how many to keep"
+ @param triangles : "about how many to keep, but at least `MIN_KEPT` pieces stay"
  @param area : "the area that the result has, in square metres"
  @return "each slice is from `allocator`"
 *>
@@ -139,9 +143,9 @@ fn assets::Mesh Shape.thin(
     sort::quicksort(order);
     bool[] is_kept = alloc::new_array(tmem, bool, self.pieces);
     sz kept;
-    foreach (key : order)
+    foreach (i, key : order)
     {
-        if (kept >= triangles) break;
+        if (kept >= triangles && i >= MIN_KEPT) break;
         uint piece = (uint)key;
         is_kept[piece] = true;
         kept += sizes[piece];
@@ -282,7 +286,7 @@ fn uint end_of(uint[] links, uint place)
 fn void Shape.find_borders(&self, assets::Mesh* mesh) => @pool()
 {
     HashMap{ulong, uint} uses;
-    uses.tinit((uint)mesh.indices.len);
+    uses.tinit();
     foreach (i, index : mesh.indices) (*uses.get_or_create_ref(self.edge_of(mesh, i)))++;
     foreach (i, &is_border : self.is_border) *is_border = (uses.get(self.edge_of(mesh, i)) ?? 0) == 1;
 }

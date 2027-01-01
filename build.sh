@@ -123,13 +123,14 @@ build_gem() {
 bake_assets() {
     # With no renderer, nothing compiles a shader.
     if [[ "$filament" == no ]]; then return 0; fi
-    local app="build/bin/$platform-${config/release/optimized}" gem
+    local app="build/bin/$platform-${config/release/optimized}" gem missing=""
     for gem in filament assimp meshopt; do
-        if [[ -z "$(find "$app/Gems" -name "*$gem*")" ]]; then
-            echo "The assets of '$1' need the gem '$gem' to bake. Add '$gem' to the names after ./build.sh." >&2
-            exit 1
-        fi
+        if [[ -z "$(find "$app/Gems" -name "*$gem*")" ]]; then missing+=" $gem"; fi
     done
+    if [[ -n "$missing" ]]; then
+        echo "The assets of '$1' need more gems to bake. Add these to the names after ./build.sh:$missing" >&2
+        exit 1
+    fi
     # Without Git LFS, git writes a few lines of text in the place of each large file, and no loader can read them.
     if [[ -n "$(find "samples/$1/Assets" -type f -size -2 -exec grep -l '^version https://git-lfs' {} +)" ]]; then
         echo "The assets of '$1' do not bake, because they need Git LFS. Run 'git lfs pull' to get them." >&2
@@ -177,7 +178,7 @@ samples=(cubes cabin)
 gems=(template world_streaming flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
-# It only bakes, and a release has its models baked.
+# It only bakes, and a release has its models baked. The optimized build that a release does first has it.
 if [[ "$config" != release ]]; then gems+=(meshopt); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
@@ -185,7 +186,11 @@ if [[ ${#named[@]} -gt 0 ]]; then
     samples=()
     gems=()
     for name in "${named[@]}"; do
-        if [[ -d "samples/$name" ]]; then samples+=("$name"); else gems+=("$name"); fi
+        if [[ -d "samples/$name" ]]; then
+            samples+=("$name")
+        elif [[ "$config" != release || "$name" != meshopt ]]; then
+            gems+=("$name")
+        fi
     done
 fi
 

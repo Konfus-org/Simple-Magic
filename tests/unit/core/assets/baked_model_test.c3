@@ -96,6 +96,24 @@ fn void baked_data_that_stops_early_does_not_load() @test => @pool()
     };
 }
 
+<* If the count came first to an allocation, it would want more memory than there is. *>
+fn void baked_data_with_a_count_that_is_too_large_does_not_load() @test
+{
+    @with_rock(; assets::Registry* registry)
+    {
+        char[4] count = { 0xFF, 0xFF, 0xFF, 0xFF };
+        assets::Source source = { .registry = registry, .data = &count };
+        assets::Model model;
+
+        test::@error(assets::try_load_baked_model(&source, &model), assets::BAD_MESH);
+    };
+}
+
+fn void a_baked_model_has_a_version() @test
+{
+    test::ne(assets::baked_model_version(), 0UL);
+}
+
 fn void a_baked_model_with_an_index_past_its_vertices_does_not_load() @test => @pool()
 {
     @with_rock(; assets::Registry* registry)

@@ -55,6 +55,43 @@ fn void closed_pieces_are_not_leaves() @test => @pool()
     test::eq(pieces::find(&mesh).is_leaves(&mesh), false);
 }
 
+fn void a_mesh_with_no_triangle_has_no_piece() @test => @pool()
+{
+    assets::Mesh mesh;
+
+    Shape shape = pieces::find(&mesh);
+
+    test::eq(shape.pieces, 0u);
+    test::eq(shape.is_leaves(&mesh), false);
+    test::eq(shape.thin(tmem, &mesh, 0, 0).indices.len, 0);
+}
+
+fn void pieces_with_no_area_are_not_leaves() @test => @pool()
+{
+    assets::Mesh mesh = make_leaves(100);
+    foreach (&vertex : mesh.vertices) vertex.position.y = 0;
+
+    test::eq(pieces::find(&mesh).is_leaves(&mesh), false);
+}
+
+fn void a_negative_zero_is_the_same_place_as_a_zero() @test => @pool()
+{
+    assets::Mesh mesh = make_leaves(1);
+    foreach (&vertex : mesh.vertices[..2]) vertex.position.z = -0.0f;
+
+    test::eq(pieces::find(&mesh).pieces, 1u);
+}
+
+fn void thin_keeps_some_pieces_of_a_small_bush() @test => @pool()
+{
+    assets::Mesh mesh = make_leaves(100);
+    Shape shape = pieces::find(&mesh);
+
+    assets::Mesh thinner = shape.thin(tmem, &mesh, 0, 100);
+
+    test::eq(pieces::find(&thinner).pieces, 16u);
+}
+
 fn void thin_keeps_whole_pieces() @test => @pool()
 {
     assets::Mesh mesh = make_leaves(100);

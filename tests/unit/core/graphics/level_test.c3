@@ -168,6 +168,22 @@ fn void two_entities_with_different_levels_get_two_draws() @test
     };
 }
 
+fn void each_model_has_its_own_levels() @test
+{
+    @with_scene(; app::Application* app, Machine* machine)
+    {
+        change(app, machine, HOUSE_FILE, WITH_LEVELS);
+        add_model(app, HOUSE, PLAIN);
+        add_model(app, TREE, PLAIN);
+        add_camera(app, 15);
+
+        draw(app);
+
+        test::eq(machine.calls.count("draw 2 with"), 1); // The first level of the house.
+        test::eq(machine.calls.count("draw 4 with"), 1); // The tree, which has no level.
+    };
+}
+
 fn void the_level_of_an_entity_that_is_gone_is_forgotten() @test
 {
     @with_scene(; app::Application* app, Machine* machine)

@@ -3,7 +3,7 @@
  other, so that an app copies them and reads no format of a different program.
 *>
 module magic::assets;
-import magic;
+import std::hash::fnv64a, magic;
 
 // --- Public API ---
 
@@ -25,6 +25,19 @@ fn char[] bake_model(assets::Source* source, Allocator allocator, assets::Model*
     writer = { .data = alloc::new_array(allocator, char, writer.size) };
     writer.write(&baked);
     return writer.data;
+}
+
+<*
+ Gives the hash of the files that say what the baked form is. A loader that uses `bake_model` adds it to its
+ `bake_version`, so that the models bake again after a change of the form. A release bakes nothing, so it gives 0.
+*>
+fn ulong baked_model_version()
+{
+    $if build::HOT_RELOAD:
+        return fnv64a::hash($embed("baked_model.c3")) * 31 + fnv64a::hash($embed("model.c3"));
+    $else
+        return 0;
+    $endif
 }
 
 <*

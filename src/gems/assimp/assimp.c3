@@ -52,7 +52,8 @@ fn void on_load(gems::Gem* gem)
     );
     $if build::HOT_RELOAD:
         // The hash of what reads a model, so that nobody has to give the loader a new number.
-        loader.bake_version = fnv64a::hash($embed("assimp.c3")) * 31 + fnv64a::hash($embed("wrapper.c"));
+        loader.bake_version = assets::baked_model_version() * 31 + fnv64a::hash($embed("assimp.c3"));
+        loader.bake_version = loader.bake_version * 31 + fnv64a::hash($embed("wrapper.c"));
         loader.bake_version = loader.bake_version * 31 + fnv64a::hash($embed("deps.sh"));
     $endif
     gem.register_asset_loader(loader);
