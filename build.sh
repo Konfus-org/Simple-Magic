@@ -102,38 +102,42 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-# Builds one gem into the Gems folder of $out. <gem>
-build_gem() {
-    # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
-    # and prints the c3c arguments that link to the libraries.
-    # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
-    local deps_args=() deps_script="src/gems/$1/deps.sh" deps_output arg
-    if [[ ! -f "$deps_script" ]]; then deps_script="src/gems/${1%%_*}/deps.sh"; fi
-    if [[ -f "$deps_script" ]]; then
-        deps_output="$(bash "$deps_script" "$out" "$config")"
-        while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
-    fi
-    local sources="src/gems/$1"
-    if [[ ! -d "$sources" ]]; then sources="$(dirname "$deps_script")"; fi
-    build_baking_target "$1" "$sources" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
-}
-
-# The gems whose loaders have a `bake`. A change of one of them bakes each asset again.
-baking_gems=()
-if [[ "$filament" == yes ]]; then baking_gems+=(filament); fi
-
 # Builds one target that can bake, and keeps the version of what it is made of. The cache of the assets needs the
-# version of the library that bakes, and the sources can be newer.
-# <target> <folder of the target> <output folder> [c3c argument]...
-build_baking_target() {
+# version of the library that bakes, and the sources can be newer. <target> <folder of it> <function> [argument]...
+keep_version() {
     local target="$1" version
     # Before the build, so that a source that changes during it gives a new version the next time.
     version="$(find "$2" src/core/assets/bake.c3 src/core/assets/shader.c3 -type f ! -path '*/Assets/*' \
         -exec cksum {} + | LC_ALL=C sort | cksum)"
     rm -f "$obj/$target.version"
-    build_target "$target" "${@:3}"
+    "${@:3}"
     echo "$version" > "$obj/$target.version"
 }
+
+# Builds one gem into the Gems folder of $out. <gem>
+build_gem() {
+    # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
+    local folder="src/gems/$1"
+    if [[ ! -d "$folder" ]]; then folder="src/gems/${1%%_*}"; fi
+    if [[ ! -d "$folder" ]]; then echo "There is no gem or sample '$1'." >&2; exit 1; fi
+    keep_version "$1" "$folder" build_gem_library "$1" "$folder"
+}
+
+# Builds the library of one gem and what it loads. <gem> <folder of the gem>
+build_gem_library() {
+    # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
+    # and prints the c3c arguments that link to the libraries.
+    local deps_args=() deps_output arg
+    if [[ -f "$2/deps.sh" ]]; then
+        deps_output="$(bash "$2/deps.sh" "$out" "$config")"
+        while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
+    fi
+    build_target "$1" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
+}
+
+# The gems whose loaders have a `bake`. A change of one of them bakes each asset again.
+baking_gems=()
+if [[ "$filament" == yes ]]; then baking_gems+=(filament); fi
 
 # Runs a build function for the copy of the app that bakes the assets of a release, because a release cannot bake.
 # That copy is no part of the release. <function> [argument]...
@@ -153,7 +157,7 @@ bake_assets() {
     if [[ "$config" == release ]]; then app="$obj/baker" built="$obj/baker/obj"; fi
     for target in "${baking_gems[@]}" "$1"; do
         if [[ ! -f "$built/$target.version" ]]; then
-            echo "The assets of '$1' need '$target' to bake. Build it first: ./build.sh ${baking_gems[*]} $1" >&2
+            echo "The assets of '$1' need '$target' to bake. Build it first: ./build.sh --$config ${baking_gems[*]} $1" >&2
             exit 1
         fi
         version+="$(< "$built/$target.version") "
@@ -174,8 +178,8 @@ copy_assets() {
 
 # Builds one sample beside the QA app, so that it uses the same gems, which it needs to bake its assets. <sample>
 build_sample() {
-    for_baker build_baking_target "$1" "samples/$1" "$obj/baker"
-    build_baking_target "$1" "samples/$1" "$out" ${app_args[@]+"${app_args[@]}"}
+    for_baker keep_version "$1" "samples/$1" build_target "$1" "$obj/baker"
+    keep_version "$1" "samples/$1" build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
     copy_assets "$1" "$out/Assets/$1"
 }
 
