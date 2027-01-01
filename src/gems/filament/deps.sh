@@ -91,7 +91,10 @@ done
 # A change of the wrapper or of what makes its materials builds the library again, as a new version of Filament does.
 resources=src/core/resources
 version_now() {
-    echo "$FILAMENT_VERSION $has_compiler $(cat "$source_dir"/{wrapper.cpp,compiler.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
+    local sum
+    sum="$(cat "$source_dir"/{wrapper.cpp,compiler.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* \
+        "$resources"/* | cksum)"
+    echo "$FILAMENT_VERSION $has_compiler $sum ${matc_args[*]}"
 }
 version="$(version_now)"
 if [[ "$(cat "$lib_out/version" 2>/dev/null || true)" != "$version" ]]; then
@@ -119,9 +122,9 @@ if [[ "$(cat "$lib_out/version" 2>/dev/null || true)" != "$version" ]]; then
         -exec cp {} "$lib_out/" \;
     rm -rf "$tmp"
     if [[ "$(version_now)" != "$version" ]]; then
-        # The gem takes the texts of these files for the version of its compiler, so they must be the ones in the library.
+        # The gem takes the texts of these files for the version of its compiler, so the library must be made of them.
         echo "A file changed during the build of the wrapper, so it starts again." >&2
-        exec bash "$0" "$@"
+        exec bash "$source_dir/deps.sh" "$@"
     fi
     echo "$version" > "$lib_out/version"
 fi

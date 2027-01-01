@@ -60,11 +60,12 @@ makes its code with LLVM.
 
 | Folder | Holds |
 | --- | --- |
-| `build/bin/<platform>/` | The QA app, the samples, the `Gems` folder and the libraries that the gems load, such as `SDL3.dll`. A release also has the `Assets` folder. |
+| `build/bin/<platform>/` | The QA app, the samples, the `Gems` folder and the libraries that the gems load, such as `SDL3.dll`. A release has no QA app, and has the `Assets` folder. |
 | `build/obj/<platform>/` | Each other file: the unit tests, the object files, and the `.pdb` and `.lib` files of Windows. |
 
 - The `build/bin/<platform>/` of a release holds only what a person needs to run the app. Put the folder in a zip. The
-  other two read their assets from `samples/`, so they run only from there.
+  build of all the gems and samples runs each sample from a copy of it, and fails if a log has an error. If you run the app in the folder,
+  delete `logs/` before you zip it. The other two read their assets from `samples/`, so they run only from there.
 - A full build deletes the two folders of its `<platform>` first, so that no file of an older build stays in them.
 - A full build also deletes each other file in `build/`. It keeps the folders of the other configurations.
 - Do not make the build write a different file into `build/bin/<platform>/`. Put it in `build/obj/<platform>/`.

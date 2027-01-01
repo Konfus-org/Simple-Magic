@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the engine's QA app, the samples and every gem into build/bin/<system>-clang-<processor>-<configuration>,
-# such as build/bin/win-clang-x64-debug, and runs the unit tests. The folder of a release has all that the app needs.
+# such as build/bin/win-clang-x64-debug, and runs the unit tests. The folder of a release has no QA app, and can go into
+# a zip as it is.
 # Gets what the build needs and puts it in deps/: c3c, and what each gem names in the deps.sh of its folder.
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
@@ -124,7 +125,7 @@ bake_assets() {
     if [[ "$filament" == no ]]; then return 0; fi
     local app="build/bin/$platform-${config/release/optimized}"
     if [[ -z "$(find "$app/Gems" -name '*filament*')" ]]; then
-        echo "The assets of '$1' need the gem 'filament' to bake. Build it too: ./build.sh --$config filament $1" >&2
+        echo "The assets of '$1' need the gem 'filament' to bake. Add 'filament' to the names after ./build.sh." >&2
         exit 1
     fi
     # There is no window, so a machine with no screen can bake.
@@ -143,6 +144,24 @@ build_sample() {
     mkdir -p "$out/Assets/$1"
     cp -R "samples/$1/Assets/." "$out/Assets/$1/"
     bake_assets "$1" "../$platform-release/Assets/$1"
+}
+
+# Runs each sample of a release from a copy of its folder, as a person who got it does. The log files thus go to the
+# copy, and not into the release. <sample>...
+check_release() {
+    local copy="$obj/check" sample
+    rm -rf "${copy:?}"
+    cp -R "$out" "$copy"
+    rm -rf "${copy:?}/logs"
+    for sample in "$@"; do
+        echo "Running the release of $sample"
+        (cd "$copy" && SDL_VIDEODRIVER=dummy "./$sample" --headless --frames 120)
+        if grep -h "\[ERROR\]" "$copy"/logs/*.log >&2; then
+            echo "The release of $sample has errors." >&2
+            exit 1
+        fi
+    done
+    rm -rf "${copy:?}"
 }
 
 samples=(cubes cabin)
@@ -174,7 +193,8 @@ if [[ ${#named[@]} -eq 0 ]]; then
     find build -mindepth 1 -maxdepth 1 ! -name bin ! -name obj -exec rm -rf {} +
     find build/bin build/obj -mindepth 1 -maxdepth 1 \
         ! -name '*-clang-*-debug' ! -name '*-clang-*-optimized' ! -name '*-clang-*-release' -exec rm -rf {} +
-    build_target magic-qa "$out" ${app_args[@]+"${app_args[@]}"}
+    # Not in a release, whose folder a person gets as it is.
+    if [[ "$config" != release ]]; then build_target magic-qa "$out"; fi
     # The unit tests need nothing built and nothing on disk. They run with the checks of the compiler on.
     "$C3C" test magic-tests --output-dir "$obj" --build-dir "$obj"
 fi
@@ -183,4 +203,10 @@ for gem in ${gems[@]+"${gems[@]}"}; do build_gem "$gem"; done
 for sample in ${samples[@]+"${samples[@]}"}; do build_sample "$sample"; done
 
 echo
-echo "Run it:  cd $out && ./cubes, ./cabin or ./magic-qa"
+if [[ "$config" == release ]]; then
+    # With a part of the gems, a sample has errors that say so.
+    if [[ ${#named[@]} -eq 0 && "$sdl" == yes && "$filament" == yes ]]; then check_release "${samples[@]}"; fi
+    echo "The release is in $out. Put the folder in a zip."
+else
+    echo "Run it:  cd $out && ./cubes, ./cabin or ./magic-qa"
+fi

@@ -15,6 +15,7 @@ Run each command in the root of the repository. `<platform>` is the folder that 
 | Run | `cd build/bin/<platform> && ./magic-qa --headless --frames 600` | 1 minute |
 
 - The build also runs the tests. It must show no warning and no failed test.
+- A release has no QA app.
 - The QA app, `magic-qa`, does not stop on its own without `--frames`.
 
 ## Branches
