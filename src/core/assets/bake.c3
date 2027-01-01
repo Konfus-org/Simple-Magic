@@ -1,7 +1,7 @@
 <*
- The files that a loader bakes. The build does this with the option `--bake` of the app, so that a mistake in a file
- stops the build and the app starts fast. An app that is not a release also does it, for a file that changed while it
- runs.
+ The files that a loader bakes, such as a shader, which must compile. The build does this with the option `--bake` of
+ the app, so that a mistake in a file stops the build. An app that is not a release also does it, for a file that
+ changed. The cache has the results. A release loads only baked files.
 *>
 module magic::assets;
 import magic;
@@ -18,8 +18,8 @@ excuse NOT_BAKED;
 
 <*
  Makes the data that the `LoadFn` of the same loader gets from the file that a person wrote. It logs each mistake with
- the path and the line. It reads a different file only with `source.registry.files.try_read_text`, so that the build
- knows which files the data is made of.
+ the path and the line. It reads a different file only with `source.registry.files.try_read_text`, so that a
+ change of that file bakes the asset again.
 
  @param [&in] source : "its `data` is what the person wrote"
  @return "from `allocator`"
@@ -32,39 +32,28 @@ alias BakeFn = fn char[]?(assets::Source* source, Allocator allocator);
  @param [&in] self
  @param path : "of an asset file"
 *>
-fn bool Registry.can_bake(&self, String path) => self.baker_of(path) != null;
+fn bool Registry.can_bake(&self, String path)
+{
+    assets::File*? file = self.by_id.get_ref(self.id_of(path));
+    if (catch file) return false;
+    return self.baker_of(file) != null;
+}
 
 <*
- Bakes the file at `path`, as a `Baker` writes it in the place of the file. The log says what is wrong with it.
+ Gives the baked data of the file at `path`, from the cache if that has it. The log says what is wrong with the file.
 
  @param [&inout] self
- @param path : "of an asset file that is not baked"
+ @param path : "of an asset file"
  @return "with `BAKED_MARK`; from `allocator`"
  @return? NOT_BAKED
 *>
-fn char[]? Registry.try_bake(&self, Allocator allocator, String path) => @pool()
+fn char[]? Registry.try_bake(&self, Allocator allocator, String path)
 {
-    assets::Loader* loader = self.baker_of(path);
+    assets::File*? file = self.by_id.get_ref(self.id_of(path));
+    if (catch file) return NOT_BAKED~;
+    assets::Loader* loader = self.baker_of(file);
     if (!loader) return NOT_BAKED~;
-    String? meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT));
-    String? data = self.files.try_read_text(tmem, path);
-    if (catch meta, data)
-    {
-        self.log.error("'%s' is not baked: the file or its meta file did not read.", path);
-        return NOT_BAKED~;
-    }
-
-    assets::Source source = { .registry = self, .path = path, .meta = meta, .data = (char[])data };
-    char[]? made = loader.bake(&source, tmem);
-    if (catch err = made)
-    {
-        self.log.error("'%s' is not baked: %s.", path, err);
-        return NOT_BAKED~;
-    }
-    char[] marked = alloc::new_array(allocator, char, BAKED_MARK.len + made.len);
-    marked[:BAKED_MARK.len] = BAKED_MARK[..];
-    marked[BAKED_MARK.len..] = made[..];
-    return marked;
+    return self.try_bake_with(allocator, loader, path);
 }
 
 <* @param [in] data : "what a file has" *>
@@ -83,14 +72,13 @@ import magic;
  loads it.
 
  @param [&in] self
+ @param [&in] file
 *>
-fn assets::Loader* Registry.baker_of(&self, String path)
+fn assets::Loader* Registry.baker_of(&self, assets::File* file)
 {
-    assets::File*? file = self.by_id.get_ref(self.id_of(path));
-    if (catch file) return null;
     foreach_r (&loader : self.loaders)
     {
-        if (loader.can_read(path) && file.has_meta_type(loader.name)) return loader.bake ? loader : null;
+        if (loader.can_read(file.path) && file.has_meta_type(loader.name)) return loader.bake ? loader : null;
     }
     return null;
 }
@@ -106,19 +94,16 @@ fn void? Loader.try_fill(&self, assets::Source* source, void* asset) => @pool()
 {
     if (self.bake)
     {
-        if (is_baked(source.data))
+        if (!is_baked(source.data))
         {
-            source.data = source.data[BAKED_MARK.len..];
+            $if build::HOT_RELOAD:
+                source.data = source.registry.try_bake_with(tmem, self, source.path)!;
+            $else
+                source.registry.log.error("The build did not bake '%s', and a release does not.", source.path);
+                return NOT_BAKED~;
+            $endif
         }
-        else if (build::HOT_RELOAD)
-        {
-            source.data = self.bake(source, tmem)!;
-        }
-        else
-        {
-            source.registry.log.error("The build did not bake '%s', and a release does not.", source.path);
-            return NOT_BAKED~;
-        }
+        source.data = source.data[BAKED_MARK.len..];
     }
     return self.load(source, asset);
 }

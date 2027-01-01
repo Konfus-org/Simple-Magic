@@ -15,12 +15,11 @@ fn void the_bake_option_bakes_the_assets_and_exits() @test
         machine.running = true;
         app::Application app;
 
-        int code = app.run({ "app", "--bake", "cache", "1" }, machine.config());
+        int code = app.run({ "app", "--bake", "Out" }, machine.config());
 
         test::eq(code, 0);
         test::eq(machine.calls.count("compile_shader Assets/water.glsl"), 1);
-        test::eq(machine.calls.count("write_file Assets/water.glsl"), 1);
-        test::eq(machine.calls.count("create_dir cache"), 1);
+        test::eq(machine.calls.count("write_file Out/water.glsl"), 1);
         test::eq(machine.updates, 0u);
     };
 }
@@ -34,7 +33,6 @@ fn void an_app_that_bakes_opens_no_window() @test
         app.run({ "app", "--bake" }, machine.config());
 
         test::eq(machine.calls.count("open_window"), 0);
-        test::eq(machine.calls.count("create_dir ./bake"), 1);
     };
 }
 
@@ -49,7 +47,7 @@ fn void a_mistake_in_an_asset_gives_the_exit_code_1() @test
 
         test::eq(code, 1);
         test::eq(machine.heard.count("water.glsl:2: No such name."), 1);
-        test::eq(machine.calls.count("write_file Assets/water.glsl"), 0);
+        test::eq(machine.calls.count("write_file Assets"), 0);
     };
 }
 
@@ -66,20 +64,6 @@ fn void a_bake_with_no_folder_of_assets_gives_the_exit_code_1() @test
     };
 }
 
-fn void the_bake_option_with_a_list_leaves_the_file_for_a_running_app() @test
-{
-    support::@with_machine(files: SHADER[..]; Machine* machine)
-    {
-        app::Application app;
-
-        int code = app.run({ "app", "--bake", "cache", "1", "list" }, machine.config());
-
-        test::eq(code, 0);
-        test::eq(machine.calls.count("compile_shader"), 0);
-        test::eq(machine.calls.count("write_file list"), 1);
-    };
-}
-
 fn void the_bake_option_bakes_what_the_program_registers_in_on_init() @test
 {
     FakeFile[*] files = { { "a.song", "la" }, { "a.song.meta", `{ "id": 7 }` } };
@@ -90,10 +74,10 @@ fn void the_bake_option_bakes_what_the_program_registers_in_on_init() @test
         config.hooks = &singer;
         app::Application app;
 
-        int code = app.run({ "app", "--bake" }, config);
+        int code = app.run({ "app", "--bake", "Out" }, config);
 
         test::eq(code, 0);
-        test::eq(machine.calls.count("write_file Assets/a.song"), 1);
+        test::eq(machine.calls.count("write_file Out/a.song"), 1);
         test::eq(singer.has_loaded, false); // A load would bake the file one more time.
     };
 }
@@ -109,18 +93,6 @@ fn void the_bake_option_does_nothing_while_the_app_runs() @test
         test::eq(app.state, app::State.RUNNING);
         test::eq(machine.calls.count("compile_shader"), 0);
         test::eq(machine.heard.count("--bake is only for the start of an app."), 1);
-    };
-}
-
-fn void the_bake_option_gives_its_version_to_the_cache() @test
-{
-    support::@with_machine(files: SHADER[..]; Machine* machine)
-    {
-        app::Application app;
-
-        app.run({ "app", "--bake", "cache", "filament-12" }, machine.config());
-
-        test::eq(machine.calls.count(".needs filament-12\n"), 1);
     };
 }
 
@@ -151,6 +123,22 @@ fn void a_program_that_fails_in_on_init_gives_the_exit_code_1_and_bakes_nothing(
 
         test::eq(code, 1);
         test::eq(machine.calls.count("compile_shader"), 0);
+    };
+}
+
+fn void the_bake_option_fills_the_cache_of_the_app() @test
+{
+    support::@with_machine(files: SHADER[..]; Machine* machine)
+    {
+        app::Config config = machine.config();
+        config.dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets", .cache_folder = "Cache" };
+        app::Application app;
+
+        int code = app.run({ "app", "--bake" }, config);
+
+        test::eq(code, 0);
+        test::eq(machine.calls.count("create_dir Cache"), 1);
+        test::eq(machine.calls.count("write_file Cache/"), 1);
     };
 }
 

@@ -27,7 +27,6 @@ The filament gem uses the prebuilt libraries of Filament:
 ./build.sh --no-filament                   # skip the renderer
 ./build.sh template                        # rebuild just that gem
 ./build.sh cubes                           # rebuild just that sample
-./build.sh --assets cubes                  # give the running sample its changed assets
 ```
 
 `build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app,
@@ -36,24 +35,22 @@ It must show no warning and no failed test.
 
 ### Baked assets
 
-Some assets need work before the app can use them, such as a shader, which must compile. `build.sh` does this with the
-option `--bake` of each sample, so a mistake in such an asset fails the build.
+Some assets need work before the app can use them, such as a shader, which must compile. An asset that is ready for the
+app is baked. `src/core/assets/bake.c3` says how a loader bakes, and `src/core/assets/shader.c3` says what a shader has
+in it.
 
-- `--bake` calls the `bake` of each `assets::Loader`, also of one that the program registers in `on_init`.
-  `src/core/assets/bake.c3` says what it does, and `src/core/assets/shader.c3` says what a shader has in it.
+- A debug or optimized sample reads the files in `samples/<name>/Assets`. Save a file while the sample runs, and it
+  loads again. The app bakes a changed shader itself and stops for about a second. If the file has a mistake, the log says
+  where, and the app keeps the last asset that was right.
+- `build.sh` runs each sample with the option `--bake`, so a mistake in an asset that bakes also fails the build.
+- The cache is in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, or of
+  what bakes it: the sources of the shader compiler, or the `bake_version` of the loader.
+- A release loads only baked files, and has no `--bake`. So `build.sh --release` first does an optimized build, which
+  then bakes a copy of the assets for the release.
 - No asset loads in an app that bakes, so `on_init` must accept an asset that does not load.
-- A release does not have `--bake`, and loads only baked files. `build.sh --release` thus first builds an optimized copy
-  of the samples and the gems in `build/obj/<platform>/baker/`, and bakes with that.
-- The results are in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, of
-  the code of the sample, or of a gem in `baking_gems` of `build.sh`. If a gem gets a `bake`, put its name there.
 - With `--no-filament`, the build bakes nothing.
-- To see a change, run `./build.sh --assets cubes` while the sample runs. The app then bakes the file itself. A shader
-  stops the app for about a second. If the file has a mistake, the log says where, and the app keeps the last asset that
-  was right. For an app of a different configuration, give its option too, such as `--optimized`.
-- An app cannot bake a changed shader that includes a shader with a meta file. That one needs a new build. Include a
-  file with no meta file, as `pixel_art.glsl` of `cabin`.
-- For a program of your own, run it on a copy of its assets:
-  `./game --dirs . Gems <copy> --bake <cache folder> <version of the gems>`. With no version, it bakes each file again.
+- For a program of your own, set `cache_folder` in the `dirs` of its `app::Config`. For its release, copy the assets and
+  run `./game --bake <the copy>`.
 
 ### The build output
 
@@ -63,10 +60,11 @@ makes its code with LLVM.
 
 | Folder | Holds |
 | --- | --- |
-| `build/bin/<platform>/` | The QA app, the samples, the `Gems` folder, the `Assets` folder and the libraries that the gems load, such as `SDL3.dll`. |
+| `build/bin/<platform>/` | The QA app, the samples, the `Gems` folder and the libraries that the gems load, such as `SDL3.dll`. A release also has the `Assets` folder. |
 | `build/obj/<platform>/` | Each other file: the unit tests, the object files, and the `.pdb` and `.lib` files of Windows. |
 
-- `build/bin/<platform>/` holds only what a person needs to run the app. To release it, put the folder in a zip.
+- The `build/bin/<platform>/` of a release holds only what a person needs to run the app. Put the folder in a zip. The
+  other two read their assets from `samples/`, so they run only from there.
 - A full build deletes the two folders of its `<platform>` first, so that no file of an older build stays in them.
 - A full build also deletes each other file in `build/`. It keeps the folders of the other configurations.
 - Do not make the build write a different file into `build/bin/<platform>/`. Put it in `build/obj/<platform>/`.

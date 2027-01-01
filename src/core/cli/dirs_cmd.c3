@@ -27,5 +27,8 @@ fn void run(app::Application* app, String[] args)
         app.log.warn("--dirs needs 3 values");
         return;
     }
-    app.dirs = { app.commands.keep(args[0]), app.commands.keep(args[1]), app.commands.keep(args[2]) };
+    // The cache folder stays the one of the program.
+    app.dirs.root = app.commands.keep(args[0]);
+    app.dirs.gem_folder = app.commands.keep(args[1]);
+    app.dirs.asset_folder = app.commands.keep(args[2]);
 }

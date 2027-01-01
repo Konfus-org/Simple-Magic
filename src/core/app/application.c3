@@ -29,6 +29,7 @@ struct Dirs
     String root;
     String gem_folder;
     String asset_folder;
+    String cache_folder; // For the baked assets of an app that is not a release. Empty for a bake at each start.
 }
 
 <* The engine instance, which owns each registry, the gem loader, and each part that a program or a gem uses. *>
@@ -127,7 +128,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         &self.log,
         self.dirs.asset_folder,
         &self.events,
-        &self.shader_compiler
+        &self.shader_compiler,
+        self.dirs.cache_folder
     );
     self.assets.loads_nothing = self.bake.is_due;
     // Before the gems, which can register a component type.
@@ -378,12 +380,7 @@ fn bool forward_event(app::Application* app, void* sender, events::Event* evt)
 *>
 fn void on_asset_file_changed(assets::Registry* assets, String path, platform::FileChange change)
 {
-    switch (change)
-    {
-        case ADDED: assets.register(path);
-        case CHANGED: assets.reload(path);
-        case REMOVED: assets.unregister(path);
-    }
+    assets.update(path, change);
 }
 
 <*
@@ -403,7 +400,7 @@ fn bool on_request_exit(app::Application* app, void* sender, events::AppExitRequ
  @param [&inout] self
  @return "false if an asset has a mistake"
 *>
-fn bool Application.bake_assets(&self) => @pool()
+fn bool Application.bake_assets(&self)
 {
     String folder = self.dirs.asset_folder;
     if (!folder.len || !self.files.has_dir(folder))
@@ -411,13 +408,7 @@ fn bool Application.bake_assets(&self) => @pool()
         self.log.error("There is no folder '%s' with assets to bake.", folder);
         return false;
     }
-    assets::Baker baker = {
-        .assets = &self.assets,
-        .folder = folder,
-        .cache = self.bake.cache ?: string::tformat("%s/bake", self.dirs.root),
-        .version = self.bake.version,
-    };
-    return self.bake.list.len ? baker.list_changed(self.bake.list) : baker.bake_all();
+    return self.assets.bake_all(folder, self.bake.output);
 }
 
 <*

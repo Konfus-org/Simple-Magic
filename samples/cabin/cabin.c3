@@ -72,7 +72,13 @@ fn int main(String[] args)
     app::Config config = {
         .hooks = &cabin,
         .name = "Cabin",
-        .dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets/cabin" },
+        .dirs = {
+            .root = ".",
+            .gem_folder = "Gems",
+            // The files that a person edits, so that a change shows at once. A release has a baked copy of them.
+            .asset_folder = build::HOT_RELOAD ? "../../../samples/cabin/Assets" : "Assets/cabin",
+            .cache_folder = "../../../deps/baked/cabin",
+        },
     };
     return app.run(args, config);
 }

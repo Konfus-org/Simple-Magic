@@ -35,6 +35,7 @@ struct Loader
     assets::LoadFn{void} load;
     assets::UnloadFn{void} unload; // Null if the assets own nothing.
     assets::BakeFn bake; // Null if `load` reads the file as a person wrote it.
+    ulong bake_version; // Give it a new number after a change of `bake`, so that the cache does not count.
     void* defaults; // What a new asset starts as. Null for an asset that is all zero. Not owned.
 }
 

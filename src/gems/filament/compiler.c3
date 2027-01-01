@@ -3,9 +3,34 @@
  A release build does not have `compiler.cpp`.
 *>
 module filament @private;
-import filament::shaders, filament_c, magic;
+import filament::shaders, filament_c, std::hash::fnv64a, magic;
 
 // --- Private API ---
+
+<*
+ Gives the hash of each file that a compiled shader depends on, so that nobody has to give the compiler a new number.
+ `deps.sh` has the version of Filament.
+
+ @param [&in] compiler
+*>
+fn ulong compiler_version(graphics::ShaderCompiler* compiler)
+{
+    ulong version;
+    $if build::HOT_RELOAD:
+        version = hash_on(version, $embed("compiler.c3"));
+        version = hash_on(version, $embed("compiler.cpp"));
+        version = hash_on(version, $embed("deps.sh"));
+        version = hash_on(version, $embed("shaders/translator.c3"));
+        version = hash_on(version, $embed("shaders/tokens.c3"));
+        version = hash_on(version, $embed("shaders/messages.c3"));
+        version = hash_on(version, $embed("shaders/vertex.glsl"));
+        version = hash_on(version, $embed("shaders/fragment.glsl"));
+    $endif
+    return version;
+}
+
+<* @param [in] source *>
+fn ulong hash_on(ulong version, char[] source) => version * 31 + fnv64a::hash(source);
 
 <* @param [&inout] compiler *>
 fn graphics::CompiledShader compile_shader(

@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # Builds the engine's QA app, the samples and every gem into build/bin/<system>-clang-<processor>-<configuration>,
-# such as build/bin/win-clang-x64-debug, and runs the unit tests. That folder holds only what the app needs to run.
+# such as build/bin/win-clang-x64-debug, and runs the unit tests. The folder of a release has all that the app needs.
 # Gets what the build needs and puts it in deps/: c3c, and what each gem names in the deps.sh of its folder.
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
 #   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 850 MB
 #   ./build.sh template cubes                   # rebuild just those gems and samples
-#   ./build.sh --assets cubes                   # give a running sample its changed assets, and build no code
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -48,25 +47,25 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
-# The arguments: a configuration, --no-sdl, --no-filament, --assets, or the names of gems and samples.
+# The arguments: a configuration, --no-sdl, --no-filament, or the names of gems and samples.
 config=debug
-only_assets=no
 sdl=yes
 filament=yes
 named=()
+options=() # Each argument but the configuration.
 for arg in "$@"; do
     case "$arg" in
         --debug | --optimized | --release) config="${arg#--}" ;;
         --no-sdl) sdl=no ;;
         --no-filament) filament=no ;;
-        --assets) only_assets=yes ;;
         -*)
             echo "Unknown option '$arg'." \
-                "The options are --debug, --optimized, --release, --no-sdl, --no-filament and --assets." >&2
+                "The options are --debug, --optimized, --release, --no-sdl and --no-filament." >&2
             exit 1
             ;;
         *) named+=("$arg") ;;
     esac
+    case "$arg" in --debug | --optimized | --release) ;; *) options+=("$arg") ;; esac
 done
 
 # What each configuration gives to c3c. Debug and optimized keep the checks of the compiler and a console.
@@ -81,10 +80,11 @@ esac
 # The name of this system and processor, such as win-clang-x64. c3c makes its code with LLVM, as clang does.
 case "$(uname -s)" in Linux) os=linux ;; Darwin) os=macos ;; *) os=win ;; esac
 case "$(uname -m)" in arm64 | aarch64) arch=arm64 ;; *) arch=x64 ;; esac
-# out holds only what a person needs to run the app, so the folder can go into a zip as it is.
+# out of a release holds only what a person needs to run the app, so the folder can go into a zip as it is.
 # obj holds each other file of the build: the unit tests, the object files, and the .pdb and .lib files of Windows.
-out="build/bin/$os-clang-$arch-$config"
-obj="build/obj/$os-clang-$arch-$config"
+platform="$os-clang-$arch"
+out="build/bin/$platform-$config"
+obj="build/obj/$platform-$config"
 
 # In release the app is a Windows app with no console window. The linker sets that, so the `main` of a program
 # stays the same in each configuration and gets the same arguments. A gem is a library and has no subsystem.
@@ -102,154 +102,48 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-# Builds one target that can bake, and keeps the version of what it is made of. The cache of the assets needs the
-# version of the library that bakes, and the sources can be newer. <target> <folder of it> <function> [argument]...
-keep_version() {
-    local target="$1" version
-    # Before the build, so that a source that changes during it gives a new version the next time.
-    version="$(find "$2" src/core/assets/bake.c3 src/core/assets/shader.c3 -type f ! -path '*/Assets/*' \
-        -exec cksum {} + | LC_ALL=C sort | cksum)"
-    rm -f "$obj/$target.version"
-    "${@:3}"
-    echo "$version" > "$obj/$target.version"
-}
-
 # Builds one gem into the Gems folder of $out. <gem>
 build_gem() {
-    # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
-    local folder="src/gems/$1"
-    if [[ ! -d "$folder" ]]; then folder="src/gems/${1%%_*}"; fi
-    if [[ ! -d "$folder" ]]; then echo "There is no gem or sample '$1'." >&2; exit 1; fi
-    keep_version "$1" "$folder" build_gem_library "$1" "$folder"
-}
-
-# Builds the library of one gem and what it loads. <gem> <folder of the gem>
-build_gem_library() {
     # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
     # and prints the c3c arguments that link to the libraries.
-    local deps_args=() deps_output arg
-    if [[ -f "$2/deps.sh" ]]; then
-        deps_output="$(bash "$2/deps.sh" "$out" "$config")"
+    # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
+    local deps_args=() deps_script="src/gems/$1/deps.sh" deps_output arg
+    if [[ ! -f "$deps_script" ]]; then deps_script="src/gems/${1%%_*}/deps.sh"; fi
+    if [[ -f "$deps_script" ]]; then
+        deps_output="$(bash "$deps_script" "$out" "$config")"
         while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
     fi
     build_target "$1" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
 }
 
-# The gems whose loaders have a `bake`. A change of one of them bakes each asset again.
-baking_gems=()
-if [[ "$filament" == yes ]]; then baking_gems+=(filament); fi
-
-# Runs a build function for the copy of the app that bakes the assets of a release, because a release cannot bake.
-# That copy is no part of the release. <function> [argument]...
-for_baker() {
-    if [[ "$config" != release ]]; then return 0; fi
-    local out="$obj/baker" config=optimized config_args=(-O1) app_args=()
-    local obj="$out/obj"
-    mkdir -p "$out/Gems" "$obj"
-    "$@"
-}
-
-# Bakes the assets of one sample in a folder, in their place, with the option `--bake` of the sample. With a file for
-# the list, an asset that changed stays as it is, for a running app to bake. <sample> <folder> [file for the list]
+# Bakes the assets of one sample into its cache in deps/, so that a mistake in an asset stops the build. An app that is
+# not a release reads the files of `samples/` itself, and bakes the ones that change.
+# <sample> [folder for the baked files]
 bake_assets() {
-    if [[ ${#baking_gems[@]} -eq 0 ]]; then return 0; fi
-    local app="$out" built="$obj" target version=""
-    if [[ "$config" == release ]]; then app="$obj/baker" built="$obj/baker/obj"; fi
-    for target in "${baking_gems[@]}" "$1"; do
-        if [[ ! -f "$built/$target.version" ]]; then
-            echo "The assets of '$1' need '$target' to bake. Build it first: ./build.sh --$config ${baking_gems[*]} $1" >&2
-            exit 1
-        fi
-        version+="$(< "$built/$target.version") "
-    done
-    # The log file goes to obj, because out holds only what a person needs to run the app. There is no window, so a
-    # machine with no screen can bake.
-    SDL_VIDEODRIVER=dummy "$app/$1" --dirs "$obj" "$app/Gems" "$2" --bake "deps/baked/$1" "$version" ${3+"$3"}
-}
-
-# Copies the assets of one sample to a folder, and bakes the copy. <sample> <folder> [file for the list]
-copy_assets() {
-    # First without the assets of an older build, because one that has a new name would be there two times.
-    rm -rf "${2:?}"
-    mkdir -p "$2"
-    cp -R "samples/$1/Assets/." "$2/"
-    bake_assets "$1" "$2" ${3+"$3"}
+    # With no renderer, nothing compiles a shader.
+    if [[ "$filament" == no ]]; then return 0; fi
+    # There is no window, so a machine with no screen can bake.
+    (cd "build/bin/$platform-${config/release/optimized}" && SDL_VIDEODRIVER=dummy "./$1" --bake ${2+"$2"})
 }
 
 # Builds one sample beside the QA app, so that it uses the same gems, which it needs to bake its assets. <sample>
 build_sample() {
-    for_baker keep_version "$1" "samples/$1" build_target "$1" "$obj/baker"
-    keep_version "$1" "samples/$1" build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
-    copy_assets "$1" "$out/Assets/$1"
-}
-
-# Gives the sample in $out only the assets that changed, because a running app loads each file again that is new.
-# <sample>
-update_assets() {
-    local from="$obj/Assets/$1" to="$out/Assets/$1" changes="$obj/$1.changes" list="$obj/$1.list" kind path turn
-    # In a different folder, so that the app does not read an asset before it is baked.
-    if [[ "$config" == release ]]; then
-        copy_assets "$1" "$from"
-    else
-        # An app that is not a release bakes what changed, and shows what is wrong with it.
-        rm -f "$list.new"
-        copy_assets "$1" "$from" "$list.new"
+    build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
+    if [[ "$config" != release ]]; then
+        bake_assets "$1"
+        return 0
     fi
-    # Git and not `diff`, whose text is not safe to read if a name has a space. It gives 1 if there is a difference.
-    # With no repository, whose attributes make a file with different line ends count as equal.
-    GIT_DIR=/nonexistent git -c core.autocrlf=false diff --no-index --no-ext-diff --no-renames --name-status -z \
-        "$to" "$from" > "$changes" || [[ $? -eq 1 ]]
-    # An asset is also a change if only a file that it includes changed: its line in the list is then a new one.
-    if [[ -f "$list.new" ]]; then
-        touch "$list"
-        while IFS= read -r path; do
-            path="${path#* }"
-            if cmp -s "$from/$path" "$to/$path"; then printf 'M\0%s\0' "$to/$path" >> "$changes"; fi
-        done < <(grep -vxFf "$list" "$list.new" || true)
-    fi
-    # First the files that are gone, because a file with a new name can have the id only after the old one is gone.
-    while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
-        if [[ "$kind" != D ]]; then continue; fi
-        path="${path#"$to/"}"
-        echo "Gone: $path"
-        rm -f "${to:?}/$path"
-    done < "$changes"
-    # A folder can have the name of a new file.
-    find "$to" -mindepth 1 -type d -empty -delete
-    # The assets last, because one that the app bakes needs the new text of the files that it includes.
-    for turn in others assets; do
-        while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
-            if [[ "$kind" == D ]]; then continue; fi
-            path="${path#"$to/"}"
-            path="${path#"$from/"}"
-            if [[ -f "$from/$path.meta" ]]; then
-                if [[ "$turn" == others ]]; then continue; fi
-            elif [[ "$turn" == assets ]]; then
-                continue
-            fi
-            if [[ "$kind" == A ]]; then echo "New: $path"; else echo "Changed: $path"; fi
-            mkdir -p "$(dirname "$to/$path")"
-            cp "$from/$path" "$to/$path"
-        done < "$changes"
-    done
-    # After the copies, so that the next run gives what a copy that failed did not.
-    if [[ -f "$list.new" ]]; then mv "$list.new" "$list"; fi
+    # First without the assets of an older build, because one that has a new name would be there two times.
+    rm -rf "${out:?}/Assets/$1"
+    mkdir -p "$out/Assets/$1"
+    cp -R "samples/$1/Assets/." "$out/Assets/$1/"
+    bake_assets "$1" "../$platform-release/Assets/$1"
 }
 
 samples=(cubes cabin)
 gems=(template world_streaming flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
-
-if [[ "$only_assets" == yes ]]; then
-    if [[ ${#named[@]} -eq 0 ]]; then echo "Name a sample: ./build.sh --assets cubes" >&2; exit 1; fi
-    for name in "${named[@]}"; do
-        if [[ ! -d "samples/$name/Assets" ]]; then echo "There is no sample '$name' with assets." >&2; exit 1; fi
-        if [[ ! -d "$out/Assets/$name" ]]; then echo "Build the sample first: ./build.sh $name" >&2; exit 1; fi
-        update_assets "$name"
-    done
-    exit 0
-fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
     # Just the ones named: the way to rebuild a gem while the app runs.
@@ -258,7 +152,14 @@ if [[ ${#named[@]} -gt 0 ]]; then
     for name in "${named[@]}"; do
         if [[ -d "samples/$name" ]]; then samples+=("$name"); else gems+=("$name"); fi
     done
-else
+fi
+
+# A release cannot bake, so the same optimized samples and gems bake its assets.
+if [[ "$config" == release && "$filament" == yes && ${#samples[@]} -gt 0 ]]; then
+    ./build.sh --optimized ${options[@]+"${options[@]}"}
+fi
+
+if [[ ${#named[@]} -eq 0 ]]; then
     check_layout
     # A full build starts from empty folders, so that no file of an older build stays in them.
     rm -rf "$out" "$obj"
@@ -272,10 +173,7 @@ else
     "$C3C" test magic-tests --output-dir "$obj" --build-dir "$obj"
 fi
 mkdir -p "$out/Gems" "$obj"
-for gem in ${gems[@]+"${gems[@]}"}; do
-    build_gem "$gem"
-    for_baker build_gem "$gem"
-done
+for gem in ${gems[@]+"${gems[@]}"}; do build_gem "$gem"; done
 for sample in ${samples[@]+"${samples[@]}"}; do build_sample "$sample"; done
 
 echo

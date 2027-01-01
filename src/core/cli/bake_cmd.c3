@@ -1,7 +1,8 @@
 <*
  The option `--bake`: the app bakes its assets and exits. A release does not have it, because its gems cannot bake.
 
-     ./cubes --dirs . Gems build/Assets --bake build/cache 12
+     ./cubes --bake                   # Fill the cache, and find each mistake.
+     ./cubes --bake release/Assets    # Put the baked files also in a copy of the folder of the assets.
 
  The app opens as `on_init` leaves it, so that it also bakes the asset types of the program. No asset loads, and there
  is no window. The exit code is 1 if an asset has a mistake.
@@ -13,7 +14,7 @@ import magic;
 
 const cli::Command COMMAND = {
     .name = "bake",
-    .description = "Bake the assets in their place and exit: --bake [cache folder] [version of the gems] [list]",
+    .description = "Bake the assets and exit: --bake [a copy of the asset folder, which gets the baked files]",
     .action = &run,
 };
 
@@ -34,10 +35,5 @@ fn void run(app::Application* app, String[] args)
         return;
     }
     app.headless = true;
-    app.bake = {
-        .is_due = true,
-        .cache = args.len > 0 ? app.commands.keep(args[0]) : "",
-        .version = args.len > 1 ? app.commands.keep(args[1]) : "",
-        .list = args.len > 2 ? app.commands.keep(args[2]) : "",
-    };
+    app.bake = { .is_due = true, .output = args.len ? app.commands.keep(args[0]) : "" };
 }

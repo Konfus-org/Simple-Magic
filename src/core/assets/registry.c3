@@ -32,6 +32,7 @@ struct Registry
     ulong last_version; // The last version that an asset got.
     uint running_loads; // The number of loads that run now. An asset can load the assets that it needs.
     uint running_unloads; // The number of unloads that run now.
+    String cache_folder; // Of the baked assets. Empty for no cache. Not owned.
     bool loads_nothing; // For an app that only bakes: it must not bake an asset one more time to load it.
 }
 
@@ -52,6 +53,7 @@ struct File @private
     String meta_type; // The type in the meta file, which has no module. Empty if that has none. Owned.
     String asset_type; // The type name of the handles of its users. Empty while it has no user. Owned.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
+    String[] needs; // The path of each file that its baked data is made of. Empty if nothing baked it. Owned.
     usz users;
     ulong version; // New after each load.
     assets::FileState state;
@@ -68,6 +70,7 @@ struct File @private
  @param folder : "empty for an app with no assets"
  @param [inout] events : "gets each `events::AssetChange`; must stay in memory until the registry is free, or null"
  @param [inout] shader_compiler : "must stay in memory until the registry is free, or null"
+ @param cache_folder : "gets the baked assets; empty for none; must stay in memory until the registry is free"
 *>
 fn void Registry.init(
     &self,
@@ -76,7 +79,8 @@ fn void Registry.init(
     debug::Log* log,
     String folder,
     events::Registry* events = null,
-    graphics::ShaderCompiler* shader_compiler = null
+    graphics::ShaderCompiler* shader_compiler = null,
+    String cache_folder = ""
 )
 {
     *self = {
@@ -85,6 +89,7 @@ fn void Registry.init(
         .log = log,
         .events = events,
         .shader_compiler = shader_compiler,
+        .cache_folder = cache_folder,
     };
     self.by_id.init(allocator);
     self.loaders.init(allocator, 0);
@@ -131,6 +136,7 @@ fn void Registry.free(&self)
         entry.value.path.free(self.allocator);
         entry.value.meta_type.free(self.allocator);
         entry.value.asset_type.free(self.allocator);
+        entry.value.free_needs(self.allocator);
     };
     self.by_id.free();
     self.loaders.free();
@@ -189,6 +195,24 @@ fn void Registry.unregister_loader(&self, assets::Loader loader)
         self.loaders.remove_at(i);
         return;
     }
+}
+
+<*
+ Does what a change of a file in the folder of the assets needs: for the asset of the file, and for each asset that is
+ made of the file, such as a shader that includes it.
+
+ @param [&inout] self
+ @param path : "of an asset file, a meta file or a different file"
+*>
+fn void Registry.update(&self, String path, platform::FileChange change)
+{
+    switch (change)
+    {
+        case ADDED: self.register(path);
+        case CHANGED: self.reload(path);
+        case REMOVED: self.unregister(path);
+    }
+    self.reload_users_of(path);
 }
 
 <*

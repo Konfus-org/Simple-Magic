@@ -38,7 +38,7 @@ fn void a_file_that_does_not_read_is_not_baked() @test
 
         test::@error(registry.try_bake(tmem, "Assets/first.txt"), assets::NOT_BAKED);
 
-        test::eq(machine.heard.count("did not read"), 1);
+        test::eq(machine.heard.count("'Assets/first.txt' is not baked: platform::FILE_NOT_FOUND."), 1);
     };
 }
 

@@ -68,6 +68,7 @@ const platform::LibrariesApi LIBRARIES = {
 
 <* The code is the number of the compile, as long as nothing sets `shader_error`. *>
 const graphics::ShaderCompilerApi SHADER_COMPILER = {
+    .version = fn(compiler) => 0,
     .compile_shader = fn(compiler, allocator, path)
     {
         Machine* machine = compiler.backend;
@@ -425,7 +426,11 @@ macro bool Machine.did(&self, String fmt, args...)
 *>
 fn app::Config Machine.config(&self) => {
     .hooks = self,
-    .dirs = { ".", self.libraries[0].file ? GEM_FOLDER : "", self.files[0].name ? ASSET_FOLDER : "" },
+    .dirs = {
+        .root = ".",
+        .gem_folder = self.libraries[0].file ? GEM_FOLDER : "",
+        .asset_folder = self.files[0].name ? ASSET_FOLDER : "",
+    },
     .backing = &self.backing,
     .platform = &self.platform,
 };

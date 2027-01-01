@@ -51,7 +51,7 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
                 .end_view = fn(renderer) {}, // `present` draws the views.
                 .present = &present,
             },
-            (graphics::ShaderCompilerApi){ .compile_shader = &compile_shader }
+            (graphics::ShaderCompilerApi){ .compile_shader = &compile_shader, .version = &compiler_version }
         ),
         state: gems::@state(Filament),
         // Filament has threads that run its library.

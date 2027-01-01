@@ -60,7 +60,7 @@ line has the commands that start `cubes`, a small town to walk through, `cabin`,
 
 - To see the options of the command line, run `magic-qa --help`. A gem adds an option when it registers a command.
 - To see a hot reload, change a gem and build it while the QA app runs: `./build.sh template`.
-- To see an asset change, edit a file in `samples/cubes/Assets` while `cubes` runs, then run `./build.sh --assets cubes`.
+- To see an asset change, edit a file in `samples/cubes/Assets` while `cubes` runs.
 
 [Contributing](CONTRIBUTING.md) has the requirements of the build, its options and its output.
 
