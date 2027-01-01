@@ -107,7 +107,7 @@ fn assets::Loader loader(
 *>
 fn assets::Loader json_loader(Asset* defaults = null) <Asset>
 {
-    assets::Loader made = loader{Asset}({ Asset::name }, &try_load_json{Asset}, &unload_json{Asset});
+    assets::Loader made = loader{Asset}({ Asset::name }, &try_load_json{Asset}, &unload_fields{Asset});
     made.defaults = defaults;
     return made;
 }
@@ -155,10 +155,21 @@ fn void? try_load_json(assets::Source* source, Asset* asset) <Asset>
 {
     defer catch object::recursively_free{Asset}(source.registry.allocator, asset);
     try_read_json{Asset}(source.registry.allocator, (String)source.data, asset)!;
+    try_use_fields{Asset}(source.registry, asset)!;
+}
+
+<*
+ Checks an asset that is read, and becomes a user of the asset of each of its handles.
+
+ @param [&inout] registry
+ @param [&inout] asset
+*>
+fn void? try_use_fields(assets::Registry* registry, Asset* asset) <Asset>
+{
     $if $defined((*asset).try_check()): asset.try_check()!; $endif
-    if (load(source.registry, asset))
+    if (load(registry, asset))
     {
-        unload(source.registry, asset);
+        unload(registry, asset);
         return NOT_LOADED~;
     }
 }
@@ -167,7 +178,7 @@ fn void? try_load_json(assets::Source* source, Asset* asset) <Asset>
  @param [&inout] registry
  @param [&inout] asset
 *>
-fn void unload_json(assets::Registry* registry, Asset* asset) <Asset>
+fn void unload_fields(assets::Registry* registry, Asset* asset) <Asset>
 {
     unload(registry, asset);
     object::recursively_free{Asset}(registry.allocator, asset);

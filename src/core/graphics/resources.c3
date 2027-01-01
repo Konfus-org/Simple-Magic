@@ -30,16 +30,8 @@ struct Resources
 
 struct ModelCopy @private
 {
-    graphics::LevelMesh[] levels; // From the full model to the simplest one. Empty if the asset is not there.
-    maths::Vector3 middle; // Of the sphere around the model, in the space of the model.
-    float radius; // Of that sphere, in metres.
+    graphics::Mesh[] levels; // From the full model to the simplest one. Empty if the asset is not there.
     ulong version; // Of the asset.
-}
-
-struct LevelMesh @private
-{
-    graphics::Mesh mesh;
-    float size; // As in `assets::ModelLevel`. It does not count for the full model.
 }
 
 struct ShaderCopy @private
@@ -211,13 +203,13 @@ fn void Resources.drop_old(&self)
  Gives the meshes of one level of a model, and uploads all its levels at the first use.
 
  @param [&inout] self
- @param level : "0 for the full model"
+ @param level : "0 for the full model; one that the model does not have gives its simplest one"
  @return "null if the asset is not there, or if the renderer cannot draw it; the log says why"
 *>
 fn graphics::Mesh Resources.mesh(&self, assets::Handle{assets::Model} handle, uint level = 0)
 {
     graphics::ModelCopy copy = self.model(handle);
-    return level < copy.levels.len ? copy.levels[level].mesh : {};
+    return copy.levels.len ? copy.levels[min(level, copy.levels.len - 1)] : {};
 }
 
 <*
@@ -335,7 +327,7 @@ fn graphics::Texture Resources.target(&self, assets::Handle{assets::Texture} han
 // --- Private API ---
 
 module magic::graphics @private;
-import std::math, magic;
+import magic;
 
 // --- Constants and faults ---
 
@@ -355,41 +347,17 @@ fn graphics::ModelCopy Resources.model(&self, assets::Handle{assets::Model} hand
     assets::Model*? model = assets::try_get(self.assets, handle);
     if (catch model) return {};
     graphics::ModelCopy copy = {
-        .levels = alloc::new_array(self.allocator, graphics::LevelMesh, 1 + model.levels.len),
+        .levels = alloc::new_array(self.allocator, graphics::Mesh, 1 + model.levels.len),
         .version = self.version_of(handle),
     };
-    copy.levels[0].mesh = self.renderer.api.upload_mesh(self.renderer, model);
+    copy.levels[0] = self.renderer.api.upload_mesh(self.renderer, model);
     foreach (i, level : model.levels)
     {
         assets::Model simpler = { .meshes = level.meshes };
-        copy.levels[i + 1] = { self.renderer.api.upload_mesh(self.renderer, &simpler), level.size };
+        copy.levels[i + 1] = self.renderer.api.upload_mesh(self.renderer, &simpler);
     }
-    copy.measure(model);
     self.models.set(handle.id, copy);
     return copy;
-}
-
-<*
- Takes the sphere around the box of the model.
-
- @param [&inout] self
- @param [&in] model
-*>
-fn void ModelCopy.measure(&self, assets::Model* model)
-{
-    maths::Vector3 low = float::inf;
-    maths::Vector3 high = -float::inf;
-    foreach (&mesh : model.meshes)
-    {
-        foreach (&vertex : mesh.vertices)
-        {
-            low = math::min(low, vertex.position);
-            high = math::max(high, vertex.position);
-        }
-    }
-    if (low.x > high.x) return; // It has no vertex.
-    self.middle = (low + high) * 0.5f;
-    self.radius = (high - low).length() * 0.5f;
 }
 
 <*
@@ -399,7 +367,7 @@ fn void ModelCopy.measure(&self, assets::Model* model)
 *>
 fn void Resources.retire(&self, graphics::ModelCopy copy)
 {
-    foreach (level : copy.levels) self.old_meshes.push(level.mesh);
+    foreach (level : copy.levels) self.old_meshes.push(level);
     alloc::free(self.allocator, copy.levels);
 }
 

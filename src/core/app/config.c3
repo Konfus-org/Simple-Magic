@@ -14,7 +14,6 @@ const app::Platform DEFAULT_PLATFORM @private = {
     .libraries = platform::LIBRARIES_DEFAULTS,
     .threads = platform::THREADS_DEFAULTS,
     .shader_compiler = graphics::COMPILER_DEFAULTS,
-    .simplifier = assets::SIMPLIFIER_DEFAULTS,
     .renderer = graphics::DEFAULTS,
     .entities = ecs::DEFAULTS,
 };
@@ -43,7 +42,6 @@ struct Platform
     platform::LibrariesApi libraries;
     platform::ThreadsApi threads;
     graphics::ShaderCompilerApi shader_compiler;
-    assets::SimplifierApi simplifier;
     graphics::Api renderer;
     ecs::EntitiesApi entities;
     void* backend; // Each part gets it as its `backend`.

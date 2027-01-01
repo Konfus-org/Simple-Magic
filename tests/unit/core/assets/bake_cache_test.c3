@@ -194,31 +194,54 @@ fn void a_new_version_of_the_loader_bakes_each_file_again() @test
     };
 }
 
-fn void a_new_version_of_the_shader_compiler_bakes_each_file_again() @test
+fn void a_new_version_of_the_shader_compiler_bakes_only_each_shader_again() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)
     {
+        registry.register_loader(
+            assets::loader{assets::Shader}({ "program" }, fn(source, shader) {}, bake: &try_bake_poem)
+        );
+        disk.write("Assets/b.program", "two");
+        disk.write("Assets/b.program.meta", `{ "id": 2 }`);
+        registry.register("Assets/b.program");
         registry.bake_all(FOLDER);
+        test::eq(disk.bakes, 2);
         graphics::ShaderCompiler compiler = { .api.version = fn(compiler) => 12 };
         registry.shader_compiler = &compiler;
 
         registry.bake_all(FOLDER);
 
-        test::eq(disk.bakes, 2);
+        test::eq(disk.bakes, 3);
     };
 }
 
-fn void a_new_version_of_the_simplifier_bakes_each_file_again() @test
+fn void a_change_of_the_steps_of_a_type_bakes_each_file_of_the_type_again() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)
     {
         registry.bake_all(FOLDER);
-        assets::Simplifier simplifier = { .api.version = fn(simplifier) => 12 };
-        registry.simplifier = &simplifier;
+
+        // Also for a step with no version.
+        registry.register_bake_step(assets::bake_step{Poem}(fn(source, allocator, poem) {}));
+        registry.bake_all(FOLDER);
+        test::eq(disk.bakes, 2);
+
+        registry.bake_steps[0].version = 1;
+        registry.bake_all(FOLDER);
+        test::eq(disk.bakes, 3);
+    };
+}
+
+fn void a_step_of_a_different_type_bakes_no_file_again() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.bake_all(FOLDER);
+        registry.register_bake_step(assets::bake_step{Shelf}(fn(source, allocator, shelf) {}, 7));
 
         registry.bake_all(FOLDER);
 
-        test::eq(disk.bakes, 2);
+        test::eq(disk.bakes, 1);
     };
 }
 

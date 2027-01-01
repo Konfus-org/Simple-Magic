@@ -13,8 +13,6 @@ struct Renderer
     debug::Log* log; // Not owned.
     HashMap{graphics::Look, graphics::Group} groups; // What the last scene drew, which keeps its memory for the next.
     List{graphics::Group*} order; // The groups in the order of their draws. Not owned.
-    HashMap{ulong, graphics::LastLevel} last_levels; // Of each entity whose model has more than one level.
-    ulong frame; // The number of the scenes.
     ulong last_group; // The number of the last new group.
     List{ecs::Eye} eyes; // The cameras of the last frame.
     List{ecs::MissingDomain} missing_domains; // Of the last frame.
@@ -26,8 +24,8 @@ struct Look @private
 {
     ulong model;
     ulong[components::MAX_MATERIALS] materials;
-    ulong layer; // As large as the others, because `hash` reads each byte.
-    ulong level; // Of the model. 0 is the full model.
+    uint layer;
+    uint level; // As in the component. With `layer` it is as large as the others, because `hash` reads each byte.
 }
 
 <* The entities with one look, which one call draws. *>
@@ -68,7 +66,6 @@ fn void Renderer.init(&self, Allocator allocator, assets::Registry* assets, debu
     self.log = log;
     self.resources.init(allocator, self, assets);
     self.groups.init(allocator);
-    self.last_levels.init(allocator);
     self.order.init(allocator, 0);
     self.eyes.init(allocator, 0);
     self.missing_domains.init(allocator, 0);
@@ -95,7 +92,6 @@ fn void Renderer.free(&self)
     self.resources.free();
     self.groups.@each_entry(; entry) { entry.value.transforms.free(); };
     self.groups.free();
-    self.last_levels.free();
     self.order.free();
     self.eyes.free();
     self.missing_domains.free();
@@ -114,7 +110,6 @@ fn bool Renderer.draw(&self, platform::Window* window, ecs::World* world)
     if (!self.api.begin_frame(self, window)) return false;
 
     self.resources.refresh();
-    world.find_eyes(&self.eyes); // Before the models, whose detail is for the cameras.
     self.api.begin_scene(self);
     self.add_lights(world);
     self.draw_models(world);
@@ -122,6 +117,7 @@ fn bool Renderer.draw(&self, platform::Window* window, ecs::World* world)
     self.api.end_scene(self);
     self.resources.drop_old();
 
+    world.find_eyes(&self.eyes);
     foreach (&eye : self.eyes)
     {
         graphics::Texture target;
@@ -219,34 +215,19 @@ fn void Renderer.add_lights(&self, ecs::World* world)
 fn void Renderer.draw_models(&self, ecs::World* world)
 {
     graphics::Group* group;
-    ulong last_model;
-    graphics::ModelCopy model;
-    sz with_levels;
-    self.frame++;
     world.@each(ModelRow; ecs::Entity entity, ModelRow it)
     {
-        graphics::Look look = { .model = it.renderer.model.id, .layer = it.renderer.layer };
-        if (look.model != last_model)
-        {
-            last_model = look.model;
-            model = self.resources.model(it.renderer.model);
-        }
-        if (model.levels.len > 1)
-        {
-            with_levels++;
-            look.level = self.level_of(entity, &model, &it);
-        }
+        graphics::Look look = { .model = it.renderer.model.id, .layer = it.renderer.layer, .level = it.renderer.level };
         foreach (i, handle : it.renderer.materials) look.materials[i] = handle.id;
         // The entities of one look are most often one after the other.
         if (!group || !group.look.equals(look)) group = self.group_of(look);
         group.transforms.push(*it.transform);
     };
 
-    self.forget_levels(with_levels);
     self.remove_empty_groups();
     self.groups.@each_entry(; entry)
     {
-        entry.value.mesh = self.resources.mesh({ entry.key.model }, (uint)entry.key.level);
+        entry.value.mesh = self.resources.mesh({ entry.key.model }, entry.key.level);
         // An entity with no model is not a mistake.
         entry.value.is_missing = !entry.value.mesh && entry.key.model;
         if (entry.value.is_missing) entry.value.mesh = self.resources.missing_mesh();
@@ -306,37 +287,6 @@ fn void Renderer.draw_missing_domains(&self, ecs::World* world)
         place[0].scale = { 2, 2, 2 };
         self.api.draw(self, cube, &materials, &place, 0);
     }
-}
-
-<*
- @param [&inout] self
- @param [&in] model : "with more than one level"
- @param [&in] row
-*>
-fn uint Renderer.level_of(&self, ecs::Entity entity, graphics::ModelCopy* model, graphics::ModelRow* row)
-{
-    graphics::LastLevel* last = self.last_levels.get_or_create_ref((ulong)entity);
-    float size = model.size_for(self.eyes.array_view(), row.transform, row.renderer.layer);
-    *last = { model.level_for(size, last.level), self.frame };
-    return last.level;
-}
-
-<*
- Forgets the level of each entity that this scene did not draw.
-
- @param [&inout] self
- @param drawn : "how many entities of this scene have a level"
-*>
-fn void Renderer.forget_levels(&self, sz drawn) => @pool()
-{
-    if (self.last_levels.len() == drawn) return;
-    List{ulong} gone;
-    gone.tinit();
-    self.last_levels.@each(; ulong entity, graphics::LastLevel last)
-    {
-        if (last.frame != self.frame) gone.push(entity);
-    };
-    foreach (entity : gone) self.last_levels.remove(entity);
 }
 
 <*

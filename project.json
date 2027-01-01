@@ -36,7 +36,8 @@
         "tests/unit/**",
         "src/gems/world_streaming/**",
         "src/gems/filament/shaders/**",
-        "src/gems/meshopt/pieces/**"
+        "src/gems/lod/choice/**",
+        "src/gems/lod/pieces/**"
       ]
     },
     "glsl_to_mat": {
@@ -76,10 +77,10 @@
         "assimp_c"
       ]
     },
-    "meshopt": {
+    "lod": {
       "type": "dynamic-lib",
       "sources": [
-        "src/gems/meshopt/**"
+        "src/gems/lod/**"
       ],
       "linked-libraries": [
         "meshoptimizer"

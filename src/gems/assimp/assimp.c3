@@ -44,35 +44,32 @@ import std::collections::list, std::encoding::json, std::hash::fnv64a, assimp_c,
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    assets::Loader loader = assets::loader{assets::Model}(
-        { "glb", "gltf", "fbx", "obj" },
-        &assets::try_load_baked_model,
-        &assets::unload_model,
-        &try_bake_model
-    );
+    ulong version;
     $if build::HOT_RELOAD:
         // The hash of what reads a model, so that nobody has to give the loader a new number.
-        loader.bake_version = assets::baked_model_version() * 31 + fnv64a::hash($embed("assimp.c3"));
-        loader.bake_version = loader.bake_version * 31 + fnv64a::hash($embed("wrapper.c"));
-        loader.bake_version = loader.bake_version * 31 + fnv64a::hash($embed("deps.sh"));
+        version = version * 31 + fnv64a::hash($embed("assimp.c3"));
+        version = version * 31 + fnv64a::hash($embed("wrapper.c"));
+        version = version * 31 + fnv64a::hash($embed("deps.sh"));
     $endif
-    gem.register_asset_loader(loader);
+    gem.register_asset_loader(
+        assets::baked_loader{assets::Model}({ "glb", "gltf", "fbx", "obj" }, &try_bake_model, version)
+    );
 }
 
 <* @param [&in] source *>
-fn char[]? try_bake_model(assets::Source* source, Allocator allocator)
+fn char[]? try_bake_model(assets::Source* source, Allocator allocator) => @pool()
 {
     assets::Model model;
-    try_read_model(source, &model)!;
-    defer assets::unload_model(source.registry, &model);
-    return assets::bake_model(source, allocator, &model);
+    try_read_model(source, tmem, &model)!;
+    return assets::bake{assets::Model}(source, allocator, &model);
 }
 
 <*
  @param [&in] source
+ @param allocator : "a temporary one: after a fault, what the model got stays there"
  @param [&inout] model
 *>
-fn void? try_read_model(assets::Source* source, assets::Model* model)
+fn void? try_read_model(assets::Source* source, Allocator allocator, assets::Model* model)
 {
     @pool()
     {
@@ -97,11 +94,10 @@ fn void? try_read_model(assets::Source* source, assets::Model* model)
             if (indices) used.push(material);
         }
 
-        model.meshes = alloc::new_array(source.registry.allocator, assets::Mesh, used.len());
-        defer catch assets::unload_model(source.registry, model);
+        model.meshes = alloc::new_array(allocator, assets::Mesh, used.len());
         foreach (i, &mesh : model.meshes)
         {
-            copy_mesh(source.registry.allocator, scene, used[i], mesh);
+            copy_mesh(allocator, scene, used[i], mesh);
             mesh.material_slot = (uint)i;
             to_engine_space(mesh, options.origin);
             mesh.try_check()!;

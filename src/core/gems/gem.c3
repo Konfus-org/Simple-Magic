@@ -205,6 +205,18 @@ fn bool Gem.register_component(&self, ecs::ComponentType type)
     return true;
 }
 
+<*
+ Runs `step` in the bake of each asset of its type until the gem unloads.
+
+ @param [&inout] self
+ @require step.run != null
+*>
+fn void Gem.register_bake_step(&self, assets::BakeStep step)
+{
+    self.app.assets.register_bake_step(step);
+    self.registrations.push({ .kind = BAKE_STEP, .bake_step = step });
+}
+
 // --- Private API ---
 
 module magic::gems @private;

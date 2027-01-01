@@ -20,8 +20,8 @@ struct Model
 }
 
 <*
- A version of a model with fewer triangles, for an entity that is small in the picture. A gem such as `meshopt` makes
- the levels when the model bakes.
+ A version of a model with fewer triangles, for an entity that is small in the picture. The gem `lod` makes the levels
+ when the model bakes, and chooses the one that an entity shows.
 *>
 struct ModelLevel
 {

@@ -1,6 +1,6 @@
 <* Tests of the loose pieces of a mesh, which are the leaves of a tree. *>
-module magic::tests::gems::meshopt;
-import std::collections::list, std::math, magic, meshopt::pieces;
+module magic::tests::gems::lod;
+import std::collections::list, std::math, magic, lod::pieces;
 
 // --- Public API ---
 

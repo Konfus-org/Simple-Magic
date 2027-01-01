@@ -11,6 +11,7 @@ enum RegistrationKind : char
     LOG_SINK,
     COMMAND,
     ASSET_LOADER,
+    BAKE_STEP,
     COMPONENT_TYPE,
 }
 
@@ -25,6 +26,7 @@ struct Registration
         debug::LogSink log_sink;
         cli::Command command;
         assets::Loader asset_loader;
+        assets::BakeStep bake_step;
         ecs::ComponentType component_type;
     }
 }
@@ -64,6 +66,8 @@ fn void Registration.undo(&self, app::Application* app)
             }
         case ASSET_LOADER:
             app.assets.unregister_loader(self.asset_loader);
+        case BAKE_STEP:
+            app.assets.unregister_bake_step(self.bake_step);
         case COMPONENT_TYPE:
             app.world.unregister_component(self.component_type);
     }

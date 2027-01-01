@@ -27,9 +27,9 @@ struct Registry
     debug::Log* log; // Not owned.
     events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
     graphics::ShaderCompiler* shader_compiler; // Null for none. Not owned.
-    assets::Simplifier* simplifier; // Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
     List{assets::Loader} loaders; // The last one that can read a file loads it.
+    List{assets::BakeStep} bake_steps; // In the order in which they run.
     ulong last_version; // The last version that an asset got.
     uint running_loads; // The number of loads that run now. An asset can load the assets that it needs.
     uint running_unloads; // The number of unloads that run now.
@@ -71,7 +71,6 @@ struct File @private
  @param folder : "empty for an app with no assets"
  @param [inout] events : "gets each `events::AssetChange`; must stay in memory until the registry is free, or null"
  @param [inout] shader_compiler : "must stay in memory until the registry is free, or null"
- @param [inout] simplifier : "must stay in memory until the registry is free, or null"
  @param cache_folder : "gets the baked assets; empty for none; must stay in memory until the registry is free"
 *>
 fn void Registry.init(
@@ -82,7 +81,6 @@ fn void Registry.init(
     String folder,
     events::Registry* events = null,
     graphics::ShaderCompiler* shader_compiler = null,
-    assets::Simplifier* simplifier = null,
     String cache_folder = ""
 )
 {
@@ -92,11 +90,11 @@ fn void Registry.init(
         .log = log,
         .events = events,
         .shader_compiler = shader_compiler,
-        .simplifier = simplifier,
         .cache_folder = cache_folder,
     };
     self.by_id.init(allocator);
     self.loaders.init(allocator, 0);
+    self.bake_steps.init(allocator, 0);
     // The first ones, so that a loader of a gem wins over them.
     self.register_loader(assets::model_loader());
     self.register_loader(assets::material_loader());
@@ -144,6 +142,7 @@ fn void Registry.free(&self)
     };
     self.by_id.free();
     self.loaders.free();
+    self.bake_steps.free();
 }
 
 <*

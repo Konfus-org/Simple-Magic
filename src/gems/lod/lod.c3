@@ -1,9 +1,9 @@
 <*
- A gem that makes the levels of the models with meshoptimizer when they bake. A release has its models baked, so it does
- not have this gem.
+ A gem for the levels of detail of the models. It makes the levels with meshoptimizer when a model bakes, and it chooses
+ the level of each entity while the app runs. Without it, each entity shows its full model.
 *>
-module meshopt;
-import meshopt::pieces, meshopt_c, magic;
+module lod;
+import lod::choice, lod::pieces, meshopt_c, magic;
 
 // --- Constants and faults ---
 
@@ -40,32 +40,64 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
     return gems::describe(
         out,
         abi,
-        "meshopt",
+        "lod",
         "1.0",
-        "Makes simpler versions of the models for a large distance",
+        "Shows simpler versions of the models at a large distance",
         "Jeremy Hummel",
-        implements: gems::@implements(
-            (assets::SimplifierApi){ .make_levels = &make_levels, .version = &version }
-        )
+        hooks: { .on_load = &on_load, .on_unload = &on_unload, .on_update = &on_update },
+        state: gems::@state(State)
     );
 }
 
 // --- Private API ---
 
-module meshopt @private;
-import std::collections::list, std::hash::fnv64a, std::math, meshopt::pieces, meshopt_c, magic;
+module lod @private;
+import std::collections::list, std::hash::fnv64a, std::math, lod::choice, lod::pieces, meshopt_c, magic;
+
+<* The state of the gem. *>
+struct State
+{
+    bool is_ready; // Also after a hot reload, which keeps the state.
+    choice::Chooser chooser;
+}
+
+<* @param [&inout] self *>
+fn void State.free(&self) => self.chooser.free();
+
+<* @param [&inout] gem *>
+fn void on_load(gems::Gem* gem)
+{
+    State* self = gem.state;
+    if (!self.is_ready) self.chooser.init(gem.memory.allocator(ENTITY));
+    self.is_ready = true;
+    $if build::HOT_RELOAD: // A release bakes nothing.
+        gem.register_bake_step(assets::bake_step{assets::Model}(&try_add_levels, version()));
+    $endif
+}
+
+<* @param [&inout] gem *>
+fn void on_update(gems::Gem* gem)
+{
+    State* self = gem.state;
+    self.chooser.update(&gem.app.world);
+}
+
+<*
+ Nothing changes a level after this, so no entity keeps a simple model.
+
+ @param [&inout] gem
+*>
+fn void on_unload(gems::Gem* gem) => choice::clear(&gem.app.world);
 
 <*
  Gives the hash of each file that a level depends on, so that nobody has to give the gem a new number. `deps.sh` has the
  version of meshoptimizer.
-
- @param [&in] simplifier
 *>
-fn ulong version(assets::Simplifier* simplifier)
+fn ulong version()
 {
     ulong version;
     $if build::HOT_RELOAD:
-        version = version * 31 + fnv64a::hash($embed("meshopt.c3"));
+        version = version * 31 + fnv64a::hash($embed("lod.c3"));
         version = version * 31 + fnv64a::hash($embed("pieces/pieces.c3"));
         version = version * 31 + fnv64a::hash($embed("deps.sh"));
     $endif
@@ -73,14 +105,21 @@ fn ulong version(assets::Simplifier* simplifier)
 }
 
 <*
- @param [&inout] simplifier
- @param [&in] model
+ Gives the model its levels, if its file has none.
+
+ @param [&in] source
+ @param [&inout] model
 *>
-fn assets::ModelLevel[] make_levels(
-    assets::Simplifier* simplifier,
-    Allocator allocator,
-    assets::Model* model
-) => @pool()
+fn void? try_add_levels(assets::Source* source, Allocator allocator, assets::Model* model)
+{
+    if (!model.levels.len) model.levels = make_levels(allocator, model);
+}
+
+<*
+ @param [&in] model
+ @return "each slice is from `allocator`; empty for a model that is simple already"
+*>
+fn assets::ModelLevel[] make_levels(Allocator allocator, assets::Model* model) => @pool()
 {
     sz last = count_triangles(model.meshes);
     if (last < MIN_TRIANGLES) return {};
@@ -93,11 +132,7 @@ fn assets::ModelLevel[] make_levels(
         };
         foreach (i, &mesh : model.meshes) level.meshes[i] = simplify(allocator, mesh, target);
         sz triangles = count_triangles(level.meshes);
-        if (!triangles || triangles > (sz)((float)last * MAX_PART))
-        {
-            assets::free_meshes(allocator, level.meshes);
-            continue;
-        }
+        if (!triangles || triangles > (sz)((float)last * MAX_PART)) continue;
         last = triangles;
         levels.push(level);
     }

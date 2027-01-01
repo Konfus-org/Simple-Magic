@@ -99,6 +99,19 @@ fn void a_gem_is_told_if_its_asset_loader_is_registered() @test
     };
 }
 
+fn void the_bake_step_of_a_gem_is_gone_with_the_gem() @test
+{
+    support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
+    {
+        loaded(app, "archive").register_bake_step(assets::bake_step{Dust}(fn(source, allocator, dust) {}));
+        test::eq(app.assets.bake_steps.len(), 1);
+
+        app.gems.unload(loaded(app, "archive"));
+
+        test::eq(app.assets.bake_steps.len(), 0);
+    };
+}
+
 // --- Private API ---
 
 <* @param [&inout] gem *>

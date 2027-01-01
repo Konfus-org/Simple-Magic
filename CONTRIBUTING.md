@@ -5,7 +5,7 @@
 You need `bash`, `curl`, `git`, `cmake` and a C++ compiler. On Windows, use Git Bash, and get the compiler with the
 C++ tools of Visual Studio.
 
-The flecs, assimp and meshopt gems build their libraries from source. On Linux and macOS, SDL also has no
+The flecs, assimp and lod gems build their libraries from source. On Linux and macOS, SDL also has no
 prebuilt library. On Linux, the build of SDL also needs the development packages of X11, which the
 [SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
 `SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
@@ -38,16 +38,22 @@ It must show no warning and no failed test.
 
 Some assets need work before the app can use them, such as a shader, which must compile, or a model, which gets its
 levels. A level is a simpler version of a model, which the renderer draws when the model is small in the window. An
-asset that is ready for the app is baked. `src/core/assets/bake.c3` says how a loader bakes, `src/core/assets/shader.c3` says
-what a shader has in it, and `src/core/assets/model.c3` says what a level is.
+asset that is ready for the app is baked.
+
+- `src/core/assets/bake.c3` says how a loader bakes.
+- `src/core/assets/baked_form.c3` has the form for a type with no form of its own.
+- `src/core/assets/bake_step.c3` says how a gem adds a step to the bake of a type, as the gem `lod` does for the levels.
+- `src/core/assets/shader.c3` says what a shader has in it.
+
+This is when the files bake:
 
 - A debug or optimized sample reads the files in `samples/<name>/Assets`. Save a file while the sample runs, and it
   loads again. The app bakes a changed shader itself and stops for about a second. If the file has a mistake, the log says
   where, and the app keeps the last asset that was right.
 - `build.sh` runs each sample with the option `--bake`, so a mistake in an asset that bakes also fails the build.
 - The cache is in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, or of
-  what bakes it: the sources of the shader compiler, the sources of the gem `meshopt`, which makes the levels, or the
-  `bake_version` of the loader.
+  what bakes it: the `bake_version` of the loader, the version of a step for that type, or, for a shader, the sources of
+  the shader compiler.
 - A release loads only baked files, and has no `--bake`. So `build.sh --release` first does an optimized build, which
   then bakes a copy of the assets for the release.
 - No asset loads in an app that bakes, so `on_init` must accept an asset that does not load.

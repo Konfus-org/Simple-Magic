@@ -1,5 +1,5 @@
 <* The loose pieces of a mesh, such as the leaves of a tree. *>
-module meshopt::pieces;
+module lod::pieces;
 import std::collections::list, std::collections::map, std::math, std::sort, magic;
 
 // --- Constants and faults ---
@@ -203,7 +203,7 @@ fn float area(assets::Mesh* mesh)
 
 // --- Private API ---
 
-module meshopt::pieces @private;
+module lod::pieces @private;
 import std::collections::list, std::collections::map, std::hash::fnv32a, std::math, magic;
 
 // --- Types ---

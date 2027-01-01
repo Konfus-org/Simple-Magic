@@ -124,7 +124,7 @@ bake_assets() {
     # With no renderer, nothing compiles a shader.
     if [[ "$filament" == no ]]; then return 0; fi
     local app="build/bin/$platform-${config/release/optimized}" gem missing=""
-    for gem in filament assimp meshopt; do
+    for gem in filament assimp lod; do
         if [[ -z "$(find "$app/Gems" -name "*$gem*")" ]]; then missing+=" $gem"; fi
     done
     if [[ -n "$missing" ]]; then
@@ -175,22 +175,16 @@ check_release() {
 }
 
 samples=(cubes cabin)
-gems=(template world_streaming flecs assimp)
+gems=(template world_streaming flecs assimp lod)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
-# It only bakes, and a release has its models baked. The optimized build that a release does first has it.
-if [[ "$config" != release ]]; then gems+=(meshopt); fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
     # Just the ones named: the way to rebuild a gem while the app runs.
     samples=()
     gems=()
     for name in "${named[@]}"; do
-        if [[ -d "samples/$name" ]]; then
-            samples+=("$name")
-        elif [[ "$config" != release || "$name" != meshopt ]]; then
-            gems+=("$name")
-        fi
+        if [[ -d "samples/$name" ]]; then samples+=("$name"); else gems+=("$name"); fi
     done
 fi
 

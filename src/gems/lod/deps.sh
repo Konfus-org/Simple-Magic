@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gets meshoptimizer for the meshopt gem, builds it and puts the library in deps/meshopt.
+# Gets meshoptimizer for the lod gem, builds it and puts the library in deps/meshopt.
 # Prints the c3c arguments that link to it, one on each line. build.sh runs this script before it builds the gem,
 # and gives it the folder of the app. The library goes into that folder.
 #

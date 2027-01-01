@@ -71,7 +71,6 @@ struct Application
     platform::Libraries libraries;
     platform::Threads threads;
     graphics::ShaderCompiler shader_compiler;
-    assets::Simplifier simplifier;
     graphics::Renderer renderer;
     ecs::World world;
 }
@@ -102,7 +101,6 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .libraries = { .api = platform.libraries, .backend = platform.backend },
         .threads = { .api = platform.threads, .backend = platform.backend },
         .shader_compiler = { .api = platform.shader_compiler, .backend = platform.backend },
-        .simplifier = { .api = platform.simplifier, .backend = platform.backend },
         .renderer = { .api = platform.renderer, .backend = platform.backend },
         .world = { .entities = platform.entities, .backend = platform.backend },
     };
@@ -131,7 +129,6 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         self.dirs.asset_folder,
         &self.events,
         &self.shader_compiler,
-        &self.simplifier,
         self.dirs.cache_folder
     );
     self.assets.loads_nothing = self.bake.is_due;
