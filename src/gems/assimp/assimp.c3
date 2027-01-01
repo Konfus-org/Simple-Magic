@@ -48,7 +48,9 @@ fn void on_load(gems::Gem* gem)
     $if build::HOT_RELOAD:
         // The hash of what reads a model, so that nobody has to give the loader a new number.
         version = version * 31 + fnv64a::hash($embed("assimp.c3"));
+        version = version * 31 + fnv64a::hash($embed("bindings.c3"));
         version = version * 31 + fnv64a::hash($embed("wrapper.c"));
+        version = version * 31 + fnv64a::hash($embed("CMakeLists.txt"));
         version = version * 31 + fnv64a::hash($embed("deps.sh"));
     $endif
     gem.register_asset_loader(

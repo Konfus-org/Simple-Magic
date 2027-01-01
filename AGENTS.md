@@ -63,7 +63,7 @@ Write replies, docs and comments in Simplified Technical English (the ste-docs s
 | hook | A function of a gem or a program that the engine calls, such as `on_load`. |
 | Api | A table of functions that a gem can replace, such as `platform::WindowApi`. |
 | level | A simpler version of a model, which the renderer draws when the model is small in the window. |
-| domain | An asset: a part of a world, whose entities load and unload as one, such as a house or a level. |
+| domain | An asset: a part of a world, whose entities load and unload as one, such as a house or a forest. |
 | chunk | A place in the world where the gem `world_streaming` loads a domain when the camera of a player comes near. |
 | hot reload | The engine swaps one gem while the app runs. The state slot of the gem stays. |
 | warm reload | The engine closes the app and opens it again in the same process. |

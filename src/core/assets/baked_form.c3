@@ -105,15 +105,17 @@ fn ulong baked_version() <BakedAsset>
     $endif
 }
 
-<* Gives `version` with the names and the types of all that `BakedValue` has. *>
+<* Gives `version` with the names and the kinds of all that `BakedValue` has. *>
 fn ulong add_layout(ulong version) <BakedValue>
 {
-    version = version * 31 + fnv64a::hash(BakedValue::qname) + BakedValue::size;
+    version = version * 31 + (ulong)BakedValue::kind.ordinal * 31 + BakedValue::size;
     $switch BakedValue::kind:
         $case STRUCT:
             $foreach $member : BakedValue::members:
                 version = add_layout{$member.type}(version * 31 + fnv64a::hash($member.name));
             $endforeach
+        $case ENUM:
+            foreach (name : BakedValue::names) version = version * 31 + fnv64a::hash(name);
         $case SLICE:
         $case ARRAY:
         $case VECTOR:

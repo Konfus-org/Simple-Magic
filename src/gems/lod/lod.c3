@@ -98,6 +98,7 @@ fn ulong version()
     ulong version;
     $if build::HOT_RELOAD:
         version = version * 31 + fnv64a::hash($embed("lod.c3"));
+        version = version * 31 + fnv64a::hash($embed("bindings.c3"));
         version = version * 31 + fnv64a::hash($embed("pieces/pieces.c3"));
         version = version * 31 + fnv64a::hash($embed("deps.sh"));
     $endif

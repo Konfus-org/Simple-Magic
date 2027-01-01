@@ -131,6 +131,13 @@ fn void a_loader_has_a_new_version_for_new_fields_and_for_a_new_bake() @test
     test::ne(assets::baked_loader{Branch}({ "tree" }, &try_bake_tree).bake_version, version);
 }
 
+<* The baked form has the place of an enum value, so a new order would give an old file a different value. *>
+fn void a_loader_has_a_new_version_for_a_new_order_of_an_enum() @test
+{
+    ulong version = assets::baked_loader{early::Lamp}({ "lamp" }, &try_bake_tree).bake_version;
+    test::ne(assets::baked_loader{late::Lamp}({ "lamp" }, &try_bake_tree).bake_version, version);
+}
+
 fn void each_step_of_the_type_runs_in_the_order_of_the_registration() @test
 {
     @with_tree(; assets::Registry* registry)
@@ -250,4 +257,30 @@ fn void? try_add_branches(assets::Source* source, Allocator allocator, Tree* tre
     more[:tree.branches.len] = tree.branches[..];
     more[^1].name = "new".copy(allocator);
     tree.branches = more;
+}
+
+module magic::tests::assets::baked_form::early;
+
+enum Light
+{
+    DAY,
+    NIGHT,
+}
+
+struct Lamp
+{
+    Light light;
+}
+
+module magic::tests::assets::baked_form::late;
+
+enum Light
+{
+    NIGHT,
+    DAY,
+}
+
+struct Lamp
+{
+    Light light;
 }
