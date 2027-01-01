@@ -1,4 +1,4 @@
-<* Tests of the program that bakes the assets in the build: what it writes, and when the cache counts. *>
+<* Tests of the baker of a folder: what it writes, and when the cache counts. *>
 module magic::tests::assets::baker;
 import std::collections::list, magic, magic::tests::support;
 

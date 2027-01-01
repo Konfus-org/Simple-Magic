@@ -44,8 +44,9 @@ option `--bake` of each sample, so a mistake in such an asset fails the build.
 - No asset loads in an app that bakes, so `on_init` must accept an asset that does not load.
 - A release does not have `--bake`, and loads only baked files. `build.sh --release` thus first builds an optimized copy
   of the samples and the gems in `build/obj/<platform>/baker/`, and bakes with that.
-- The results are in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, or of
-  a gem in `baking_gems` of `build.sh`. If a gem gets a `bake`, put its name there.
+- The results are in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, of
+  the code of the sample, or of a gem in `baking_gems` of `build.sh`. If a gem gets a `bake`, put its name there.
+- With `--no-filament`, the build bakes nothing.
 - To see a change, run `./build.sh --assets cubes` while the sample runs. The app then bakes the file itself. A shader
   stops the app for about a second. If the file has a mistake, the log says where, and the app keeps the last asset that
   was right. For an app of a different configuration, give its option too, such as `--optimized`.

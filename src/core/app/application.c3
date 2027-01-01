@@ -153,7 +153,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
 
     // After the program, which can register a loader.
     $if build::IS_CHECKED:
-        if (self.bake.is_due) self.state = self.bake_assets() ? EXITING : ERROR;
+        if (self.bake.is_due && self.state != ERROR) self.state = self.bake_assets() ? EXITING : ERROR;
     $endif
 }
 

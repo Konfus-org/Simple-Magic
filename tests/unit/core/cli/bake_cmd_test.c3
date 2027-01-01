@@ -112,7 +112,64 @@ fn void the_bake_option_does_nothing_while_the_app_runs() @test
     };
 }
 
+fn void the_bake_option_gives_its_version_to_the_cache() @test
+{
+    support::@with_machine(files: SHADER[..]; Machine* machine)
+    {
+        app::Application app;
+
+        app.run({ "app", "--bake", "cache", "filament-12" }, machine.config());
+
+        test::eq(machine.calls.count(".needs filament-12\n"), 1);
+    };
+}
+
+fn void an_app_that_bakes_makes_no_copy_of_its_gems() @test
+{
+    FakeLibrary[*] libraries = { { .file = "a" +++ platform::LIBRARY_EXT, .stamp = 1 } };
+    support::@with_machine(libraries[..], SHADER[..]; Machine* machine)
+    {
+        app::Application app;
+
+        app.run({ "app", "--bake" }, machine.config());
+
+        test::eq(machine.calls.count("try_open_library a"), 1);
+        test::eq(machine.calls.count("copy_file"), 0);
+    };
+}
+
+fn void a_program_that_fails_in_on_init_gives_the_exit_code_1_and_bakes_nothing() @test
+{
+    support::@with_machine(files: SHADER[..]; Machine* machine)
+    {
+        Failing failing;
+        app::Config config = machine.config();
+        config.hooks = &failing;
+        app::Application app;
+
+        int code = app.run({ "app", "--bake" }, config);
+
+        test::eq(code, 1);
+        test::eq(machine.calls.count("compile_shader"), 0);
+    };
+}
+
 // --- Private API ---
+
+<* A program that cannot start. *>
+struct Failing (app::Hooks)
+{
+    bool is_unused;
+}
+
+<*
+ @param [&inout] self
+ @param [&inout] app
+*>
+fn void Failing.on_init(&self, app::Application* app) @dynamic
+{
+    app.state = ERROR;
+}
 
 <* An asset type of a program. *>
 struct Song

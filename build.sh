@@ -113,15 +113,27 @@ build_gem() {
         deps_output="$(bash "$deps_script" "$out" "$config")"
         while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
     fi
-    build_target "$1" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
+    local sources="src/gems/$1"
+    if [[ ! -d "$sources" ]]; then sources="$(dirname "$deps_script")"; fi
+    build_baking_target "$1" "$sources" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
 }
 
 # The gems whose loaders have a `bake`. A change of one of them bakes each asset again.
 baking_gems=()
 if [[ "$filament" == yes ]]; then baking_gems+=(filament); fi
 
-# Gives a number that is new after a change of a file in one of the folders. <folder or file>...
-version_of() { find "$@" -type f -exec cksum {} + | LC_ALL=C sort | cksum; }
+# Builds one target that can bake, and keeps the version of what it is made of. The cache of the assets needs the
+# version of the library that bakes, and the sources can be newer.
+# <target> <folder of the target> <output folder> [c3c argument]...
+build_baking_target() {
+    local target="$1" version
+    # Before the build, so that a source that changes during it gives a new version the next time.
+    version="$(find "$2" src/core/assets/bake.c3 src/core/assets/shader.c3 -type f ! -path '*/Assets/*' \
+        -exec cksum {} + | LC_ALL=C sort | cksum)"
+    rm -f "$obj/$target.version"
+    build_target "$target" "${@:3}"
+    echo "$version" > "$obj/$target.version"
+}
 
 # Runs a build function for the copy of the app that bakes the assets of a release, because a release cannot bake.
 # That copy is no part of the release. <function> [argument]...
@@ -137,11 +149,18 @@ for_baker() {
 # the list, an asset that changed stays as it is, for a running app to bake. <sample> <folder> [file for the list]
 bake_assets() {
     if [[ ${#baking_gems[@]} -eq 0 ]]; then return 0; fi
-    local app="$out" gem sources=(src/core/assets/bake.c3 src/core/assets/shader.c3)
-    if [[ "$config" == release ]]; then app="$obj/baker"; fi
-    for gem in "${baking_gems[@]}"; do sources+=("src/gems/$gem"); done
-    # The log file goes to obj, because out holds only what a person needs to run the app.
-    "$app/$1" --dirs "$obj" "$app/Gems" "$2" --bake "deps/baked/$1" "$(version_of "${sources[@]}")" ${3+"$3"}
+    local app="$out" built="$obj" target version=""
+    if [[ "$config" == release ]]; then app="$obj/baker" built="$obj/baker/obj"; fi
+    for target in "${baking_gems[@]}" "$1"; do
+        if [[ ! -f "$built/$target.version" ]]; then
+            echo "The assets of '$1' need '$target' to bake. Build it first: ./build.sh ${baking_gems[*]} $1" >&2
+            exit 1
+        fi
+        version+="$(< "$built/$target.version") "
+    done
+    # The log file goes to obj, because out holds only what a person needs to run the app. There is no window, so a
+    # machine with no screen can bake.
+    SDL_VIDEODRIVER=dummy "$app/$1" --dirs "$obj" "$app/Gems" "$2" --bake "deps/baked/$1" "$version" ${3+"$3"}
 }
 
 # Copies the assets of one sample to a folder, and bakes the copy. <sample> <folder> [file for the list]
@@ -155,8 +174,8 @@ copy_assets() {
 
 # Builds one sample beside the QA app, so that it uses the same gems, which it needs to bake its assets. <sample>
 build_sample() {
-    for_baker build_target "$1" "$obj/baker"
-    build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
+    for_baker build_baking_target "$1" "samples/$1" "$obj/baker"
+    build_baking_target "$1" "samples/$1" "$out" ${app_args[@]+"${app_args[@]}"}
     copy_assets "$1" "$out/Assets/$1"
 }
 
