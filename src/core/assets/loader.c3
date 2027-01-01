@@ -19,7 +19,7 @@ struct Source
     // The JSON of the meta file. It is a text, because a gem cannot read an `Object` that the engine parsed: the two
     // have different type ids. Not owned.
     String meta;
-    char[] data; // What the file holds. Not owned.
+    char[] data; // What the file holds, or what the `bake` of the loader made from it. Not owned.
 }
 
 <*
@@ -34,6 +34,8 @@ struct Loader
     // `void` in place of the type, because the registry keeps the loaders of all types in one list.
     assets::LoadFn{void} load;
     assets::UnloadFn{void} unload; // Null if the assets own nothing.
+    assets::BakeFn bake; // Null if `load` reads the file as a person wrote it.
+    ulong bake_version; // Give it a new number after a change of `bake`, so that the cache does not count.
     void* defaults; // What a new asset starts as. Null for an asset that is all zero. Not owned.
 }
 
@@ -65,10 +67,16 @@ alias UnloadFn <Loaded> = fn void(assets::Registry* registry, Loaded* asset);
 
  @param [in] extensions : "of the files that the loader reads, without the dot"
  @param unload : "null if the assets own nothing"
+ @param bake : "null if `load` reads the file as a person wrote it"
  @require extensions.len > 0 && extensions.len <= MAX_EXTENSIONS : "a loader has 1 to 4 extensions"
  @require load != null
 *>
-fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets::UnloadFn{Asset} unload = null) <Asset>
+fn assets::Loader loader(
+    String[] extensions,
+    assets::LoadFn{Asset} load,
+    assets::UnloadFn{Asset} unload = null,
+    assets::BakeFn bake = null
+) <Asset>
 {
     $assert Asset::alignment <= MAX_ALIGNMENT : "The alignment of an asset must be 16 or less.";
     assets::Loader made = {
@@ -76,6 +84,7 @@ fn assets::Loader loader(String[] extensions, assets::LoadFn{Asset} load, assets
         .size = Asset::size,
         .load = (assets::LoadFn{void})load,
         .unload = (assets::UnloadFn{void})unload,
+        .bake = bake,
     };
     made.extensions[:extensions.len] = extensions[..];
     return made;
@@ -135,7 +144,7 @@ fn bool Loader.is_same(&self, assets::Loader* other)
 {
     foreach (i, extension : self.extensions) if (extension != other.extensions[i]) return false;
     return self.name == other.name && self.load == other.load && self.unload == other.unload
-        && self.defaults == other.defaults;
+        && self.bake == other.bake && self.defaults == other.defaults;
 }
 
 <*

@@ -1,6 +1,6 @@
 <* The files of an app, and the functions that a platform gem can replace. *>
 module magic::platform;
-import std::io, libc, magic;
+import std::collections::list, std::hash::fnv64a, std::io, libc, magic;
 
 // --- Constants and faults ---
 
@@ -18,6 +18,9 @@ const platform::FileSystemApi FILE_SYSTEM_DEFAULTS = {
     .try_read_file = &std_try_read_file,
     .write_file = &std_write_file,
 };
+
+<* No text has it, in practice. *>
+const ulong HASH_OF_TWO = ulong::max;
 
 <* The file is not there, or it did not read. *>
 excuse FILE_NOT_FOUND;
@@ -41,6 +44,13 @@ struct FileSystemApi
     platform::WriteFileFn write_file; // At the end of the file. Makes the file if there is none.
 }
 
+<* A file that was read, as it was then. *>
+struct FileRead
+{
+    String path; // Owned, from the allocator of the list.
+    ulong hash; // Of its text. 0 if there was no such file, and `HASH_OF_TWO` if it changed between two reads.
+}
+
 <* One file or folder in a folder. *>
 struct FileStat
 {
@@ -55,6 +65,7 @@ struct FileSystem
     platform::FileSystemApi api;
     void* backend; // The data of the implementation.
     platform::FileWatcher watcher;
+    List{platform::FileRead}* reads; // Gets each file that `try_read_text` reads, one time. Null for none. Not owned.
 }
 
 <* @param [&inout] files *>
@@ -160,11 +171,14 @@ fn FileStat[] FileSystem.stat_dir(&self, Allocator allocator, String dir) => sel
  @param [&inout] self
  @return? platform::FILE_NOT_FOUND
 *>
-fn String? FileSystem.try_read_text(
-    &self,
-    Allocator allocator,
-    String path
-) => (String)self.api.try_read_file(self, allocator, path);
+fn String? FileSystem.try_read_text(&self, Allocator allocator, String path)
+{
+    char[]? data = self.api.try_read_file(self, allocator, path);
+    // Also a file that is not there, because it can be there later. The hash is of this text, because a person can save
+    // the file again at any time.
+    if (self.reads) keep_read(self.reads, path, platform::hash_of(data) ?? 0);
+    return (String)data;
+}
 
 <*
  Writes `data` at the end of the file `path`, and makes the file if there is none.
@@ -175,10 +189,29 @@ fn String? FileSystem.try_read_text(
 *>
 fn bool FileSystem.write_file(&self, String path, char[] data) => self.api.write_file(self, path, data);
 
+<*
+ Gives the hash that a `FileRead` has.
+
+ @param [in] data
+*>
+fn ulong hash_of(char[] data) => fnv64a::hash(data);
+
 // --- Private API ---
 
 module magic::platform @private;
 import std::collections::list, std::io, std::os, libc, magic;
+
+<* @param [&inout] reads *>
+fn void keep_read(List{platform::FileRead}* reads, String path, ulong hash)
+{
+    foreach (&read : *reads)
+    {
+        if (read.path != path) continue;
+        if (read.hash != hash) read.hash = HASH_OF_TWO;
+        return;
+    }
+    reads.push({ path.copy(reads.allocator), hash });
+}
 
 <* @param [&in] files *>
 fn bool std_copy_file(platform::FileSystem* files, String from, String to) => @pool()

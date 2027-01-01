@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds the engine's QA app, the samples and every gem into build/bin/<system>-clang-<processor>-<configuration>,
-# such as build/bin/win-clang-x64-debug, and runs the unit tests. That folder holds only what the app needs to run.
+# such as build/bin/win-clang-x64-debug, and runs the unit tests. The folder of a release has no QA app, and can go into
+# a zip as it is.
 # Gets what the build needs and puts it in deps/: c3c, and what each gem names in the deps.sh of its folder.
 #
 #   ./build.sh --optimized                      # or --release; --debug is the default
 #   ./build.sh --no-sdl                         # skip the SDL gems
 #   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 850 MB
 #   ./build.sh template cubes                   # rebuild just those gems and samples
-#   ./build.sh --assets cubes                   # give a running sample its changed assets, and build no code
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -48,25 +48,25 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
-# The arguments: a configuration, --no-sdl, --no-filament, --assets, or the names of gems and samples.
+# The arguments: a configuration, --no-sdl, --no-filament, or the names of gems and samples.
 config=debug
-only_assets=no
 sdl=yes
 filament=yes
 named=()
+options=() # Each argument but the configuration.
 for arg in "$@"; do
     case "$arg" in
         --debug | --optimized | --release) config="${arg#--}" ;;
         --no-sdl) sdl=no ;;
         --no-filament) filament=no ;;
-        --assets) only_assets=yes ;;
         -*)
             echo "Unknown option '$arg'." \
-                "The options are --debug, --optimized, --release, --no-sdl, --no-filament and --assets." >&2
+                "The options are --debug, --optimized, --release, --no-sdl and --no-filament." >&2
             exit 1
             ;;
         *) named+=("$arg") ;;
     esac
+    case "$arg" in --debug | --optimized | --release) ;; *) options+=("$arg") ;; esac
 done
 
 # What each configuration gives to c3c. Debug and optimized keep the checks of the compiler and a console.
@@ -81,10 +81,11 @@ esac
 # The name of this system and processor, such as win-clang-x64. c3c makes its code with LLVM, as clang does.
 case "$(uname -s)" in Linux) os=linux ;; Darwin) os=macos ;; *) os=win ;; esac
 case "$(uname -m)" in arm64 | aarch64) arch=arm64 ;; *) arch=x64 ;; esac
-# out holds only what a person needs to run the app, so the folder can go into a zip as it is.
+# out of a release holds only what a person needs to run the app, so the folder can go into a zip as it is.
 # obj holds each other file of the build: the unit tests, the object files, and the .pdb and .lib files of Windows.
-out="build/bin/$os-clang-$arch-$config"
-obj="build/obj/$os-clang-$arch-$config"
+platform="$os-clang-$arch"
+out="build/bin/$platform-$config"
+obj="build/obj/$platform-$config"
 
 # In release the app is a Windows app with no console window. The linker sets that, so the `main` of a program
 # stays the same in each configuration and gets the same arguments. A gem is a library and has no subsystem.
@@ -102,74 +103,72 @@ build_target() {
         ${side[@]+"${side[@]}"} "$@"
 }
 
-# Copies the assets of one sample to a folder, and compiles the shaders in the copy. <sample> <folder> [option of deps.sh]
-copy_assets() {
-    # First without the assets of an older build, because one that has a new name would be there two times.
-    rm -rf "${2:?}"
-    mkdir -p "$2"
-    cp -R "samples/$1/Assets/." "$2/"
-    if [[ "$filament" == yes ]]; then bash src/gems/filament/deps.sh "${3:---shaders}" "$2"; fi
+# Builds one gem into the Gems folder of $out. <gem>
+build_gem() {
+    # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
+    # and prints the c3c arguments that link to the libraries.
+    # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
+    local deps_args=() deps_script="src/gems/$1/deps.sh" deps_output arg
+    if [[ ! -f "$deps_script" ]]; then deps_script="src/gems/${1%%_*}/deps.sh"; fi
+    if [[ -f "$deps_script" ]]; then
+        deps_output="$(bash "$deps_script" "$out" "$config")"
+        while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
+    fi
+    build_target "$1" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
 }
 
-# Builds one sample beside the QA app, so that it uses the same gems. <sample>
+# Bakes the assets of one sample into its cache in deps/, so that a mistake in an asset stops the build. An app that is
+# not a release reads the files of `samples/` itself, and bakes the ones that change.
+# <sample> [folder for the baked files]
+bake_assets() {
+    # With no renderer, nothing compiles a shader.
+    if [[ "$filament" == no ]]; then return 0; fi
+    local app="build/bin/$platform-${config/release/optimized}"
+    if [[ -z "$(find "$app/Gems" -name '*filament*')" ]]; then
+        echo "The assets of '$1' need the gem 'filament' to bake. Add 'filament' to the names after ./build.sh." >&2
+        exit 1
+    fi
+    # There is no window, so a machine with no screen can bake.
+    (cd "$app" && SDL_VIDEODRIVER=dummy "./$1" --bake ${2+"$2"})
+}
+
+# Builds one sample beside the QA app, so that it uses the same gems, which it needs to bake its assets. <sample>
 build_sample() {
     build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
-    copy_assets "$1" "$out/Assets/$1"
+    if [[ "$config" != release ]]; then
+        bake_assets "$1"
+        return 0
+    fi
+    # First without the assets of an older build, because one that has a new name would be there two times.
+    rm -rf "${out:?}/Assets/$1"
+    mkdir -p "$out/Assets/$1"
+    cp -R "samples/$1/Assets/." "$out/Assets/$1/"
+    bake_assets "$1" "../$platform-release/Assets/$1"
 }
 
-# Gives the sample in $out only the assets that changed, because a running app loads each file again that is new.
-# <sample>
-update_assets() {
-    local from="$obj/Assets/$1" to="$out/Assets/$1" changes="$obj/$1.changes" kind path shaders=--shaders turn
-    # An app that is not a release compiles a shader that changed, and shows what is wrong with it.
-    if [[ "$config" != release ]]; then shaders=--texts; fi
-    # In a different folder, so that the app does not read a shader before it is compiled.
-    copy_assets "$1" "$from" "$shaders"
-    # Git and not `diff`, whose text is not safe to read if a name has a space. It gives 1 if there is a difference.
-    # With no repository, whose attributes make a file with different line ends count as equal.
-    GIT_DIR=/nonexistent git -c core.autocrlf=false diff --no-index --no-ext-diff --no-renames --name-status -z \
-        "$to" "$from" > "$changes" || [[ $? -eq 1 ]]
-    # First the files that are gone, because a file with a new name can have the id only after the old one is gone.
-    while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
-        if [[ "$kind" != D ]]; then continue; fi
-        path="${path#"$to/"}"
-        echo "Gone: $path"
-        rm -f "${to:?}/$path"
-    done < "$changes"
-    # A folder can have the name of a new file.
-    find "$to" -mindepth 1 -type d -empty -delete
-    # The shaders last, because one that the app compiles needs the new text of the files that it includes.
-    for turn in others shaders; do
-        while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
-            if [[ "$kind" == D ]]; then continue; fi
-            path="${path#"$to/"}"
-            path="${path#"$from/"}"
-            if [[ "$path" == *.glsl && -f "$from/$path.meta" ]]; then
-                if [[ "$turn" == others ]]; then continue; fi
-            elif [[ "$turn" == shaders ]]; then
-                continue
-            fi
-            if [[ "$kind" == A ]]; then echo "New: $path"; else echo "Changed: $path"; fi
-            mkdir -p "$(dirname "$to/$path")"
-            cp "$from/$path" "$to/$path"
-        done < "$changes"
+# Runs each sample of a release from a copy of its folder, as a person who got it does. The log files thus go to the
+# copy, and not into the release. <sample>...
+check_release() {
+    local copy="$obj/check" sample
+    rm -rf "${copy:?}"
+    cp -R "$out" "$copy"
+    rm -rf "${copy:?}/logs"
+    for sample in "$@"; do
+        echo "Running the release of $sample"
+        (cd "$copy" && SDL_VIDEODRIVER=dummy "./$sample" --headless --frames 120)
+        if [[ -z "$(find "$copy/logs" -name "*.log" -size +0)" ]] || grep -h "\[ERROR\]" "$copy"/logs/*.log >&2; then
+            echo "The release of $sample has errors or wrote no log." >&2
+            exit 1
+        fi
+        rm -rf "${copy:?}/logs" # So that the next sample must write its own.
     done
+    rm -rf "${copy:?}"
 }
 
 samples=(cubes cabin)
 gems=(template world_streaming flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
-
-if [[ "$only_assets" == yes ]]; then
-    if [[ ${#named[@]} -eq 0 ]]; then echo "Name a sample: ./build.sh --assets cubes" >&2; exit 1; fi
-    for name in "${named[@]}"; do
-        if [[ ! -d "samples/$name/Assets" ]]; then echo "There is no sample '$name' with assets." >&2; exit 1; fi
-        if [[ ! -d "$out/Assets/$name" ]]; then echo "Build the sample first: ./build.sh $name" >&2; exit 1; fi
-        update_assets "$name"
-    done
-    exit 0
-fi
 
 if [[ ${#named[@]} -gt 0 ]]; then
     # Just the ones named: the way to rebuild a gem while the app runs.
@@ -178,7 +177,15 @@ if [[ ${#named[@]} -gt 0 ]]; then
     for name in "${named[@]}"; do
         if [[ -d "samples/$name" ]]; then samples+=("$name"); else gems+=("$name"); fi
     done
-else
+fi
+
+# A release cannot bake, so the same optimized samples and gems bake its assets. Also for a gem alone, so that the next
+# sample does not get what the old one baked.
+if [[ "$config" == release && "$filament" == yes ]]; then
+    ./build.sh --optimized ${options[@]+"${options[@]}"}
+fi
+
+if [[ ${#named[@]} -eq 0 ]]; then
     check_layout
     # A full build starts from empty folders, so that no file of an older build stays in them.
     rm -rf "$out" "$obj"
@@ -187,25 +194,20 @@ else
     find build -mindepth 1 -maxdepth 1 ! -name bin ! -name obj -exec rm -rf {} +
     find build/bin build/obj -mindepth 1 -maxdepth 1 \
         ! -name '*-clang-*-debug' ! -name '*-clang-*-optimized' ! -name '*-clang-*-release' -exec rm -rf {} +
-    build_target magic-qa "$out" ${app_args[@]+"${app_args[@]}"}
+    # Not in a release, whose folder a person gets as it is.
+    if [[ "$config" != release ]]; then build_target magic-qa "$out"; fi
     # The unit tests need nothing built and nothing on disk. They run with the checks of the compiler on.
     "$C3C" test magic-tests --output-dir "$obj" --build-dir "$obj"
 fi
 mkdir -p "$out/Gems" "$obj"
+for gem in ${gems[@]+"${gems[@]}"}; do build_gem "$gem"; done
 for sample in ${samples[@]+"${samples[@]}"}; do build_sample "$sample"; done
-for gem in ${gems[@]+"${gems[@]}"}; do
-    # A gem gets its own third-party libraries. The deps.sh of its folder puts what the app loads in out,
-    # and prints the c3c arguments that link to the libraries.
-    # The folder of a target has the name of the target, or the target `<folder>_<part>` is in `src/gems/<folder>`.
-    deps_args=()
-    deps_script="src/gems/$gem/deps.sh"
-    if [[ ! -f "$deps_script" ]]; then deps_script="src/gems/${gem%%_*}/deps.sh"; fi
-    if [[ -f "$deps_script" ]]; then
-        deps_output="$(bash "$deps_script" "$out" "$config")"
-        while IFS= read -r arg; do [[ -n "$arg" ]] && deps_args+=("$arg"); done <<< "$deps_output"
-    fi
-    build_target "$gem" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
-done
 
 echo
-echo "Run it:  cd $out && ./cubes, ./cabin or ./magic-qa"
+if [[ "$config" == release ]]; then
+    # With a part of the gems, a sample has errors that say so.
+    if [[ ${#named[@]} -eq 0 && "$sdl" == yes && "$filament" == yes ]]; then check_release "${samples[@]}"; fi
+    echo "The release is in $out. Put the folder in a zip."
+else
+    echo "Run it:  cd $out && ./cubes, ./cabin or ./magic-qa"
+fi

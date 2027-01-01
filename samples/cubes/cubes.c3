@@ -52,7 +52,13 @@ fn int main(String[] args)
     app::Config config = {
         .hooks = &cubes,
         .name = "Cubes",
-        .dirs = { .root = ".", .gem_folder = "Gems", .asset_folder = "Assets/cubes" },
+        .dirs = {
+            .root = ".",
+            .gem_folder = "Gems",
+            // The files that a person edits, so that a change shows at once. A release has a baked copy of them.
+            .asset_folder = build::HOT_RELOAD ? "../../../samples/cubes/Assets" : "Assets/cubes",
+            .cache_folder = "../../../deps/baked/cubes",
+        },
     };
     return app.run(args, config);
 }

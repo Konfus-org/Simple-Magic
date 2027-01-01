@@ -10,7 +10,8 @@ prebuilt library. On Linux, the build of SDL also needs the development packages
 [SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
 `SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
 
-The sample `cabin` keeps its large files in Git LFS. Without them it builds, but it does not show its models.
+The sample `cabin` keeps its large files in Git LFS. Without them it builds, but it does not show its models,
+and a full release build fails.
 
 The filament gem uses the prebuilt libraries of Filament:
 
@@ -18,13 +19,6 @@ The filament gem uses the prebuilt libraries of Filament:
 - The package for Windows is a download of 850 MB, and takes 4.8 GB in `deps/`. The others take less than 0.4 GB.
 - On Linux, the gem needs `clang`, `libc++-dev` and `libc++abi-dev`. It draws on X11 and not on Wayland, so set
   `SDL_VIDEO_DRIVER=x11` when you run the app on Wayland.
-- `build.sh` compiles each `.glsl` file of a sample in the build output, so a mistake in a shader fails the build.
-  `src/core/assets/shader.c3` says what a shader has in it.
-- To see a change of a shader, run `./build.sh --assets cubes` while the sample runs. The app then compiles the text
-  itself, which stops it for about a second. If the shader has a mistake, the log says where, and the app keeps the last
-  shader that was right. For an app of a different configuration, give its option too, such as `--optimized`. A release
-  has no shader compiler, so `build.sh` compiles for it.
-- For a program in another folder, run `src/gems/filament/deps.sh --shaders <folder>` on a copy of its assets.
 - They have no Direct3D. `--render-backend` takes `opengl`, `vulkan` and `metal`.
 
 ```sh
@@ -34,12 +28,30 @@ The filament gem uses the prebuilt libraries of Filament:
 ./build.sh --no-filament                   # skip the renderer
 ./build.sh template                        # rebuild just that gem
 ./build.sh cubes                           # rebuild just that sample
-./build.sh --assets cubes                  # give the running sample its changed assets
 ```
 
 `build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app,
 runs the unit tests, and builds each sample and each gem.
 It must show no warning and no failed test.
+
+### Baked assets
+
+Some assets need work before the app can use them, such as a shader, which must compile. An asset that is ready for the
+app is baked. `src/core/assets/bake.c3` says how a loader bakes, and `src/core/assets/shader.c3` says what a shader has
+in it.
+
+- A debug or optimized sample reads the files in `samples/<name>/Assets`. Save a file while the sample runs, and it
+  loads again. The app bakes a changed shader itself and stops for about a second. If the file has a mistake, the log says
+  where, and the app keeps the last asset that was right.
+- `build.sh` runs each sample with the option `--bake`, so a mistake in an asset that bakes also fails the build.
+- The cache is in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, or of
+  what bakes it: the sources of the shader compiler, or the `bake_version` of the loader.
+- A release loads only baked files, and has no `--bake`. So `build.sh --release` first does an optimized build, which
+  then bakes a copy of the assets for the release.
+- No asset loads in an app that bakes, so `on_init` must accept an asset that does not load.
+- With `--no-filament`, the build bakes nothing.
+- For a program of your own, set `cache_folder` in the `dirs` of its `app::Config`. For its release, copy the assets and
+  run `./game --bake <the copy>`.
 
 ### The build output
 
@@ -49,10 +61,13 @@ makes its code with LLVM.
 
 | Folder | Holds |
 | --- | --- |
-| `build/bin/<platform>/` | The QA app, the samples, the `Gems` folder, the `Assets` folder and the libraries that the gems load, such as `SDL3.dll`. |
+| `build/bin/<platform>/` | The QA app, the samples, the `Gems` folder and the libraries that the gems load, such as `SDL3.dll`. A release has no QA app, and has the `Assets` folder. |
 | `build/obj/<platform>/` | Each other file: the unit tests, the object files, and the `.pdb` and `.lib` files of Windows. |
 
-- `build/bin/<platform>/` holds only what a person needs to run the app. To release it, put the folder in a zip.
+- The `build/bin/<platform>/` of a release holds only what a person needs to run the app. Put the folder in a zip.
+  If you ran the app in the folder, delete `logs/` first.
+- A full release build runs each sample from a copy of the folder, and fails if a log has an error.
+- The debug and optimized samples read their assets from `samples/`, so they run only from their folder in `build/bin/`.
 - A full build deletes the two folders of its `<platform>` first, so that no file of an older build stays in them.
 - A full build also deletes each other file in `build/`. It keeps the folders of the other configurations.
 - Do not make the build write a different file into `build/bin/<platform>/`. Put it in `build/obj/<platform>/`.
@@ -84,6 +99,8 @@ You do not install `c3c` or a library that a gem links to. The build gets each o
 | --- | --- | --- |
 | `c3c` | `tools/c3c.sh` | `C3C_VERSION` in `tools/c3c.sh` |
 | The libraries of a gem, such as SDL 3 and Filament | The `deps.sh` in the folder of the gem | That `deps.sh` |
+
+`deps/baked/` also has the baked assets, which the build makes itself.
 
 - A gem gets its own libraries, so that a project that removes the gem also removes its downloads.
 - The `deps.sh` of a gem also copies the library that the app loads into `build/bin/<platform>/`.

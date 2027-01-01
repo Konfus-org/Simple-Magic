@@ -5,8 +5,6 @@
 # compiler. The default configuration is `debug`.
 #
 #   deps.sh [folder of the app] [configuration]
-#   deps.sh --shaders <folder>    # only compile each shader in the folder, in its place
-#   deps.sh --texts <folder>      # the same, but a shader that changed stays a text, for a running app to compile
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -52,11 +50,12 @@ if [[ "$(cat "$package/version" 2>/dev/null || true)" != "$package_version" ]]; 
     echo "$package_version" > "$package/version"
 fi
 
-# What `matc` needs for each shader. The UV 0, 0 of Magic is the top left corner, and so is the first pixel of a texture.
+# What `matc` needs for the materials in the library. `compiler.cpp` has the same settings for the shaders of an app.
+# The UV 0, 0 of Magic is the top left corner, and so is the first pixel of a texture.
 # The renderer uses none of the variants of the filter.
 matc_args=(-p desktop "${apis[@]}" -PflipUV=false -V skinning,vsm,ssr,stereo)
 
-# Builds the tool that makes the input of `matc` from a shader, unless nothing that it is made of changed.
+# Builds the tool that makes the input of `matc` from a shader of the engine, unless nothing that it is made of changed.
 tool="$dir/tool/glsl_to_mat"
 build_tool() {
     local c3c version
@@ -71,49 +70,6 @@ build_tool() {
     echo "$version" > "$dir/tool/version"
 }
 
-if [[ "${1:-}" == --shaders || "${1:-}" == --texts ]]; then
-    build_tool
-    # The app loads only a file that changed, and the mistake of a shader can be in a file that it includes. So a text
-    # gets a last line that is new after a change of what it is made of.
-    texts="$(find "$2" -type f -name '*.glsl' -exec cat {} + | git hash-object --stdin)"
-    # A shader takes a second or more, so the ones that did not change come from the last time.
-    mkdir -p "$dir/shaders"
-    # Only one with a `.meta` file is a shader: the others are for `#include`.
-    find "$2" -type f -name '*.glsl' | while IFS= read -r shader; do
-        [[ -f "$shader.meta" ]] || continue
-        # Before a shader is compiled in its place, because it can also be one that a different shader includes.
-        if ! "$tool" "$shader" "$shader.mat" >&2; then
-            # The app says it too, where the person looks.
-            [[ "$1" == --texts ]] || exit 1
-            rm -f "$shader.mat"
-            printf '\n// %s\n' "$texts" >> "$shader"
-        fi
-    done
-    find "$2" -type f -name '*.glsl.mat' | while IFS= read -r material; do
-        shader="${material%.mat}"
-        key="$({ echo "$FILAMENT_VERSION ${matc_args[*]}"; cat "$material"; } | git hash-object --stdin)"
-        compiled="$dir/shaders/$key"
-        if [[ ! -f "$compiled" && "$1" == --texts ]]; then
-            printf '\n// %s\n' "$key" >> "$shader"
-            rm "$material"
-            continue
-        fi
-        if [[ ! -f "$compiled" ]]; then
-            echo "Compiling $shader" >&2
-            if ! "$package/$matc" "${matc_args[@]}" -o "$compiled.tmp" "$material" >&2; then
-                # An error has the number of the file: 0 is the shader.
-                sed -n 's|^// File|File|p' "$material" >&2
-                echo "$shader does not compile." >&2
-                exit 1
-            fi
-            mv "$compiled.tmp" "$compiled"
-        fi
-        rm "$material"
-        cp "$compiled" "$shader"
-    done
-    exit 0
-fi
-
 out="${1:-}"
 # A released app has only compiled shaders, and the compiler is larger than the rest of the library.
 lib_out="$dir/lib-release"
@@ -124,9 +80,23 @@ if [[ "${2:-debug}" != release ]]; then
     libs=("${compiler_libs[@]}" "${libs[@]}")
 fi
 
+# A file that is not there does not bake the shaders again after a change.
+for file in "$source_dir"/shaders/*; do
+    if ! grep -qF "\$embed(\"shaders/$(basename "$file")\")" "$source_dir/compiler.c3"; then
+        echo "compiler_version in $source_dir/compiler.c3 does not have $file." >&2
+        exit 1
+    fi
+done
+
 # A change of the wrapper or of what makes its materials builds the library again, as a new version of Filament does.
 resources=src/core/resources
-version="$FILAMENT_VERSION $has_compiler $(cat "$source_dir"/{wrapper.cpp,compiler.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* "$resources"/* | cksum) ${matc_args[*]}"
+version_now() {
+    local sum
+    sum="$(cat "$source_dir"/{wrapper.cpp,compiler.cpp,layer.mm,CMakeLists.txt} "$source_dir"/shaders/* \
+        "$resources"/* | cksum)"
+    echo "$FILAMENT_VERSION $has_compiler $sum ${matc_args[*]}"
+}
+version="$(version_now)"
 if [[ "$(cat "$lib_out/version" 2>/dev/null || true)" != "$version" ]]; then
     echo "Building the wrapper of Filament" >&2
     rm -rf "${lib_out:?}" "$tmp"
@@ -151,6 +121,11 @@ if [[ "$(cat "$lib_out/version" 2>/dev/null || true)" != "$version" ]]; then
         \( -name filament_c.dll -o -name filament_c.lib -o -name libfilament_c.so -o -name libfilament_c.dylib \) \
         -exec cp {} "$lib_out/" \;
     rm -rf "$tmp"
+    if [[ "$(version_now)" != "$version" ]]; then
+        # The gem takes the texts of these files for the version of its compiler, so the library must be made of them.
+        echo "A file changed during the build of the wrapper, so it starts again." >&2
+        exec bash "$source_dir/deps.sh" "$@"
+    fi
     echo "$version" > "$lib_out/version"
 fi
 

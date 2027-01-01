@@ -209,7 +209,7 @@ fn bool Registry.is_asset(&self, ulong id, String name)
 fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool()
 {
     // An empty slot is not a mistake, and the log has the line of a handle that failed.
-    if (!id || id & FAILED_BIT) return NOT_LOADED~;
+    if (self.loads_nothing || !id || id & FAILED_BIT) return NOT_LOADED~;
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file)
     {
@@ -366,7 +366,7 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     void* asset = alloc::calloc(self.allocator, loader.size);
     if (loader.defaults) mem::copy(asset, loader.defaults, loader.size);
     assets::Source source = { .registry = self, .path = file.path, .meta = meta, .data = (char[])data };
-    if (catch err = loader.load(&source, asset))
+    if (catch err = loader.try_fill(&source, asset))
     {
         alloc::free(self.allocator, asset);
         self.log.error("'%s' did not load: %s.", file.path, err);

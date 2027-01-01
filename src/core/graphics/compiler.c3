@@ -6,6 +6,7 @@ import magic;
 
 const graphics::ShaderCompilerApi COMPILER_DEFAULTS = {
     .compile_shader = fn(compiler, allocator, path) => { .error = "No gem compiles shaders.".copy(allocator) },
+    .version = fn(compiler) => 0,
 };
 
 // --- Types ---
@@ -17,6 +18,7 @@ const graphics::ShaderCompilerApi COMPILER_DEFAULTS = {
 struct ShaderCompilerApi
 {
     graphics::CompileShaderFn compile_shader;
+    graphics::CompilerVersionFn version;
 }
 
 <* What compiles the shaders of an app while it runs. *>
@@ -45,3 +47,10 @@ alias CompileShaderFn = fn graphics::CompiledShader(
     Allocator allocator,
     String path
 );
+
+<*
+ Gives a number that is new after a change of the compiler, so that each shader compiles again.
+
+ @param [&in] compiler
+*>
+alias CompilerVersionFn = fn ulong(graphics::ShaderCompiler* compiler);

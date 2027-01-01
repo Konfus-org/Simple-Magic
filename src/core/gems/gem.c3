@@ -256,7 +256,8 @@ fn gems::ReloadKind? Gem.try_hot_reload(&self) => @pool()
 fn void? Gem.try_open_library(&self, bool from_copy = build::HOT_RELOAD) => @pool()
 {
     String opened = self.path;
-    if (from_copy)
+    // An app that bakes is there while the one that a person looks at runs, which has copies with the same names.
+    if (from_copy && !self.app.bake.is_due)
     {
         opened = string::tformat("%s.%d.tmp", self.path, self.app.gems.copies++);
         if (!self.app.files.copy_file(self.path, opened))

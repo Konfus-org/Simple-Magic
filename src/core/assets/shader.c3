@@ -11,8 +11,7 @@ excuse BAD_SHADER;
 
 <*
  A program that a material can name. A `.glsl` file has it in GLSL, with names of Magic and of no renderer, so that each
- renderer can use the same file. The file has this text or the compiled code of it, which `build.sh` makes. A text
- compiles when it loads.
+ renderer can use the same file. The build bakes the file: it compiles the text.
 
      #pragma lit
 
@@ -96,7 +95,7 @@ struct Shader
 <* Makes the loader of `.glsl` files, which each app has. *>
 fn assets::Loader shader_loader()
 {
-    return loader{Shader}({ "glsl" }, &try_load_shader, &unload_shader);
+    return loader{Shader}({ "glsl" }, &try_load_shader, &unload_shader, &try_compile_shader);
 }
 
 // --- Private API ---
@@ -106,34 +105,33 @@ import magic;
 
 <*
  @param [&in] source
- @param [&inout] shader
  @return? BAD_SHADER
 *>
-fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
+fn char[]? try_compile_shader(assets::Source* source, Allocator allocator)
 {
     assets::Registry* registry = source.registry;
-    if (is_compiled(source.data))
-    {
-        shader.code = alloc::new_array(registry.allocator, char, source.data.len);
-        shader.code[..] = source.data[..];
-        return;
-    }
-
     graphics::ShaderCompiler* compiler = registry.shader_compiler;
     if (!compiler)
     {
         registry.log.error("'%s' is not compiled, and there is no shader compiler.", source.path);
         return BAD_SHADER~;
     }
-    graphics::CompiledShader made = compiler.api.compile_shader(compiler, registry.allocator, source.path);
-    if (made.code.len)
-    {
-        shader.code = made.code;
-        return;
-    }
+    graphics::CompiledShader made = compiler.api.compile_shader(compiler, allocator, source.path);
+    if (made.code.len) return made.code;
+
     foreach (line : made.error.tsplit("\n")) if (line.len) registry.log.error("%s", line);
-    made.error.free(registry.allocator);
+    made.error.free(allocator);
     return BAD_SHADER~;
+}
+
+<*
+ @param [&in] source : "its `data` is the compiled code"
+ @param [&inout] shader
+*>
+fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
+{
+    shader.code = alloc::new_array(source.registry.allocator, char, source.data.len);
+    shader.code[..] = source.data[..];
 }
 
 <*
@@ -143,15 +141,4 @@ fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
 fn void unload_shader(assets::Registry* registry, assets::Shader* shader)
 {
     alloc::free(registry.allocator, shader.code);
-}
-
-<*
- Says if `data` is compiled code. A text has no byte that is 0, and the code of each renderer has some.
-
- @param [in] data
-*>
-fn bool is_compiled(char[] data)
-{
-    foreach (value : data) if (!value) return true;
-    return false;
 }

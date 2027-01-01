@@ -546,11 +546,11 @@ void make_scene(State* state) {
     state->flat = make_texture(engine, flat, 1, 1, false);
 }
 
-// Gives null if `code` is a shader that `matc` made for this version of Filament and for a surface, or else what is wrong.
+// Gives null if `code` is a compiled shader for this version of Filament and for a surface, or else what is wrong.
 // Filament stops the app if it gets anything else.
 const char* fault_of_shader(const uint8_t* code, size_t size) {
     // Each part of the file has a tag of 8 bytes, a size of 4 bytes and its data.
-    const char* no_shader = "It is not compiled. ./build.sh compiles the shaders of a sample.";
+    const char* no_shader = "It is not compiled. ./build.sh bakes the assets of a sample.";
     bool has_version = false;
     size_t at = 0;
     while (at < size) {
@@ -869,7 +869,7 @@ EXPORT void mg_filament_destroy_texture(State* state, Texture* texture) {
     state->engine->destroy(texture);
 }
 
-// `code` is what `matc` made from a `.glsl` file. Gives null if Filament cannot draw a model with it. The log then says
+// `code` is what `mg_filament_compile_shader` made. Gives null if Filament cannot draw a model with it. The log then says
 // why, with `name`.
 EXPORT Material* mg_filament_create_shader(State* state, const char* name, const uint8_t* code, size_t size) {
     const char* fault = fault_of_shader(code, size);
@@ -920,7 +920,7 @@ EXPORT uint8_t* mg_filament_compile_shader(State* state, const char* text, size_
         if (line.is_error) log(log_context, true, line.text.c_str());
     }
 #else
-    log(log_context, true, "This build has no shader compiler. ./build.sh compiles the shaders of a sample.");
+    log(log_context, true, "This build has no shader compiler. ./build.sh bakes the assets of a sample.");
 #endif
     return nullptr;
 }

@@ -29,7 +29,7 @@ fn void a_shader_that_is_compiled_loads_as_it_is() @test
 {
     support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
     {
-        machine.files[0].text = "co\0de";
+        machine.files[0].text = "\0magic is baked\nco\0de";
 
         assets::Shader* water = assets::try_load(&app.assets, WATER)!!;
 
