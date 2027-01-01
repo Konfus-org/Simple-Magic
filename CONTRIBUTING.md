@@ -10,7 +10,8 @@ prebuilt library. On Linux, the build of SDL also needs the development packages
 [SDL docs](https://wiki.libsdl.org/SDL3/README-linux) list. For a build with no window, set
 `SDL3_CMAKE_ARGS="-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF"`, as CI does.
 
-The sample `cabin` keeps its large files in Git LFS. Without them it builds, but it does not show its models.
+The sample `cabin` keeps its large files in Git LFS. Without them it builds, but it does not show its models,
+and a full release build fails.
 
 The filament gem uses the prebuilt libraries of Filament:
 

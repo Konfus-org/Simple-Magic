@@ -156,10 +156,11 @@ check_release() {
     for sample in "$@"; do
         echo "Running the release of $sample"
         (cd "$copy" && SDL_VIDEODRIVER=dummy "./$sample" --headless --frames 120)
-        if grep -h "\[ERROR\]" "$copy"/logs/*.log >&2; then
-            echo "The release of $sample has errors." >&2
+        if [[ -z "$(find "$copy/logs" -name "*.log" -size +0)" ]] || grep -h "\[ERROR\]" "$copy"/logs/*.log >&2; then
+            echo "The release of $sample has errors or wrote no log." >&2
             exit 1
         fi
+        rm -rf "${copy:?}/logs" # So that the next sample must write its own.
     done
     rm -rf "${copy:?}"
 }
