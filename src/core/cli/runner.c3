@@ -41,6 +41,9 @@ fn void Runner.init(&self, app::Application* app, String[] argv)
         frame_limit_cmd::COMMAND,
     };
     foreach (command : commands) self.registry.register(command, &app.log);
+    $if build::IS_CHECKED:
+        self.registry.register(bake_cmd::COMMAND, &app.log);
+    $endif
 
     for (usz at = 1; try option = try_read_option(argv, &at);)
     {

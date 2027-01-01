@@ -1,5 +1,5 @@
-// Compiles a material definition, for magic-build and for an app that runs. The library for a release does
-// not have this file, because the compiler is larger than the rest of Filament.
+// Compiles a material definition, for the option `--bake` and for an app that runs. The library for a
+// release does not have this file, because the compiler is larger than the rest of Filament.
 #include <filamat/MaterialBuilder.h>
 #include <filamat/Package.h>
 #include <filament-matp/Config.h>

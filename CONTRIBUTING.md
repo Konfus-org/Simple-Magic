@@ -28,29 +28,31 @@ The filament gem uses the prebuilt libraries of Filament:
 ./build.sh template                        # rebuild just that gem
 ./build.sh cubes                           # rebuild just that sample
 ./build.sh --assets cubes                  # give the running sample its changed assets
-./build.sh --prepare build/game/Assets     # prepare a copy of the assets of a different program
 ```
 
 `build.sh` checks the layout of the text and the ban on `std::io`, builds the QA app,
 runs the unit tests, and builds each sample and each gem.
 It must show no warning and no failed test.
 
-### Prepared assets
+### Baked assets
 
 Some assets need work before the app can use them, such as a shader, which must compile. `build.sh` does this with the
-program `magic-build`, so a mistake in such an asset fails the build.
+option `--bake` of each sample, so a mistake in such an asset fails the build.
 
-- `magic-build` loads the gems and calls the `prepare` of each `assets::Loader`. `src/core/assets/prepare.c3` says what
-  it does, and `src/core/assets/shader.c3` says what a shader has in it.
-- It is in `deps/magic-build/`, with gems of its own, because the `filament` gem of a release cannot compile a shader.
-  To add a gem that prepares assets, put its name in `preparing_gems` of `build.sh`.
-- It prepares a file again only after a change of the file, of a file that it includes, or of a gem that prepares.
-- To see a change, run `./build.sh --assets cubes` while the sample runs. The app then prepares the file itself. A
-  shader stops the app for about a second. If the file has a mistake, the log says where, and the app keeps the last
-  asset that was right. For an app of a different configuration, give its option too, such as `--optimized`.
-- An app cannot prepare a changed shader that includes a shader with a meta file. That one needs a new build. Include a
+- `--bake` calls the `bake` of each `assets::Loader`, also of one that the program registers in `on_init`.
+  `src/core/assets/bake.c3` says what it does, and `src/core/assets/shader.c3` says what a shader has in it.
+- No asset loads in an app that bakes, so `on_init` must accept an asset that does not load.
+- A release does not have `--bake`, and loads only baked files. `build.sh --release` thus first builds an optimized copy
+  of the samples and the gems in `build/obj/<platform>/baker/`, and bakes with that.
+- The results are in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, or of
+  a gem in `baking_gems` of `build.sh`. If a gem gets a `bake`, put its name there.
+- To see a change, run `./build.sh --assets cubes` while the sample runs. The app then bakes the file itself. A shader
+  stops the app for about a second. If the file has a mistake, the log says where, and the app keeps the last asset that
+  was right. For an app of a different configuration, give its option too, such as `--optimized`.
+- An app cannot bake a changed shader that includes a shader with a meta file. That one needs a new build. Include a
   file with no meta file, as `pixel_art.glsl` of `cabin`.
-- A release loads only prepared files, so `build.sh --release --assets cubes` prepares them for it.
+- For a program of your own, run it on a copy of its assets:
+  `./game --dirs . Gems <copy> --bake <cache folder> <version of the gems>`. With no version, it bakes each file again.
 
 ### The build output
 
@@ -96,7 +98,7 @@ You do not install `c3c` or a library that a gem links to. The build gets each o
 | `c3c` | `tools/c3c.sh` | `C3C_VERSION` in `tools/c3c.sh` |
 | The libraries of a gem, such as SDL 3 and Filament | The `deps.sh` in the folder of the gem | That `deps.sh` |
 
-`deps/` also has `magic-build`, which the build makes itself.
+`deps/baked/` also has the baked assets, which the build makes itself.
 
 - A gem gets its own libraries, so that a project that removes the gem also removes its downloads.
 - The `deps.sh` of a gem also copies the library that the app loads into `build/bin/<platform>/`.

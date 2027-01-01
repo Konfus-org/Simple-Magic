@@ -8,7 +8,6 @@
 #   ./build.sh --no-filament                    # skip the renderer, whose package for Windows is 850 MB
 #   ./build.sh template cubes                   # rebuild just those gems and samples
 #   ./build.sh --assets cubes                   # give a running sample its changed assets, and build no code
-#   ./build.sh --prepare build/game/Assets      # prepare the assets of a different program, in their place
 #   C3C=/path/to/c3c ./build.sh                 # use that c3c, and do not get one
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -49,29 +48,21 @@ check_layout() {
     [[ $bad -eq 0 ]] || exit 1
 }
 
-# The arguments: a configuration, --no-sdl, --no-filament, --assets, --prepare with a folder, or the names of gems and samples.
+# The arguments: a configuration, --no-sdl, --no-filament, --assets, or the names of gems and samples.
 config=debug
 only_assets=no
 sdl=yes
 filament=yes
-to_prepare=
 named=()
-while [[ $# -gt 0 ]]; do
-    arg="$1"
-    shift
+for arg in "$@"; do
     case "$arg" in
         --debug | --optimized | --release) config="${arg#--}" ;;
         --no-sdl) sdl=no ;;
         --no-filament) filament=no ;;
         --assets) only_assets=yes ;;
-        --prepare)
-            to_prepare="${1:-}"
-            if [[ ! -d "$to_prepare" ]]; then echo "Name a folder: ./build.sh --prepare build/game/Assets" >&2; exit 1; fi
-            shift
-            ;;
         -*)
             echo "Unknown option '$arg'." \
-                "The options are --debug, --optimized, --release, --no-sdl, --no-filament, --assets and --prepare." >&2
+                "The options are --debug, --optimized, --release, --no-sdl, --no-filament and --assets." >&2
             exit 1
             ;;
         *) named+=("$arg") ;;
@@ -125,54 +116,46 @@ build_gem() {
     build_target "$1" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
 }
 
-# The gems whose loaders have a `prepare`, for magic-build.
-preparing_gems=()
-if [[ "$filament" == yes ]]; then preparing_gems+=(filament); fi
+# The gems whose loaders have a `bake`. A change of one of them bakes each asset again.
+baking_gems=()
+if [[ "$filament" == yes ]]; then baking_gems+=(filament); fi
 
 # Gives a number that is new after a change of a file in one of the folders. <folder or file>...
 version_of() { find "$@" -type f -exec cksum {} + | LC_ALL=C sort | cksum; }
 
-# Builds magic-build and its gems into deps/magic-build, unless nothing that they are made of changed. They are not the
-# ones of the app: the gems of a release cannot prepare, and an app that runs holds its own.
-build_preparer() {
-    local out=deps/magic-build config=optimized config_args=(-O1) gem version folders=()
+# Runs a build function for the copy of the app that bakes the assets of a release, because a release cannot bake.
+# That copy is no part of the release. <function> [argument]...
+for_baker() {
+    if [[ "$config" != release ]]; then return 0; fi
+    local out="$obj/baker" config=optimized config_args=(-O1) app_args=()
     local obj="$out/obj"
-    for gem in "${preparing_gems[@]}"; do folders+=("src/gems/$gem"); done
-    version="$C3C $(cat deps/c3c/version 2>/dev/null || true) ${preparing_gems[*]} \
-        $(version_of project.json src/core tools/magic_build "${folders[@]}")"
-    [[ "$(cat "$out/version" 2>/dev/null || true)" == "$version" ]] && return 0
-    echo "Building magic-build"
-    # Not the cache: a change of the engine does not change what the gems prepare.
-    rm -rf "$out/version" "$out/Gems" "$obj"
     mkdir -p "$out/Gems" "$obj"
-    build_target magic-build "$out"
-    for gem in "${preparing_gems[@]}"; do build_gem "$gem"; done
-    echo "$version" > "$out/version"
+    "$@"
 }
 
-# Prepares the assets in a folder, in their place. With a file for the list, an asset that changed stays as it is, for a
-# running app to prepare. <folder> [file for the list]
-prepare_assets() {
-    if [[ ${#preparing_gems[@]} -eq 0 ]]; then return 0; fi
-    build_preparer
-    local gem folders=()
-    for gem in "${preparing_gems[@]}"; do folders+=("src/gems/$gem"); done
-    # The name of the folder is the one of the sample, so that each sample has its own cache.
-    deps/magic-build/magic-build "$1" "deps/magic-build/cache/$(basename "$1")" \
-        "$(version_of src/core/assets/prepare.c3 src/core/assets/shader.c3 "${folders[@]}")" ${2+"$2"}
+# Bakes the assets of one sample in a folder, in their place, with the option `--bake` of the sample. With a file for
+# the list, an asset that changed stays as it is, for a running app to bake. <sample> <folder> [file for the list]
+bake_assets() {
+    if [[ ${#baking_gems[@]} -eq 0 ]]; then return 0; fi
+    local app="$out" gem sources=(src/core/assets/bake.c3 src/core/assets/shader.c3)
+    if [[ "$config" == release ]]; then app="$obj/baker"; fi
+    for gem in "${baking_gems[@]}"; do sources+=("src/gems/$gem"); done
+    # The log file goes to obj, because out holds only what a person needs to run the app.
+    "$app/$1" --dirs "$obj" "$app/Gems" "$2" --bake "deps/baked/$1" "$(version_of "${sources[@]}")" ${3+"$3"}
 }
 
-# Copies the assets of one sample to a folder, and prepares the copy. <sample> <folder> [file for the list]
+# Copies the assets of one sample to a folder, and bakes the copy. <sample> <folder> [file for the list]
 copy_assets() {
     # First without the assets of an older build, because one that has a new name would be there two times.
     rm -rf "${2:?}"
     mkdir -p "$2"
     cp -R "samples/$1/Assets/." "$2/"
-    prepare_assets "$2" ${3+"$3"}
+    bake_assets "$1" "$2" ${3+"$3"}
 }
 
-# Builds one sample beside the QA app, so that it uses the same gems. <sample>
+# Builds one sample beside the QA app, so that it uses the same gems, which it needs to bake its assets. <sample>
 build_sample() {
+    for_baker build_target "$1" "$obj/baker"
     build_target "$1" "$out" ${app_args[@]+"${app_args[@]}"}
     copy_assets "$1" "$out/Assets/$1"
 }
@@ -181,11 +164,11 @@ build_sample() {
 # <sample>
 update_assets() {
     local from="$obj/Assets/$1" to="$out/Assets/$1" changes="$obj/$1.changes" list="$obj/$1.list" kind path turn
-    # In a different folder, so that the app does not read an asset before it is prepared.
+    # In a different folder, so that the app does not read an asset before it is baked.
     if [[ "$config" == release ]]; then
         copy_assets "$1" "$from"
     else
-        # An app that is not a release prepares what changed, and shows what is wrong with it.
+        # An app that is not a release bakes what changed, and shows what is wrong with it.
         rm -f "$list.new"
         copy_assets "$1" "$from" "$list.new"
     fi
@@ -210,7 +193,7 @@ update_assets() {
     done < "$changes"
     # A folder can have the name of a new file.
     find "$to" -mindepth 1 -type d -empty -delete
-    # The assets last, because one that the app prepares needs the new text of the files that it includes.
+    # The assets last, because one that the app bakes needs the new text of the files that it includes.
     for turn in others assets; do
         while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
             if [[ "$kind" == D ]]; then continue; fi
@@ -234,11 +217,6 @@ samples=(cubes cabin)
 gems=(template world_streaming flecs assimp)
 if [[ "$sdl" == yes ]]; then gems+=(SDL_base SDL_platform SDL_textures); fi
 if [[ "$filament" == yes ]]; then gems+=(filament); fi
-
-if [[ -n "$to_prepare" ]]; then
-    prepare_assets "$to_prepare"
-    exit 0
-fi
 
 if [[ "$only_assets" == yes ]]; then
     if [[ ${#named[@]} -eq 0 ]]; then echo "Name a sample: ./build.sh --assets cubes" >&2; exit 1; fi
@@ -271,8 +249,11 @@ else
     "$C3C" test magic-tests --output-dir "$obj" --build-dir "$obj"
 fi
 mkdir -p "$out/Gems" "$obj"
+for gem in ${gems[@]+"${gems[@]}"}; do
+    build_gem "$gem"
+    for_baker build_gem "$gem"
+done
 for sample in ${samples[@]+"${samples[@]}"}; do build_sample "$sample"; done
-for gem in ${gems[@]+"${gems[@]}"}; do build_gem "$gem"; done
 
 echo
 echo "Run it:  cd $out && ./cubes, ./cabin or ./magic-qa"

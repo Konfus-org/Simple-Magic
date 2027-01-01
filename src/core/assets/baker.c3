@@ -1,7 +1,7 @@
 <*
- Prepares the assets of a folder, and keeps the results in a cache.
+ Bakes the assets of a folder, and keeps the results in a cache.
 
- The cache has two files for each asset. The one with `.data` is the prepared file. The one with `.needs` has the
+ The cache has two files for each asset. The one with `.data` is the baked file. The one with `.needs` has the
  version of the gems and then each file that the data is made of, with its hash:
 
      1.77.0 4021190877
@@ -9,35 +9,46 @@
      05b4a1ff2b1e7c10 waves.glsl
      end
 *>
-module magic_build;
+module magic::assets;
 import std::collections::list, std::hash::fnv64a, magic;
 
 // --- Types ---
 
-struct Preparer
+<* What the option `--bake` asks for. *>
+struct BakeRequest
+{
+    // Not owned.
+    bool is_due;
+    String cache; // The folder of the cache. Empty for `bake` in the root folder of the app.
+    String version; // Of the gems that bake. Empty for a bake that uses nothing of the cache.
+    String list; // The path for `Baker.list_changed`. Empty for `Baker.bake_all`.
+}
+
+struct Baker
 {
     assets::Registry* assets; // Not owned.
     String folder; // Of the assets. Not owned.
     String cache; // The folder of the cache. Not owned.
-    String version; // Of the gems that prepare. An entry of a different version does not count. Not owned.
+    // Of the gems that bake. An entry of a different version does not count, and none counts if it is empty. Not owned.
+    String version;
 }
 
 // --- Public API ---
 
 <*
- Puts the prepared data in the place of each file whose loader prepares it. If one file has a mistake, no file changes,
+ Puts the baked data in the place of each file whose loader bakes it. If one file has a mistake, no file changes,
  and the log has the mistakes of all.
 
  @param [&inout] self
- @return "false if a file is not prepared"
+ @return "false if a file is not baked"
 *>
-fn bool Preparer.prepare_all(&self) => @pool()
+fn bool Baker.bake_all(&self) => @pool()
 {
     bool is_right = true;
-    String[] names = self.preparable_names();
+    String[] names = self.bakeable_names();
     self.assets.files.create_dir(self.cache);
     foreach (name : names) if (!self.is_cached(name) && !self.fill_cache(name)) is_right = false;
-    // After the last one, because a file can include one that is prepared too.
+    // After the last one, because a file can include one that is baked too.
     if (!is_right) return false;
     foreach (name : names) if (!self.replace_file(name)) is_right = false;
     return is_right;
@@ -51,14 +62,14 @@ fn bool Preparer.prepare_all(&self) => @pool()
  @param [&inout] self
  @return "false if a file did not take its data"
 *>
-fn bool Preparer.list_changed(&self, String list_path) => @pool()
+fn bool Baker.list_changed(&self, String list_path) => @pool()
 {
     bool is_right = true;
     List{String} cached;
     cached.tinit();
     DString list;
     list.tinit();
-    foreach (name : self.preparable_names())
+    foreach (name : self.bakeable_names())
     {
         if (self.is_cached(name))
         {
@@ -73,22 +84,14 @@ fn bool Preparer.list_changed(&self, String list_path) => @pool()
 
 // --- Private API ---
 
-module magic_build @private;
+module magic::assets @private;
 import std::collections::list, std::hash::fnv64a, magic;
-
-<* Stands before the files of the app, and keeps the path of each one that is read. *>
-struct Reads
-{
-    platform::ReadFileFn next;
-    void* backend; // What `next` gets. Not owned.
-    List{String} paths; // From the heap, because a temporary text of a loader is gone after its call. Owned.
-}
 
 <*
  @param [&in] self
- @return "the names in the folder of the files that a loader prepares, from the temporary allocator"
+ @return "the names in the folder of the files that a loader bakes, from the temporary allocator"
 *>
-fn String[] Preparer.preparable_names(&self)
+fn String[] Baker.bakeable_names(&self)
 {
     List{String} names;
     names.tinit();
@@ -96,27 +99,27 @@ fn String[] Preparer.preparable_names(&self)
     {
         if (!name.ends_with(assets::META_EXT)) continue;
         name = name[:name.len - assets::META_EXT.len];
-        if (self.assets.can_prepare(self.path_of(name)) && !self.is_done(name)) names.push(name);
+        if (self.assets.can_bake(self.path_of(name)) && !self.is_done(name)) names.push(name);
     }
     return names.array_view();
 }
 
 <*
- Says if the file is prepared already, such as by a run before this one on the same folder.
+ Says if the file is baked already, such as by a run before this one on the same folder.
 
  @param [&in] self
 *>
-fn bool Preparer.is_done(&self, String name) => @pool()
+fn bool Baker.is_done(&self, String name) => @pool()
 {
     String? data = self.assets.files.try_read_text(tmem, self.path_of(name));
-    return @ok(data) && assets::is_prepared((char[])data ?? {});
+    return @ok(data) && assets::is_baked((char[])data ?? {});
 }
 
 <*
  @param [&in] self
  @return "from the temporary allocator"
 *>
-fn String Preparer.path_of(&self, String name) => string::tformat("%s/%s", self.folder, name);
+fn String Baker.path_of(&self, String name) => string::tformat("%s/%s", self.folder, name);
 
 <*
  Gives the path of a file of the cache. The name of an asset can have folders, so the file has the hash of it.
@@ -124,7 +127,7 @@ fn String Preparer.path_of(&self, String name) => string::tformat("%s/%s", self.
  @param [&in] self
  @return "from the temporary allocator"
 *>
-fn String Preparer.entry_of(&self, String name, String kind)
+fn String Baker.entry_of(&self, String name, String kind)
 {
     return string::tformat("%s/%016x.%s", self.cache, fnv64a::hash((char[])name), kind);
 }
@@ -134,8 +137,9 @@ fn String Preparer.entry_of(&self, String name, String kind)
 
  @param [&in] self
 *>
-fn bool Preparer.is_cached(&self, String name) => @pool()
+fn bool Baker.is_cached(&self, String name) => @pool()
 {
+    if (!self.version.len) return false;
     String? needs = self.assets.files.try_read_text(tmem, self.entry_of(name, "needs"));
     if (catch needs) return false;
     String[] lines = needs.tsplit("\n", skip_empty: true);
@@ -151,13 +155,13 @@ fn bool Preparer.is_cached(&self, String name) => @pool()
  @param [&in] self
  @return "the line of a file in `.needs`, from the temporary allocator"
 *>
-fn String Preparer.need_of(&self, String name) => string::tformat("%016x %s", self.hash_of(name), name);
+fn String Baker.need_of(&self, String name) => string::tformat("%016x %s", self.hash_of(name), name);
 
 <*
  @param [&in] self
  @return "0 if there is no such file, because a file that comes later can change the result too"
 *>
-fn ulong Preparer.hash_of(&self, String name) => @pool()
+fn ulong Baker.hash_of(&self, String name) => @pool()
 {
     String? text = self.assets.files.try_read_text(tmem, self.path_of(name));
     if (catch text) return 0;
@@ -165,34 +169,33 @@ fn ulong Preparer.hash_of(&self, String name) => @pool()
 }
 
 <*
- Prepares one file and puts the data in the cache.
+ Bakes one file and puts the data in the cache.
 
  @param [&inout] self
  @return "false if the file has a mistake, or if the cache did not take the data"
 *>
-fn bool Preparer.fill_cache(&self, String name) => @pool()
+fn bool Baker.fill_cache(&self, String name) => @pool()
 {
     platform::FileSystem* files = self.assets.files;
-    self.assets.log.info("Preparing '%s'.", name);
-    Reads reads = { .next = files.api.try_read_file, .backend = files.backend };
-    reads.paths.init(mem);
+    self.assets.log.info("Baking '%s'.", name);
+    List{String} reads;
+    reads.init(mem); // Not the temporary allocator, because a loader can read in a `@pool` of its own.
     defer
     {
-        foreach (path : reads.paths) path.free(mem);
-        reads.paths.free();
+        foreach (path : reads) path.free(mem);
+        reads.free();
     }
-    reads.paths.push(self.path_of(name).copy(mem)); // The first line is the asset itself.
-    files.api.try_read_file = &try_read_and_keep;
-    files.backend = &reads;
-    char[]? data = self.assets.try_prepare(tmem, self.path_of(name));
-    files.api.try_read_file = reads.next;
-    files.backend = reads.backend;
+    String source = self.path_of(name);
+    reads.push(source.copy(mem)); // The first line is the asset itself.
+    files.reads = &reads;
+    char[]? data = self.assets.try_bake(tmem, source);
+    files.reads = null;
     if (catch data) return false;
 
     DString needs;
     needs.tinit();
     needs.appendf("%s\n", self.version);
-    foreach (path : reads.paths)
+    foreach (path : reads)
     {
         if (!path.starts_with(self.path_of("")))
         {
@@ -209,23 +212,11 @@ fn bool Preparer.fill_cache(&self, String name) => @pool()
 }
 
 <*
- @param [&inout] files : "whose `backend` is a `Reads`"
-*>
-fn char[]? try_read_and_keep(platform::FileSystem* files, Allocator allocator, String path)
-{
-    Reads* reads = files.backend;
-    if (!reads.paths.contains(path)) reads.paths.push(path.copy(mem));
-    files.backend = reads.backend;
-    defer files.backend = reads;
-    return reads.next(files, allocator, path);
-}
-
-<*
  Puts the data of the cache in the place of the file.
 
  @param [&inout] self
 *>
-fn bool Preparer.replace_file(&self, String name) => @pool()
+fn bool Baker.replace_file(&self, String name) => @pool()
 {
     String? data = self.assets.files.try_read_text(tmem, self.entry_of(name, "data"));
     if (catch data) return false;
@@ -236,7 +227,7 @@ fn bool Preparer.replace_file(&self, String name) => @pool()
  @param [&inout] self
  @param [in] data
 *>
-fn bool Preparer.write(&self, String path, char[] data)
+fn bool Baker.write(&self, String path, char[] data)
 {
     self.assets.files.delete_file(path); // A write goes to the end of the file.
     if (self.assets.files.write_file(path, data)) return true;
@@ -246,11 +237,11 @@ fn bool Preparer.write(&self, String path, char[] data)
 
 <*
  Gives a number that is new after a change of the file, its meta file or a file that it can include. Nothing says which
- files it includes before it is prepared, so each file counts that is no asset or that has the same extension.
+ files it includes before it is baked, so each file counts that is no asset or that has the same extension.
 
  @param [&in] self
 *>
-fn ulong Preparer.stamp_of(&self, String name) => @pool()
+fn ulong Baker.stamp_of(&self, String name) => @pool()
 {
     String extension = name[(name.rindex_of_char('.') ?? 0)..];
     ulong stamp = self.hash_of(string::tformat("%s%s", name, assets::META_EXT));

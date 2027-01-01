@@ -11,7 +11,7 @@ excuse BAD_SHADER;
 
 <*
  A program that a material can name. A `.glsl` file has it in GLSL, with names of Magic and of no renderer, so that each
- renderer can use the same file. The build prepares the file: it compiles the text.
+ renderer can use the same file. The build bakes the file: it compiles the text.
 
      #pragma lit
 

@@ -1,6 +1,6 @@
 <* Tests of the files: each method calls its entry of the `FileSystemApi`, and `read_dir` filters the names. *>
 module magic::tests::platform;
-import magic;
+import std::collections::list, magic;
 
 // --- Constants and faults ---
 
@@ -236,6 +236,23 @@ fn void read_dir_with_a_filter_gives_the_names_that_have_it_and_frees_the_others
         alloc::free(allocator, names.ptr);
         test::eq(ledger.usage_for(STRING).live(), 0);
     };
+}
+
+fn void try_read_text_keeps_each_path_one_time_for_who_asks() @test => @pool()
+{
+    platform::FileSystem files = { .api = { .try_read_file = fn(f, allocator, path) => platform::FILE_NOT_FOUND~ } };
+    List{String} reads;
+    reads.tinit();
+    (void)files.try_read_text(tmem, "before");
+    files.reads = &reads;
+
+    (void)files.try_read_text(tmem, "a");
+    (void)files.try_read_text(tmem, "b");
+    (void)files.try_read_text(tmem, "a");
+
+    test::eq(reads.len(), 2);
+    test::eq(reads[0], "a");
+    test::eq(reads[1], "b");
 }
 
 // --- Private API ---

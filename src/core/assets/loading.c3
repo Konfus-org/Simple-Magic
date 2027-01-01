@@ -209,7 +209,7 @@ fn bool Registry.is_asset(&self, ulong id, String name)
 fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool()
 {
     // An empty slot is not a mistake, and the log has the line of a handle that failed.
-    if (!id || id & FAILED_BIT) return NOT_LOADED~;
+    if (self.loads_nothing || !id || id & FAILED_BIT) return NOT_LOADED~;
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file)
     {

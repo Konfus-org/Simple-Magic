@@ -1,6 +1,6 @@
 <* The files of an app, and the functions that a platform gem can replace. *>
 module magic::platform;
-import std::io, libc, magic;
+import std::collections::list, std::io, libc, magic;
 
 // --- Constants and faults ---
 
@@ -55,6 +55,7 @@ struct FileSystem
     platform::FileSystemApi api;
     void* backend; // The data of the implementation.
     platform::FileWatcher watcher;
+    List{String}* reads; // Gets a copy of each path that `try_read_text` reads. Null for none. Not owned.
 }
 
 <* @param [&inout] files *>
@@ -160,11 +161,12 @@ fn FileStat[] FileSystem.stat_dir(&self, Allocator allocator, String dir) => sel
  @param [&inout] self
  @return? platform::FILE_NOT_FOUND
 *>
-fn String? FileSystem.try_read_text(
-    &self,
-    Allocator allocator,
-    String path
-) => (String)self.api.try_read_file(self, allocator, path);
+fn String? FileSystem.try_read_text(&self, Allocator allocator, String path)
+{
+    // Also a file that is not there, because it can be there later.
+    if (self.reads && !self.reads.contains(path)) self.reads.push(path.copy(self.reads.allocator));
+    return (String)self.api.try_read_file(self, allocator, path);
+}
 
 <*
  Writes `data` at the end of the file `path`, and makes the file if there is none.

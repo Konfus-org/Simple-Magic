@@ -32,6 +32,7 @@ struct Registry
     ulong last_version; // The last version that an asset got.
     uint running_loads; // The number of loads that run now. An asset can load the assets that it needs.
     uint running_unloads; // The number of unloads that run now.
+    bool loads_nothing; // For an app that only bakes: it must not bake an asset one more time to load it.
 }
 
 <* What the registry can do with a file. *>

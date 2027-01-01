@@ -45,6 +45,7 @@ struct Application
     uint frame_cap; // The largest number of frames in one second. 0 for no cap.
     graphics::Backend render_backend; // The backend that the renderer must use. NONE lets the renderer select it.
     bool headless; // With no window and no renderer.
+    assets::BakeRequest bake; // If it is due, the app only bakes its assets.
 
     // Where the app is in its run.
     chrono::Frame frame;
@@ -128,6 +129,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         &self.events,
         &self.shader_compiler
     );
+    self.assets.loads_nothing = self.bake.is_due;
     // Before the gems, which can register a component type.
     self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
     self.renderer.init(self.memory.allocator(RENDERING), &self.assets, &self.log);
@@ -148,6 +150,11 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         self.events.register(self, &forward_event);
     }
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
+
+    // After the program, which can register a loader.
+    $if build::IS_CHECKED:
+        if (self.bake.is_due) self.state = self.bake_assets() ? EXITING : ERROR;
+    $endif
 }
 
 <*
@@ -388,6 +395,29 @@ fn bool on_request_exit(app::Application* app, void* sender, events::AppExitRequ
 {
     app.state = EXITING;
     return true;
+}
+
+<*
+ Does what the option `--bake` asks for.
+
+ @param [&inout] self
+ @return "false if an asset has a mistake"
+*>
+fn bool Application.bake_assets(&self) => @pool()
+{
+    String folder = self.dirs.asset_folder;
+    if (!folder.len || !self.files.has_dir(folder))
+    {
+        self.log.error("There is no folder '%s' with assets to bake.", folder);
+        return false;
+    }
+    assets::Baker baker = {
+        .assets = &self.assets,
+        .folder = folder,
+        .cache = self.bake.cache ?: string::tformat("%s/bake", self.dirs.root),
+        .version = self.bake.version,
+    };
+    return self.bake.list.len ? baker.list_changed(self.bake.list) : baker.bake_all();
 }
 
 <*

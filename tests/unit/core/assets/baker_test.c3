@@ -1,6 +1,6 @@
-<* Tests of the program that prepares the assets in the build: what it writes, and when the cache counts. *>
-module magic::tests::magic_build;
-import std::collections::list, magic, magic_build, magic::tests::support;
+<* Tests of the program that bakes the assets in the build: what it writes, and when the cache counts. *>
+module magic::tests::assets::baker;
+import std::collections::list, magic, magic::tests::support;
 
 // --- Constants and faults ---
 
@@ -67,18 +67,18 @@ struct Disk
     platform::FileSystem system;
     support::Heard* heard; // Not owned.
     String refused; // A path that takes no data.
-    int prepares; // How many times the loader prepared a file.
+    int bakes; // How many times the loader baked a file.
 }
 
 // --- Public API ---
 
-fn void prepare_all_puts_the_data_in_the_place_of_the_file() @test
+fn void bake_all_puts_the_data_in_the_place_of_the_file() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        test::eq(preparer.prepare_all(), true);
+        test::eq(baker.bake_all(), true);
 
-        test::eq(disk.read("Assets/a.poem"), "\0magic prepared\nONE");
+        test::eq(disk.read("Assets/a.poem"), "\0magic is baked\nONE");
         test::eq(disk.read("Assets/a.poem.meta"), `{ "id": 1 }`);
         test::eq(disk.read("Assets/line.txt"), "one");
     };
@@ -86,19 +86,19 @@ fn void prepare_all_puts_the_data_in_the_place_of_the_file() @test
 
 fn void a_file_that_did_not_change_comes_from_the_cache() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        preparer.prepare_all();
+        baker.bake_all();
         disk.write("Assets/a.poem", "use line.txt");
 
-        test::eq(preparer.prepare_all(), true);
+        test::eq(baker.bake_all(), true);
 
-        test::eq(disk.prepares, 1);
-        test::eq(disk.read("Assets/a.poem"), "\0magic prepared\nONE");
+        test::eq(disk.bakes, 1);
+        test::eq(disk.read("Assets/a.poem"), "\0magic is baked\nONE");
     };
 }
 
-fn void each_thing_that_the_data_is_made_of_prepares_the_file_again() @test
+fn void each_thing_that_the_data_is_made_of_bakes_the_file_again() @test
 {
     DiskFile[*] changes = {
         { "Assets/a.poem", "use  line.txt" },
@@ -107,71 +107,71 @@ fn void each_thing_that_the_data_is_made_of_prepares_the_file_again() @test
     };
     foreach (change : changes)
     {
-        @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+        @with_disk(; Disk* disk, assets::Baker* baker)
         {
-            preparer.prepare_all();
+            baker.bake_all();
             disk.write("Assets/a.poem", "use line.txt");
             disk.write(change.path, change.text);
 
-            preparer.prepare_all();
+            baker.bake_all();
 
-            test::eq(disk.prepares, 2);
+            test::eq(disk.bakes, 2);
         };
     }
 }
 
 fn void a_file_that_the_data_is_not_made_of_does_not_count() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        preparer.prepare_all();
+        baker.bake_all();
         disk.write("Assets/a.poem", "use line.txt");
         disk.write("Assets/other.txt", "two");
 
-        preparer.prepare_all();
+        baker.bake_all();
 
-        test::eq(disk.prepares, 1);
+        test::eq(disk.bakes, 1);
     };
 }
 
-fn void a_new_version_of_the_gems_prepares_each_file_again() @test
+fn void a_new_version_of_the_gems_bakes_each_file_again() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        preparer.prepare_all();
+        baker.bake_all();
         disk.write("Assets/a.poem", "use line.txt");
-        preparer.version = "2";
+        baker.version = "2";
 
-        preparer.prepare_all();
+        baker.bake_all();
 
-        test::eq(disk.prepares, 2);
+        test::eq(disk.bakes, 2);
     };
 }
 
 fn void a_mistake_in_one_file_changes_no_file_and_each_mistake_is_in_the_log() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
         disk.add_poem("b", 2, "bad");
         disk.add_poem("deep/c", 3, "bad");
 
-        test::eq(preparer.prepare_all(), false);
+        test::eq(baker.bake_all(), false);
 
         test::eq(disk.read("Assets/a.poem"), "use line.txt");
         test::eq(disk.heard.count("Assets/b.poem:1: It is bad."), 1);
         test::eq(disk.heard.count("Assets/deep/c.poem:1: It is bad."), 1);
-        test::eq(disk.prepares, 3);
+        test::eq(disk.bakes, 3);
     };
 }
 
-fn void a_file_with_a_mistake_is_prepared_again_in_the_next_build() @test
+fn void a_file_with_a_mistake_is_baked_again_in_the_next_build() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
         disk.write("Assets/line.txt", "bad");
-        test::eq(preparer.prepare_all(), false);
+        test::eq(baker.bake_all(), false);
 
-        test::eq(preparer.prepare_all(), false);
+        test::eq(baker.bake_all(), false);
 
         test::eq(disk.heard.count("It is bad."), 2);
     };
@@ -179,11 +179,11 @@ fn void a_file_with_a_mistake_is_prepared_again_in_the_next_build() @test
 
 fn void a_file_that_the_cache_does_not_take_fails_the_build() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
         disk.refused = "Assets/a.poem";
 
-        test::eq(preparer.prepare_all(), false);
+        test::eq(baker.bake_all(), false);
 
         test::eq(disk.heard.count("Cannot write 'Assets/a.poem'."), 1);
     };
@@ -191,9 +191,9 @@ fn void a_file_that_the_cache_does_not_take_fails_the_build() @test
 
 fn void an_entry_whose_write_stopped_part_way_does_not_count() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        preparer.prepare_all();
+        baker.bake_all();
         disk.write("Assets/a.poem", "use line.txt");
         foreach (&file : disk.files)
         {
@@ -203,17 +203,17 @@ fn void an_entry_whose_write_stopped_part_way_does_not_count() @test
             file.text = part;
         }
 
-        preparer.prepare_all();
+        baker.bake_all();
 
-        test::eq(disk.prepares, 2);
+        test::eq(disk.bakes, 2);
     };
 }
 
 fn void an_entry_that_stopped_after_a_full_line_does_not_count() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        preparer.prepare_all();
+        baker.bake_all();
         disk.write("Assets/a.poem", "use line.txt");
         disk.write("Assets/line.txt", "two");
         foreach (&file : disk.files)
@@ -225,45 +225,45 @@ fn void an_entry_that_stopped_after_a_full_line_does_not_count() @test
             file.text = part;
         }
 
-        preparer.prepare_all();
+        baker.bake_all();
 
-        test::eq(disk.read("Assets/a.poem"), "\0magic prepared\nTWO");
+        test::eq(disk.read("Assets/a.poem"), "\0magic is baked\nTWO");
     };
 }
 
-fn void a_folder_that_is_prepared_stays_as_it_is() @test
+fn void a_folder_that_is_baked_stays_as_it_is() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        preparer.prepare_all();
+        baker.bake_all();
 
-        test::eq(preparer.prepare_all(), true);
+        test::eq(baker.bake_all(), true);
 
-        test::eq(disk.prepares, 1);
-        test::eq(disk.read("Assets/a.poem"), "\0magic prepared\nONE");
+        test::eq(disk.bakes, 1);
+        test::eq(disk.read("Assets/a.poem"), "\0magic is baked\nONE");
     };
 }
 
-fn void a_file_can_need_one_that_is_prepared_too() @test
+fn void a_file_can_need_one_that_is_baked_too() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
         disk.add_poem("b", 2, "use a.poem");
 
-        test::eq(preparer.prepare_all(), true);
+        test::eq(baker.bake_all(), true);
 
-        test::eq(disk.read("Assets/b.poem"), "\0magic prepared\nUSE LINE.TXT");
+        test::eq(disk.read("Assets/b.poem"), "\0magic is baked\nUSE LINE.TXT");
     };
 }
 
 fn void a_file_outside_the_folder_is_a_mistake() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
         disk.write("Assets/a.poem", "from far.txt");
         disk.write("far.txt", "one");
 
-        test::eq(preparer.prepare_all(), false);
+        test::eq(baker.bake_all(), false);
 
         test::eq(disk.heard.count("'a.poem' needs 'far.txt', which is not in the folder of the assets."), 1);
     };
@@ -271,11 +271,11 @@ fn void a_file_outside_the_folder_is_a_mistake() @test
 
 fn void list_changed_leaves_a_new_file_for_the_app() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        test::eq(preparer.list_changed(LIST), true);
+        test::eq(baker.list_changed(LIST), true);
 
-        test::eq(disk.prepares, 0);
+        test::eq(disk.bakes, 0);
         test::eq(disk.read("Assets/a.poem"), "use line.txt");
         test::eq(disk.read(LIST).ends_with(" a.poem\n"), true);
     };
@@ -283,15 +283,15 @@ fn void list_changed_leaves_a_new_file_for_the_app() @test
 
 fn void list_changed_takes_what_the_cache_has() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        preparer.prepare_all();
+        baker.bake_all();
         disk.write("Assets/a.poem", "use line.txt");
         disk.add_poem("b", 2, "use a.poem");
 
-        test::eq(preparer.list_changed(LIST), true);
+        test::eq(baker.list_changed(LIST), true);
 
-        test::eq(disk.read("Assets/a.poem"), "\0magic prepared\nONE");
+        test::eq(disk.read("Assets/a.poem"), "\0magic is baked\nONE");
         test::eq(disk.read(LIST).contains("a.poem"), false);
         test::eq(disk.read(LIST).ends_with(" b.poem\n"), true);
     };
@@ -299,17 +299,17 @@ fn void list_changed_takes_what_the_cache_has() @test
 
 fn void list_changed_says_if_a_file_does_not_take_its_data() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
-        preparer.prepare_all();
+        baker.bake_all();
         disk.write("Assets/a.poem", "use line.txt");
         disk.refused = "Assets/a.poem";
-        test::eq(preparer.list_changed(LIST), false);
+        test::eq(baker.list_changed(LIST), false);
 
         disk.write("Assets/a.poem", "use line.txt");
         disk.refused = LIST;
 
-        test::eq(preparer.list_changed(LIST), false);
+        test::eq(baker.list_changed(LIST), false);
     };
 }
 
@@ -323,15 +323,15 @@ fn void the_stamp_in_the_list_is_new_after_a_change_that_the_file_can_include() 
     };
     foreach (change : changes)
     {
-        @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+        @with_disk(; Disk* disk, assets::Baker* baker)
         {
-            preparer.list_changed(LIST);
+            baker.list_changed(LIST);
             String before = disk.read(LIST).tcopy();
-            preparer.list_changed(LIST);
+            baker.list_changed(LIST);
             test::eq(disk.read(LIST), before);
             disk.write(change.path, change.text);
 
-            preparer.list_changed(LIST);
+            baker.list_changed(LIST);
 
             test::ne(disk.read(LIST), before);
         };
@@ -340,15 +340,15 @@ fn void the_stamp_in_the_list_is_new_after_a_change_that_the_file_can_include() 
 
 fn void the_stamp_does_not_change_with_an_asset_of_a_different_kind() @test
 {
-    @with_disk(; Disk* disk, magic_build::Preparer* preparer)
+    @with_disk(; Disk* disk, assets::Baker* baker)
     {
         disk.write("Assets/b.other", "one");
         disk.write("Assets/b.other.meta", "{}");
-        preparer.list_changed(LIST);
+        baker.list_changed(LIST);
         String before = disk.read(LIST).tcopy();
         disk.write("Assets/b.other", "two");
 
-        preparer.list_changed(LIST);
+        baker.list_changed(LIST);
 
         test::eq(disk.read(LIST), before);
     };
@@ -356,8 +356,8 @@ fn void the_stamp_does_not_change_with_an_asset_of_a_different_kind() @test
 
 // --- Private API ---
 
-<* Runs the body with a poem that uses a file, and with a loader that prepares it. *>
-macro @with_disk(; @body(Disk* disk, magic_build::Preparer* preparer))
+<* Runs the body with a poem that uses a file, and with a loader that bakes it. *>
+macro @with_disk(; @body(Disk* disk, assets::Baker* baker))
 {
     support::@with_heard_log(; debug::Log* log, support::Heard* heard)
     {
@@ -369,12 +369,12 @@ macro @with_disk(; @body(Disk* disk, magic_build::Preparer* preparer))
         disk.write("Assets/a.poem.meta", `{ "id": 1 }`);
         disk.write("Assets/line.txt", "one");
         disk.assets.init(mem, &disk.system, log, FOLDER);
-        disk.assets.register_loader(assets::loader{Poem}({ "poem" }, &try_load_poem, null, &try_prepare_poem));
+        disk.assets.register_loader(assets::loader{Poem}({ "poem" }, &try_load_poem, null, &try_bake_poem));
         defer disk.free();
-        magic_build::Preparer preparer = {
+        assets::Baker baker = {
             .assets = &disk.assets, .folder = FOLDER, .cache = "Cache", .version = "1"
         };
-        @body(&disk, &preparer);
+        @body(&disk, &baker);
     };
 }
 
@@ -389,13 +389,13 @@ fn void? try_load_poem(assets::Source* source, Poem* poem) => NOT_FOUND~; // Onl
 
  @param [&in] source
 *>
-fn char[]? try_prepare_poem(assets::Source* source, Allocator allocator)
+fn char[]? try_bake_poem(assets::Source* source, Allocator allocator)
 {
     platform::FileSystem* files = source.registry.files;
     String text = ((String)source.data).trim();
     if (text.starts_with("use ")) text = files.try_read_text(tmem, string::tformat("Assets/%s", text[4..].trim()))!;
     if (text.starts_with("from ")) text = files.try_read_text(tmem, text[5..])!;
-    disk_of(source).prepares++;
+    disk_of(source).bakes++;
     if (text == "bad")
     {
         source.registry.log.error("%s:1: It is bad.", source.path);

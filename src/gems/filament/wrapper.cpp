@@ -550,7 +550,7 @@ void make_scene(State* state) {
 // Filament stops the app if it gets anything else.
 const char* fault_of_shader(const uint8_t* code, size_t size) {
     // Each part of the file has a tag of 8 bytes, a size of 4 bytes and its data.
-    const char* no_shader = "It is not compiled. ./build.sh prepares the assets of a sample.";
+    const char* no_shader = "It is not compiled. ./build.sh bakes the assets of a sample.";
     bool has_version = false;
     size_t at = 0;
     while (at < size) {
@@ -920,7 +920,7 @@ EXPORT uint8_t* mg_filament_compile_shader(State* state, const char* text, size_
         if (line.is_error) log(log_context, true, line.text.c_str());
     }
 #else
-    log(log_context, true, "This build has no shader compiler. ./build.sh prepares the assets of a sample.");
+    log(log_context, true, "This build has no shader compiler. ./build.sh bakes the assets of a sample.");
 #endif
     return nullptr;
 }
