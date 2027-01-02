@@ -36,7 +36,6 @@ struct BakeRequest
 struct Baker
 {
     TypeId type; // The asset type.
-    String name; // Of the asset type, such as `Model`. Not owned.
     ulong version;
     assets::BakeFn{void} bake; // `void` for the same reason as in `Serializer`.
     void* state; // For `Bake.state`. `Gem.register` sets it. Not owned.
@@ -80,7 +79,6 @@ fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeab
 {
     return {
         .type = type_id(Bakeable),
-        .name = Bakeable::name,
         .version = version,
         .bake = (assets::BakeFn{void})bake,
     };

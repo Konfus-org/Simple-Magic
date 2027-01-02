@@ -734,7 +734,7 @@ fn void a_serializer_with_the_type_id_of_a_different_type_is_not_registered() @t
 
         test::eq(registry.register_serializer(serializer), false);
 
-        test::eq(machine.heard.count("is not registered: 'Note' has its type id."), 1);
+        test::eq(machine.heard.count("'Page' is not registered: a different type has its type id."), 1);
     };
 }
 

@@ -95,15 +95,15 @@ macro Registry.add_trait(&self, handle, $Type) => ($Type*)self.make_trait(handle
 *>
 fn bool Registry.register_trait(&self, assets::TraitType type)
 {
-    assets::TraitType* known = self.trait_types.find_named(type.name);
+    assets::TraitType* known = self.trait_types.find(type.name);
     if (known && known.type != type.type)
     {
         self.log.error("The trait '%s' is not registered: a different type has its name.", type.name);
         return false;
     }
-    if (assets::TraitType* other = self.trait_types.find_clash(&type))
+    if (self.trait_types.has_clash(&type))
     {
-        self.log.error("The trait '%s' is not registered: '%s' has its type id.", type.name, other.name);
+        self.log.error("The trait '%s' is not registered: a different type has its type id.", type.name);
         return false;
     }
     self.retry_failed(); // A baker of one of them can need the trait.

@@ -157,9 +157,9 @@ fn bool Registry.register_serializer(&self, assets::Serializer serializer)
         return false;
     }
 
-    if (assets::Serializer* other = self.serializers.find_clash(&serializer))
+    if (self.serializers.has_clash(&serializer))
     {
-        self.log.error("The serializer of '%s' is not registered: '%s' has its type id.", serializer.name, other.name);
+        self.log.error("The serializer of '%s' is not registered: a different type has its type id.", serializer.name);
         return false;
     }
 

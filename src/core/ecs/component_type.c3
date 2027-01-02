@@ -61,15 +61,15 @@ fn ecs::ComponentType component_type(Component* defaults = null) <Component>
 *>
 fn bool World.register_component(&self, ecs::ComponentType type)
 {
-    ecs::ComponentType* known = self.component_types.find_named(type.name);
+    ecs::ComponentType* known = self.component_types.find(type.name);
     if (known && known.type != type.type)
     {
         self.log.error("The component '%s' is not registered: a different type has its name.", type.name);
         return false;
     }
-    if (ecs::ComponentType* other = self.component_types.find_clash(&type))
+    if (self.component_types.has_clash(&type))
     {
-        self.log.error("The component '%s' is not registered: '%s' has its type id.", type.name, other.name);
+        self.log.error("The component '%s' is not registered: a different type has its type id.", type.name);
         return false;
     }
     self.component_types.register(type);
@@ -163,7 +163,7 @@ fn ecs::Entity World.create_entity_from(&self, String text, ecs::DomainEntities*
             if (catch err = self.try_add_tags(entity, entry.value)) self.log_bad_component(domain, entry.name, err);
             continue;
         }
-        ecs::ComponentType* type = self.component_types.find_named(entry.name);
+        ecs::ComponentType* type = self.component_types.find(entry.name);
         if (!type)
         {
             self.log.error(

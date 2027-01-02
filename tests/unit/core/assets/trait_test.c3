@@ -164,7 +164,7 @@ fn void a_trait_type_with_the_type_id_of_another_is_refused() @test
 
         test::eq(registry.register_trait(type), false);
 
-        test::eq(machine.heard.count("The trait 'Smell' is not registered: '"), 1);
+        test::eq(machine.heard.count("The trait 'Smell' is not registered: a different type has its type id."), 1);
     };
 }
 

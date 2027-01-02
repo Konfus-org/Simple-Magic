@@ -29,22 +29,23 @@ fn void find_gives_the_last_one_of_the_type() @test
     };
 }
 
-fn void find_clash_gives_a_different_name_with_the_same_type() @test
+fn void has_clash_says_if_a_different_name_has_the_same_type() @test
 {
     @with_tools(; TypeRegistry{Tool}* tools)
     {
-        test::eq(tools.find_clash(&&(Tool){ SAW, "Saw", 9 }) == null, true);
-        test::eq(tools.find_clash(&&(Tool){ 3, "Nail", 9 }) == null, true);
-        test::eq(tools.find_clash(&&(Tool){ SAW, "Nail", 9 }).name, "Saw");
+        test::eq(tools.has_clash(&&(Tool){ SAW, "Saw", 9 }), false);
+        test::eq(tools.has_clash(&&(Tool){ 3, "Nail", 9 }), false);
+        test::eq(tools.has_clash(&&(Tool){ SAW, "Nail", 9 }), true);
     };
 }
 
-fn void find_named_gives_the_last_one_with_the_name() @test
+fn void find_gives_the_last_one_with_the_name() @test
 {
     @with_tools(; TypeRegistry{Tool}* tools)
     {
-        test::eq(tools.find_named("Saw").number, 3);
-        test::eq(tools.find_named("Nail") == null, true);
+        test::eq(tools.find("Saw").number, 3);
+        test::eq(tools.find("Saw") == tools.find(SAW), true);
+        test::eq(tools.find("Nail") == null, true);
     };
 }
 

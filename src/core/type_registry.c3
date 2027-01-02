@@ -8,9 +8,9 @@ import std::collections::list;
  The things that the engine, the gems and the program registered, in that order. Two can have the same type, and the
  last one wins. So a gem can replace a thing of the engine, which is there again after the gem unloads.
 
- An `Item` has a `TypeId type`, a `String name` and a method `fn bool is_same(&self, Item* other)`, because C3 cannot
- compare functions in a struct with `==`. The name is `Type::name`, such as `Model` or `Crate{Mark}`, which a file that
- a person writes can have. Two types of different modules can share it, so code compares types and not names.
+ An `Item` has a `TypeId type` and a method `fn bool is_same(&self, Item* other)`, because C3 cannot compare functions
+ in a struct with `==`. It also has a `String name` if a file can name the type. The name is `Type::name`, such as
+ `Model` or `Crate{Mark}`. Two types of different modules can share it, so code compares types and not names.
 *>
 struct TypeRegistry <Item>
 {
@@ -44,38 +44,40 @@ fn void TypeRegistry.unregister(&self, Item item)
 }
 
 <*
- Gives the last thing of the type, or null.
+ Gives the last thing of a type, or null.
+
+     self.trait_types.find(type_id(Lod)); // In code.
+     self.trait_types.find("Lod"); // For a name from a file. The items must have a `name`.
 
  @param [&in] self
+ @param key : "the `TypeId` or the name of the type"
  @return "not owned, valid until the next `register` or `unregister`"
 *>
-fn Item* TypeRegistry.find(&self, TypeId type)
+macro Item* TypeRegistry.find(&self, key)
 {
-    foreach_r (&item : self.items) if (item.type == type) return item;
+    foreach_r (&item : self.items)
+    {
+        $switch $Typeof(key):
+            $case TypeId:
+                if (item.type == key) return item;
+            $case String:
+                if (item.name == key) return item;
+            $default:
+                $error "A registry finds a thing by the id or the name of its type.";
+        $endswitch
+    }
     return null;
 }
 
 <*
- Gives a thing with the same type id as `item` and a different name, or null. The names of two types can give one id,
- but the chance is very small.
+ Says if a different type has the type id of `item`. The names of two types can give one id, but the chance is very
+ small. The items must have a `name`.
 
  @param [&in] self
  @param [&in] item
 *>
-fn Item* TypeRegistry.find_clash(&self, Item* item)
+macro bool TypeRegistry.has_clash(&self, Item* item)
 {
     Item* known = self.find(item.type);
-    return known && known.name != item.name ? known : null;
-}
-
-<*
- Gives the last thing with the name, or null. Only for a name from a file: code knows the type.
-
- @param [&in] self
- @return "not owned, valid until the next `register` or `unregister`"
-*>
-fn Item* TypeRegistry.find_named(&self, String name)
-{
-    foreach_r (&item : self.items) if (item.name == name) return item;
-    return null;
+    return known && known.name != item.name;
 }
