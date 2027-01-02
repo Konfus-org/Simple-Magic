@@ -196,6 +196,21 @@ fn void bake_all_leaves_out_an_asset_that_a_step_no_longer_adds() @test
     };
 }
 
+fn void bake_all_keeps_a_baked_file_with_the_name_of_a_different_asset() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.add_poem("a.poem", 2, "two");
+        disk.write("Out/a.poem", "use line.txt");
+        disk.write("Out/a.poem.poem", "two");
+
+        test::eq(registry.bake_all("Out"), true);
+
+        test::eq(disk.read("Out/a.poem.poem"), "ONE");
+        test::eq(disk.read("Out/a.poem.poem.poem"), "TWO");
+    };
+}
+
 fn void bake_all_refuses_the_folder_of_the_assets() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)
@@ -301,20 +316,24 @@ fn void an_asset_that_a_step_no_longer_adds_is_gone() @test
 
 fn void the_added_assets_go_and_come_back_with_the_file() @test
 {
-    @with_disk(; Disk* disk, assets::Registry* registry)
+    bool[*] uses_poem_cases = { true, false };
+    foreach (uses_poem : uses_poem_cases)
     {
-        registry.register_trait(assets::trait_type{Parts}());
-        registry.register_bake_step(assets::bake_step{Poem}(&try_add_two));
-        assets::try_load(registry, POEM)!!;
-        assets::Handle{Poem} first = registry.try_get_trait(POEM, Parts)!!.first;
-        assets::try_load(registry, first)!!;
+        @with_disk(; Disk* disk, assets::Registry* registry)
+        {
+            registry.register_trait(assets::trait_type{Parts}());
+            registry.register_bake_step(assets::bake_step{Poem}(&try_add_two));
+            if (uses_poem) assets::try_load(registry, POEM)!!;
+            assets::Handle{Poem} first = registry.try_get_trait(POEM, Parts)!!.first;
+            assets::try_load(registry, first)!!;
 
-        registry.unregister("Assets/a.poem");
-        test::@error(assets::try_get(registry, first), assets::NOT_LOADED);
-        registry.register("Assets/a.poem");
+            registry.unregister("Assets/a.poem");
+            test::@error(assets::try_get(registry, first), assets::NOT_LOADED);
+            registry.register("Assets/a.poem");
 
-        test::eq(assets::try_get(registry, first)!!.text, "ONE 1");
-    };
+            test::eq(assets::try_get(registry, first)!!.text, "ONE 1");
+        };
+    }
 }
 
 fn void an_app_that_starts_with_baked_files_knows_the_added_assets() @test
@@ -424,6 +443,22 @@ fn void an_asset_in_use_bakes_after_the_registration_of_a_step() @test
 }
 
 <* Else a bake that a crash stops would look complete. *>
+fn void a_step_that_comes_or_goes_changes_a_trait_that_somebody_read() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/a.poem.meta", `{ "id": 1, "Mood": { "word": "calm" } }`);
+        registry.register_trait(assets::trait_type{Mood}());
+        test::eq(registry.try_get_trait(POEM, Mood)!!.word, "calm");
+
+        registry.register_bake_step(assets::bake_step{Poem}(&try_change_mood));
+        test::eq(registry.try_get_trait(POEM, Mood)!!.word, "very calm");
+
+        registry.unregister_bake_step(assets::bake_step{Poem}(&try_change_mood));
+        test::eq(registry.try_get_trait(POEM, Mood)!!.word, "calm");
+    };
+}
+
 fn void no_record_is_there_while_the_baker_writes() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)

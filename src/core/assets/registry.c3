@@ -220,7 +220,7 @@ fn void Registry.register(&self, String path)
     assets::File*? file = self.add_file(path);
     if (catch file) return;
     self.retry_failed(); // One of them can need this one.
-    if (!self.refresh(file)) return;
+    if (!self.refresh_all(file)) return;
     self.log.info("Found the asset '%s'.", path);
     self.fire_change(self.id_of(path), ADDED);
 }
@@ -264,12 +264,7 @@ fn void Registry.reload(&self, String path) => @pool()
 
     self.retry_failed(); // One of them can need this one.
     file.free_traits(self.allocator);
-    bool is_right = self.refresh(file);
-    // With no user of the asset itself, nothing read the new file for the ones that a bake step added.
-    $if build::CAN_BAKE:
-        if (!file.users && self.by_id.has_key(added_id(id, 1))) is_right = @ok(bake(self, path));
-    $endif
-    if (!is_right) return;
+    if (!self.refresh_all(file)) return;
     self.log.info("Asset file '%s' changed.", path);
     self.fire_change(id, CHANGED);
 }
@@ -369,6 +364,22 @@ fn void Registry.lose_file(&self, assets::File* file)
  @return "false if its users do not get the file; the log says why"
 *>
 fn bool Registry.refresh(&self, assets::File* file) => !file.users || @ok(self.try_load_again(file));
+
+<*
+ Loads the asset again for its users, and the ones that a bake step added for theirs.
+
+ @param [&inout] self
+ @param [&inout] file
+ @return "false if the users do not get the file; the log says why"
+*>
+fn bool Registry.refresh_all(&self, assets::File* file)
+{
+    // With no user of the asset itself, no load bakes the file for the ones that a step added.
+    $if build::CAN_BAKE:
+        if (!file.users && self.by_id.has_key(added_id(self.id_of(file.path), 1))) return @ok(bake(self, file.path));
+    $endif
+    return self.refresh(file);
+}
 
 <* @param [&in] self *>
 fn void Registry.fire_change(&self, ulong id, platform::FileChange change)

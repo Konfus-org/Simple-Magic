@@ -399,7 +399,7 @@ fn bool on_request_exit(app::Application* app, void* sender, events::AppExitRequ
  @param [&inout] self
  @return "false if an asset has a mistake"
 *>
-fn bool Application.bake_assets(&self) @if(build::CAN_BAKE)
+fn bool Application.bake_assets(&self)
 {
     String folder = self.dirs.asset_folder;
     if (!folder.len || !self.files.has_dir(folder))

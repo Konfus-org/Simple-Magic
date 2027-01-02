@@ -90,7 +90,8 @@ fn assets::BakeStep bake_step(assets::BakeStepFn{Stepped} run, ulong version = 0
 
 <*
  Writes one more asset beside the one that bakes, such as a simpler version of a model. Keep the handle in a trait, so
- that an app can find the asset.
+ that an app can find the asset. Do not write the id in a file of a person: an app that is not a release knows the asset
+ only after the first load of the one that bakes, or the first look for a trait of it.
 
  @param [&inout] self
  @param [&in] asset : "of the type that bakes"
@@ -186,6 +187,7 @@ fn void Registry.drop_baked(&self, String name)
     self.by_id.@each_entry(; entry)
     {
         if (entry.value.asset_type == name) self.drop_asset(&entry.value);
+        entry.value.free_traits(self.allocator); // A step can change them, also the ones of an asset with no user.
     };
 }
 
@@ -201,7 +203,7 @@ fn bool Registry.is_baked(&self, String path)
 }
 
 <* What the baker of an app has. A release does not have it. *>
-module magic::assets @private @if(build::CAN_BAKE);
+module magic::assets @private;
 import std::collections::list, std::core::dstring, std::hash::fnv64a, magic;
 
 <*
@@ -490,6 +492,16 @@ fn bool Registry.bake_all(&self, String output) => @pool()
         self.log.error("'%s' is the folder of the assets, and not a copy of it.", output);
         return false;
     }
+    // All of them before the first copy, because a baked file can have the name of a different file of the person.
+    foreach (path : paths)
+    {
+        assets::File*? file = self.by_id.get_ref(self.id_of(path));
+        if (catch file) continue; // A file that a step no longer adds.
+        if (!self.step_for(file)) continue;
+        String name = path[self.folder.len..];
+        self.files.delete_file(string::tformat("%s%s", output, name));
+        self.files.delete_file(string::tformat("%s%s%s", output, name, META_EXT));
+    }
     foreach (path : paths) if (!self.copy_baked(path, output)) is_right = false;
     return is_right;
 }
@@ -510,7 +522,7 @@ fn bool Registry.is_own_folder(&self, String output) => @pool()
 }
 
 <*
- Puts the baked files of one asset in `output`, and takes the file of the person away from there.
+ Puts the baked files of one asset in `output`.
 
  @param [&inout] self
  @return "false if a file is not there; the log says which one"
@@ -545,8 +557,6 @@ fn bool Registry.copy_baked(&self, String path, String output) => @pool()
             return false;
         }
     }
-    self.files.delete_file(string::tformat("%s%s", output, name));
-    self.files.delete_file(string::tformat("%s%s%s", output, name, META_EXT));
     return true;
 }
 
