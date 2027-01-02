@@ -211,6 +211,23 @@ fn void bake_all_keeps_a_baked_file_with_the_name_of_a_different_asset() @test
     };
 }
 
+fn void bake_all_leaves_an_asset_that_does_not_bake_in_the_copy() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/b.shelf", "shelf");
+        disk.write("Assets/b.shelf.meta", `{ "id": 2 }`);
+        registry.register("Assets/b.shelf");
+        disk.write("Out/b.shelf", "shelf");
+        disk.write("Out/b.shelf.meta", `{ "id": 2 }`);
+
+        test::eq(registry.bake_all("Out"), true);
+
+        test::eq(disk.read("Out/b.shelf"), "shelf");
+        test::eq(disk.read("Out/b.shelf.meta"), `{ "id": 2 }`);
+    };
+}
+
 fn void bake_all_refuses_the_folder_of_the_assets() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)
@@ -442,7 +459,6 @@ fn void an_asset_in_use_bakes_after_the_registration_of_a_step() @test
     };
 }
 
-<* Else a bake that a crash stops would look complete. *>
 fn void a_step_that_comes_or_goes_changes_a_trait_that_somebody_read() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)
@@ -459,6 +475,7 @@ fn void a_step_that_comes_or_goes_changes_a_trait_that_somebody_read() @test
     };
 }
 
+<* Else a bake that a crash stops would look complete. *>
 fn void no_record_is_there_while_the_baker_writes() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)

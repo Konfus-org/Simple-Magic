@@ -202,7 +202,7 @@ fn bool Registry.is_baked(&self, String path)
     return path.len > folder.len && path.starts_with(folder) && path[folder.len] == '/';
 }
 
-<* What the baker of an app has. A release does not have it. *>
+<* What the baker of an app has. A release registers no step, so nothing bakes there. *>
 module magic::assets @private;
 import std::collections::list, std::core::dstring, std::hash::fnv64a, magic;
 
