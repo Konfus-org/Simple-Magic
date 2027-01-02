@@ -288,8 +288,11 @@ fn void Registry.reload(&self, String path) => @pool()
     foreach (part : self.parts_of(id))
     {
         self.set_type(part, meta.type);
-        // The next `try_get` loads it, if the new file has it. A file that did not load keeps the old ones.
-        if (is_right || !file.asset) self.drop_asset(part);
+        if (!part.asset) continue;
+        // With no user of the whole asset, nothing read the new file yet.
+        if (is_right && !file.users && part.has_meta_type(part.asset_type)) is_right = @ok(self.try_bake(tmem, path));
+        // The next `try_get` loads it, if the new file has it. A file with a mistake keeps the old ones.
+        if (is_right || !part.has_meta_type(part.asset_type)) self.drop_asset(part);
     }
     if (is_right)
     {

@@ -60,6 +60,12 @@ struct Shelf
     assets::Handle{Poem} poem;
 }
 
+<* A trait of a poem. *>
+struct Mood
+{
+    String word; // Owned.
+}
+
 struct DiskFile
 {
     String path; // Owned.
@@ -513,7 +519,39 @@ fn void a_change_of_the_asset_itself_loads_it_one_time() @test
     };
 }
 
+<* The watch gives a change only after the file is quiet, so an asset can load before. *>
+fn void a_bake_uses_the_trait_that_is_in_the_file_now() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/a.poem.meta", `{ "id": 1, "Mood": { "word": "old" } }`);
+        registry.register_trait(assets::trait_type{Mood}());
+        registry.register_bake_step(assets::bake_step{Poem}(&try_use_mood));
+        assets::try_load(registry, POEM)!!;
+        assets::try_get_trait{Mood}(registry, POEM)!!;
+        assets::unload(registry, POEM);
+        disk.write("Assets/a.poem.meta", `{ "id": 1, "Mood": { "word": "new" } }`);
+
+        test::eq(assets::try_load(registry, POEM)!!.text, "new");
+
+        registry.update("Assets/a.poem.meta", CHANGED);
+        test::eq(assets::try_get(registry, POEM)!!.text, "new"); // The cache did not get the old one.
+    };
+}
+
 // --- Private API ---
+
+<*
+ @param [&in] source
+ @param [&inout] poem
+*>
+fn Poem[]? try_use_mood(assets::Source* source, Poem* poem) => @pool()
+{
+    Mood mood = assets::try_read_trait{Mood}(source)!;
+    poem.text.free(source.registry.allocator);
+    poem.text = mood.word.copy(source.registry.allocator);
+    return {};
+}
 
 <* Runs the body with a poem that uses a file, and with a loader that bakes it. *>
 macro @with_disk(; @body(Disk* disk, assets::Registry* registry))

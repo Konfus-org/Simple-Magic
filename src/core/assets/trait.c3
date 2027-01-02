@@ -46,7 +46,7 @@ fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
         .name = Trait::name,
         .full_name = Trait::cname,
         .size = Trait::size,
-        .read = &try_read_trait{Trait},
+        .read = &try_fill_trait{Trait},
         .free = &free_trait{Trait},
         .defaults = defaults,
     };
@@ -54,7 +54,7 @@ fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
 
 <*
  Gives the trait of an asset, also of one that is not loaded. A part has the traits of its file. The log says what is
- wrong with a trait one time.
+ wrong with a trait one time. A bake step calls `try_read_trait`.
 
      lod::Lod*? lod = assets::try_get_trait{lod::Lod}(registry, tree);
 
@@ -65,6 +65,25 @@ fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
 macro Trait*? try_get_trait(assets::Registry* registry, handle) <Trait>
 {
     return (Trait*)registry.try_find_trait(handle.id, Trait::cname);
+}
+
+<*
+ Gives the trait in the meta file that bakes now. `try_get_trait` can still have the one before the last save, and the
+ cache would then keep a wrong asset.
+
+     lod::Lod? lod = assets::try_read_trait{lod::Lod}(source);
+
+ @param [&in] source
+ @return "with its slices and texts from the temporary allocator"
+ @return? NOT_FOUND : "the meta file has no such trait, or the type is not registered; a wrong trait gives its own fault"
+*>
+fn Trait? try_read_trait(assets::Source* source) <Trait>
+{
+    assets::TraitType* type = source.registry.trait_type_of(Trait::cname);
+    if (!type) return NOT_FOUND~;
+    Trait* trait = (Trait*)type.try_read_from(tmem, source.meta)!;
+    if (!trait) return NOT_FOUND~;
+    return *trait;
 }
 
 <*
@@ -133,23 +152,30 @@ fn void*? Registry.try_find_trait(&self, ulong id, String full_name)
         if (!known.data) return known.cause~;
         return known.data;
     }
-    foreach_r (type : self.trait_types)
+    assets::TraitType* type = self.trait_type_of(full_name);
+    if (!type) return NOT_FOUND~;
+    FileTrait* made = alloc::new(self.allocator, FileTrait, { .next = file.traits, .type = *type });
+    file.traits = made;
+    made.cause = NOT_FOUND;
+    void*? data = self.try_read_trait_of(file, type);
+    if (catch cause = data)
     {
-        if (type.full_name != full_name) continue;
-        FileTrait* made = alloc::new(self.allocator, FileTrait, { .next = file.traits, .type = type });
-        file.traits = made;
-        made.cause = NOT_FOUND;
-        void*? data = self.try_read_trait_of(file, &made.type);
-        if (catch cause = data)
-        {
-            self.log.error("'%s' has a wrong trait '%s': %s.", file.path, type.name, cause);
-            made.cause = cause;
-        }
-        made.data = data ?? null;
-        if (!made.data) return made.cause~;
-        return made.data;
+        self.log.error("'%s' has a wrong trait '%s': %s.", file.path, type.name, cause);
+        made.cause = cause;
     }
-    return NOT_FOUND~;
+    made.data = data ?? null;
+    if (!made.data) return made.cause~;
+    return made.data;
+}
+
+<*
+ @param [&in] self
+ @return "null for a type that is not registered"
+*>
+fn assets::TraitType* Registry.trait_type_of(&self, String full_name)
+{
+    foreach_r (&type : self.trait_types) if (type.full_name == full_name) return type;
+    return null;
 }
 
 <*
@@ -161,17 +187,27 @@ fn void*? Registry.try_find_trait(&self, ulong id, String full_name)
 fn void*? Registry.try_read_trait_of(&self, assets::File* file, assets::TraitType* type) => @pool()
 {
     String meta = self.files.try_read_text(tmem, string::tformat("%s%s", file.path, META_EXT))!;
+    return type.try_read_from(self.allocator, meta);
+}
+
+<*
+ @param [&in] self
+ @param meta : "the JSON of a meta file"
+ @return "from `allocator`; null if `meta` has no such trait"
+*>
+fn void*? TraitType.try_read_from(&self, Allocator allocator, String meta) => @pool()
+{
     foreach (entry : try_split_json(meta)!)
     {
-        if (entry.name != type.name) continue;
-        void* trait = alloc::calloc(self.allocator, type.size);
-        if (type.defaults) mem::copy(trait, type.defaults, type.size);
+        if (entry.name != self.name) continue;
+        void* trait = alloc::calloc(allocator, self.size);
+        if (self.defaults) mem::copy(trait, self.defaults, self.size);
         defer catch
         {
-            type.free(self.allocator, trait);
-            alloc::free(self.allocator, trait);
+            self.free(allocator, trait);
+            alloc::free(allocator, trait);
         }
-        type.read(self.allocator, (String)entry.value, trait)!;
+        self.read(allocator, (String)entry.value, trait)!;
         return trait;
     }
     return null;
@@ -191,7 +227,7 @@ fn void File.free_traits(&self, Allocator allocator)
 }
 
 <* @param [&inout] data *>
-fn void? try_read_trait(Allocator allocator, String text, void* data) <Trait>
+fn void? try_fill_trait(Allocator allocator, String text, void* data) <Trait>
 {
     Trait* trait = data;
     try_read_json{Trait}(allocator, text, trait)!;

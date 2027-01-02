@@ -393,7 +393,6 @@ macro @with_chooser(; @body(app::Application* app, Machine* machine, choice::Cho
 {
     graphics::@with_scene(; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(assets::baked_loader{assets::Model}({ "model" }, &try_read_model));
         app.assets.register_trait(assets::trait_type{lod::Lod}());
         app.assets.register_bake_step(assets::bake_step{assets::Model}(&try_make_levels));
         graphics::change(app, machine, graphics::HOUSE_FILE, HOUSE_MODEL);
@@ -410,15 +409,6 @@ macro @with_chooser(; @body(app::Application* app, Machine* machine, choice::Cho
 }
 
 <*
- @param [&in] source
- @param [&inout] model
-*>
-fn void? try_read_model(assets::Source* source, assets::Model* model)
-{
-    assets::try_read_json{assets::Model}(source.registry.allocator, (String)source.data, model)!;
-}
-
-<*
  Gives each level one empty mesh.
 
  @param [&in] source
@@ -426,11 +416,10 @@ fn void? try_read_model(assets::Source* source, assets::Model* model)
 *>
 fn assets::Model[]? try_make_levels(assets::Source* source, assets::Model* model) => @pool()
 {
-    assets::Handle{assets::Model} handle = { source.id };
-    lod::Lod*? trait = assets::try_get_trait{lod::Lod}(source.registry, handle);
+    lod::Lod? trait = assets::try_read_trait{lod::Lod}(source);
     if (catch trait) return {};
     Allocator allocator = source.registry.allocator;
-    lod::Level[] levels = choice::levels_for(tmem, trait, 1);
+    lod::Level[] levels = choice::levels_for(tmem, &trait, 1);
     assets::Model[] made = alloc::new_array(allocator, assets::Model, levels.len);
     foreach (i, level : levels)
     {

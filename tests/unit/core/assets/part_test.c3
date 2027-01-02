@@ -202,6 +202,52 @@ fn void bake_all_bakes_a_file_with_parts_one_time() @test
     };
 }
 
+fn void a_part_stays_after_a_mistake_when_only_the_part_has_a_user() @test
+{
+    @with_parts("one two"; assets::Registry* registry, Machine* machine)
+    {
+        assets::Handle{Note} second = assets::part(registry, FIRST, 2);
+        assets::try_load(registry, second)!!;
+        machine.files[0].text = "bad";
+
+        registry.reload("Assets/first.txt");
+        test::eq(text_of(registry, second), "two");
+
+        machine.files[0].text = "six ten";
+        registry.reload("Assets/first.txt");
+        test::eq(text_of(registry, second), "ten");
+    };
+}
+
+fn void try_reload_changes_the_parts_too() @test
+{
+    @with_parts("one two"; assets::Registry* registry, Machine* machine)
+    {
+        assets::Handle{Note} second = assets::part(registry, FIRST, 2);
+        assets::try_load(registry, FIRST)!!;
+        assets::try_load(registry, second)!!;
+        machine.files[0].text = "six ten";
+
+        assets::try_reload(registry, FIRST)!!;
+
+        test::eq(text_of(registry, second), "ten");
+    };
+}
+
+fn void a_part_of_a_file_with_a_different_type_is_gone() @test
+{
+    @with_parts("one two"; assets::Registry* registry, Machine* machine)
+    {
+        assets::Handle{Note} second = assets::part(registry, FIRST, 2);
+        assets::try_load(registry, second)!!;
+        machine.files[1].text = `{ "id": 1, "type": "Page" }`;
+
+        registry.reload("Assets/first.txt.meta");
+
+        test::eq(text_of(registry, second), "");
+    };
+}
+
 // --- Private API ---
 
 <* Runs the body with a note that has `text`, and with each word of the note as a part. *>

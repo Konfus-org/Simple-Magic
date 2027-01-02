@@ -159,6 +159,37 @@ fn void a_bake_step_can_read_the_trait() @test
     };
 }
 
+fn void try_reload_reads_the_trait_again() @test
+{
+    @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
+    {
+        assets::try_load(registry, FIRST)!!;
+        assets::try_get_trait{Scent}(registry, FIRST)!!;
+        machine.files[1].text = `{ "id": 1, "Scent": { "strength": 6 } }`;
+
+        assets::try_reload(registry, FIRST)!!;
+
+        test::eq(assets::try_get_trait{Scent}(registry, FIRST)!!.strength, 6);
+    };
+}
+
+fn void try_read_trait_says_what_is_wrong() @test => @pool()
+{
+    @with_trait(`{}`; assets::Registry* registry, Machine* machine)
+    {
+        assets::Source source = { .registry = registry, .meta = `{ "id": 1, "Scent": { "strength": -1 } }` };
+        test::@error(assets::try_read_trait{Scent}(&source), NOT_FOUND); // From `try_check`.
+
+        source.meta = `{ "id": 1 }`;
+        test::@error(assets::try_read_trait{Scent}(&source), NOT_FOUND);
+
+        source.meta = `{ "id": 1, "Scent": { "strength": 4 } }`;
+        test::eq(assets::try_read_trait{Scent}(&source)!!.strength, 4);
+        registry.unregister_trait(assets::trait_type{Scent}());
+        test::@error(assets::try_read_trait{Scent}(&source), NOT_FOUND);
+    };
+}
+
 // --- Private API ---
 
 <*
@@ -190,9 +221,9 @@ macro @with_trait(String trait; @body(assets::Registry* registry, Machine* machi
  @param [&in] source
  @param [&inout] note
 *>
-fn Note[]? try_add_scent(assets::Source* source, Note* note)
+fn Note[]? try_add_scent(assets::Source* source, Note* note) => @pool()
 {
-    Scent* scent = assets::try_get_trait{Scent}(source.registry, (assets::Handle{Note}){ source.id })!;
+    Scent scent = assets::try_read_trait{Scent}(source)!;
     note.text.free(source.registry.allocator);
     note.text = scent.name.copy(source.registry.allocator);
     return {};

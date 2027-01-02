@@ -15,7 +15,6 @@ const usz MAX_ALIGNMENT = 16;
 struct Source
 {
     assets::Registry* registry; // Its `allocator` gives the memory of the asset. Not owned.
-    ulong id; // Of the asset.
     String path; // Not owned.
     // The JSON of the meta file. It is a text, because a gem cannot read an `Object` that the engine parsed: the two
     // have different type ids. Not owned.

@@ -317,9 +317,7 @@ fn char[]? Registry.try_make(&self, Allocator allocator, assets::Loader* loader,
     String data = self.files.try_read_text(tmem, path)!;
     if (is_baked((char[])data)) return (char[])data.copy(allocator);
     String meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT))!;
-    assets::Source source = {
-        .registry = self, .id = self.id_of(path), .path = path, .meta = meta, .data = (char[])data
-    };
+    assets::Source source = { .registry = self, .path = path, .meta = meta, .data = (char[])data };
     void* asset = self.new_asset(loader);
     defer alloc::free(self.allocator, asset);
     loader.load(&source, asset)!;

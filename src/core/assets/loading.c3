@@ -105,7 +105,8 @@ macro uint load(assets::Registry* registry, value, List{ulong}* loaded = null)
 }
 
 <*
- Removes a user from an asset, and frees the asset if that was the last one.
+ Removes a user from an asset, and frees the asset if that was the last one. Give it the handles that the load got: a
+ gem can change a handle in a component, such as the gem `lod` does with the model of an entity.
 
      assets::unload(&app.assets, brass); // One handle, after `try_load`.
      assets::unload(&app.assets, &renderer); // Each handle in a value, after `load`.
@@ -269,13 +270,15 @@ fn ulong Registry.version_of(&self, ulong id)
  @param name : "of the asset type of the handle, with its module"
  @return? NOT_LOADED
 *>
-fn void? Registry.try_reload(&self, ulong id, String name)
+fn void? Registry.try_reload(&self, ulong id, String name) => @pool()
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
     self.retry_failed();
     if (!file.users || !file.can_be(name) || !file.can_load()) return NOT_LOADED~;
-    return self.try_load_again(file);
+    self.try_load_again(file)!;
+    file.free_traits(self.allocator);
+    foreach (part : self.parts_of(id)) self.drop_asset(part); // The next `try_get` loads it.
 }
 
 <*
@@ -364,9 +367,7 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     void* asset = self.new_asset(loader);
-    assets::Source source = {
-        .registry = self, .id = self.id_of(file.path), .path = file.path, .meta = meta, .data = (char[])data
-    };
+    assets::Source source = { .registry = self, .path = file.path, .meta = meta, .data = (char[])data };
     if (catch err = loader.try_fill(&source, file.part, asset))
     {
         alloc::free(self.allocator, asset);

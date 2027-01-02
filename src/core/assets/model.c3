@@ -36,11 +36,8 @@ struct Vertex
 
 // --- Public API ---
 
-<* Makes the loader of `.model` files, which each app has. *>
-fn assets::Loader model_loader()
-{
-    return json_loader{Model}();
-}
+<* Makes the loader of `.model` files, which each app has. They bake, as each model does, so a step can change them. *>
+fn assets::Loader model_loader() => baked_loader{Model}({ "model" }, &try_load_json{Model});
 
 <*
  Makes sure that a renderer can draw each mesh.

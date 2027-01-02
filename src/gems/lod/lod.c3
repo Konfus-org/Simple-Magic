@@ -1,7 +1,8 @@
 <*
  A gem for the levels of detail of the models that have the trait `Lod`. It makes the levels with meshoptimizer when a
  model bakes, as the parts of the model. While the app runs, it puts the level for the distance in the `Renderer` of
- each entity, so a game that reads the model of an entity can get a level. `assets::whole` gives the full model.
+ each entity, so a game that reads the model of an entity can get a level. `assets::whole` gives the full model, which
+ is the one to unload. The gem takes each part of a model as a level, so no other gem can add parts to a model.
 *>
 module lod;
 import lod::choice, lod::pieces, meshopt_c, magic;
@@ -111,8 +112,7 @@ fn ulong version()
 *>
 fn assets::Model[]? try_make_levels(assets::Source* source, assets::Model* model) => @pool()
 {
-    assets::Handle{assets::Model} handle = { source.id };
-    Lod*? trait = assets::try_get_trait{Lod}(source.registry, handle);
+    Lod? trait = assets::try_read_trait{Lod}(source);
     if (catch cause = trait)
     {
         if (cause == NOT_FOUND) return {};
@@ -123,7 +123,7 @@ fn assets::Model[]? try_make_levels(assets::Source* source, assets::Model* model
     bool is_simple = !trait.levels.len && last < MIN_TRIANGLES;
 
     Allocator allocator = source.registry.allocator;
-    Level[] levels = choice::levels_for(tmem, trait, radius);
+    Level[] levels = choice::levels_for(tmem, &trait, radius);
     assets::Model[] made = alloc::new_array(allocator, assets::Model, levels.len);
     foreach (i, level : levels)
     {
