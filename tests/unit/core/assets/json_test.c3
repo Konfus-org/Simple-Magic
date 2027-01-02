@@ -278,7 +278,11 @@ fn void an_array_can_end_with_a_comma() @test
 
 fn void a_handle_can_be_its_id_or_an_object_with_the_id() @test
 {
-    String[*] texts = { `{ "song": 12 }`, `{ "song": { "id": 12 } }` };
+    String[*] texts = {
+        `{ "song": 12 }`,
+        `{ "song": { "id": 12 } }`,
+        `{ "song": { "title": "Roar", "id": 12 } }`,
+    };
     foreach (text : texts)
     {
         Beast beast;
