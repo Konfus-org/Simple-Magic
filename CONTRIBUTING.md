@@ -135,7 +135,7 @@ Give a flag to `c3c` as `-D NAME`.
 | Flag | Effect |
 | --- | --- |
 | `MAGIC_LOG_DEBUG`, `MAGIC_LOG_VERBOSE`, `MAGIC_LOG_TRACE`, `MAGIC_LOG_QUIET` | Sets the level of the log. |
-| `MAGIC_HOT_RELOAD` | Keeps the reload of gems and assets on in a release build. The other builds always have it on. |
+| `MAGIC_HOT_RELOAD` | Keeps the reload of gems and assets on in a release build, which still cannot bake. The other builds always have it on. |
 
 ## Make a change
 

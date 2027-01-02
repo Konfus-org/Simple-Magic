@@ -483,7 +483,8 @@ fn bool Registry.bake_all(&self, String output) => @pool()
 {
     List{String} paths;
     paths.tinit();
-    self.by_id.@each_entry(; entry) { paths.push(entry.value.path); };
+    // A copy, because a bake can take the path away from an asset that a step no longer adds.
+    self.by_id.@each_entry(; entry) { if (entry.value.path.len) paths.push(entry.value.path.tcopy()); };
     bool is_right = true;
     foreach (path : paths) if (catch bake(self, path)) is_right = false;
     if (!is_right || !output.len) return is_right;

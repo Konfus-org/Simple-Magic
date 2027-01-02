@@ -153,7 +153,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
 
     // After the program, which can register a loader.
-    $if build::IS_CHECKED:
+    $if build::CAN_BAKE:
         if (self.bake.is_due && self.state != ERROR) self.state = self.bake_assets() ? EXITING : ERROR;
     $endif
 }
@@ -399,7 +399,7 @@ fn bool on_request_exit(app::Application* app, void* sender, events::AppExitRequ
  @param [&inout] self
  @return "false if an asset has a mistake"
 *>
-fn bool Application.bake_assets(&self)
+fn bool Application.bake_assets(&self) @if(build::CAN_BAKE)
 {
     String folder = self.dirs.asset_folder;
     if (!folder.len || !self.files.has_dir(folder))

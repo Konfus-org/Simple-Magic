@@ -179,6 +179,21 @@ fn void bake_all_puts_each_added_asset_in_the_copy() @test
     };
 }
 
+fn void bake_all_leaves_out_an_asset_that_a_step_no_longer_adds() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.register_bake_step(assets::bake_step{Poem}(&try_add_two));
+        registry.bake_all("");
+        disk.write("Assets/a.poem", "short");
+
+        test::eq(registry.bake_all("Out"), true);
+
+        test::eq(disk.read("Out/a.poem.1.poem"), "SHORT 1");
+        test::eq(disk.read("Out/a.poem.2.poem"), "");
+    };
+}
+
 fn void bake_all_refuses_the_folder_of_the_assets() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)

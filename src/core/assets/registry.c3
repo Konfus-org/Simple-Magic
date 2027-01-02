@@ -204,7 +204,7 @@ fn void Registry.update(&self, String path, platform::FileChange change)
         case CHANGED: self.reload(path);
         case REMOVED: self.unregister(path);
     }
-    self.reload_users_of(path);
+    $if build::CAN_BAKE: self.reload_users_of(path); $endif
 }
 
 <*
