@@ -30,6 +30,7 @@ struct Registry
     HashMap{ulong, assets::File} by_id;
     List{assets::Loader} loaders; // The last one that can read a file loads it.
     List{assets::BakeStep} bake_steps; // In the order in which they run.
+    List{assets::TraitType} trait_types; // The ones that a meta file can name.
     ulong last_version; // The last version that an asset got.
     uint running_loads; // The number of loads that run now. An asset can load the assets that it needs.
     uint running_unloads; // The number of unloads that run now.
@@ -54,6 +55,9 @@ struct File @private
     String meta_type; // The type in the meta file, which has no module. Empty if that has none. Owned.
     String asset_type; // The type name of the handles of its users. Empty while it has no user. Owned.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
+    FileTrait* traits; // The ones that somebody asked for. Owned.
+    ulong whole; // The id of the asset that it is a part of.
+    uint part; // The number of the part. 0 for the asset of the file itself.
     String[] needs; // The path of each file that its baked data is made of. Empty if nothing baked it. Owned.
     usz users;
     ulong version; // New after each load.
@@ -95,6 +99,7 @@ fn void Registry.init(
     self.by_id.init(allocator);
     self.loaders.init(allocator, 0);
     self.bake_steps.init(allocator, 0);
+    self.trait_types.init(allocator, 0);
     // The first ones, so that a loader of a gem wins over them.
     self.register_loader(assets::model_loader());
     self.register_loader(assets::material_loader());
@@ -139,10 +144,12 @@ fn void Registry.free(&self)
         entry.value.meta_type.free(self.allocator);
         entry.value.asset_type.free(self.allocator);
         entry.value.free_needs(self.allocator);
+        entry.value.free_traits(self.allocator);
     };
     self.by_id.free();
     self.loaders.free();
     self.bake_steps.free();
+    self.trait_types.free();
 }
 
 <*
@@ -241,12 +248,13 @@ fn void Registry.register(&self, String path)
 
  @param [&inout] self
 *>
-fn void Registry.unregister(&self, String path)
+fn void Registry.unregister(&self, String path) => @pool()
 {
     ulong id = self.id_of(asset_path(path));
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return;
     self.lose_file(file);
+    foreach (part : self.parts_of(id)) self.lose_file(part);
     self.log.info("The file of the asset %d is gone.", id);
     self.fire_change(id, REMOVED);
 }
@@ -274,8 +282,16 @@ fn void Registry.reload(&self, String path) => @pool()
 
     self.retry_failed(); // One of them can need this one.
     self.set_type(file, meta.type);
+    file.free_traits(self.allocator);
     bool was_loaded = file.asset != null;
-    if (self.refresh(file))
+    bool is_right = self.refresh(file);
+    foreach (part : self.parts_of(id))
+    {
+        self.set_type(part, meta.type);
+        // The next `try_get` loads it, if the new file has it. A file that did not load keeps the old ones.
+        if (is_right || !file.asset) self.drop_asset(part);
+    }
+    if (is_right)
     {
         self.log.info("Asset file '%s' changed.", path);
         self.fire_change(id, CHANGED);
@@ -345,6 +361,7 @@ fn assets::File*? Registry.add_file(&self, String path) => @pool()
     file.path = path.copy(self.allocator);
     file.state = UNLOADED;
     self.set_type(file, meta.type);
+    foreach (part : self.parts_of(meta.id)) self.find_part(part, file);
     return file;
 }
 
@@ -373,6 +390,7 @@ fn bool Registry.has_files(&self, String path) => @pool()
 fn void Registry.lose_file(&self, assets::File* file)
 {
     self.drop_asset(file); // Before the path goes, because the path gives the loader.
+    file.free_traits(self.allocator);
     file.path.free(self.allocator);
     file.path = {};
     file.state = MISSING;
@@ -462,7 +480,7 @@ fn ulong Registry.id_of(&self, String path)
 {
     self.by_id.@each_entry(; entry)
     {
-        if (entry.value.path == path) return entry.key;
+        if (entry.value.path == path && !entry.value.part) return entry.key;
     };
     return 0;
 }

@@ -39,7 +39,7 @@ struct Tree
 
 fn void a_baked_asset_has_each_field_of_its_file() @test
 {
-    @with_tree(; assets::Registry* registry)
+    @with_tree(; assets::Registry* registry, Machine* machine)
     {
         Tree* tree = assets::try_load(registry, TREE)!!;
 
@@ -60,7 +60,7 @@ fn void a_baked_asset_has_each_field_of_its_file() @test
 
 fn void a_baked_asset_is_a_user_of_its_handles_until_it_unloads() @test
 {
-    @with_tree(; assets::Registry* registry)
+    @with_tree(; assets::Registry* registry, Machine* machine)
     {
         assets::try_load(registry, TREE)!!;
         assets::try_get(registry, BARK)!!;
@@ -71,55 +71,56 @@ fn void a_baked_asset_is_a_user_of_its_handles_until_it_unloads() @test
     };
 }
 
-fn void a_baked_asset_that_fails_its_check_does_not_load() @test => @pool()
+fn void a_baked_asset_that_fails_its_check_does_not_load() @test
 {
-    @with_tree(; assets::Registry* registry)
+    @with_tree(; assets::Registry* registry, Machine* machine)
     {
-        assets::Source source = { .registry = registry };
-        uint[3] indices = { 0, 1, 2 };
-        assets::Mesh[1] meshes = { { .indices = &indices } };
-        source.data = assets::bake{assets::Model}(&source, tmem, &&(assets::Model){ .meshes = &meshes })!!;
-        assets::Loader loader = assets::baked_loader{assets::Model}({ "rock" }, &try_bake_tree);
-        assets::Model model;
+        registry.register_loader(assets::baked_loader{assets::Model}({ "tree" }, &try_read_bad_model));
 
-        test::@error(loader.load(&source, &model), assets::BAD_MESH);
-
-        test::eq(model.meshes.len, 0);
+        test::@error(assets::try_load(registry, (assets::Handle{assets::Model}){ 1 }), assets::NOT_LOADED);
     };
 }
 
 <* The registry stops the app if a load that failed keeps memory. *>
 fn void baked_data_that_stops_early_does_not_load() @test => @pool()
 {
-    @with_tree(; assets::Registry* registry)
+    @with_tree(; assets::Registry* registry, Machine* machine)
     {
-        assets::Source source = { .registry = registry };
-        char[] whole = try_bake_tree(&source, tmem)!!;
-        assets::Loader loader = tree_loader();
-        for (sz size; size < whole.len; size++)
+        String whole = (String)registry.try_bake(tmem, "Assets/a.tree")!!;
+        for (sz size = assets::BAKED_MARK.len; size < whole.len; size++)
         {
-            source.data = whole[:size];
-            Tree tree;
+            machine.files[0].text = whole[:size];
+            registry.reload("Assets/a.tree");
 
-            test::@error(loader.load(&source, &tree), assets::BAD_BAKED_DATA);
-
-            test::eq(tree.branches.len, 0);
+            test::@error(assets::try_load(registry, TREE), assets::NOT_LOADED);
         }
+
+        machine.files[0].text = whole;
+        registry.reload("Assets/a.tree");
+        test::eq(assets::try_load(registry, TREE)!!.name, "oak");
     };
 }
 
 <* If the count came first to an allocation, it would want more memory than there is. *>
-fn void baked_data_with_a_count_that_is_too_large_does_not_load() @test
+fn void baked_data_with_a_wrong_count_does_not_load() @test
 {
-    @with_tree(; assets::Registry* registry)
-    {
-        char[4] count = { 0xFF, 0xFF, 0xFF, 0xFF };
-        assets::Source source = { .registry = registry, .data = &count };
-        assets::Loader loader = assets::baked_loader{assets::Model}({ "rock" }, &try_bake_tree);
-        assets::Model model;
-
-        test::@error(loader.load(&source, &model), assets::BAD_BAKED_DATA);
+    String[*] wrong = {
+        "\0magic is baked\n\xff\xff\xff\xff", // Of the whole form.
+        "\0magic is baked\n\x04\0\0\0\xff\xff\xff\xff", // Of a text.
+        "\0magic is baked\n\x02\0\0\0\x01\0", // The form stops in a count.
     };
+    foreach (data : wrong)
+    {
+        FakeFile[*] files = { { "a.txt", data }, { "a.txt.meta", `{ "id": 1 }` } };
+        support::@with_app(files: files[..]; app::Application* app, Machine* machine)
+        {
+            app.assets.register_loader(assets::baked_loader{Branch}({ "txt" }, fn(source, branch) {}));
+
+            test::@error(assets::try_load(&app.assets, (assets::Handle{Branch}){ 1 }), assets::NOT_LOADED);
+
+            test::eq(machine.heard.count("BAD_BAKED_DATA"), 1);
+        };
+    }
 }
 
 fn void a_loader_has_a_new_version_for_new_fields_and_for_a_new_bake() @test
@@ -127,20 +128,20 @@ fn void a_loader_has_a_new_version_for_new_fields_and_for_a_new_bake() @test
     ulong version = tree_loader().bake_version;
 
     test::ne(version, 0UL);
-    test::ne(assets::baked_loader{Tree}({ "tree" }, &try_bake_tree, 1).bake_version, version);
-    test::ne(assets::baked_loader{Branch}({ "tree" }, &try_bake_tree).bake_version, version);
+    test::ne(assets::baked_loader{Tree}({ "tree" }, &try_read_tree, 1).bake_version, version);
+    test::ne(assets::baked_loader{Branch}({ "tree" }, fn(source, asset) {}).bake_version, version);
 }
 
 <* The baked form has the place of an enum value, so a new order would give an old file a different value. *>
 fn void a_loader_has_a_new_version_for_a_new_order_of_an_enum() @test
 {
-    ulong version = assets::baked_loader{early::Lamp}({ "lamp" }, &try_bake_tree).bake_version;
-    test::ne(assets::baked_loader{late::Lamp}({ "lamp" }, &try_bake_tree).bake_version, version);
+    ulong version = assets::baked_loader{early::Lamp}({ "lamp" }, fn(source, asset) {}).bake_version;
+    test::ne(assets::baked_loader{late::Lamp}({ "lamp" }, fn(source, asset) {}).bake_version, version);
 }
 
 fn void each_step_of_the_type_runs_in_the_order_of_the_registration() @test
 {
-    @with_tree(; assets::Registry* registry)
+    @with_tree(; assets::Registry* registry, Machine* machine)
     {
         registry.register_bake_step(assets::bake_step{Tree}(&try_double));
         registry.register_bake_step(assets::bake_step{Tree}(&try_add_one));
@@ -152,9 +153,9 @@ fn void each_step_of_the_type_runs_in_the_order_of_the_registration() @test
 
 fn void a_step_can_add_a_slice() @test
 {
-    @with_tree(; assets::Registry* registry)
+    @with_tree(; assets::Registry* registry, Machine* machine)
     {
-        registry.register_bake_step(assets::bake_step{Tree}(&try_add_branches));
+        registry.register_bake_step(assets::bake_step{Tree}(&try_add_branch));
 
         Tree* tree = assets::try_load(registry, TREE)!!;
 
@@ -165,7 +166,7 @@ fn void a_step_can_add_a_slice() @test
 
 fn void a_step_that_is_gone_does_not_run() @test
 {
-    @with_tree(; assets::Registry* registry)
+    @with_tree(; assets::Registry* registry, Machine* machine)
     {
         registry.register_bake_step(assets::bake_step{Tree}(&try_double));
         registry.register_bake_step(assets::bake_step{Tree}(&try_add_one));
@@ -178,9 +179,9 @@ fn void a_step_that_is_gone_does_not_run() @test
 
 fn void a_step_with_a_fault_bakes_no_asset() @test
 {
-    @with_tree(; assets::Registry* registry)
+    @with_tree(; assets::Registry* registry, Machine* machine)
     {
-        registry.register_bake_step(assets::bake_step{Tree}(fn(source, allocator, tree) => assets::BAD_MESH~));
+        registry.register_bake_step(assets::bake_step{Tree}(fn(source, tree) => assets::BAD_MESH~));
 
         test::@error(assets::try_load(registry, TREE), assets::NOT_LOADED);
     };
@@ -189,7 +190,7 @@ fn void a_step_with_a_fault_bakes_no_asset() @test
 // --- Private API ---
 
 <* Runs the body with the registry of an app that has one tree and its texture. The app stops if they keep memory. *>
-macro @with_tree(; @body(assets::Registry* registry))
+macro @with_tree(; @body(assets::Registry* registry, Machine* machine))
 {
     FakeFile[*] files = {
         { "a.tree", "oak" },
@@ -200,63 +201,78 @@ macro @with_tree(; @body(assets::Registry* registry))
     support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {
         app.assets.register_loader(tree_loader());
-        @body(&app.assets);
+        @body(&app.assets, machine);
     };
 }
 
-fn assets::Loader tree_loader() => assets::baked_loader{Tree}({ "tree" }, &try_bake_tree);
+fn assets::Loader tree_loader() => assets::baked_loader{Tree}({ "tree" }, &try_read_tree);
 
-<* @param [&in] source *>
-fn char[]? try_bake_tree(assets::Source* source, Allocator allocator)
+<*
+ @param [&in] source
+ @param [&inout] tree
+*>
+fn void? try_read_tree(assets::Source* source, Tree* tree)
 {
-    float[2] lengths = { 1.5, 2.5 };
-    Branch[2] branches = { { .name = "low", .lengths = &lengths }, { .is_dry = true } };
-    Tree tree = {
-        .age = -7,
-        .season = WINTER,
-        .place = { 1, 2, 3 },
-        .name = "oak",
-        .branches = &branches,
-        .bark = BARK,
-    };
-    tree.roots[1].name = "deep";
-    return assets::bake{Tree}(source, allocator, &tree);
+    Allocator allocator = source.registry.allocator;
+    *tree = { .age = -7, .season = WINTER, .place = { 1, 2, 3 }, .name = "oak".copy(allocator), .bark = BARK };
+    tree.branches = alloc::new_array(allocator, Branch, 2);
+    tree.branches[0].name = "low".copy(allocator);
+    tree.branches[0].lengths = alloc::new_array(allocator, float, 2);
+    tree.branches[0].lengths[1] = 2.5;
+    tree.branches[1].is_dry = true;
+    tree.roots[1].name = "deep".copy(allocator);
+}
+
+<*
+ @param [&in] source
+ @param [&inout] model
+*>
+fn void? try_read_bad_model(assets::Source* source, assets::Model* model)
+{
+    Allocator allocator = source.registry.allocator;
+    model.meshes = alloc::new_array(allocator, assets::Mesh, 1);
+    model.meshes[0].indices = alloc::new_array(allocator, uint, 3); // It has no vertex.
 }
 
 <*
  @param [&in] source
  @param [&inout] tree
 *>
-fn void? try_double(assets::Source* source, Allocator allocator, Tree* tree)
+fn Tree[]? try_double(assets::Source* source, Tree* tree)
 {
     tree.age *= 2;
+    return {};
 }
 
 <*
  @param [&in] source
  @param [&inout] tree
 *>
-fn void? try_add_one(assets::Source* source, Allocator allocator, Tree* tree)
+fn Tree[]? try_add_one(assets::Source* source, Tree* tree)
 {
     tree.age++;
+    return {};
 }
 
 <*
  @param [&in] source
  @param [&inout] branch
 *>
-fn void? try_fail(assets::Source* source, Allocator allocator, Branch* branch) => NOT_FOUND~;
+fn Branch[]? try_fail(assets::Source* source, Branch* branch) => NOT_FOUND~;
 
 <*
  @param [&in] source
  @param [&inout] tree
 *>
-fn void? try_add_branches(assets::Source* source, Allocator allocator, Tree* tree)
+fn Tree[]? try_add_branch(assets::Source* source, Tree* tree)
 {
+    Allocator allocator = source.registry.allocator;
     Branch[] more = alloc::new_array(allocator, Branch, tree.branches.len + 1);
     more[:tree.branches.len] = tree.branches[..];
     more[^1].name = "new".copy(allocator);
+    alloc::free(allocator, tree.branches);
     tree.branches = more;
+    return {};
 }
 
 module magic::tests::assets::baked_form::early;

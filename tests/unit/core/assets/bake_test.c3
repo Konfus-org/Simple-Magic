@@ -2,10 +2,6 @@
 module magic::tests::assets;
 import magic;
 
-// --- Constants and faults ---
-
-const FakeFile BAKED_FIRST = { "first.txt", "\0magic is baked\nmade: one" };
-
 // --- Public API ---
 
 fn void try_bake_gives_the_data_after_the_mark() @test
@@ -14,7 +10,7 @@ fn void try_bake_gives_the_data_after_the_mark() @test
     {
         char[] made = registry.try_bake(tmem, "Assets/first.txt")!!;
 
-        test::eq((String)made, BAKED_FIRST.text);
+        test::eq((String)made, baked_file("made: one"));
         test::eq(assets::is_baked(made), true);
     };
 }
@@ -73,9 +69,9 @@ fn void a_loader_of_a_different_type_does_not_bake_the_file() @test
     };
 }
 
-fn void a_baked_file_loads_as_the_build_made_it() @test
+fn void a_baked_file_loads_as_the_build_made_it() @test => @pool()
 {
-    FakeFile[*] files = { { "first.txt", "\0magic is baked\nbad" }, FIRST_META };
+    FakeFile[*] files = { { "first.txt", baked_file("bad") }, FIRST_META };
     @with_baker(files[..]; assets::Registry* registry, Machine* machine)
     {
         test::eq(assets::try_load(registry, FIRST)!!.text, "bad"); // A second time would find the mistake.
@@ -90,9 +86,9 @@ fn void a_file_that_the_build_did_not_bake_is_baked_when_it_loads() @test
     };
 }
 
-fn void an_asset_stays_when_its_new_file_has_a_mistake() @test
+fn void an_asset_stays_when_its_new_file_has_a_mistake() @test => @pool()
 {
-    @with_baker({ BAKED_FIRST, FIRST_META }; assets::Registry* registry, Machine* machine)
+    @with_baker({ { "first.txt", baked_file("made: one") }, FIRST_META }; assets::Registry* registry, Machine* machine)
     {
         assets::try_load(registry, FIRST)!!;
         machine.files[0].text = "bad";
@@ -106,11 +102,12 @@ fn void an_asset_stays_when_its_new_file_has_a_mistake() @test
     };
 }
 
-fn void a_loader_that_bakes_nothing_gets_the_file_with_the_mark() @test
+fn void a_loader_that_bakes_nothing_gets_the_file_with_the_mark() @test => @pool()
 {
-    @with_assets({ BAKED_FIRST, FIRST_META }; assets::Registry* registry, Machine* machine)
+    String file = baked_file("made: one");
+    @with_assets({ { "first.txt", file }, FIRST_META }; assets::Registry* registry, Machine* machine)
     {
-        test::eq(assets::try_load(registry, FIRST)!!.text, BAKED_FIRST.text);
+        test::eq(assets::try_load(registry, FIRST)!!.text, file);
     };
 }
 
@@ -138,7 +135,7 @@ macro @with_baker(FakeFile[] files; @body(assets::Registry* registry, Machine* m
 {
     @with_assets(files; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{Note}({ "txt" }, &try_load_note, &unload_note, &try_bake_note));
+        registry.register_loader(assets::baked_loader{Note}({ "txt" }, &try_make_note));
         @body(registry, machine);
     };
 }
@@ -147,13 +144,14 @@ macro @with_baker(FakeFile[] files; @body(assets::Registry* registry, Machine* m
  The text `bad` has a mistake.
 
  @param [&in] source
+ @param [&inout] note
 *>
-fn char[]? try_bake_note(assets::Source* source, Allocator allocator)
+fn void? try_make_note(assets::Source* source, Note* note)
 {
     if ((String)source.data == "bad")
     {
         source.registry.log.error("%s:1: It is bad.", source.path);
         return NOT_FOUND~;
     }
-    return (char[])string::format(allocator, "made: %s", (String)source.data);
+    note.text = string::format(source.registry.allocator, "made: %s", (String)source.data);
 }

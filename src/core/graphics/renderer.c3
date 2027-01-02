@@ -24,8 +24,7 @@ struct Look @private
 {
     ulong model;
     ulong[components::MAX_MATERIALS] materials;
-    uint layer;
-    uint level; // As in the component. With `layer` it is as large as the others, because `hash` reads each byte.
+    ulong layer; // As large as the others, because `hash` reads each byte.
 }
 
 <* The entities with one look, which one call draws. *>
@@ -148,8 +147,7 @@ fn uint Look.hash(&self) => ((char*)self)[:Look::size].hash();
 <* @param [&in] self *>
 fn bool Look.equals(&self, graphics::Look other)
 {
-    return self.model == other.model && self.layer == other.layer && self.level == other.level
-        && self.materials == other.materials;
+    return self.model == other.model && self.layer == other.layer && self.materials == other.materials;
 }
 
 // --- Private API ---
@@ -217,7 +215,7 @@ fn void Renderer.draw_models(&self, ecs::World* world)
     graphics::Group* group;
     world.@each(ModelRow; ecs::Entity entity, ModelRow it)
     {
-        graphics::Look look = { .model = it.renderer.model.id, .layer = it.renderer.layer, .level = it.renderer.level };
+        graphics::Look look = { .model = it.renderer.model.id, .layer = it.renderer.layer };
         foreach (i, handle : it.renderer.materials) look.materials[i] = handle.id;
         // The entities of one look are most often one after the other.
         if (!group || !group.look.equals(look)) group = self.group_of(look);
@@ -227,7 +225,7 @@ fn void Renderer.draw_models(&self, ecs::World* world)
     self.remove_empty_groups();
     self.groups.@each_entry(; entry)
     {
-        entry.value.mesh = self.resources.mesh({ entry.key.model }, entry.key.level);
+        entry.value.mesh = self.resources.mesh({ entry.key.model });
         // An entity with no model is not a mistake.
         entry.value.is_missing = !entry.value.mesh && entry.key.model;
         if (entry.value.is_missing) entry.value.mesh = self.resources.missing_mesh();

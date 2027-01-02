@@ -46,7 +46,6 @@ struct Renderer
     // The materials of the slots of the model. A slot with no material looks as `assets::DEFAULT_MATERIAL`.
     assets::Handle{assets::Material}[MAX_MATERIALS] materials;
     char layer; // From 0 to 7. Only a camera that sees the layer shows the entity.
-    char level; // How simple the model is: 0 for the full one, 1 for its first level. The gem `lod` sets it.
 }
 
 <*

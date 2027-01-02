@@ -37,13 +37,15 @@ It must show no warning and no failed test.
 ### Baked assets
 
 Some assets need work before the app can use them, such as a shader, which must compile, or a model, which gets its
-levels. A level is a simpler version of a model, which the renderer draws when the model is small in the window. An
-asset that is ready for the app is baked.
+levels of detail. An asset that is ready for the app is baked.
 
-- `src/core/assets/bake.c3` says how a loader bakes.
-- `src/core/assets/baked_form.c3` has the form for a type with no form of its own.
-- `src/core/assets/bake_step.c3` says how a gem adds a step to the bake of a type, as the gem `lod` does for the levels.
+- `src/core/assets/baker.c3` says how a type bakes, and how a gem adds a step to the bake of a type.
+- `src/core/assets/part.c3` says how a step adds more assets to a file, as the gem `lod` does for the levels.
+- `src/core/assets/trait.c3` says how a meta file has data for a gem.
 - `src/core/assets/shader.c3` says what a shader has in it.
+
+To give a model levels, add the trait `Lod` to its `.meta` file. With `"Lod": {}`, the gem chooses the distances.
+[trait.c3](src/gems/lod/choice/trait.c3) says how to choose them yourself.
 
 This is when the files bake:
 
@@ -53,7 +55,7 @@ This is when the files bake:
 - `build.sh` runs each sample with the option `--bake`, so a mistake in an asset that bakes also fails the build.
 - The cache is in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, or of
   what bakes it: the `bake_version` of the loader, the version of a step for that type, or, for a shader, the sources of
-  the shader compiler.
+  the shader compiler. Its `.meta` file also counts, because a step can read a trait.
 - A release loads only baked files, and has no `--bake`. So `build.sh --release` first does an optimized build, which
   then bakes a copy of the assets for the release.
 - No asset loads in an app that bakes, so `on_init` must accept an asset that does not load.

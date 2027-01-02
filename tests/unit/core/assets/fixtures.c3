@@ -1,6 +1,6 @@
 <* The asset types, the loaders and the files that the assets tests share. *>
 module magic::tests::assets;
-import magic, magic::tests::assets::other;
+import std::core::dstring, magic, magic::tests::assets::other;
 
 // --- Constants and faults ---
 
@@ -71,7 +71,29 @@ fn String text_of(assets::Registry* registry, assets::Handle{Note} handle)
     return note.text;
 }
 
+<*
+ Gives the baked file of an asset that has only a text, such as a `Note`, with the texts of its parts after it.
+
+ @return "from the temporary allocator"
+*>
+fn String baked_file(String... texts)
+{
+    DString file;
+    file.tinit();
+    file.append((String)assets::BAKED_MARK[..]);
+    foreach (text : texts)
+    {
+        append_number(&file, (uint)text.len + uint::size); // The size of the form: a text with its size.
+        append_number(&file, (uint)text.len);
+        file.append(text);
+    }
+    return file.str_view();
+}
+
 // --- Private API ---
+
+<* @param [&inout] file *>
+fn void append_number(DString* file, uint number) => file.append((String)((char*)&number)[:uint::size]);
 
 <*
  @param [&in] source

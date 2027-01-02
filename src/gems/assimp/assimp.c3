@@ -54,24 +54,15 @@ fn void on_load(gems::Gem* gem)
         version = version * 31 + fnv64a::hash($embed("deps.sh"));
     $endif
     gem.register_asset_loader(
-        assets::baked_loader{assets::Model}({ "glb", "gltf", "fbx", "obj" }, &try_bake_model, version)
+        assets::baked_loader{assets::Model}({ "glb", "gltf", "fbx", "obj" }, &try_read_model, version)
     );
-}
-
-<* @param [&in] source *>
-fn char[]? try_bake_model(assets::Source* source, Allocator allocator) => @pool()
-{
-    assets::Model model;
-    try_read_model(source, tmem, &model)!;
-    return assets::bake{assets::Model}(source, allocator, &model);
 }
 
 <*
  @param [&in] source
- @param allocator : "a temporary one: after a fault, what the model got stays there"
  @param [&inout] model
 *>
-fn void? try_read_model(assets::Source* source, Allocator allocator, assets::Model* model)
+fn void? try_read_model(assets::Source* source, assets::Model* model)
 {
     @pool()
     {
@@ -96,6 +87,12 @@ fn void? try_read_model(assets::Source* source, Allocator allocator, assets::Mod
             if (indices) used.push(material);
         }
 
+        Allocator allocator = source.registry.allocator;
+        defer catch
+        {
+            assets::free_meshes(allocator, model.meshes);
+            *model = {};
+        }
         model.meshes = alloc::new_array(allocator, assets::Mesh, used.len());
         foreach (i, &mesh : model.meshes)
         {

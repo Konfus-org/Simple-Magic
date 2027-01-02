@@ -1,15 +1,13 @@
 <* Tests of the cache of the baked assets: when an entry counts, and which assets a change of a file loads again. *>
 module magic::tests::assets::bake_cache;
 import std::collections::list, magic, magic::tests::support;
-import magic::assets @public;
+import magic::assets @public, magic::tests::assets;
 
 // --- Constants and faults ---
 
 const String FOLDER = "Assets";
 
 const assets::Handle{Poem} POEM = { 1 };
-
-const String BAKED = "\0magic is baked\nONE";
 
 const platform::FileSystemApi DISK = {
     .delete_file = fn(files, path) => ((Disk*)files.backend).remove(path),
@@ -104,8 +102,8 @@ fn void bake_all_puts_the_data_in_the_copy_of_the_folder() @test
 
         test::eq(registry.bake_all(FOLDER, "Out"), true);
 
-        test::eq(disk.read("Out/a.poem"), BAKED);
-        test::eq(disk.read("Out/deep/b.poem"), "\0magic is baked\nTWO");
+        test::eq(disk.read("Out/a.poem"), tests::assets::baked_file("ONE"));
+        test::eq(disk.read("Out/deep/b.poem"), tests::assets::baked_file("TWO"));
         test::eq(disk.read("Assets/a.poem"), "use line.txt");
     };
 }
@@ -116,7 +114,7 @@ fn void a_file_that_did_not_change_comes_from_the_cache() @test
     {
         registry.bake_all(FOLDER);
 
-        test::eq((String)registry.try_bake(tmem, "Assets/a.poem")!!, BAKED);
+        test::eq((String)registry.try_bake(tmem, "Assets/a.poem")!!, tests::assets::baked_file("ONE"));
 
         test::eq(disk.bakes, 1);
     };
@@ -199,7 +197,7 @@ fn void a_new_version_of_the_shader_compiler_bakes_only_each_shader_again() @tes
     @with_disk(; Disk* disk, assets::Registry* registry)
     {
         registry.register_loader(
-            assets::loader{assets::Shader}({ "program" }, fn(source, shader) {}, bake: &try_bake_poem)
+            assets::baked_loader{assets::Shader}({ "program" }, &try_read_program)
         );
         disk.write("Assets/b.program", "two");
         disk.write("Assets/b.program.meta", `{ "id": 2 }`);
@@ -222,7 +220,7 @@ fn void a_change_of_the_steps_of_a_type_bakes_each_file_of_the_type_again() @tes
         registry.bake_all(FOLDER);
 
         // Also for a step with no version.
-        registry.register_bake_step(assets::bake_step{Poem}(fn(source, allocator, poem) {}));
+        registry.register_bake_step(assets::bake_step{Poem}(fn(source, poem) => {}));
         registry.bake_all(FOLDER);
         test::eq(disk.bakes, 2);
 
@@ -237,7 +235,7 @@ fn void a_step_of_a_different_type_bakes_no_file_again() @test
     @with_disk(; Disk* disk, assets::Registry* registry)
     {
         registry.bake_all(FOLDER);
-        registry.register_bake_step(assets::bake_step{Shelf}(fn(source, allocator, shelf) {}, 7));
+        registry.register_bake_step(assets::bake_step{Shelf}(fn(source, shelf) => {}, 7));
 
         registry.bake_all(FOLDER);
 
@@ -295,7 +293,7 @@ fn void a_cache_that_does_not_take_the_data_gives_a_warning() @test
         disk.refused = disk.entry().path.tcopy();
         disk.write("Assets/line.txt", "two");
 
-        test::eq((String)registry.try_bake(tmem, "Assets/a.poem")!!, "\0magic is baked\nTWO");
+        test::eq((String)registry.try_bake(tmem, "Assets/a.poem")!!, tests::assets::baked_file("TWO"));
 
         test::eq(disk.heard.count("The cache did not take 'Assets/a.poem'."), 1);
     };
@@ -311,7 +309,7 @@ fn void an_entry_whose_write_stopped_part_way_does_not_count() @test
         for (sz i = 0; i < whole.len; i++)
         {
             disk.write(disk.entry().path.tcopy(), whole[:i]);
-            test::eq((String)registry.try_bake(tmem, "Assets/a.poem")!!, BAKED);
+            test::eq((String)registry.try_bake(tmem, "Assets/a.poem")!!, tests::assets::baked_file("ONE"));
         }
 
         test::eq(disk.bakes, (int)whole.len + 1);
@@ -326,7 +324,7 @@ fn void an_entry_that_two_apps_wrote_together_does_not_count() @test
         String text = disk.entry().text;
         disk.write(disk.entry().path.tcopy(), text.tconcat(text));
 
-        test::eq((String)registry.try_bake(tmem, "Assets/a.poem")!!, BAKED);
+        test::eq((String)registry.try_bake(tmem, "Assets/a.poem")!!, tests::assets::baked_file("ONE"));
 
         test::eq(disk.bakes, 2);
     };
@@ -348,7 +346,7 @@ fn void an_entry_of_a_different_file_does_not_count() @test
             if (file.path.starts_with("Cache/") && file.path != path) disk.write(file.path.tcopy(), other);
         }
 
-        test::eq((String)registry.try_bake(tmem, "Assets/b.poem")!!, "\0magic is baked\nTWO");
+        test::eq((String)registry.try_bake(tmem, "Assets/b.poem")!!, tests::assets::baked_file("TWO"));
     };
 }
 
@@ -358,7 +356,7 @@ fn void a_file_can_need_one_that_is_baked_too() @test
     {
         disk.add_poem("b", 2, "use a.poem");
 
-        test::eq((String)registry.try_bake(tmem, "Assets/b.poem")!!, "\0magic is baked\nUSE LINE.TXT");
+        test::eq((String)registry.try_bake(tmem, "Assets/b.poem")!!, tests::assets::baked_file("USE LINE.TXT"));
     };
 }
 
@@ -540,16 +538,19 @@ macro @with_disk(; @body(Disk* disk, assets::Registry* registry))
  @param [&in] source
  @param [&inout] poem
 *>
-fn void? try_load_poem(assets::Source* source, Poem* poem)
+fn void? try_read_poem(assets::Source* source, Poem* poem)
 {
-    poem.text = ((String)source.data).copy(source.registry.allocator);
+    poem.text = (String)try_read_words(source)!;
 }
 
 <*
- @param [&in] registry
- @param [&inout] poem
+ @param [&in] source
+ @param [&inout] shader
 *>
-fn void unload_poem(assets::Registry* registry, Poem* poem) => poem.text.free(registry.allocator);
+fn void? try_read_program(assets::Source* source, assets::Shader* shader)
+{
+    shader.code = try_read_words(source)!;
+}
 
 <*
  Gives the only entry of the cache.
@@ -563,11 +564,12 @@ fn DiskFile* Disk.entry(&self)
 }
 
 <*
- Gives the text of the file that the poem names, in upper case.
+ Gives the text of the file that the source names, in upper case.
 
  @param [&in] source
+ @return "from the allocator of the registry"
 *>
-fn char[]? try_bake_poem(assets::Source* source, Allocator allocator)
+fn char[]? try_read_words(assets::Source* source)
 {
     platform::FileSystem* files = source.registry.files;
     String text = ((String)source.data).trim();
@@ -581,7 +583,7 @@ fn char[]? try_bake_poem(assets::Source* source, Allocator allocator)
         source.registry.log.error("%s:1: It is bad.", source.path);
         return NOT_FOUND~;
     }
-    return (char[])text.to_upper_copy(allocator);
+    return (char[])text.to_upper_copy(source.registry.allocator);
 }
 
 <* @param [&in] source *>
@@ -591,7 +593,7 @@ fn Disk* disk_of(assets::Source* source) => (Disk*)source.registry;
 fn void Disk.open(&self)
 {
     self.assets.init(mem, &self.system, self.log, FOLDER, cache_folder: "Cache");
-    self.assets.register_loader(assets::loader{Poem}({ "poem" }, &try_load_poem, &unload_poem, &try_bake_poem));
+    self.assets.register_loader(assets::baked_loader{Poem}({ "poem" }, &try_read_poem));
 }
 
 <* @param [&inout] self *>

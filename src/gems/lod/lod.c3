@@ -1,13 +1,14 @@
 <*
- A gem for the levels of detail of the models. It makes the levels with meshoptimizer when a model bakes, and it chooses
- the level of each entity while the app runs. Without it, each entity shows its full model.
+ A gem for the levels of detail of the models that have the trait `Lod`. It makes the levels with meshoptimizer when a
+ model bakes, as the parts of the model. While the app runs, it puts the level for the distance in the `Renderer` of
+ each entity, so a game that reads the model of an entity can get a level. `assets::whole` gives the full model.
 *>
 module lod;
 import lod::choice, lod::pieces, meshopt_c, magic;
 
 // --- Constants and faults ---
 
-<* A model with fewer triangles has no levels. The GPU draws it as fast as a simpler one. *>
+<* A model with fewer triangles has no levels if it leaves them to the gem: a simpler one is not faster. *>
 const sz MIN_TRIANGLES @private = 500;
 
 <* A level must have less than this part of the triangles of the one before it, or it is not worth its memory. *>
@@ -20,17 +21,6 @@ const float WINDOW_HEIGHT @private = 1080;
 
 <* How much a change of the normal and of the uv counts beside a move of the surface. *>
 const float[5] WEIGHTS @private = { 0.5, 0.5, 0.5, 1, 1 };
-
-const Target[*] TARGETS @private = { { 0.4, 0.25 }, { 0.2, 0.06 }, { 0.1, 0.015 } };
-
-// --- Types ---
-
-<* What a level must be. *>
-struct Target @private
-{
-    float size; // As in `assets::ModelLevel`.
-    float part; // Of the triangles of the model.
-}
 
 // --- Public API ---
 
@@ -70,8 +60,9 @@ fn void on_load(gems::Gem* gem)
     State* self = gem.state;
     if (!self.is_ready) self.chooser.init(gem.memory.allocator(ENTITY));
     self.is_ready = true;
+    gem.register_asset_trait(assets::trait_type{Lod}());
     $if build::HOT_RELOAD: // A release bakes nothing.
-        gem.register_bake_step(assets::bake_step{assets::Model}(&try_add_levels, version()));
+        gem.register_bake_step(assets::bake_step{assets::Model}(&try_make_levels, version()));
     $endif
 }
 
@@ -87,7 +78,11 @@ fn void on_update(gems::Gem* gem)
 
  @param [&inout] gem
 *>
-fn void on_unload(gems::Gem* gem) => choice::clear(&gem.app.world);
+fn void on_unload(gems::Gem* gem)
+{
+    State* self = gem.state;
+    self.chooser.clear(&gem.app.world);
+}
 
 <*
  Gives the hash of each file that a level depends on, so that nobody has to give the gem a new number. `deps.sh` has the
@@ -99,6 +94,8 @@ fn ulong version()
     $if build::HOT_RELOAD:
         version = version * 31 + fnv64a::hash($embed("lod.c3"));
         version = version * 31 + fnv64a::hash($embed("bindings.c3"));
+        version = version * 31 + fnv64a::hash($embed("choice/choice.c3"));
+        version = version * 31 + fnv64a::hash($embed("choice/trait.c3"));
         version = version * 31 + fnv64a::hash($embed("pieces/pieces.c3"));
         version = version * 31 + fnv64a::hash($embed("deps.sh"));
     $endif
@@ -106,57 +103,63 @@ fn ulong version()
 }
 
 <*
- Gives the model its levels, if its file has none.
+ Gives the levels of a model that has the trait, in the order of the trait. One that is not worth its memory is empty.
 
  @param [&in] source
- @param [&inout] model
-*>
-fn void? try_add_levels(assets::Source* source, Allocator allocator, assets::Model* model)
-{
-    if (!model.levels.len) model.levels = make_levels(allocator, model);
-}
-
-<*
  @param [&in] model
- @return "each slice is from `allocator`; empty for a model that is simple already"
+ @return "from the allocator of the registry"
 *>
-fn assets::ModelLevel[] make_levels(Allocator allocator, assets::Model* model) => @pool()
+fn assets::Model[]? try_make_levels(assets::Source* source, assets::Model* model) => @pool()
 {
-    sz last = count_triangles(model.meshes);
-    if (last < MIN_TRIANGLES) return {};
-    List{assets::ModelLevel} levels;
-    levels.tinit();
-    foreach (target : TARGETS)
+    assets::Handle{assets::Model} handle = { source.id };
+    Lod*? trait = assets::try_get_trait{Lod}(source.registry, handle);
+    if (catch cause = trait)
     {
-        assets::ModelLevel level = {
-            .size = target.size, .meshes = alloc::new_array(allocator, assets::Mesh, model.meshes.len)
-        };
-        foreach (i, &mesh : model.meshes) level.meshes[i] = simplify(allocator, mesh, target);
-        sz triangles = count_triangles(level.meshes);
-        if (!triangles || triangles > (sz)((float)last * MAX_PART)) continue;
-        last = triangles;
-        levels.push(level);
+        if (cause == NOT_FOUND) return {};
+        return cause~;
     }
-    return levels.to_array(allocator);
+    float radius = choice::ball_around(model).radius;
+    sz last = count_triangles(model.meshes);
+    bool is_simple = !trait.levels.len && last < MIN_TRIANGLES;
+
+    Allocator allocator = source.registry.allocator;
+    Level[] levels = choice::levels_for(tmem, trait, radius);
+    assets::Model[] made = alloc::new_array(allocator, assets::Model, levels.len);
+    foreach (i, level : levels)
+    {
+        if (!radius || is_simple) break;
+        assets::Mesh[] meshes = alloc::new_array(allocator, assets::Mesh, model.meshes.len);
+        foreach (k, &mesh : model.meshes) meshes[k] = simplify(allocator, mesh, level, radius);
+        sz triangles = count_triangles(meshes);
+        if (!triangles || triangles > (sz)((float)last * MAX_PART))
+        {
+            assets::free_meshes(allocator, meshes);
+            continue;
+        }
+        last = triangles;
+        made[i].meshes = meshes;
+    }
+    return made;
 }
 
 <*
  @param [&in] mesh
+ @param radius : "of the model"
  @return "each slice is from `allocator`"
 *>
-fn assets::Mesh simplify(Allocator allocator, assets::Mesh* mesh, Target target) => @pool()
+fn assets::Mesh simplify(Allocator allocator, assets::Mesh* mesh, Level level, float radius) => @pool()
 {
     pieces::Shape shape = pieces::find(mesh);
     float whole = (float)count_triangles({ *mesh });
-    sz triangles = (sz)(whole * target.part);
+    sz triangles = (sz)(whole * level.triangles);
     if (!shape.is_leaves(mesh))
     {
-        float error = MAX_ERROR / (WINDOW_HEIGHT * target.size);
+        float error = MAX_ERROR / (WINDOW_HEIGHT * choice::distance_of(radius, level.distance));
         char[] stays = shape.find_seams(mesh);
         return reduce(allocator, mesh, triangles, error, meshopt_c::PRUNE, stays.ptr);
     }
     // First a simpler form of each leaf, so that more of them can stay.
-    sz simpler = max((sz)(whole * math::sqrt(target.part) / 2), (sz)pieces::MIN_KEPT * 2);
+    sz simpler = max((sz)(whole * math::sqrt(level.triangles) / 2), (sz)pieces::MIN_KEPT * 2);
     assets::Mesh flat = reduce(tmem, mesh, simpler, 1, 0, null);
     shape = pieces::find(&flat);
     return shape.thin(allocator, &flat, triangles, pieces::area(mesh));

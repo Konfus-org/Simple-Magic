@@ -2,10 +2,6 @@
 module magic::tests::graphics;
 import magic, magic::ecs::components, magic::tests::ecs::domains;
 
-// --- Constants and faults ---
-
-const String WITH_LEVELS @private = `{ "levels": [{ "size": 0.3 }, { "size": 0.1 }] }`;
-
 // --- Public API ---
 
 fn void a_frame_calls_the_api_in_its_order() @test
@@ -452,60 +448,4 @@ fn void close_drops_each_upload_before_the_shutdown() @test
         test::eq(machine.calls.count("drop_"), 4);
         test::eq(machine.calls.at(machine.calls.len() - 1), "shutdown");
     };
-}
-
-fn void each_level_of_a_model_gets_its_own_draw() @test
-{
-    @with_scene(; app::Application* app, Machine* machine)
-    {
-        change(app, machine, HOUSE_FILE, WITH_LEVELS);
-        char[*] levels = { 0, 2, 2, 1 };
-        foreach (level : levels) set_level(app, add_model(app, HOUSE, PLAIN), level);
-
-        draw(app);
-
-        test::eq(machine.calls.count("draw 1 with 3, 1 times"), 1);
-        test::eq(machine.calls.count("draw 2 with 3, 1 times"), 1);
-        test::eq(machine.calls.count("draw 3 with 3, 2 times"), 1);
-    };
-}
-
-fn void a_level_that_the_model_does_not_have_shows_its_simplest_one() @test
-{
-    @with_scene(; app::Application* app, Machine* machine)
-    {
-        change(app, machine, HOUSE_FILE, WITH_LEVELS);
-        set_level(app, add_model(app, HOUSE, PLAIN), 9);
-        draw(app);
-        test::eq(machine.calls.count("draw 3 with 3, 1 times"), 1); // The last one of the house.
-
-        set_level(app, add_model(app, TREE, PLAIN), 9);
-        draw(app);
-        test::eq(machine.calls.count("draw 4 with 3, 1 times"), 1); // The tree, which has no level.
-    };
-}
-
-fn void a_model_that_changed_drops_each_of_its_levels() @test
-{
-    @with_scene(; app::Application* app, Machine* machine)
-    {
-        change(app, machine, HOUSE_FILE, WITH_LEVELS);
-        add_model(app, HOUSE, PLAIN);
-        draw(app);
-        change(app, machine, HOUSE_FILE, "{}");
-
-        draw(app);
-
-        String[*] drops = { "drop_mesh 1", "drop_mesh 2", "drop_mesh 3" };
-        foreach (drop : drops) test::eq(machine.calls.count(drop), 1);
-        test::eq(machine.calls.count("draw 4 with 3, 1 times"), 1);
-    };
-}
-
-// --- Private API ---
-
-<* @param [&inout] app *>
-fn void set_level(app::Application* app, ecs::Entity entity, char level)
-{
-    app.world.get(entity, components::Renderer).level = level;
 }

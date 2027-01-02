@@ -12,6 +12,7 @@ enum RegistrationKind : char
     COMMAND,
     ASSET_LOADER,
     BAKE_STEP,
+    ASSET_TRAIT,
     COMPONENT_TYPE,
 }
 
@@ -27,6 +28,7 @@ struct Registration
         cli::Command command;
         assets::Loader asset_loader;
         assets::BakeStep bake_step;
+        assets::TraitType asset_trait;
         ecs::ComponentType component_type;
     }
 }
@@ -68,6 +70,8 @@ fn void Registration.undo(&self, app::Application* app)
             app.assets.unregister_loader(self.asset_loader);
         case BAKE_STEP:
             app.assets.unregister_bake_step(self.bake_step);
+        case ASSET_TRAIT:
+            app.assets.unregister_trait(self.asset_trait);
         case COMPONENT_TYPE:
             app.world.unregister_component(self.component_type);
     }

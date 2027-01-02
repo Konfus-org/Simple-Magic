@@ -363,10 +363,11 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
         return NOT_LOADED~;
     }
 
-    void* asset = alloc::calloc(self.allocator, loader.size);
-    if (loader.defaults) mem::copy(asset, loader.defaults, loader.size);
-    assets::Source source = { .registry = self, .path = file.path, .meta = meta, .data = (char[])data };
-    if (catch err = loader.try_fill(&source, asset))
+    void* asset = self.new_asset(loader);
+    assets::Source source = {
+        .registry = self, .id = self.id_of(file.path), .path = file.path, .meta = meta, .data = (char[])data
+    };
+    if (catch err = loader.try_fill(&source, file.part, asset))
     {
         alloc::free(self.allocator, asset);
         self.log.error("'%s' did not load: %s.", file.path, err);
@@ -375,6 +376,18 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 
     file.asset = asset;
     file.version = ++self.last_version;
+}
+
+<*
+ @param [&inout] self
+ @param [&in] loader
+ @return "with the defaults of the loader, from the allocator of the registry"
+*>
+fn void* Registry.new_asset(&self, assets::Loader* loader)
+{
+    void* asset = alloc::calloc(self.allocator, loader.size);
+    if (loader.defaults) mem::copy(asset, loader.defaults, loader.size);
+    return asset;
 }
 
 <*

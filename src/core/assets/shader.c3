@@ -93,10 +93,7 @@ struct Shader
 // --- Public API ---
 
 <* Makes the loader of `.glsl` files, which each app has. *>
-fn assets::Loader shader_loader()
-{
-    return loader{Shader}({ "glsl" }, &try_load_shader, &unload_shader, &try_compile_shader);
-}
+fn assets::Loader shader_loader() => baked_loader{Shader}({ "glsl" }, &try_compile_shader);
 
 // --- Private API ---
 
@@ -105,9 +102,10 @@ import magic;
 
 <*
  @param [&in] source
+ @param [&inout] shader
  @return? BAD_SHADER
 *>
-fn char[]? try_compile_shader(assets::Source* source, Allocator allocator)
+fn void? try_compile_shader(assets::Source* source, assets::Shader* shader)
 {
     assets::Registry* registry = source.registry;
     graphics::ShaderCompiler* compiler = registry.shader_compiler;
@@ -116,29 +114,11 @@ fn char[]? try_compile_shader(assets::Source* source, Allocator allocator)
         registry.log.error("'%s' is not compiled, and there is no shader compiler.", source.path);
         return BAD_SHADER~;
     }
-    graphics::CompiledShader made = compiler.api.compile_shader(compiler, allocator, source.path);
-    if (made.code.len) return made.code;
+    graphics::CompiledShader made = compiler.api.compile_shader(compiler, registry.allocator, source.path);
+    shader.code = made.code;
+    if (made.code.len) return;
 
     foreach (line : made.error.tsplit("\n")) if (line.len) registry.log.error("%s", line);
-    made.error.free(allocator);
+    made.error.free(registry.allocator);
     return BAD_SHADER~;
-}
-
-<*
- @param [&in] source : "its `data` is the compiled code"
- @param [&inout] shader
-*>
-fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
-{
-    shader.code = alloc::new_array(source.registry.allocator, char, source.data.len);
-    shader.code[..] = source.data[..];
-}
-
-<*
- @param [&in] registry
- @param [&inout] shader
-*>
-fn void unload_shader(assets::Registry* registry, assets::Shader* shader)
-{
-    alloc::free(registry.allocator, shader.code);
 }

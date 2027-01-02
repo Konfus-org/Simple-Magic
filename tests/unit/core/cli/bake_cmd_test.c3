@@ -177,9 +177,6 @@ struct Singer (app::Hooks)
 *>
 fn void Singer.on_init(&self, app::Application* app) @dynamic
 {
-    app.assets.register_loader(assets::loader{Song}({ "song" }, fn(source, song) {}, null, &try_bake_song));
+    app.assets.register_loader(assets::baked_loader{Song}({ "song" }, fn(source, song) {}));
     self.has_loaded = @ok(assets::try_load(&app.assets, (assets::Handle{Song}){ 7 }));
 }
-
-<* @param [&in] source *>
-fn char[]? try_bake_song(assets::Source* source, Allocator allocator) => (char[])"LA".copy(allocator);

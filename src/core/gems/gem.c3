@@ -217,6 +217,19 @@ fn void Gem.register_bake_step(&self, assets::BakeStep step)
     self.registrations.push({ .kind = BAKE_STEP, .bake_step = step });
 }
 
+<*
+ Lets a meta file name the trait type until the gem unloads.
+
+ @param [&inout] self
+ @return "false if a type with the same name in a different module is there"
+*>
+fn bool Gem.register_asset_trait(&self, assets::TraitType type)
+{
+    if (!self.app.assets.register_trait(type)) return false;
+    self.registrations.push({ .kind = ASSET_TRAIT, .asset_trait = type });
+    return true;
+}
+
 // --- Private API ---
 
 module magic::gems @private;

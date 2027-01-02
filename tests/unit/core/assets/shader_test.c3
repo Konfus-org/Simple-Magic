@@ -25,11 +25,11 @@ fn void a_shader_that_is_a_text_compiles_when_it_loads() @test
     };
 }
 
-fn void a_shader_that_is_compiled_loads_as_it_is() @test
+fn void a_shader_that_is_compiled_loads_as_it_is() @test => @pool()
 {
     support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
     {
-        machine.files[0].text = "\0magic is baked\nco\0de";
+        machine.files[0].text = baked_file("co\0de");
 
         assets::Shader* water = assets::try_load(&app.assets, WATER)!!;
 

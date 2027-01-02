@@ -1,18 +1,37 @@
 <* The choice of a level: how much detail an entity needs for the place that it takes in the picture. *>
 module lod::choice;
-import std::collections::list, std::collections::map, magic, magic::ecs::components;
+import std::collections::list, std::collections::map, std::math, lod, magic, magic::ecs::components;
 
 // --- Constants and faults ---
 
-<* How much an entity must grow past the size of its level to get more detail, so that it does not go to and fro. *>
+<* How much nearer than the start of its level an entity must be for more detail, so that it does not go to and fro. *>
 const float MARGIN = 1.1;
+
+<* The tangent of half the angle for which a level has its distance. *>
+const float TANGENT = 0.57735027;
+
+<* The levels of a model that leaves them to the gem. The sizes are parts of the height of the window. *>
+const DefaultLevel[*] DEFAULTS = { { 0.4, 0.25 }, { 0.2, 0.06 }, { 0.1, 0.015 } };
 
 // --- Types ---
 
-<* What chooses the level of each entity of a world. *>
+struct DefaultLevel
+{
+    float size; // The level starts when the model is smaller than this in the picture.
+    float triangles; // As in `lod::Level`.
+}
+
+<* The sphere around the box of a model, in the space of the model. *>
+struct Ball
+{
+    maths::Vector3 middle;
+    float radius; // In metres.
+}
+
+<* What chooses the level of each entity of a world. It is a user of each level of the models that the world shows. *>
 struct Chooser
 {
-    HashMap{ulong, Ball} balls; // Of each model with levels that an entity had, by the id of the model.
+    HashMap{ulong, KnownModel} models; // By the id of the full model.
     List{ecs::Eye} eyes; // The cameras of the last update.
 }
 
@@ -21,93 +40,67 @@ struct Chooser
 <* @param [&inout] self *>
 fn void Chooser.init(&self, Allocator allocator)
 {
-    self.balls.init(allocator);
+    self.models.init(allocator);
     self.eyes.init(allocator, 0);
 }
 
-<* @param [&inout] self *>
+<* @param [&inout] self : "after `clear`" *>
 fn void Chooser.free(&self)
 {
-    self.balls.free();
+    self.models.free();
     self.eyes.free();
 }
 
 <*
- Gives each entity the level for the camera in which it is largest. An entity that no camera can see gets the simplest
- one.
+ Gives the `Renderer` of each entity the level for the camera in which it is largest. An entity that no camera can see
+ gets the simplest one. If a game gives an entity a different model, that one counts from the next update.
 
  @param [&inout] self
  @param [&inout] world
 *>
 fn void Chooser.update(&self, ecs::World* world)
 {
+    self.forget_old(world.assets);
     world.find_eyes(&self.eyes);
-    ulong last_id;
-    assets::ModelLevel[] levels;
-    Ball ball;
+    assets::Handle{assets::Model} last;
+    assets::Handle{assets::Model} full;
+    KnownModel* known;
     world.@each(ModelRow; ecs::Entity entity, ModelRow it)
     {
-        assets::Handle{assets::Model} handle = it.renderer.model;
+        assets::Handle{assets::Model}* shown = &it.renderer.model;
         // The entities with one model are most often one after the other.
-        if (handle.id != last_id)
+        if (shown.id != last.id)
         {
-            last_id = handle.id;
-            assets::Model*? model = assets::try_get(world.assets, handle);
-            levels = {};
-            if (try model) levels = model.levels;
-            if (levels.len) ball = self.ball_of(world.assets, handle, model) ?? {};
+            last = *shown;
+            full = assets::whole(world.assets, last);
+            known = self.find(world.assets, full);
         }
-        components::Renderer* renderer = it.renderer;
-        float size = levels.len ? ball.size_for(self.eyes.array_view(), it.transform, renderer.layer) : 0;
-        renderer.level = level_for(levels, size, renderer.level);
+        if (known && known.levels.len)
+        {
+            float distance = known.ball.distance_to(self.eyes.array_view(), it.transform, it.renderer.layer);
+            *shown = known.choose(distance, last);
+        }
+        else if (shown.id != full.id)
+        {
+            *shown = full;
+        }
     };
 }
 
 <*
- Gives each entity its full model.
+ Gives each entity its full model, and unloads the levels.
 
+ @param [&inout] self
  @param [&inout] world
 *>
-fn void clear(ecs::World* world)
+fn void Chooser.clear(&self, ecs::World* world)
 {
-    world.@each(ModelRow; ecs::Entity entity, ModelRow it) { it.renderer.level = 0; };
-}
-
-// --- Private API ---
-
-module lod::choice @private;
-import std::math, magic, magic::ecs::components;
-
-// --- Types ---
-
-<* The sphere around the box of a model, in the space of the model. *>
-struct Ball
-{
-    maths::Vector3 middle;
-    float radius; // In metres.
-    ulong version; // Of the asset.
-}
-
-struct ModelRow
-{
-    components::Transform* transform; // Not owned.
-    components::Renderer* renderer; // Not owned.
-}
-
-<*
- @param [&inout] self
- @param [&inout] registry
- @param [&in] model : "the asset of `handle`"
- @return? assets::NOT_LOADED
-*>
-fn Ball? Chooser.ball_of(&self, assets::Registry* registry, assets::Handle{assets::Model} handle, assets::Model* model)
-{
-    ulong version = assets::try_version(registry, handle)!;
-    if (try known = self.balls.get(handle.id) && known.version == version) return known;
-    Ball ball = ball_around(model);
-    ball.version = version;
-    self.balls.set(handle.id, ball);
-    return ball;
+    world.@each(ModelRow; ecs::Entity entity, ModelRow it)
+    {
+        it.renderer.model = assets::whole(world.assets, it.renderer.model);
+    };
+    self.models.@each(; ulong id, KnownModel known) { known.free(world.assets, self.models.allocator); };
+    self.models.clear();
 }
 
 <* @param [&in] model *>
@@ -128,42 +121,153 @@ fn Ball ball_around(assets::Model* model)
 }
 
 <*
- Gives the largest size that a camera sees of a model, as a part of the height of the window. The direction of the
- camera does not count: what is behind it can have a shadow in front, and a turn must not change the detail.
+ Gives the levels of a model: the ones of its trait, or the ones of the gem for its size.
+
+ @param [&in] trait
+ @param radius : "of the model"
+ @return "from `allocator`, or the ones of the trait if that has some"
+*>
+fn lod::Level[] levels_for(Allocator allocator, lod::Lod* trait, float radius)
+{
+    if (trait.levels.len) return trait.levels;
+    lod::Level[] levels = alloc::new_array(allocator, lod::Level, DEFAULTS.len);
+    foreach (i, level : DEFAULTS) levels[i] = { distance_of(radius, level.size), level.triangles };
+    return levels;
+}
+
+<* Gives the distance from which a model has the size, as a part of the height of the window. It is its own inverse. *>
+fn float distance_of(float radius, float size) => radius / (size * TANGENT);
+
+// --- Private API ---
+
+module lod::choice @private;
+import std::collections::list, std::math, lod, magic, magic::ecs::components;
+
+// --- Types ---
+
+<* A model that the world shows, also one with no level, so that the gem reads its meta file one time. *>
+struct KnownModel
+{
+    assets::Handle{assets::Model} full;
+    Ball ball;
+    ReadyLevel[] levels; // From near to far. Owned.
+    ulong version; // Of the full model.
+}
+
+struct ReadyLevel
+{
+    assets::Handle{assets::Model} model;
+    float distance; // As in `lod::Level`.
+}
+
+struct ModelRow
+{
+    components::Transform* transform; // Not owned.
+    components::Renderer* renderer; // Not owned.
+}
+
+<*
+ Forgets each model that the world no longer uses, or whose file changed.
+
+ @param [&inout] self
+ @param [&inout] registry
+*>
+fn void Chooser.forget_old(&self, assets::Registry* registry) => @pool()
+{
+    foreach (id : self.models.tkeys())
+    {
+        KnownModel known = self.models.get(id) ?? {};
+        if ((assets::try_version(registry, (assets::Handle{assets::Model}){ id }) ?? 0) == known.version) continue;
+        known.free(registry, self.models.allocator);
+        self.models.remove(id);
+    }
+}
+
+<*
+ Gives what the gem knows of a model, and loads its levels at the first use.
+
+ @param [&inout] self
+ @param [&inout] registry
+ @return "not owned, valid until the next `find`; null for a model that is not loaded"
+*>
+fn KnownModel* Chooser.find(&self, assets::Registry* registry, assets::Handle{assets::Model} full) => @pool()
+{
+    if (try known = self.models.get_ref(full.id)) return known;
+    assets::Model*? model = assets::try_get(registry, full);
+    if (catch model) return null;
+
+    KnownModel made = { .full = full, .ball = ball_around(model), .version = assets::try_version(registry, full) ?? 0 };
+    lod::Lod*? trait = assets::try_get_trait{lod::Lod}(registry, full);
+    if (try trait)
+    {
+        List{ReadyLevel} ready;
+        ready.tinit();
+        foreach (i, level : levels_for(tmem, trait, made.ball.radius))
+        {
+            assets::Handle{assets::Model} part = assets::part(registry, full, (uint)i + 1);
+            assets::Model*? simple = assets::try_load(registry, part);
+            if (catch simple) continue;
+            if (!simple.meshes.len)
+            {
+                assets::unload(registry, part);
+                continue;
+            }
+            ready.push({ part, level.distance });
+        }
+        made.levels = ready.to_array(self.models.allocator);
+    }
+    self.models.set(full.id, made);
+    return self.models.get_ref(full.id) ?? null;
+}
+
+<*
+ @param [&inout] self
+ @param [&inout] registry
+*>
+fn void KnownModel.free(&self, assets::Registry* registry, Allocator allocator)
+{
+    foreach (level : self.levels) assets::unload(registry, level.model);
+    alloc::free(allocator, self.levels);
+}
+
+<*
+ Gives the distance of an entity from the nearest camera, as `lod::Level` has it. The direction of the camera does not
+ count: what is behind it can have a shadow in front, and a turn must not change the detail.
 
  @param [&in] self
  @param [in] eyes
  @param [&in] place
  @param layer : "of the entity"
 *>
-fn float Ball.size_for(&self, ecs::Eye[] eyes, components::Transform* place, uint layer)
+fn float Ball.distance_to(&self, ecs::Eye[] eyes, components::Transform* place, uint layer)
 {
     maths::Vector3 scale = place.scale;
-    float radius = self.radius * max(math::abs(scale.x), math::abs(scale.y), math::abs(scale.z));
     maths::Vector3 middle = place.position + place.rotation * (self.middle * scale);
-    float size;
+    float nearest = float::inf;
     foreach (&eye : eyes)
     {
         if (!(eye.camera.layers >> layer & 1)) continue;
-        float distance = (middle - eye.transform.position).length();
-        float angle = eye.camera.field_of_view * (float)math::PI / 360;
-        size = max(size, radius * eye.camera.area.height / (distance * math::tan(angle)));
+        float tangent = math::tan(eye.camera.field_of_view * (float)math::PI / 360);
+        float distance = (middle - eye.transform.position).length() * tangent / eye.camera.area.height;
+        nearest = min(nearest, distance);
     }
-    return size;
+    return nearest / (TANGENT * max(math::abs(scale.x), math::abs(scale.y), math::abs(scale.z)));
 }
 
 <*
- Gives the level for a size. 0 is the full model.
-
- @param [in] levels
- @param last : "the level that the entity has now"
+ @param [&in] self
+ @param last : "what the entity shows now"
+ @return "the level for the distance, or the full model"
 *>
-fn char level_for(assets::ModelLevel[] levels, float size, char last)
+fn assets::Handle{assets::Model} KnownModel.choose(&self, float distance, assets::Handle{assets::Model} last)
 {
-    foreach (i, level : levels)
+    sz now; // The level that the entity has now. 0 is the full model.
+    foreach (i, level : self.levels) if (level.model.id == last.id) now = i + 1;
+    sz next;
+    foreach (i, level : self.levels)
     {
-        float limit = i < last ? level.size * MARGIN : level.size;
-        if (size >= limit) return (char)i;
+        if (distance <= (i < now ? level.distance / MARGIN : level.distance)) break;
+        next = i + 1;
     }
-    return (char)levels.len;
+    return next ? self.levels[next - 1].model : self.full;
 }
