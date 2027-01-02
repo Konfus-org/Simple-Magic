@@ -149,7 +149,7 @@ macro cast_asset(handle, void* asset)
  @param type : "the asset type of the handle"
  @return? NOT_LOADED
 *>
-fn void*? Registry.try_load(&self, ulong id, utils::TypeId type)
+fn void*? Registry.try_load(&self, ulong id, magic::TypeId type)
 {
     assets::File* file = self.try_find_file(id, type)!;
     // A file that loads now can have failed before, and then the log must say that it needs itself.
@@ -159,7 +159,7 @@ fn void*? Registry.try_load(&self, ulong id, utils::TypeId type)
     // The first user sets the type.
     bool is_first = !file.users && !needs_itself;
     if (is_first) file.asset_type = type;
-    defer catch if (is_first) file.asset_type = utils::NO_TYPE;
+    defer catch if (is_first) file.asset_type = magic::NO_TYPE;
 
     // An asset that reloads is there, but it must not become its own user: that user would never leave.
     if (!file.asset || needs_itself) self.try_load_file(file)!;
@@ -175,7 +175,7 @@ fn void*? Registry.try_load(&self, ulong id, utils::TypeId type)
  @param type : "the asset type of the handle"
  @return? NOT_LOADED : "there is no such asset, or it needs itself; it then has no new user"
 *>
-fn void? Registry.try_add_dependency(&self, ulong id, utils::TypeId type)
+fn void? Registry.try_add_dependency(&self, ulong id, magic::TypeId type)
 {
     assets::File* file = self.try_find_file(id, type)!;
     // Its new user would be the asset itself, and would never leave. The load says so in the log.
@@ -191,7 +191,7 @@ fn void? Registry.try_add_dependency(&self, ulong id, utils::TypeId type)
  @param [&in] self
  @param type : "the asset type of the handle"
 *>
-fn bool Registry.is_asset(&self, ulong id, utils::TypeId type)
+fn bool Registry.is_asset(&self, ulong id, magic::TypeId type)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return false;
@@ -207,7 +207,7 @@ fn bool Registry.is_asset(&self, ulong id, utils::TypeId type)
  @param type : "the asset type of the handle"
  @return? NOT_LOADED
 *>
-fn assets::File*? Registry.try_find_file(&self, ulong id, utils::TypeId type) => @pool()
+fn assets::File*? Registry.try_find_file(&self, ulong id, magic::TypeId type) => @pool()
 {
     // An empty slot is not a mistake, and the log has the line of a handle that failed.
     if (!id || id & FAILED_BIT) return NOT_LOADED~;
@@ -236,7 +236,7 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, utils::TypeId type) =>
  @param type : "the asset type of the handle"
  @return? NOT_LOADED
 *>
-fn void*? Registry.try_get(&self, ulong id, utils::TypeId type)
+fn void*? Registry.try_get(&self, ulong id, magic::TypeId type)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
@@ -254,10 +254,10 @@ fn void*? Registry.try_get(&self, ulong id, utils::TypeId type)
  @param [&in] self
  @return "the asset type of the handles of the users of `id`"
 *>
-fn utils::TypeId Registry.type_of_users(&self, ulong id)
+fn magic::TypeId Registry.type_of_users(&self, ulong id)
 {
     assets::File*? file = self.by_id.get_ref(id);
-    if (catch file) return utils::NO_TYPE;
+    if (catch file) return magic::NO_TYPE;
     return file.asset_type;
 }
 
@@ -274,7 +274,7 @@ fn ulong Registry.version_of(&self, ulong id)
  @param type : "the asset type of the handle"
  @return? NOT_LOADED
 *>
-fn void? Registry.try_reload(&self, ulong id, utils::TypeId type) => @pool()
+fn void? Registry.try_reload(&self, ulong id, magic::TypeId type) => @pool()
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
@@ -302,7 +302,7 @@ fn void? Registry.try_load_again(&self, assets::File* file)
  @param [&inout] self
  @param type : "the asset type of the handle"
 *>
-fn void Registry.unload(&self, ulong id, utils::TypeId type) => @pool()
+fn void Registry.unload(&self, ulong id, magic::TypeId type) => @pool()
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return;
@@ -325,7 +325,7 @@ fn void Registry.unload(&self, ulong id, utils::TypeId type) => @pool()
     file.users--;
     if (file.users) return;
     self.drop_asset(file);
-    file.asset_type = utils::NO_TYPE;
+    file.asset_type = magic::NO_TYPE;
 }
 
 <*

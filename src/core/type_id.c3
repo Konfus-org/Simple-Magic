@@ -1,5 +1,5 @@
 <* A number for each type, so that the code compares types and not their names. *>
-module magic::utils;
+module magic;
 
 // --- Constants and faults ---
 
@@ -19,7 +19,7 @@ typedef TypeId @constinit = ulong;
 <*
  Gives the id of a type that has its own name, such as a struct:
 
-     if (event.type == utils::type_id(events::WindowResize)) ...
+     if (event.type == magic::type_id(events::WindowResize)) ...
 
  It comes from the name of the type and its module, so a type that gets a new name gets a new id.
 *>
@@ -27,7 +27,7 @@ macro TypeId type_id($Type) @const => (TypeId)hash_name($Type::cname);
 
 // --- Private API ---
 
-module magic::utils @private;
+module magic @private;
 
 <* The same hash as `std::hash::fnv64a`, which cannot run in the compiler. *>
 macro ulong hash_name(String $name) @const

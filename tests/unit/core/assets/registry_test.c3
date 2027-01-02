@@ -298,7 +298,7 @@ fn void unregister_keeps_a_serializer_with_the_same_functions_and_a_different_ty
     {
         registry.register_serializer(meta_serializer());
         assets::Serializer other = meta_serializer();
-        other.type = utils::type_id(Page);
+        other.type = magic::type_id(Page);
 
         registry.unregister_serializer(other);
 
@@ -474,12 +474,12 @@ fn void a_file_has_a_type_only_while_it_has_users() @test
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         assets::try_load(registry, FIRST)!!;
-        test::eq(registry.type_of_users(1), utils::type_id(Note));
+        test::eq(registry.type_of_users(1), magic::type_id(Note));
         assets::unload(registry, FIRST);
-        test::eq(registry.type_of_users(1), utils::NO_TYPE);
+        test::eq(registry.type_of_users(1), magic::NO_TYPE);
 
         test::@error(assets::try_load(registry, SECOND), assets::NOT_LOADED); // No serializer reads it.
-        test::eq(registry.type_of_users(2), utils::NO_TYPE);
+        test::eq(registry.type_of_users(2), magic::NO_TYPE);
     };
 }
 
@@ -730,7 +730,7 @@ fn void a_serializer_with_the_type_id_of_a_different_type_is_not_registered() @t
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         assets::Serializer serializer = assets::serializer{Page}({ "page" }, &try_load_page, &unload_page);
-        serializer.type = utils::type_id(Note);
+        serializer.type = magic::type_id(Note);
 
         test::eq(registry.register_serializer(serializer), false);
 

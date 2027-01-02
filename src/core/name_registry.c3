@@ -1,5 +1,5 @@
 <* A registry of things that belong to a type, such as the serializers of the assets. *>
-module magic::utils;
+module magic;
 import std::collections::list;
 
 // --- Types ---
@@ -8,7 +8,7 @@ import std::collections::list;
  The things that the engine, the gems and the program registered, in that order. Two can have the same type, and the
  last one wins. So a gem can replace a thing of the engine, which is there again after the gem unloads.
 
- An `Item` has a `utils::TypeId type`, a `String name`, which is the name of the type with its module, and a method
+ An `Item` has a `magic::TypeId type`, a `String name`, which is the name of the type with its module, and a method
  `fn bool is_same(&self, Item* other)`, because C3 cannot compare functions in a struct with `==`.
 *>
 struct NameRegistry <Item>
@@ -48,7 +48,7 @@ fn void NameRegistry.unregister(&self, Item item)
  @param [&in] self
  @return "not owned, valid until the next `register` or `unregister`"
 *>
-fn Item* NameRegistry.find(&self, utils::TypeId type)
+fn Item* NameRegistry.find(&self, magic::TypeId type)
 {
     foreach_r (&item : self.items) if (item.type == type) return item;
     return null;

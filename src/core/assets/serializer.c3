@@ -29,7 +29,7 @@ struct Source
 *>
 struct Serializer
 {
-    utils::TypeId type; // The asset type.
+    magic::TypeId type; // The asset type.
     String name; // Of the asset type, with its module. Not owned.
     String[MAX_EXTENSIONS] extensions; // Without the dot. Not owned.
     sz size; // Of the asset type.
@@ -92,7 +92,7 @@ fn assets::Serializer serializer(
 {
     $assert Asset::alignment <= MAX_ALIGNMENT : "The alignment of an asset must be 16 or less.";
     assets::Serializer made = {
-        .type = utils::type_id(Asset),
+        .type = magic::type_id(Asset),
         .name = Asset::cname,
         .size = Asset::size,
         .load = (assets::LoadFn{void})load,

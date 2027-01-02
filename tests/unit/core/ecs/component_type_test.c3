@@ -53,8 +53,8 @@ fn void two_generic_component_types_with_one_parameter_each_keep_their_name() @t
         test::eq(world.register_component(ecs::component_type{MarkCrate}()), true);
         test::eq(world.register_component(ecs::component_type{MarkChest}()), true);
 
-        test::eq(world.find_type("Crate{Mark}").type, utils::type_id(MarkCrate));
-        test::eq(world.find_type("Chest{Mark}").type, utils::type_id(MarkChest));
+        test::eq(world.find_type("Crate{Mark}").type, magic::type_id(MarkCrate));
+        test::eq(world.find_type("Chest{Mark}").type, magic::type_id(MarkChest));
     };
 }
 

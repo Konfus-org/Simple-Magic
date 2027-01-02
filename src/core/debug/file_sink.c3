@@ -9,6 +9,9 @@ const String LOG_FOLDER @private = "logs";
 <* The number of log files that an app keeps, with the file of today. *>
 const usz KEPT_LOG_FILES @private = 10;
 
+<* The characters, with the control characters, that a file name cannot have on each OS. *>
+const String FORBIDDEN_IN_FILE_NAME @private = `<>:"/\|?*`;
+
 // --- Types ---
 
 <* Writes to `<root>/logs/<app name>_<date>.log`. *>
@@ -51,7 +54,7 @@ fn void FileSink.init(
         .allocator = allocator,
         .folder = string::format(allocator, "%s/%s", root, LOG_FOLDER),
         // Windows gives no error for a colon: it writes the lines where a person does not find them.
-        .name = utils::to_file_name(allocator, app_name),
+        .name = to_file_name(allocator, app_name),
     };
 }
 
@@ -130,4 +133,20 @@ fn void FileSink.delete_old_files(&self) => @pool()
     {
         self.files.delete_file(string::tformat("%s/%s", self.folder, name));
     }
+}
+
+<*
+ Gives a copy of `text` that each OS takes as a file name, with `_` in place of each character that it cannot have.
+ It is a copy because `text` can be a literal, which is read-only.
+
+ @return "a text from `allocator`, which the caller frees"
+*>
+fn String to_file_name(Allocator allocator, String text)
+{
+    String name = text.copy(allocator);
+    foreach (&c : name)
+    {
+        if (*c < ' ' || @ok(FORBIDDEN_IN_FILE_NAME.index_of_char(*c))) *c = '_';
+    }
+    return name;
 }

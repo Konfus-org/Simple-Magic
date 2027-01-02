@@ -31,7 +31,7 @@ attrdef @Lazy = @tag("lazy", true);
 // --- Public API ---
 
 <* Gives the id of the asset type. *>
-macro utils::TypeId Handle.asset_type(self) => utils::type_id(Asset);
+macro magic::TypeId Handle.asset_type(self) => magic::type_id(Asset);
 
 <* Says if `load` found no asset for the handle. It then gives no asset, but it is not the same as an empty handle. *>
 fn bool Handle.has_failed(self) => (self.id & FAILED_BIT) != 0;
@@ -56,7 +56,7 @@ struct HandleUser
  @param [inout] context
  @param [&inout] id : "of the handle"
 *>
-alias VisitHandleFn = fn void(void* context, ulong* id, utils::TypeId asset_type);
+alias VisitHandleFn = fn void(void* context, ulong* id, magic::TypeId asset_type);
 
 <*
  Calls `visit` for each handle in `value` that names an asset and is not `@Lazy`.
@@ -106,7 +106,7 @@ macro bool has_handles($Type) @const
  @param [&inout] context : "the `HandleUser`"
  @param [&inout] id
 *>
-fn void load_handle(void* context, ulong* id, utils::TypeId asset_type)
+fn void load_handle(void* context, ulong* id, magic::TypeId asset_type)
 {
     HandleUser* user = context;
     *id &= ~FAILED_BIT; // The asset can be there now.
@@ -123,7 +123,7 @@ fn void load_handle(void* context, ulong* id, utils::TypeId asset_type)
  @param [&inout] context : "the `HandleUser`"
  @param [&in] id
 *>
-fn void unload_handle(void* context, ulong* id, utils::TypeId asset_type)
+fn void unload_handle(void* context, ulong* id, magic::TypeId asset_type)
 {
     ((HandleUser*)context).registry.unload(*id, asset_type);
 }

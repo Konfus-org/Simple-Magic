@@ -1,5 +1,5 @@
 <* What the standard library does not do with a type. *>
-module magic::utils;
+module magic;
 
 // --- Public API ---
 

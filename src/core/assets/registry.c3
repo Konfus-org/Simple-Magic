@@ -27,9 +27,9 @@ struct Registry
     events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
     graphics::ShaderCompiler* shader_compiler; // Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
-    utils::NameRegistry{assets::Serializer} serializers; // The last one that can read a file loads it.
-    utils::NameRegistry{assets::Baker} bakers; // In the order in which they run.
-    utils::NameRegistry{assets::TraitType} trait_types; // The ones that a meta file can name.
+    magic::NameRegistry{assets::Serializer} serializers; // The last one that can read a file loads it.
+    magic::NameRegistry{assets::Baker} bakers; // In the order in which they run.
+    magic::NameRegistry{assets::TraitType} trait_types; // The ones that a meta file can name.
     String folder; // Of what a person made. Empty for an app with no assets. Not owned.
     String baked_folder; // What the baker writes. Not owned.
 }
@@ -50,7 +50,7 @@ enum FileState : char @private
 struct File @private
 {
     String path; // Empty if it is MISSING. Owned.
-    utils::TypeId asset_type; // Of the handles of its users. `NO_TYPE` while it has no user.
+    magic::TypeId asset_type; // Of the handles of its users. `NO_TYPE` while it has no user.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
     FileTrait* traits; // The ones that somebody asked for. Owned.
     usz users; // The number of `load` calls, entities and assets that need it now. The asset is free at 0.
@@ -501,7 +501,7 @@ fn assets::Serializer* Registry.serializer_of(&self, assets::File* file) => @poo
 
  @param [&in] self
 *>
-fn assets::Serializer* Registry.reader_of(&self, utils::TypeId type, String path)
+fn assets::Serializer* Registry.reader_of(&self, magic::TypeId type, String path)
 {
     foreach_r (&known : self.serializers.items) if (known.type == type && known.can_read(path)) return known;
     return null;
@@ -527,7 +527,7 @@ fn bool Registry.can_use(&self, assets::Serializer* serializer, assets::File* fi
 
  @param [&in] self
 *>
-fn bool File.can_be(&self, utils::TypeId type) => !self.users || self.asset_type == type;
+fn bool File.can_be(&self, magic::TypeId type) => !self.users || self.asset_type == type;
 
 <*
  Gives the type of the file: from its users, or from the last serializer that reads its extension.
@@ -536,11 +536,11 @@ fn bool File.can_be(&self, utils::TypeId type) => !self.users || self.asset_type
  @param [&in] file
  @return "`NO_TYPE` if nothing says it"
 *>
-fn utils::TypeId Registry.type_of(&self, assets::File* file)
+fn magic::TypeId Registry.type_of(&self, assets::File* file)
 {
-    if (file.asset_type != utils::NO_TYPE) return file.asset_type;
+    if (file.asset_type != magic::NO_TYPE) return file.asset_type;
     foreach_r (&serializer : self.serializers.items) if (serializer.can_read(file.path)) return serializer.type;
-    return utils::NO_TYPE;
+    return magic::NO_TYPE;
 }
 
 <*
@@ -548,7 +548,7 @@ fn utils::TypeId Registry.type_of(&self, assets::File* file)
 
  @param [&in] self
 *>
-fn String Registry.name_of(&self, utils::TypeId type)
+fn String Registry.name_of(&self, magic::TypeId type)
 {
     assets::Serializer* serializer = self.serializers.find(type);
     return serializer ? serializer.name : "unknown type";
@@ -561,7 +561,7 @@ fn String Registry.name_of(&self, utils::TypeId type)
  @param [&in] self
  @param [&in] file
 *>
-fn bool Registry.is_for_others(&self, assets::File* file, utils::TypeId type)
+fn bool Registry.is_for_others(&self, assets::File* file, magic::TypeId type)
 {
     bool is_read;
     foreach (&serializer : self.serializers.items)

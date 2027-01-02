@@ -7,7 +7,7 @@ import std::collections::list, magic;
 <* How the world makes a component from a file. Make one with `ecs::component_type`. *>
 struct ComponentType
 {
-    utils::TypeId type;
+    magic::TypeId type;
     String name; // In a file, such as `Transform`. Not owned.
     String full_name; // With the module of the type, for the log. Not owned.
     ecs::ReadComponentFn read;
@@ -46,7 +46,7 @@ fn ecs::ComponentType component_type(Component* defaults = null) <Component>
 {
     $assert !has_slice(Component) : "Nothing frees a component, so one from a file cannot have a slice.";
     return {
-        .type = utils::type_id(Component),
+        .type = magic::type_id(Component),
         .name = Component::name,
         .full_name = Component::cname,
         .read = &try_read_component{Component},

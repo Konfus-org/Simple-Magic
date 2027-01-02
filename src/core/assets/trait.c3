@@ -13,7 +13,7 @@ import std::core::dstring, std::encoding::json, magic;
 <* How the registry reads a trait from a meta file. Make one with `assets::trait_type`. *>
 struct TraitType
 {
-    utils::TypeId type;
+    magic::TypeId type;
     String name; // With the module of the type. A meta file has the part after the module, such as `Lod`. Not owned.
     sz size;
     assets::ReadTraitFn read;
@@ -54,7 +54,7 @@ alias FreeTraitFn @private = fn void(Allocator allocator, void* trait);
 fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
 {
     return {
-        .type = utils::type_id(Trait),
+        .type = magic::type_id(Trait),
         .name = Trait::cname,
         .size = Trait::size,
         .read = &try_fill_trait{Trait},
@@ -74,7 +74,7 @@ fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
  @return "not owned, valid until the end of the frame or a load of the asset"
  @return? NOT_FOUND : "the asset has no such trait, or the type is not registered; a wrong trait gives its own fault"
 *>
-macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trait(handle.id, utils::type_id($Type))!;
+macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trait(handle.id, magic::type_id($Type))!;
 
 <*
  Gives the trait of an asset, and adds one with the defaults if the asset has none. The added one stays until the asset
@@ -87,7 +87,7 @@ macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trai
 *>
 macro Registry.add_trait(&self, handle, $Type)
 {
-    return ($Type*)self.make_trait(handle.id, utils::type_id($Type), $Type::cname);
+    return ($Type*)self.make_trait(handle.id, magic::type_id($Type), $Type::cname);
 }
 
 <*
@@ -98,7 +98,7 @@ macro Registry.add_trait(&self, handle, $Type)
 *>
 fn bool Registry.register_trait(&self, assets::TraitType type)
 {
-    assets::TraitType* known = self.trait_types.find_short(utils::short_name(type.name));
+    assets::TraitType* known = self.trait_types.find_short(magic::short_name(type.name));
     if (known && known.type != type.type)
     {
         self.log.error("The trait '%s' is not registered: '%s' has its name.", type.name, known.name);
@@ -151,7 +151,7 @@ fn bool TraitType.is_same(&self, assets::TraitType* other) => self.read == other
  @param [&inout] self
  @return? NOT_FOUND
 *>
-fn void*? Registry.try_find_trait(&self, ulong id, utils::TypeId type)
+fn void*? Registry.try_find_trait(&self, ulong id, magic::TypeId type)
 {
     FileTrait* trait = self.try_look_up_trait(id, type)!;
     if (!trait.data) return trait.cause~;
@@ -163,7 +163,7 @@ fn void*? Registry.try_find_trait(&self, ulong id, utils::TypeId type)
  @param name : "of the type with its module, for the log"
  @return "null if there is no such asset or trait type"
 *>
-fn void* Registry.make_trait(&self, ulong id, utils::TypeId type, String name)
+fn void* Registry.make_trait(&self, ulong id, magic::TypeId type, String name)
 {
     FileTrait*? trait = self.try_look_up_trait(id, type);
     if (catch trait)
@@ -181,7 +181,7 @@ fn void* Registry.make_trait(&self, ulong id, utils::TypeId type, String name)
  @param [&inout] self
  @return? NOT_FOUND : "there is no such asset or trait type"
 *>
-fn FileTrait*? Registry.try_look_up_trait(&self, ulong id, utils::TypeId type) => @pool()
+fn FileTrait*? Registry.try_look_up_trait(&self, ulong id, magic::TypeId type) => @pool()
 {
     assets::File* file = self.by_id.get_ref(id)!;
     if (file.state == MISSING) return NOT_FOUND~;
@@ -201,7 +201,7 @@ fn FileTrait*? Registry.try_look_up_trait(&self, ulong id, utils::TypeId type) =
     void*? data = self.try_read_trait(path, trait_type);
     if (catch cause = data)
     {
-        self.log.error("'%s' has a wrong trait '%s': %s.", file.path, utils::short_name(trait_type.name), cause);
+        self.log.error("'%s' has a wrong trait '%s': %s.", file.path, magic::short_name(trait_type.name), cause);
         made.cause = cause;
     }
     made.data = data ?? null;
@@ -219,7 +219,7 @@ fn void*? Registry.try_read_trait(&self, String path, assets::TraitType* type)
     String meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT))!;
     foreach (entry : try_split_json(meta)!)
     {
-        if (entry.name != utils::short_name(type.name)) continue;
+        if (entry.name != magic::short_name(type.name)) continue;
         void* trait = type.make(self.allocator);
         defer catch
         {

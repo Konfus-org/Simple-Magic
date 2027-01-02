@@ -64,7 +64,7 @@ struct AssetChange
 <* An event of any type, for a listener that hears each one. *>
 struct Event
 {
-    utils::TypeId type;
+    magic::TypeId type;
     void* data; // Not owned.
 }
 
@@ -89,6 +89,6 @@ alias ListenerHook <Listener, Evt> = fn bool(Listener* listener, void* sender, E
 *>
 macro Event.try_as(&self, $Type)
 {
-    if (self.type != utils::type_id($Type)) return NOT_FOUND~;
+    if (self.type != magic::type_id($Type)) return NOT_FOUND~;
     return ($Type*)self.data;
 }
