@@ -538,7 +538,7 @@ fn void Registry.lose_added(&self, ulong id, uint first)
 
  @param [&inout] self
  @param output : "a copy of the folder of the assets, which gets the baked files in place of the others; empty for none"
- @return "false if a file is not baked"
+ @return "false if a file is not baked, or did not load before"
 *>
 fn bool Registry.bake_all(&self, String output) => @pool()
 {
@@ -547,7 +547,7 @@ fn bool Registry.bake_all(&self, String output) => @pool()
     // A copy, because a bake can take the path away from an asset that a baker no longer adds.
     self.by_id.@each_entry(; entry) { if (entry.value.path.len) paths.push(entry.value.path.tcopy()); };
     bool is_right = true;
-    foreach (path : paths) if (catch bake(self, path)) is_right = false;
+    foreach (path : paths) if (self.has_failed(path) || !@ok(bake(self, path))) is_right = false;
     if (!is_right || !output.len) return is_right;
 
     if (self.is_own_folder(output))
@@ -567,6 +567,18 @@ fn bool Registry.bake_all(&self, String output) => @pool()
     }
     foreach (path : paths) if (!self.copy_baked(path, output)) is_right = false;
     return is_right;
+}
+
+<*
+ Says if the asset at `path` did not load. A bake would only write the same mistake to the log again.
+
+ @param [&in] self
+*>
+fn bool Registry.has_failed(&self, String path)
+{
+    assets::File*? file = self.by_id.get_ref(self.id_of(path));
+    if (catch file) return false;
+    return file.state == FAILED;
 }
 
 <*

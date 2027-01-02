@@ -96,6 +96,26 @@ fn void the_bake_option_bakes_what_the_program_registers_in_on_init() @test
     };
 }
 
+fn void the_bake_option_does_not_bake_an_asset_that_did_not_load() @test
+{
+    support::@with_machine({ support::SHADER_GEM }, SHADER[..]; Machine* machine)
+    {
+        machine.shader_error = "water.glsl:2: No such name.";
+        Painter painter = { .heard = &machine.heard };
+        app::Config config = machine.config();
+        config.hooks = &painter;
+        app::Application app;
+
+        int code = app.run({ "app", "--bake", "Out" }, config);
+
+        test::eq(code, 1);
+        test::eq(machine.calls.count("compile_shader"), 1);
+        test::eq(machine.heard.count("water.glsl:2: No such name."), 1);
+        test::eq(machine.heard.count("'Assets/water.glsl' is not baked"), 1);
+        test::eq(machine.calls.count("copy_file"), 0);
+    };
+}
+
 fn void the_bake_option_does_nothing_while_the_app_runs() @test
 {
     support::@with_app(libraries: { support::SHADER_GEM }, files: SHADER[..]; app::Application* app, Machine* machine)
@@ -200,4 +220,25 @@ fn void Singer.on_init(&self, app::Application* app) @dynamic
     app.assets.register_serializer(assets::serializer{Song}({ "song" }, fn(source, song) {}));
     app.assets.register_baker(assets::baker{Song}(fn(bake, song) {}));
     self.has_loaded = @ok(assets::try_load(&app.assets, (assets::Handle{Song}){ 7 }));
+}
+
+<* A program that loads a shader in `on_init`. *>
+struct Painter (app::Hooks)
+{
+    Heard* heard; // Gets the log. Not owned.
+}
+
+<*
+ @param [&inout] self
+ @param [&inout] app
+*>
+fn void Painter.on_open(&self, app::Application* app) @dynamic => app.log.register_sink(self.heard);
+
+<*
+ @param [&inout] self
+ @param [&inout] app
+*>
+fn void Painter.on_init(&self, app::Application* app) @dynamic
+{
+    (void)assets::try_load(&app.assets, (assets::Handle{assets::Shader}){ 7 });
 }
