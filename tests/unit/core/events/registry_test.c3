@@ -280,6 +280,25 @@ fn void a_listener_that_a_hook_adds_gets_only_the_next_event() @test
     };
 }
 
+<* The linker can give two hooks with the same code one address. *>
+fn void unregister_keeps_the_same_hook_for_a_different_event() @test
+{
+    @with_registry(; events::Registry* registry)
+    {
+        Recorder r;
+        defer r.free();
+        events::Registration opened = events::registration(&r, &Recorder.on_open);
+        events::Registration closed = opened;
+        closed.type = utils::type_id(events::WindowClosed);
+        registry.add_listener(opened);
+
+        registry.remove_listener(closed);
+        registry.fire(null, (events::WindowOpened){});
+
+        test::eq(r.heard.len(), 1);
+    };
+}
+
 fn void unregister_of_one_type_keeps_the_catch_all_listener() @test
 {
     @with_registry(; events::Registry* registry)

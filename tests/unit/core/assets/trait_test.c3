@@ -15,6 +15,11 @@ struct Scent
     String name; // Owned.
 }
 
+struct Shade
+{
+    int depth;
+}
+
 // --- Public API ---
 
 fn void an_asset_has_the_trait_of_its_meta_file() @test
@@ -26,6 +31,21 @@ fn void an_asset_has_the_trait_of_its_meta_file() @test
         test::eq(scent.strength, 5);
         test::eq(scent.name, "pine");
         test::eq(registry.try_get_trait(FIRST, Scent)!! == scent, true);
+    };
+}
+
+fn void an_asset_keeps_its_traits_apart() @test
+{
+    @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
+    {
+        registry.register_trait(assets::trait_type{Shade}());
+        Scent* scent = registry.try_get_trait(FIRST, Scent)!!;
+        test::@error(registry.try_get_trait(FIRST, Shade), NOT_FOUND);
+
+        registry.add_trait(FIRST, Shade).depth = 7;
+
+        test::eq(registry.try_get_trait(FIRST, Shade)!!.depth, 7);
+        test::eq(scent.strength, 5);
     };
 }
 

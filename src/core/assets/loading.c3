@@ -201,7 +201,7 @@ fn bool Registry.is_asset(&self, ulong id, utils::TypeId type)
 }
 
 <*
- Gives the file for a handle of the type `name`, or logs why there is none.
+ Gives the file for a handle of the type, or logs why there is none.
 
  @param [&inout] self
  @param type : "the asset type of the handle"

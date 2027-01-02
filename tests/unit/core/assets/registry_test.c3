@@ -439,6 +439,21 @@ fn void a_file_can_be_what_two_serializers_make() @test
     };
 }
 
+fn void a_file_has_a_type_only_while_it_has_users() @test
+{
+    FakeFile[*] files = { FIRST_FILE, FIRST_META, { "a.tint", "one" }, { "a.tint.meta", `{ "id": 2 }` } };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        assets::try_load(registry, FIRST)!!;
+        test::eq(registry.type_of_users(1), utils::type_id(Note));
+        assets::unload(registry, FIRST);
+        test::eq(registry.type_of_users(1), utils::NO_TYPE);
+
+        test::@error(assets::try_load(registry, SECOND), assets::NOT_LOADED); // No serializer reads it.
+        test::eq(registry.type_of_users(2), utils::NO_TYPE);
+    };
+}
+
 fn void a_file_that_no_serializer_reads_says_so_and_loads_when_there_is_one() @test
 {
     FakeFile[*] files = { { "a.tint", "one" }, { "a.tint.meta", `{ "id": 1 }` } };
