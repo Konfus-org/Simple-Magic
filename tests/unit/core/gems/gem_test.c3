@@ -73,11 +73,11 @@ fn void the_component_types_of_a_gem_go_when_it_unloads() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        sz types = app.world.component_types.len();
+        sz types = app.world.component_types.items.len();
 
         app.gems.unload(loaded(app, "archive"));
 
-        test::eq(app.world.component_types.len(), types - 1);
+        test::eq(app.world.component_types.items.len(), types - 1);
     };
 }
 
@@ -85,9 +85,9 @@ fn void a_gem_is_told_if_its_component_type_is_registered() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        test::eq(loaded(app, "archive").register_component(ecs::component_type{Dust}()), true);
-        test::eq(loaded(app, "archive").register_component(ecs::component_type{Taken}()), true);
-        test::eq(loaded(app, "archive").register_component(ecs::component_type{other::Taken}()), false);
+        test::eq(loaded(app, "archive").register(ecs::component_type{Dust}()), true);
+        test::eq(loaded(app, "archive").register(ecs::component_type{Taken}()), true);
+        test::eq(loaded(app, "archive").register(ecs::component_type{other::Taken}()), false);
     };
 }
 
@@ -95,7 +95,7 @@ fn void a_gem_is_told_if_its_asset_serializer_is_registered() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        test::eq(loaded(app, "archive").register_asset_serializer(tests::assets::note_serializer()), true);
+        test::eq(loaded(app, "archive").register(tests::assets::note_serializer()), true);
     };
 }
 
@@ -103,7 +103,7 @@ fn void the_baker_of_a_gem_is_gone_with_the_gem() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        loaded(app, "archive").register_baker(assets::baker{Dust}(fn(bake, dust) {}));
+        loaded(app, "archive").register(assets::baker{Dust}(fn(bake, dust) {}));
         test::ne(app.assets.bakers.find(type_id(Dust)), null);
 
         app.gems.unload(loaded(app, "archive"));
@@ -153,10 +153,10 @@ fn void the_serializer_of_a_gem_keeps_its_own_version_too() @test
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
         gems::Gem* gem = loaded(app, "archive");
-        gem.register_asset_serializer(assets::json_serializer{Dust}());
+        gem.register(assets::json_serializer{Dust}());
         ulong dust = app.assets.serializers.items[^1].version;
 
-        gem.register_asset_serializer(assets::json_serializer{Taken}());
+        gem.register(assets::json_serializer{Taken}());
 
         test::ne(app.assets.serializers.items[^1].version, dust);
     };
@@ -171,7 +171,7 @@ fn void the_baker_of_a_gem_gets_the_state_of_the_gem() @test
         uint bakes;
         gem.state = &bakes;
         defer gem.state = null;
-        gem.register_baker(assets::baker{assets::Model}(fn(bake, model) => (void)(*(uint*)bake.state)++));
+        gem.register(assets::baker{assets::Model}(fn(bake, model) => (void)(*(uint*)bake.state)++));
         // The one of a program, which has no state.
         app.assets.register_baker(assets::baker{assets::Model}(fn(bake, model)
         {
@@ -188,9 +188,9 @@ fn void the_asset_trait_of_a_gem_is_gone_with_the_gem() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        test::eq(loaded(app, "archive").register_asset_trait(assets::trait_type{Dust}()), true);
-        test::eq(loaded(app, "archive").register_asset_trait(assets::trait_type{Taken}()), true);
-        test::eq(loaded(app, "archive").register_asset_trait(assets::trait_type{other::Taken}()), false);
+        test::eq(loaded(app, "archive").register(assets::trait_type{Dust}()), true);
+        test::eq(loaded(app, "archive").register(assets::trait_type{Taken}()), true);
+        test::eq(loaded(app, "archive").register(assets::trait_type{other::Taken}()), false);
         test::eq(app.assets.trait_types.items.len(), 2);
 
         app.gems.unload(loaded(app, "archive"));
@@ -204,8 +204,8 @@ fn void the_asset_trait_of_a_gem_is_gone_with_the_gem() @test
 <* @param [&inout] gem *>
 fn void archive_on_load(gems::Gem* gem)
 {
-    gem.register_asset_serializer(tests::assets::meta_serializer());
-    gem.register_component(ecs::component_type{Dust}());
+    gem.register(tests::assets::meta_serializer());
+    gem.register(ecs::component_type{Dust}());
 }
 
 <*

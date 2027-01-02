@@ -91,6 +91,13 @@ struct Mood
     String word; // Owned.
 }
 
+struct Box <Inside>
+{
+    Inside inside;
+}
+
+alias SizeBox = Box{Size};
+
 struct DiskFile
 {
     String path; // Owned.
@@ -556,6 +563,22 @@ fn void a_type_in_json_bakes_to_bytes() @test
     };
 }
 
+fn void the_baked_file_of_a_generic_type_has_its_parameter_in_the_name() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/b.box{size}", `{ "inside": { "width": 2 } }`);
+        disk.write("Assets/b.box{size}.meta", `{ "id": 2 }`);
+        registry.register_serializer(assets::json_serializer{SizeBox}());
+        registry.register_baker(assets::baker{SizeBox}(fn(bake, box) { box.inside.width *= 2; }));
+        registry.register("Assets/b.box{size}");
+
+        test::eq(assets::try_load(registry, (assets::Handle{SizeBox}){ 2 })!!.inside.width, 4f);
+
+        test::eq(disk.read("Baked/b.box{size}.box{size}").starts_with(assets::BYTES_MARK), true);
+    };
+}
+
 <* A number that is infinite has no JSON. *>
 fn void a_trait_that_json_cannot_keep_is_a_mistake() @test
 {
@@ -780,6 +803,20 @@ fn void a_new_version_of_the_serializer_bakes_each_file_again() @test
     {
         registry.bake_all("");
         registry.serializers.items[^1].version = 1;
+
+        registry.bake_all("");
+
+        test::eq(disk.bakes, 2);
+    };
+}
+
+fn void a_different_type_with_the_same_name_bakes_each_file_again() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.bake_all("");
+        registry.serializers.items[^1].type = type_id(Shelf);
+        registry.bakers.items[^1].type = type_id(Shelf);
 
         registry.bake_all("");
 

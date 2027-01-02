@@ -812,10 +812,10 @@ fn void a_gem_is_told_that_its_command_is_refused() @test
 {
     @with_gems({ COMMANDER }; app::Application* app, Machine* machine)
     {
-        bool registered = loaded(app, "commander").register_command({ .name = "shout", .action = &whisper });
+        bool registered = loaded(app, "commander").register((cli::Command){ .name = "shout", .action = &whisper });
 
         test::eq(registered, false);
-        test::eq(loaded(app, "commander").register_command({ .name = "murmur", .action = &whisper }), true);
+        test::eq(loaded(app, "commander").register((cli::Command){ .name = "murmur", .action = &whisper }), true);
     };
 }
 

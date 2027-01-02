@@ -253,10 +253,10 @@ fn void two_equal_watches_go_one_at_a_time() @test
         files.watch("Assets", watching, &Watching.on_change);
 
         files.unwatch("Assets", watching, &Watching.on_change);
-        test::eq(files.watcher.watches.len(), 1);
+        test::eq(files.watcher.watches.items.len(), 1);
         files.unwatch("Assets", watching, &Watching.on_change);
 
-        test::eq(files.watcher.watches.len(), 0);
+        test::eq(files.watcher.watches.items.len(), 0);
     };
 }
 
@@ -293,11 +293,13 @@ fn void unwatch_keeps_the_files_of_the_other_watches() @test
     {
         files.watch("Assets/a.txt", watching, &Watching.on_change);
         machine.file_stamps[0] = 2;
+        machine.file_stamps[1] = 2; // Only the watch of the folder has this file.
 
         files.unwatch("Assets", watching, &Watching.on_change);
         update_at(files, { 0, 250, 500 });
 
         test::eq(watching.changes.len(), 1);
+        test::eq(watching.changes.count("Assets/a.txt"), 1);
     };
 }
 
@@ -312,7 +314,7 @@ fn void a_hook_can_remove_its_own_watch() @test
 
         update_at(files, { 0, 250, 500 });
 
-        test::eq(files.watcher.watches.len(), 1);
+        test::eq(files.watcher.watches.items.len(), 1);
         test::eq(watching.changes.len(), 1);
     };
 }
@@ -381,7 +383,7 @@ fn void the_last_unwatch_forgets_the_files() @test
         files.unwatch("Assets", watching, &Watching.on_change);
 
         test::eq(files.watcher.files.len(), 0);
-        test::eq(files.watcher.watches.len(), 0);
+        test::eq(files.watcher.watches.items.len(), 0);
     };
 }
 

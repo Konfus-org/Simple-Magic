@@ -87,7 +87,7 @@ fn void on_load(gems::Gem* gem)
     self.app = gem.app;
     self.materials.init(gem.memory.allocator(RENDERING), &gem.app.log);
     gem.app.renderer.backend = self;
-    gem.register_baker(assets::baker{assets::Shader}(&try_compile_shader));
+    gem.register(assets::baker{assets::Shader}(&try_compile_shader));
 }
 
 <* @param [&inout] gem *>

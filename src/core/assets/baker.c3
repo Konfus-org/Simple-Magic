@@ -36,10 +36,9 @@ struct BakeRequest
 struct Baker
 {
     TypeId type; // The asset type.
-    String name; // Of the asset type, with its module. Not owned.
     ulong version;
     assets::BakeFn{void} bake; // `void` for the same reason as in `Serializer`.
-    void* state; // For `Bake.state`. `Gem.register_baker` sets it. Not owned.
+    void* state; // For `Bake.state`. `Gem.register` sets it. Not owned.
 }
 
 // `Baked` and not the name of `baker`, because `BakeFn{void}` would also make each function of that name for `void`.
@@ -71,7 +70,7 @@ struct Bake
  The extension of the baked file is the name of the type in small letters. A serializer of the type must save and load
  it, such as the one that `assets::json_serializer` gives.
 
-     gem.register_baker(assets::baker{assets::Model}(&try_make_levels, VERSION));
+     gem.register(assets::baker{assets::Model}(&try_make_levels, VERSION));
 
  @param version : "a new number after a change of `bake`, so that the assets of the type bake again"
  @require bake != null
@@ -80,7 +79,6 @@ fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeab
 {
     return {
         .type = type_id(Bakeable),
-        .name = Bakeable::cname,
         .version = version,
         .bake = (assets::BakeFn{void})bake,
     };
@@ -121,7 +119,7 @@ fn String? bake(assets::Registry* registry, String path)
 
 <*
  Adds `baker`. The assets of its type in use load again at the next `try_get`. In a release, it does nothing. A gem
- calls `Gem.register_baker`.
+ calls `Gem.register`.
 
  @param [&inout] self
  @require baker.bake != null
@@ -186,12 +184,12 @@ fn void Bake.add_file(&self, TypeId type, void* asset)
 }
 
 <*
- Gives the extension of the baked files of a type, such as `.model` for `magic.assets.Model`.
+ Gives the extension of the baked files of a type, such as `.model` for `assets::Model`.
 
  @param name : "of the type"
  @return "from the temporary allocator"
 *>
-fn String baked_extension(String name) => string::tformat(".%s", short_name(name).to_lower_tcopy());
+fn String baked_extension(String name) => string::tformat(".%s", name.to_lower_tcopy());
 
 <*
  Gives the serializer that saves and loads the baked files of a type, or null.
@@ -418,7 +416,7 @@ fn String? Registry.baked_meta(&self, assets::File* file, String meta)
             self.log.error("Cannot save the trait '%s' of '%s': %s.", trait.type.name, file.path, err);
             return err~;
         }
-        append_entry(&made, short_name(trait.type.name), text.str_view())!;
+        append_entry(&made, trait.type.name, text.str_view())!;
     }
     made.append(" }\n");
     return made.str_view();
@@ -426,13 +424,13 @@ fn String? Registry.baked_meta(&self, assets::File* file, String meta)
 
 <*
  @param [&in] self
- @param name : "without the module"
+ @param name : "of the trait type"
 *>
 fn bool File.has_trait(&self, String name)
 {
     for (FileTrait* trait = self.traits; trait; trait = trait.next)
     {
-        if (trait.data && short_name(trait.type.name) == name) return true;
+        if (trait.data && trait.type.name == name) return true;
     }
     return false;
 }
@@ -695,10 +693,10 @@ fn bool Registry.is_made_of(&self, assets::File* file, String path) => @pool()
 }
 
 <*
- Gives the path of the record of a bake. It has the version of the baker, the hash of each file that went in, and the
- number of the added assets:
+ Gives the path of the record of a bake. The first line has the type id of the asset, the version of its serializer and
+ the hash of what bakes it. Then come the hash of each file that went in, and the number of the added assets:
 
-     magic.assets.Model 0 4f1be0aa27c0d3c5
+     2a61f075ad5a2d04 0 4f1be0aa27c0d3c5
      9ae16a3b2f90404f Assets/Trees/Fir.fbx
      05b4a1ff2b1e7c10 Assets/Trees/Fir.fbx.meta
      adds 3
@@ -721,7 +719,7 @@ fn String Registry.baker_line(&self, assets::Serializer* serializer)
     ulong tools = self.version_of_bakers(serializer.type) * 31 + core_version();
     assets::Serializer* saver = self.baked_serializer_of(serializer.type);
     if (saver) tools = tools * 31 + saver.version;
-    return string::tformat("%s %x %016x", serializer.name, serializer.version, tools);
+    return string::tformat("%016x %x %016x", (ulong)serializer.type, serializer.version, tools);
 }
 
 <* Gives the hash of the files of the core that say what a baked file has. *>

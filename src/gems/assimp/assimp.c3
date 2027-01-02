@@ -52,7 +52,7 @@ import std::collections::list, std::encoding::json, assimp_c, magic;
 fn void on_load(gems::Gem* gem)
 {
     String[*] extensions = { "glb", "gltf", "fbx", "obj" };
-    gem.register_asset_serializer(
+    gem.register(
         assets::serializer{assets::Model}(extensions[..], &try_read_model, &assets::unload_model)
     );
 }

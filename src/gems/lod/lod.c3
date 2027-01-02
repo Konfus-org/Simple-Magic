@@ -68,8 +68,8 @@ fn void on_load(gems::Gem* gem)
     State* self = gem.state;
     if (!self.is_ready) self.chooser.init(gem.memory.allocator(ENTITY));
     self.is_ready = true;
-    gem.register_asset_trait(assets::trait_type{Lod}());
-    gem.register_baker(assets::baker{assets::Model}(&try_make_levels));
+    gem.register(assets::trait_type{Lod}());
+    gem.register(assets::baker{assets::Model}(&try_make_levels));
 }
 
 <* @param [&inout] gem *>

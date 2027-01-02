@@ -161,32 +161,55 @@ fn void Gem.register_log_sink(&self, debug::LogSink sink)
 }
 
 <*
- Registers `command` with the app until the gem unloads.
+ Registers `thing` with the app until the gem unloads:
+
+ - a `cli::Command`
+ - an `assets::Serializer`. The engine frees the assets that it loaded before `on_unload`.
+ - an `assets::Baker`, which gets the state of the gem in `bake.state`
+ - an `assets::TraitType`, so that a meta file can name it
+ - an `ecs::ComponentType`, so that an entity of a file can name it
+
+     gem.register(assets::baker{assets::Model}(&try_make_levels));
+
+ An asset bakes again after a change of the `source_version` of the gem that has its serializer or its baker.
 
  @param [&inout] self
- @return "true if the command is registered"
+ @return "false if the app refuses it, such as for a name that is taken; the log says why"
+*>
+macro bool Gem.register(&self, thing)
+{
+    $switch $Typeof(thing):
+        $case cli::Command: return self.add_command(thing);
+        $case assets::Serializer: return self.add_serializer(thing);
+        $case assets::Baker: return self.add_baker(thing);
+        $case assets::TraitType: return self.add_trait(thing);
+        $case ecs::ComponentType: return self.add_component(thing);
+        $default: $error "A gem registers a command, a serializer, a baker, a trait type or a component type.";
+    $endswitch
+}
+
+// --- Private API ---
+
+module magic::gems @private;
+import std::collections::list, magic;
+
+<*
+ @param [&inout] self
  @require command.name.len > 0 : "a command has a name"
  @require command.has_action()
 *>
-fn bool Gem.register_command(&self, cli::Command command)
+fn bool Gem.add_command(&self, cli::Command command)
 {
-    if (!self.app.commands.registry.register(command, &self.app.log))
-    {
-        return false;
-    }
+    if (!self.app.commands.registry.register(command, &self.app.log)) return false;
     self.registrations.push({ .kind = COMMAND, .command = command });
     return true;
 }
 
 <*
- Registers `serializer` until the gem unloads. The engine then frees the assets that it loaded, before `on_unload`. An
- asset that bakes does so again after a change of the `source_version` of the gem.
-
  @param [&inout] self
- @return "false if a serializer calls this, or if a different type has the same type id"
  @require serializer.load != null
 *>
-fn bool Gem.register_asset_serializer(&self, assets::Serializer serializer)
+fn bool Gem.add_serializer(&self, assets::Serializer serializer)
 {
     serializer.version = self.version_with(serializer.version);
     if (!self.app.assets.register_serializer(serializer)) return false;
@@ -195,50 +218,33 @@ fn bool Gem.register_asset_serializer(&self, assets::Serializer serializer)
 }
 
 <*
- Lets a file name the component type until the gem unloads.
-
- @param [&inout] self
- @return "false if a type with the same name in a different module is there"
-*>
-fn bool Gem.register_component(&self, ecs::ComponentType type)
-{
-    if (!self.app.world.register_component(type)) return false;
-    self.registrations.push({ .kind = COMPONENT_TYPE, .component_type = type });
-    return true;
-}
-
-<*
- Bakes each asset of the type with `baker` until the gem unloads. The assets bake again after a change of the
- `source_version` of the gem. The baker gets the state of the gem in `bake.state`.
-
  @param [&inout] self
  @require baker.bake != null
 *>
-fn void Gem.register_baker(&self, assets::Baker baker)
+fn bool Gem.add_baker(&self, assets::Baker baker)
 {
     baker.version = self.version_with(baker.version);
     baker.state = self.state;
     self.app.assets.register_baker(baker);
     self.registrations.push({ .kind = BAKER, .baker = baker });
+    return true;
 }
 
-<*
- Lets a meta file name the trait type until the gem unloads.
-
- @param [&inout] self
- @return "false if a type with the same name in a different module, or with the same type id, is there"
-*>
-fn bool Gem.register_asset_trait(&self, assets::TraitType type)
+<* @param [&inout] self *>
+fn bool Gem.add_trait(&self, assets::TraitType type)
 {
     if (!self.app.assets.register_trait(type)) return false;
     self.registrations.push({ .kind = ASSET_TRAIT, .asset_trait = type });
     return true;
 }
 
-// --- Private API ---
-
-module magic::gems @private;
-import std::collections::list, magic;
+<* @param [&inout] self *>
+fn bool Gem.add_component(&self, ecs::ComponentType type)
+{
+    if (!self.app.world.register_component(type)) return false;
+    self.registrations.push({ .kind = COMPONENT_TYPE, .component_type = type });
+    return true;
+}
 
 <*
  Gives the version of a thing that the gem registers, which is new after a change of the thing or of the gem.

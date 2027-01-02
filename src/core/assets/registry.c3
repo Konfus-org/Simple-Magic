@@ -26,9 +26,9 @@ struct Registry
     debug::Log* log; // Not owned.
     events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
-    NameRegistry{assets::Serializer} serializers; // The last one that can read a file loads it.
-    NameRegistry{assets::Baker} bakers; // In the order in which they run.
-    NameRegistry{assets::TraitType} trait_types; // The ones that a meta file can name.
+    TypeRegistry{assets::Serializer} serializers; // The last one that can read a file loads it.
+    TypeRegistry{assets::Baker} bakers; // In the order in which they run.
+    TypeRegistry{assets::TraitType} trait_types; // The ones that a meta file can name.
     String folder; // Of what a person made. Empty for an app with no assets. Not owned.
     String baked_folder; // What the baker writes. Not owned.
 }
@@ -142,7 +142,7 @@ fn void Registry.free(&self)
 
 <*
  Adds `serializer`, which wins over each serializer before it that reads the same extension for the same type. The
- assets in use that it can read load again with it at the next `try_get`. A gem calls `Gem.register_asset_serializer`.
+ assets in use that it can read load again with it at the next `try_get`. A gem calls `Gem.register`.
 
  @param [&inout] self
  @return "false if a serializer calls this, or if a different type has the same type id"
@@ -157,9 +157,9 @@ fn bool Registry.register_serializer(&self, assets::Serializer serializer)
         return false;
     }
 
-    if (assets::Serializer* other = self.serializers.find_clash(&serializer))
+    if (self.serializers.has_clash(&serializer))
     {
-        self.log.error("The serializer of '%s' is not registered: '%s' has its type id.", serializer.name, other.name);
+        self.log.error("The serializer of '%s' is not registered: a different type has its type id.", serializer.name);
         return false;
     }
 

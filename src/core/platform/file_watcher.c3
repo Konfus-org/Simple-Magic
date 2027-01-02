@@ -22,7 +22,7 @@ enum FileChange
 struct FileWatcher
 {
     Allocator allocator;
-    List{platform::FileWatch} watches;
+    ListenerRegistry{platform::FileWatch} watches;
     List{platform::WatchedPlace} places; // Each one is there one time, also if two watches need it.
     HashMap{String, platform::WatchedFile} files; // By path. It has its own copy of each path.
     platform::StatDirFn last_stat_dir; // The function that gave the stamps.
@@ -30,7 +30,6 @@ struct FileWatcher
     chrono::Millis settle_time; // A file must stay the same for this time, so that a program can complete its write.
     chrono::Millis next_round;
     sz next_place; // The one that the next update looks at.
-    ulong last_number; // The number of watches that were added, which is the number of the last one.
     ulong looks; // The number of places that the updates looked at.
 }
 
@@ -41,7 +40,7 @@ struct FileWatch @private
     void* listener;
     platform::FileListenerHook{void} hook;
     bool is_folder;
-    ulong number; // A later watch has a larger one.
+    ulong number; // For `ListenerRegistry`.
 }
 
 <* One file, or one folder without the folders in it. An update looks at one place. *>
@@ -88,7 +87,7 @@ fn void FileSystem.init(&self, Allocator allocator)
         .interval = WATCH_INTERVAL,
         .settle_time = WATCH_SETTLE_TIME,
     };
-    self.watcher.watches.init(allocator, 0);
+    self.watcher.watches.init(allocator);
     self.watcher.places.init(allocator, 0);
     self.watcher.files.init(allocator);
 }
@@ -101,7 +100,7 @@ fn void FileSystem.init(&self, Allocator allocator)
 fn void FileSystem.free(&self)
 {
     platform::FileWatcher* watcher = &self.watcher;
-    foreach (watch : watcher.watches) watch.path.free(watcher.allocator);
+    foreach (watch : watcher.watches.items) watch.path.free(watcher.allocator);
     foreach (place : watcher.places) place.path.free(watcher.allocator);
     watcher.watches.free();
     watcher.places.free();
@@ -152,7 +151,7 @@ macro platform::FileListenerHook{void} untyped_file_hook(listener, hook)
  @param [&inout] self
  @param [in] listener
  @return "the copy of the path that the watch has, which is there until the watch goes; not owned"
- @require self.watcher.watches.is_initialized() : "call `init` before the first watch"
+ @require self.watcher.watches.items.is_initialized() : "call `init` before the first watch"
 *>
 fn String FileSystem.add_watch(&self, String path, void* listener, platform::FileListenerHook{void} hook)
 {
@@ -162,9 +161,8 @@ fn String FileSystem.add_watch(&self, String path, void* listener, platform::Fil
         .listener = listener,
         .hook = hook,
         .is_folder = self.has_dir(path),
-        .number = ++watcher.last_number,
     };
-    watcher.watches.push(watch);
+    watcher.watches.register(watch);
     if (!watcher.last_stat_dir) watcher.last_stat_dir = self.api.stat_dir;
     sz first = watcher.places.len();
     watcher.add_place(path, watch.is_folder);
@@ -181,14 +179,8 @@ fn String FileSystem.add_watch(&self, String path, void* listener, platform::Fil
 fn void FileSystem.remove_watch(&self, String path, void* listener, platform::FileListenerHook{void} hook) => @pool()
 {
     platform::FileWatcher* watcher = &self.watcher;
-    // From the last one, because a gem removes its watches in that order and two can be equal.
-    foreach_r (i, watch : watcher.watches)
-    {
-        if (watch.path != path || watch.listener != listener || watch.hook != hook) continue;
-        watcher.watches.remove_at(i);
-        watch.path.free(watcher.allocator);
-        break;
-    }
+    platform::FileWatch? watch = watcher.watches.try_unregister({ .path = path, .listener = listener, .hook = hook });
+    if (try watch) watch.path.free(watcher.allocator);
     foreach_r (i, place : watcher.places)
     {
         if (watcher.is_needed(place.path)) continue;
@@ -340,26 +332,13 @@ fn bool WatchedPlace.has(&self, String path)
 *>
 fn void FileWatcher.report(&self, SettledFile file)
 {
-    ulong last = self.last_number;
+    ulong last = self.watches.last_number;
     ulong number;
-    while (try watch = self.next_watch(file.path, number))
+    while (try watch = self.watches.try_next(number, last))
     {
-        if (watch.number > last) return;
         number = watch.number;
-        watch.hook(watch.listener, file.path, file.change);
+        if (watch.has(file.path)) watch.hook(watch.listener, file.path, file.change);
     }
-}
-
-<*
- Gives the first watch after `number` that has the file. By number and not by index, because a hook can remove watches.
-
- @param [&in] self
- @return? NOT_FOUND
-*>
-fn platform::FileWatch? FileWatcher.next_watch(&self, String path, ulong number)
-{
-    foreach (watch : self.watches) if (watch.number > number && watch.has(path)) return watch;
-    return NOT_FOUND~;
 }
 
 <*
@@ -403,8 +382,17 @@ fn platform::FileChange? WatchedFile.try_settle(
 *>
 fn bool FileWatcher.is_needed(&self, String path)
 {
-    foreach (&watch : self.watches) if (watch.has(path)) return true;
+    foreach (&watch : self.watches.items) if (watch.has(path)) return true;
     return false;
+}
+
+<*
+ @param [&in] self
+ @param [&in] other
+*>
+fn bool FileWatch.is_same(&self, platform::FileWatch* other)
+{
+    return self.path == other.path && self.listener == other.listener && self.hook == other.hook;
 }
 
 <*

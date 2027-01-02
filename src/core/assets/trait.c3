@@ -14,7 +14,7 @@ import std::core::dstring, std::encoding::json, magic;
 struct TraitType
 {
     TypeId type;
-    String name; // With the module of the type. A meta file has the part after the module, such as `Lod`. Not owned.
+    String name; // Of the type, for a meta file, such as `Lod`. Not owned.
     sz size;
     assets::ReadTraitFn read;
     assets::WriteTraitFn write;
@@ -40,7 +40,7 @@ alias FreeTraitFn @private = fn void(Allocator allocator, void* trait);
 // --- Public API ---
 
 <*
- Describes the struct `Trait`, for `Registry.register_trait` or `Gem.register_asset_trait`. `assets::try_read_json` says
+ Describes the struct `Trait`, for `Registry.register_trait` or `Gem.register`. `assets::try_read_json` says
  how a field gets its value. If the type has a method `fn void? try_check(&self)`, an asset does not get a trait for
  which it gives a fault.
 
@@ -55,7 +55,7 @@ fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
 {
     return {
         .type = type_id(Trait),
-        .name = Trait::cname,
+        .name = Trait::name,
         .size = Trait::size,
         .read = &try_fill_trait{Trait},
         .write = &write_trait{Trait},
@@ -85,25 +85,25 @@ macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trai
  @param [&inout] self
  @return "not owned, valid until the end of the frame or a load of the asset; null if the log says that there is none"
 *>
-macro Registry.add_trait(&self, handle, $Type) => ($Type*)self.make_trait(handle.id, type_id($Type), $Type::cname);
+macro Registry.add_trait(&self, handle, $Type) => ($Type*)self.make_trait(handle.id, type_id($Type), $Type::name);
 
 <*
- Lets a meta file name the trait type. A gem calls `Gem.register_asset_trait`.
+ Lets a meta file name the trait type. A gem calls `Gem.register`.
 
  @param [&inout] self
  @return "false if a type with the same name in a different module, or with the same type id, is there"
 *>
 fn bool Registry.register_trait(&self, assets::TraitType type)
 {
-    assets::TraitType* known = self.trait_types.find_short(short_name(type.name));
+    assets::TraitType* known = self.trait_types.find(type.name);
     if (known && known.type != type.type)
     {
-        self.log.error("The trait '%s' is not registered: '%s' has its name.", type.name, known.name);
+        self.log.error("The trait '%s' is not registered: a different type has its name.", type.name);
         return false;
     }
-    if (assets::TraitType* other = self.trait_types.find_clash(&type))
+    if (self.trait_types.has_clash(&type))
     {
-        self.log.error("The trait '%s' is not registered: '%s' has its type id.", type.name, other.name);
+        self.log.error("The trait '%s' is not registered: a different type has its type id.", type.name);
         return false;
     }
     self.retry_failed(); // A baker of one of them can need the trait.
@@ -158,7 +158,7 @@ fn void*? Registry.try_find_trait(&self, ulong id, TypeId type)
 
 <*
  @param [&inout] self
- @param name : "of the type with its module, for the log"
+ @param name : "of the type, for the log"
  @return "null if there is no such asset or trait type"
 *>
 fn void* Registry.make_trait(&self, ulong id, TypeId type, String name)
@@ -199,7 +199,7 @@ fn FileTrait*? Registry.try_look_up_trait(&self, ulong id, TypeId type) => @pool
     void*? data = self.try_read_trait(path, trait_type);
     if (catch cause = data)
     {
-        self.log.error("'%s' has a wrong trait '%s': %s.", file.path, short_name(trait_type.name), cause);
+        self.log.error("'%s' has a wrong trait '%s': %s.", file.path, trait_type.name, cause);
         made.cause = cause;
     }
     made.data = data ?? null;
@@ -217,7 +217,7 @@ fn void*? Registry.try_read_trait(&self, String path, assets::TraitType* type)
     String meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT))!;
     foreach (entry : try_split_json(meta)!)
     {
-        if (entry.name != short_name(type.name)) continue;
+        if (entry.name != type.name) continue;
         void* trait = type.make(self.allocator);
         defer catch
         {
