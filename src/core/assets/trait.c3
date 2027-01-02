@@ -106,6 +106,7 @@ fn bool Registry.register_trait(&self, assets::TraitType type)
         self.log.error("The trait '%s' is not registered: '%s' has its type id.", type.name, other.name);
         return false;
     }
+    self.retry_failed(); // A baker of one of them can need the trait.
     self.trait_types.register(type);
     return true;
 }

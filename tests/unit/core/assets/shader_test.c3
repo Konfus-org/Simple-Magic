@@ -105,6 +105,21 @@ fn void a_shader_that_no_gem_bakes_does_not_load_and_says_so() @test
     };
 }
 
+fn void a_shader_loads_when_a_trait_that_its_baker_needs_comes_late() @test
+{
+    support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
+    {
+        machine.files[1].text = `{ "id": 7, "Gloss": {} }`;
+        app.assets.register_baker(assets::baker{assets::Shader}(&try_polish));
+        test::@error(assets::try_load(&app.assets, WATER), assets::NOT_LOADED);
+
+        app.assets.register_trait(assets::trait_type{Gloss}());
+
+        test::eq(app.assets.bake_all(""), true);
+        test::eq(@ok(assets::try_load(&app.assets, WATER)), true);
+    };
+}
+
 fn void the_baker_of_a_different_type_does_not_bake_a_shader() @test
 {
     support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
@@ -170,3 +185,20 @@ struct Lyrics @private
  @param [&inout] out
 *>
 fn void Lyrics.save(&self, DString* out) => out.append("la");
+
+<* A trait of a shader. *>
+struct Gloss @private
+{
+    float amount;
+}
+
+<*
+ A baker that needs the trait `Gloss`.
+
+ @param [&inout] bake
+ @param [&inout] shader
+*>
+fn void? try_polish(assets::Bake* bake, assets::Shader* shader) @private
+{
+    (void)bake.source.registry.try_get_trait((assets::Handle{assets::Shader}){ bake.source.id }, Gloss)!;
+}
