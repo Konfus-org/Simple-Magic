@@ -695,10 +695,10 @@ fn bool Registry.is_made_of(&self, assets::File* file, String path) => @pool()
 }
 
 <*
- Gives the path of the record of a bake. It has the version of the baker, the hash of each file that went in, and the
- number of the added assets:
+ Gives the path of the record of a bake. The first line has the type id of the asset, the version of its serializer and
+ the hash of what bakes it. Then come the hash of each file that went in, and the number of the added assets:
 
-     magic.assets.Model 0 4f1be0aa27c0d3c5
+     2a61f075ad5a2d04 0 4f1be0aa27c0d3c5
      9ae16a3b2f90404f Assets/Trees/Fir.fbx
      05b4a1ff2b1e7c10 Assets/Trees/Fir.fbx.meta
      adds 3
