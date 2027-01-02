@@ -43,6 +43,7 @@ These rules apply to each task. Use a skill in `.claude/skills/` when its trigge
 | [Code Standards](docs/CODE_STANDARDS.md) | Before you edit a `.c3` file, or when you do not know where a thing is |
 | [Tests](docs/TESTS.md) | Before you run or change a test |
 | [CI](docs/CI.md) | Before you change the workflow |
+| [Mods](docs/MODS.md) | Before you plan support for mods, or change which files a release has |
 
 ## Writing
 
