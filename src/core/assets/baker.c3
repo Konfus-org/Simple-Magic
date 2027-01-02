@@ -300,13 +300,12 @@ fn assets::Serializer* Registry.source_serializer_of(&self, assets::File* file)
 *>
 fn assets::Serializer* Registry.find_unbaked(&self, String path) => @pool()
 {
-    foreach_r (&serializer : self.serializers.items)
-    {
-        if (!serializer.can_read(path)) continue;
-        if (!serializer.needs_baker || path.ends_with(baked_extension(serializer.name))) return null;
-        return self.bakers.find(serializer.type) ? null : serializer;
-    }
-    return null;
+    assets::File*? file = self.by_id.get_ref(self.id_of(path));
+    if (catch file) return null;
+    TypeId type = self.type_of(file);
+    assets::Serializer* serializer = self.reader_of(type, path);
+    if (!serializer || !serializer.needs_baker || self.bakers.find(type)) return null;
+    return path.ends_with(baked_extension(serializer.name)) ? null : serializer;
 }
 
 <*

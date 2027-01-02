@@ -105,6 +105,46 @@ fn void a_shader_that_no_gem_bakes_does_not_load_and_says_so() @test
     };
 }
 
+fn void the_baker_of_a_different_type_does_not_bake_a_shader() @test
+{
+    support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
+    {
+        app.assets.register_baker(assets::baker{assets::Model}(fn(bake, model) {}));
+
+        test::@error(assets::try_load(&app.assets, WATER), assets::NOT_LOADED);
+
+        test::eq(machine.heard.count("'Assets/water.glsl' is not baked, and no gem here bakes a "), 1);
+    };
+}
+
+fn void a_shader_does_not_load_as_its_text_if_a_different_type_reads_the_file_too() @test
+{
+    support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
+    {
+        app.assets.register_serializer(assets::serializer{Lyrics}({ "glsl" }, fn(source, lyrics) {}));
+
+        test::@error(assets::try_load(&app.assets, WATER), assets::NOT_LOADED);
+
+        test::eq(machine.heard.count("'Assets/water.glsl' is not baked, and no gem here bakes a "), 1);
+    };
+}
+
+fn void a_different_type_loads_from_a_file_that_a_shader_cannot_use() @test
+{
+    support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
+    {
+        app.assets.register_serializer(assets::serializer{Lyrics}({ "glsl" }, fn(source, lyrics) {}));
+        app.assets.register_serializer(assets::shader_serializer());
+
+        test::eq(@ok(assets::try_load(&app.assets, (assets::Handle{Lyrics}){ 7 })), true);
+    };
+}
+
+fn void the_serializer_of_the_shaders_has_a_version() @test
+{
+    test::ne(assets::shader_serializer().version, 0UL);
+}
+
 fn void a_shader_loads_when_the_gem_that_bakes_it_comes_late() @test
 {
     support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
@@ -116,3 +156,17 @@ fn void a_shader_loads_when_the_gem_that_bakes_it_comes_late() @test
         test::eq(assets::try_load(&app.assets, WATER)!!.code[0], 1);
     };
 }
+
+// --- Private API ---
+
+<* An asset type of a program that uses the same extension as the shaders. *>
+struct Lyrics @private
+{
+    int lines;
+}
+
+<*
+ @param [&in] self
+ @param [&inout] out
+*>
+fn void Lyrics.save(&self, DString* out) => out.append("la");

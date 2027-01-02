@@ -1,6 +1,6 @@
 <* The shader asset: a program for the GPU that says how a surface looks. *>
 module magic::assets;
-import std::hash::fnv64a, magic;
+import magic;
 
 // --- Types ---
 
@@ -94,7 +94,7 @@ fn assets::Serializer shader_serializer()
         { "shader", "glsl" },
         &try_load_shader,
         &unload_shader,
-        fnv64a::hash($embed("shader.c3"))
+        gems::@source_version($embed("shader.c3"))
     );
     made.needs_baker = true;
     return made;
