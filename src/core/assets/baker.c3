@@ -65,8 +65,8 @@ struct Bake
 <*
  Makes a baker for the type `Bakeable`.
 
- The type must have a method `fn void save(&self, DString* out)`. The extension of the baked file is the name of the
- type in small letters, and a serializer of the type must read it.
+ The extension of the baked file is the name of the type in small letters. A serializer of the type must save and load
+ it, such as the one that `assets::json_serializer` gives.
 
      gem.register_baker(assets::baker{assets::Model}(&try_make_levels, VERSION));
 
@@ -75,7 +75,6 @@ struct Bake
 *>
 fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeable>
 {
-    $assert $defined(Bakeable.save) : "A type that bakes must have a method `save`.";
     return { .name = Bakeable::cname, .version = version, .bake = (assets::BakeFn{void})bake };
 }
 
@@ -90,10 +89,7 @@ fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeab
 *>
 macro Bake.add(&self, asset)
 {
-    DString file;
-    file.init(mem);
-    asset.save(&file);
-    self.added.push(file);
+    self.add_file($Typeof(*asset)::cname, asset);
     return (assets::Handle{$Typeof(*asset)}){ added_id(self.source.id, (uint)self.added.len()) };
 }
 
@@ -159,6 +155,22 @@ fn ulong added_id(ulong id, uint number)
 {
     ulong[2] key = { id, number };
     return (fnv64a::hash(((char*)&key)[:ulong[2]::size]) & (ADDED_BIT - 1)) | ADDED_BIT;
+}
+
+<*
+ @param [&inout] self
+ @param type : "the name of the asset type"
+ @param [&in] asset
+*>
+fn void Bake.add_file(&self, String type, void* asset)
+{
+    DString file;
+    file.init(mem);
+    assets::Registry* registry = self.source.registry;
+    assets::Serializer* serializer = registry.reader_of(type, baked_extension(type));
+    // If nothing can save it, the baker cannot save the asset that bakes either, and the log says so.
+    if (serializer && serializer.save) serializer.save(asset, &file);
+    self.added.push(file);
 }
 
 <*
@@ -400,9 +412,9 @@ fn void? append_entry(DString* meta, String name, String value)
 fn void? Registry.try_save(&self, String path, String type, void* asset, String meta) => @pool()
 {
     assets::Serializer* serializer = self.reader_of(type, path);
-    if (!serializer)
+    if (!serializer || !serializer.save)
     {
-        self.log.error("Cannot save '%s': no serializer of '%s' reads its extension.", path, type);
+        self.log.error("Cannot save '%s': no serializer of '%s' can do it.", path, type);
         return NOT_BAKED~;
     }
     DString data;
@@ -657,7 +669,7 @@ fn ulong core_version()
 {
     ulong version = fnv64a::hash($embed("baker.c3"));
     version = version * 31 + fnv64a::hash($embed("trait.c3"));
-    version = version * 31 + fnv64a::hash($embed("model.c3"));
+    version = version * 31 + fnv64a::hash($embed("bytes.c3"));
     return version * 31 + fnv64a::hash($embed("shader.c3"));
 }
 

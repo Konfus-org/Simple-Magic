@@ -35,7 +35,7 @@ struct Serializer
     // `void` in place of the type, because the registry keeps the serializers of all types in one list.
     assets::LoadFn{void} load;
     assets::UnloadFn{void} unload; // Null if the assets own nothing.
-    assets::SaveFn{void} save; // Null if the type has no method `save`.
+    assets::SaveFn{void} save; // Null if it can only load, such as a picture.
     ulong version;
     void* defaults; // What a new asset starts as. Null for an asset that is all zero. Not owned.
 }
@@ -106,7 +106,9 @@ fn assets::Serializer serializer(
 }
 
 <*
- Makes the serializer of the struct `Asset` for JSON, from the files that have the name of the type as the extension.
+ Makes the serializer of the struct `Asset` for the files that have the name of the type as the extension. A person
+ writes them in JSON. The baker writes them as bytes, which load faster.
+
  `assets::try_read_json` says how a field gets its value.
 
      struct Spell { String name; float damage; assets::Handle{assets::Texture} icon; }
@@ -122,8 +124,18 @@ fn assets::Serializer serializer(
 *>
 fn assets::Serializer json_serializer(Asset* defaults = null) <Asset>
 {
-    assets::Serializer made = serializer{Asset}({ Asset::name }, &try_load_json{Asset}, &unload_fields{Asset});
+    assets::Serializer made = serializer{Asset}(
+        { Asset::name },
+        &try_load_fields{Asset},
+        &unload_fields{Asset},
+        layout_of{Asset}()
+    );
     made.defaults = defaults;
+    if (!made.save)
+    {
+        assets::SaveFn{Asset} save = &save_bytes{Asset};
+        made.save = (assets::SaveFn{void})save;
+    }
     return made;
 }
 
@@ -166,10 +178,18 @@ fn bool Serializer.is_same(&self, assets::Serializer* other)
  @param [&in] source
  @param [&inout] asset
 *>
-fn void? try_load_json(assets::Source* source, Asset* asset) <Asset>
+fn void? try_load_fields(assets::Source* source, Asset* asset) <Asset>
 {
-    defer catch object::recursively_free{Asset}(source.registry.allocator, asset);
-    try_read_json{Asset}(source.registry.allocator, (String)source.data, asset)!;
+    Allocator allocator = source.registry.allocator;
+    defer catch object::recursively_free{Asset}(allocator, asset);
+    if (((String)source.data).starts_with(BYTES_MARK))
+    {
+        try_read_bytes{Asset}(allocator, source.data, asset)!;
+    }
+    else
+    {
+        try_read_json{Asset}(allocator, (String)source.data, asset)!;
+    }
     try_use_fields{Asset}(source.registry, asset)!;
 }
 

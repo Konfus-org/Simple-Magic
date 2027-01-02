@@ -44,12 +44,12 @@ fn void a_model_with_part_of_a_triangle_does_not_load() @test
     };
 }
 
-fn void a_model_loads_from_the_bytes_that_write_gives() @test
+fn void a_model_loads_from_the_bytes_that_save_gives() @test
 {
     DString file;
     file.init(mem);
     defer file.free();
-    triangle().save(&file);
+    save(triangle(), &file);
 
     @with_model(file.str_view(); assets::Registry* registry)
     {
@@ -70,7 +70,7 @@ fn void bytes_that_stop_early_are_no_model() @test
     DString file;
     file.init(mem);
     defer file.free();
-    triangle().save(&file);
+    save(triangle(), &file);
     String whole = file.str_view();
 
     for (sz size; size < whole.len; size++)
@@ -88,14 +88,14 @@ fn void bytes_with_a_number_that_is_too_large_are_no_model() @test
     DString file;
     file.init(mem);
     defer file.free();
-    triangle().save(&file);
-    sz count = assets::MODEL_MARK.len; // The number of the meshes, and then the ones of each mesh.
+    save(triangle(), &file);
+    sz count = assets::BYTES_MARK.len + ulong::size; // The number of the meshes, and then the ones of each mesh.
 
-    foreach (at : (sz[3]){ count, count + 4, count + 8 })
+    foreach (at : (sz[3]){ count, count + 8, count + 16 })
     {
         String bytes = file.str_view().copy(mem);
         defer bytes.free(mem);
-        bytes.ptr[at:4] = "\xff\xff\xff\xff"[..];
+        bytes.ptr[at:8] = "\xff\xff\xff\xff\xff\xff\xff\xff"[..];
         @with_model(bytes; assets::Registry* registry)
         {
             test::@error(assets::try_load(registry, MODEL), assets::NOT_LOADED);
@@ -111,7 +111,7 @@ fn void bytes_with_an_index_past_the_vertices_are_no_model() @test
     DString file;
     file.init(mem);
     defer file.free();
-    (assets::Model){ &meshes }.save(&file);
+    save({ &meshes }, &file);
 
     @with_model(file.str_view(); assets::Registry* registry)
     {
@@ -139,13 +139,10 @@ fn void free_meshes_frees_what_each_mesh_owns() @test
     assets::free_meshes(mem, meshes);
 }
 
-fn void each_serializer_of_a_model_can_save_it() @test
-{
-    test::ne(assets::model_serializer().save, null);
-    test::eq(assets::texture_serializer().save, null); // It has no method `save`.
-}
-
 // --- Private API ---
+
+<* @param [&inout] out *>
+fn void save(assets::Model model, DString* out) => assets::model_serializer().save(&model, out);
 
 <* Gives a model with an empty mesh and a triangle. *>
 fn assets::Model triangle()

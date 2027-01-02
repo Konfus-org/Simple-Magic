@@ -153,15 +153,16 @@ fn void*? Registry.try_load(&self, ulong id, String name)
 {
     assets::File* file = self.try_find_file(id, name)!;
     // A file that loads now can have failed before, and then the log must say that it needs itself.
-    if (!file.asset && !file.is_loading() && !file.can_load()) return NOT_LOADED~;
+    bool needs_itself = file.state == LOADING || file.state == BAKING;
+    if (!file.asset && !needs_itself && !file.can_load()) return NOT_LOADED~;
 
     // The first user sets the type. A copy, because the text can be in the library of a gem.
-    bool is_first = !file.users && !file.is_loading();
+    bool is_first = !file.users && !needs_itself;
     if (is_first) file.asset_type = name.copy(self.allocator);
     defer catch if (is_first) self.forget_type(file);
 
     // An asset that reloads is there, but it must not become its own user: that user would never leave.
-    if (!file.asset || file.is_loading()) self.try_load_file(file)!;
+    if (!file.asset || needs_itself) self.try_load_file(file)!;
     file.users++;
     return file.asset;
 }
@@ -178,7 +179,7 @@ fn void? Registry.try_add_dependency(&self, ulong id, String name)
 {
     assets::File* file = self.try_find_file(id, name)!;
     // Its new user would be the asset itself, and would never leave. The load says so in the log.
-    if (file.is_loading()) return self.try_load_file(file);
+    if (file.state == LOADING || file.state == BAKING) return self.try_load_file(file);
 
     if (!file.users) file.asset_type = name.copy(self.allocator);
     // The log says why it did not load.
@@ -334,7 +335,7 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
         self.log.error("'%s' did not load: a serializer frees an asset now.", file.path);
         return NOT_LOADED~;
     }
-    if (file.is_loading())
+    if (file.state == LOADING || file.state == BAKING)
     {
         self.log.error("'%s' did not load: it needs itself.", file.path);
         return NOT_LOADED~;

@@ -1,6 +1,6 @@
 <* Tests of the asset serializer of a gem: it goes with the gem, and so do the assets that it loaded. *>
 module magic::tests::gems;
-import std::encoding::json, magic, magic::tests::assets, magic::tests::gems::other;
+import magic, magic::tests::assets, magic::tests::gems::other;
 
 // --- Constants and faults ---
 
@@ -128,12 +128,6 @@ fn void the_asset_trait_of_a_gem_is_gone_with_the_gem() @test
 }
 
 // --- Private API ---
-
-<*
- @param [&in] self
- @param [&inout] out
-*>
-fn void Dust.save(&self, DString* out) => (void)json::marshal_to(out, *self);
 
 <* @param [&inout] gem *>
 fn void archive_on_load(gems::Gem* gem)

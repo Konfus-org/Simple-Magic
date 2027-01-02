@@ -53,7 +53,7 @@ struct File @private
     String asset_type; // The type name of the handles of its users. Empty while it has no user. Owned.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
     FileTrait* traits; // The ones that somebody asked for. Owned.
-    usz users;
+    usz users; // The number of `load` calls, entities and assets that need it now. The asset is free at 0.
     ulong version; // The number of its loads.
     assets::FileState state;
 }
@@ -477,13 +477,6 @@ fn String File.label(&self, ulong id) => self.path.len ? self.path : string::tfo
  @param [&in] self
 *>
 fn bool File.can_load(&self) => self.state == UNLOADED || self.state == LOADED;
-
-<*
- Says if a serializer makes an asset from the file now. What it needs must not be the asset itself.
-
- @param [&in] self
-*>
-fn bool File.is_loading(&self) => self.state == LOADING || self.state == BAKING;
 
 <*
  Gives the serializer that loads `file` for its users, or null. A file that bakes has the serializer of the baked file.

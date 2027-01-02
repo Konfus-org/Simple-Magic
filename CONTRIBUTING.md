@@ -44,6 +44,8 @@ those files.
   can also add more assets, as the gem `lod` does for the levels.
 - `src/core/assets/trait.c3` says how a meta file has data for a gem.
 - `src/core/assets/shader.c3` says what a shader has in it.
+- `src/core/assets/bytes.c3` has the format of a baked file. What a person writes is JSON, which is easy to read, change
+  and compare. What the baker writes is bytes, which load faster. A shader keeps its own format.
 
 To give a model levels, add the trait `Lod` to its `.meta` file. With `"Lod": {}`, the gem chooses the distances.
 [trait.c3](src/gems/lod/choice/trait.c3) says how to choose them yourself.

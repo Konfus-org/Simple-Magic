@@ -476,6 +476,7 @@ fn void a_type_whose_baked_file_no_serializer_reads_does_not_bake() @test
         test::@error(assets::bake(registry, "Assets/b.raw"), assets::NOT_BAKED);
 
         test::eq(disk.heard.count("Cannot save 'Baked/b.raw.poem': no serializer of '"), 1);
+        test::eq(disk.heard.count("can do it"), 1);
         test::eq(disk.read("Baked/b.raw.poem"), "");
     };
 }
@@ -496,6 +497,30 @@ fn void a_new_version_of_the_serializer_that_saves_bakes_again() @test
         assets::try_get(registry, raw)!!;
 
         test::eq(disk.bakes, before + 1);
+    };
+}
+
+<* The type has no code for its files. *>
+fn void a_type_in_json_bakes_to_bytes() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/b.mood", `{ "word": "calm" }`);
+        disk.write("Assets/b.mood.meta", `{ "id": 2 }`);
+        registry.register_serializer(assets::json_serializer{Mood}());
+        registry.register_baker(assets::baker{Mood}(fn(bake, mood)
+        {
+            bake.add(mood);
+            mood.word.free(bake.source.registry.allocator);
+            mood.word = "glad".copy(bake.source.registry.allocator);
+        }));
+        registry.register("Assets/b.mood");
+
+        test::eq(assets::try_load(registry, (assets::Handle{Mood}){ 2 })!!.word, "glad");
+        test::eq(assets::try_load(registry, (assets::Handle{Mood}){ assets::added_id(2, 1) })!!.word, "calm");
+
+        test::eq(disk.read("Baked/b.mood.mood").starts_with(assets::BYTES_MARK), true);
+        test::eq(disk.read("Assets/b.mood"), `{ "word": "calm" }`);
     };
 }
 
