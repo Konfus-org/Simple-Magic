@@ -2,16 +2,11 @@
 module magic::assets;
 import magic;
 
-// --- Constants and faults ---
-
-<* The shader did not compile. The log says why. *>
-excuse BAD_SHADER;
-
 // --- Types ---
 
 <*
  A program that a material can name. A `.glsl` file has it in GLSL, with names of Magic and of no renderer, so that each
- renderer can use the same file. The build bakes the file: it compiles the text.
+ renderer can use the same file. The gem of the renderer has the baker that compiles the text.
 
      #pragma lit
 
@@ -92,11 +87,18 @@ struct Shader
 
 // --- Public API ---
 
-<* Makes the serializer of `.shader` files, which the baker makes of `.glsl` files. Each app has it. *>
-fn assets::Serializer shader_serializer() => serializer{Shader}({ "shader", "glsl" }, &try_load_shader, &unload_shader);
-
-<* Makes the baker that compiles each shader. Each app has it. *>
-fn assets::Baker shader_baker() => baker{Shader}(&try_compile_shader);
+<* Makes the serializer of `.shader` files, which a baker makes of `.glsl` files. Each app has it. *>
+fn assets::Serializer shader_serializer()
+{
+    assets::Serializer made = serializer{Shader}(
+        { "shader", "glsl" },
+        &try_load_shader,
+        &unload_shader,
+        gems::@source_version($embed("shader.c3"))
+    );
+    made.needs_baker = true;
+    return made;
+}
 
 <*
  Writes a `.shader` file.
@@ -114,15 +116,9 @@ import magic;
 <*
  @param [&in] source
  @param [&inout] shader
- @return? BAD_SHADER
 *>
 fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
 {
-    if (!build::CAN_BAKE && source.path.ends_with(".glsl"))
-    {
-        source.registry.log.error("'%s' is not baked, and a release cannot do it.", source.path);
-        return BAD_SHADER~;
-    }
     shader.code = alloc::new_array(source.registry.allocator, char, source.data.len);
     shader.code[..] = source.data[..];
 }
@@ -134,30 +130,4 @@ fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
 fn void unload_shader(assets::Registry* registry, assets::Shader* shader)
 {
     alloc::free(registry.allocator, shader.code);
-}
-
-<*
- @param [&inout] bake
- @param [&inout] shader
- @return? BAD_SHADER
-*>
-fn void? try_compile_shader(assets::Bake* bake, assets::Shader* shader)
-{
-    assets::Registry* registry = bake.source.registry;
-    graphics::ShaderCompiler* compiler = registry.shader_compiler;
-    if (!compiler)
-    {
-        registry.log.error("'%s' is not compiled, and there is no shader compiler.", bake.source.path);
-        return BAD_SHADER~;
-    }
-    graphics::CompiledShader made = compiler.api.compile_shader(compiler, registry.allocator, bake.source.path);
-    if (made.code.len)
-    {
-        alloc::free(registry.allocator, shader.code);
-        shader.code = made.code;
-        return;
-    }
-    foreach (line : made.error.tsplit("\n")) if (line.len) registry.log.error("%s", line);
-    made.error.free(registry.allocator);
-    return BAD_SHADER~;
 }

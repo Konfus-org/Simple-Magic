@@ -69,19 +69,8 @@ const platform::LibrariesApi LIBRARIES = {
     .find_symbol = fn(l, library, name) => (void*)((FakeLibrary*)library).describe,
 };
 
-<* The code is the number of the compile, as long as nothing sets `shader_error`. *>
-const graphics::ShaderCompilerApi SHADER_COMPILER = {
-    .version = fn(compiler) => 0,
-    .compile_shader = fn(compiler, allocator, path)
-    {
-        Machine* machine = compiler.backend;
-        machine.did("compile_shader %s", path);
-        if (machine.shader_error.len) return { .error = machine.shader_error.copy(allocator) };
-        char[] code = alloc::new_array(allocator, char, 1);
-        code[0] = (char)++machine.compiles;
-        return { .code = code };
-    },
-};
+<* A gem that bakes shaders. The code is the number of the compile, as long as nothing sets `shader_error`. *>
+const FakeLibrary SHADER_GEM = { .file = "shaders" +++ platform::LIBRARY_EXT, .describe = &describe_shader_gem };
 
 <* Each upload gets the next number, so that a line of `calls` can name it. *>
 const graphics::Api RENDERER = {
@@ -254,6 +243,39 @@ macro @with_app(
     };
 }
 
+<* @param [&out] out *>
+fn uint describe_shader_gem(void* out, uint abi)
+{
+    return gems::describe(
+        out,
+        abi,
+        "shaders",
+        "1.0",
+        "Bakes shaders",
+        "The tests",
+        hooks: { .on_load = fn(gem) => gem.register_baker(assets::baker{assets::Shader}(&try_compile_shader)) }
+    );
+}
+
+<*
+ @param [&inout] bake
+ @param [&inout] shader
+*>
+fn void? try_compile_shader(assets::Bake* bake, assets::Shader* shader)
+{
+    assets::Registry* registry = bake.source.registry;
+    Machine* machine = registry.files.backend;
+    machine.did("compile_shader %s", bake.source.path);
+    if (machine.shader_error.len)
+    {
+        registry.log.error("%s", machine.shader_error);
+        return NOT_FOUND~;
+    }
+    alloc::free(registry.allocator, shader.code);
+    shader.code = alloc::new_array(registry.allocator, char, 1);
+    shader.code[0] = (char)++machine.compiles;
+}
+
 <*
  Run one frame at `now`, failing the test if the frame fails.
 
@@ -375,7 +397,6 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
         .files = FILES,
         .libraries = LIBRARIES,
         .threads = THREADS,
-        .shader_compiler = SHADER_COMPILER,
         .renderer = RENDERER,
         .entities = ecs::DEFAULTS,
         .backend = self,

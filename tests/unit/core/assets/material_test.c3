@@ -66,8 +66,8 @@ fn void a_material_loads_and_unloads_its_shader_and_its_textures() @test
         { "a.material.meta", `{ "id": 8 }` },
         { "a.png", "pixels" },
         { "a.png.meta", TEXTURE_META },
-        { "a.glsl", "code" },
-        { "a.glsl.meta", `{ "id": 10 }` },
+        { "a.shader", "code" },
+        { "a.shader.meta", `{ "id": 10 }` },
     };
     support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {

@@ -1,6 +1,6 @@
 <* The description that a gem gives of itself. *>
 module magic::gems;
-import std::collections::list;
+import std::collections::list, std::hash::fnv64a, magic;
 
 // --- Constants and faults ---
 
@@ -70,6 +70,7 @@ struct Description
     gems::Entries entries;
     gems::State state;
     gems::ReloadKind reload;
+    ulong source_version; // New after a change of what the gem bakes or loads. See `gems::@source_version`.
 }
 
 <* @param [&inout] gem : "the gem of the hook, with its app in `app` and its state slot in `state`" *>
@@ -105,7 +106,8 @@ macro uint describe(
     gems::Hooks hooks = {},
     gems::Entries implements = {},
     gems::State state = {},
-    gems::ReloadKind reload = HOT
+    gems::ReloadKind reload = HOT,
+    ulong source_version = 0
 )
 {
     if (abi == ABI_VERSION)
@@ -114,7 +116,7 @@ macro uint describe(
         *filled = {
             .name = name, .version = version, .description = description, .author = author,
             .dependency_count = requires.len, .hooks = hooks, .entries = implements, .state = state,
-            .reload = reload
+            .reload = reload, .source_version = source_version
         };
         filled.dependencies[:requires.len] = requires[..];
     }
@@ -132,6 +134,24 @@ macro gems::State @state($Type)
     $else
         return { .size = $Type::size };
     $endif
+}
+
+<*
+ Gives the `source_version` of a gem: the hash of each file that changes what its bakers and its serializers make. The
+ assets then bake again after a change of a file, and nobody has to count up a number. Give the `deps.sh` of the gem
+ too, because it has the version of a library. In a release, which bakes nothing, it gives 0 and keeps no file.
+
+     source_version: gems::@source_version($embed("stones.c3"), $embed("deps.sh"))
+*>
+macro ulong @source_version(...)
+{
+    ulong version;
+    $if build::CAN_BAKE:
+        $for var $i = 0; $i < $vaarg.len; $i++:
+            version = version * 31 + fnv64a::hash($vaarg[$i]);
+        $endfor
+    $endif
+    return version;
 }
 
 <* Gives the entries that the given `Api` tables set, with the names that `Apis.register` gives them. *>

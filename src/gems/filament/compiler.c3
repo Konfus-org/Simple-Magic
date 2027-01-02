@@ -3,61 +3,55 @@
  A release build does not have `compiler.cpp`.
 *>
 module filament @private;
-import filament::shaders, filament_c, std::hash::fnv64a, magic;
+import filament::shaders, filament_c, magic;
 
 // --- Private API ---
 
 <*
- Gives the hash of each file that a compiled shader depends on, so that nobody has to give the compiler a new number.
- `deps.sh` has the version of Filament.
+ The baker of the shaders. It gives the path to the translator and not the text, because a shader can include the files
+ beside it. The app waits for it.
 
- @param [&in] compiler
+ @param [&inout] bake
+ @param [&inout] shader
+ @return? shaders::BAD_SHADER
 *>
-fn ulong compiler_version(graphics::ShaderCompiler* compiler)
+fn void? try_compile_shader(assets::Bake* bake, assets::Shader* shader) => @pool()
 {
-    ulong version;
-    $if build::CAN_BAKE:
-        version = hash_on(version, $embed("compiler.c3"));
-        version = hash_on(version, $embed("compiler.cpp"));
-        version = hash_on(version, $embed("deps.sh"));
-        version = hash_on(version, $embed("shaders/translator.c3"));
-        version = hash_on(version, $embed("shaders/tokens.c3"));
-        version = hash_on(version, $embed("shaders/messages.c3"));
-        version = hash_on(version, $embed("shaders/vertex.glsl"));
-        version = hash_on(version, $embed("shaders/fragment.glsl"));
-    $endif
-    return version;
-}
-
-<* @param [in] source *>
-fn ulong hash_on(ulong version, char[] source) => version * 31 + fnv64a::hash(source);
-
-<* @param [&inout] compiler *>
-fn graphics::CompiledShader compile_shader(
-    graphics::ShaderCompiler* compiler,
-    Allocator allocator,
-    String path
-) => @pool()
-{
-    Filament* self = compiler.backend;
+    Filament* self = bake.state;
+    assets::Registry* registry = bake.source.registry;
+    String path = bake.source.path;
     Messages messages;
     messages.text.tinit();
-    debug::Log log = { .is_open = true }; // Not the log of the app, because the caller gets the messages.
+    debug::Log log = { .is_open = true }; // Not the log of the app, so that each mistake gets one line there.
     defer log.free();
     log.register_sink(&messages);
-    String? material = shaders::try_translate(tmem, &self.app.files, &log, path);
-    if (catch material) return { .error = messages.text.copy_str(allocator) };
+    String? material = shaders::try_translate(tmem, registry.files, &log, path);
+    if (catch material)
+    {
+        log_lines(registry.log, messages.text.str_view());
+        return shaders::BAD_SHADER~;
+    }
 
     DString output;
     output.tinit();
     usz size;
     char* made = filament_c::compile_shader(self.state, material.ptr, material.len, &size, &add_line, &output);
-    if (!made) return { .error = shaders::explain(allocator, material, path, output.str_view()) };
+    if (!made)
+    {
+        log_lines(registry.log, shaders::explain(tmem, material, path, output.str_view()));
+        return shaders::BAD_SHADER~;
+    }
 
     defer filament_c::free_code(made);
-    char[] code = alloc::new_array(allocator, char, (sz)size);
-    code[..] = made[:size];
-    return { .code = code };
+    alloc::free(registry.allocator, shader.code);
+    shader.code = alloc::new_array(registry.allocator, char, (sz)size);
+    shader.code[..] = made[:size];
+}
+
+<* @param [&inout] log *>
+fn void log_lines(debug::Log* log, String text)
+{
+    foreach (line : text.tsplit("\n")) if (line.len) log.error("%s", line);
 }
 
 <* @param [&inout] context : "a `DString`" *>

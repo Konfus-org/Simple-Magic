@@ -35,14 +35,22 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
         "Shows simpler versions of the models at a large distance",
         "Jeremy Hummel",
         hooks: { .on_load = &on_load, .on_unload = &on_unload, .on_update = &on_update },
-        state: gems::@state(State)
+        state: gems::@state(State),
+        source_version: gems::@source_version(
+            $embed("lod.c3"),
+            $embed("bindings.c3"),
+            $embed("choice/choice.c3"),
+            $embed("choice/trait.c3"),
+            $embed("pieces/pieces.c3"),
+            $embed("deps.sh")
+        )
     );
 }
 
 // --- Private API ---
 
 module lod @private;
-import std::collections::list, std::hash::fnv64a, std::math, lod::choice, lod::pieces, meshopt_c, magic;
+import std::collections::list, std::math, lod::choice, lod::pieces, meshopt_c, magic;
 
 <* The state of the gem. *>
 struct State
@@ -61,7 +69,7 @@ fn void on_load(gems::Gem* gem)
     if (!self.is_ready) self.chooser.init(gem.memory.allocator(ENTITY));
     self.is_ready = true;
     gem.register_asset_trait(assets::trait_type{Lod}());
-    gem.register_baker(assets::baker{assets::Model}(&try_make_levels, version()));
+    gem.register_baker(assets::baker{assets::Model}(&try_make_levels));
 }
 
 <* @param [&inout] gem *>
@@ -80,24 +88,6 @@ fn void on_unload(gems::Gem* gem)
 {
     State* self = gem.state;
     self.chooser.clear(&gem.app.world);
-}
-
-<*
- Gives the hash of each file that a level depends on, so that nobody has to give the gem a new number. `deps.sh` has the
- version of meshoptimizer.
-*>
-fn ulong version()
-{
-    ulong version;
-    $if build::CAN_BAKE:
-        version = version * 31 + fnv64a::hash($embed("lod.c3"));
-        version = version * 31 + fnv64a::hash($embed("bindings.c3"));
-        version = version * 31 + fnv64a::hash($embed("choice/choice.c3"));
-        version = version * 31 + fnv64a::hash($embed("choice/trait.c3"));
-        version = version * 31 + fnv64a::hash($embed("pieces/pieces.c3"));
-        version = version * 31 + fnv64a::hash($embed("deps.sh"));
-    $endif
-    return version;
 }
 
 <*

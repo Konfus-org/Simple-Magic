@@ -25,7 +25,6 @@ struct Registry
     platform::FileSystem* files; // Not owned.
     debug::Log* log; // Not owned.
     events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
-    graphics::ShaderCompiler* shader_compiler; // Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
     NameRegistry{assets::Serializer} serializers; // The last one that can read a file loads it.
     NameRegistry{assets::Baker} bakers; // In the order in which they run.
@@ -68,7 +67,6 @@ struct File @private
  @param [&inout] log : "must stay in memory until the registry is free"
  @param folder : "empty for an app with no assets"
  @param [inout] events : "gets each `events::AssetChange`; must stay in memory until the registry is free, or null"
- @param [inout] shader_compiler : "must stay in memory until the registry is free, or null"
  @param baked_folder : "gets the baked assets; must stay in memory until the registry is free"
 *>
 fn void Registry.init(
@@ -78,7 +76,6 @@ fn void Registry.init(
     debug::Log* log,
     String folder,
     events::Registry* events = null,
-    graphics::ShaderCompiler* shader_compiler = null,
     String baked_folder = "Baked"
 )
 {
@@ -87,7 +84,6 @@ fn void Registry.init(
         .files = files,
         .log = log,
         .events = events,
-        .shader_compiler = shader_compiler,
         .folder = folder,
         .baked_folder = baked_folder,
     };
@@ -101,7 +97,6 @@ fn void Registry.init(
     self.register_serializer(assets::domain_serializer());
     self.register_serializer(assets::shader_serializer());
     self.register_serializer(assets::texture_serializer());
-    self.register_baker(assets::shader_baker());
 
     if (!folder.len || !files.has_dir(folder)) return;
     @pool()

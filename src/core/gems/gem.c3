@@ -179,7 +179,8 @@ fn bool Gem.register_command(&self, cli::Command command)
 }
 
 <*
- Registers `serializer` until the gem unloads. The engine then frees the assets that it loaded, before `on_unload`.
+ Registers `serializer` until the gem unloads. The engine then frees the assets that it loaded, before `on_unload`. An
+ asset that bakes does so again after a change of the `source_version` of the gem.
 
  @param [&inout] self
  @return "false if a serializer calls this, or if a different type has the same type id"
@@ -187,6 +188,7 @@ fn bool Gem.register_command(&self, cli::Command command)
 *>
 fn bool Gem.register_asset_serializer(&self, assets::Serializer serializer)
 {
+    serializer.version = self.version_with(serializer.version);
     if (!self.app.assets.register_serializer(serializer)) return false;
     self.registrations.push({ .kind = ASSET_SERIALIZER, .asset_serializer = serializer });
     return true;
@@ -206,13 +208,16 @@ fn bool Gem.register_component(&self, ecs::ComponentType type)
 }
 
 <*
- Bakes each asset of the type with `baker` until the gem unloads.
+ Bakes each asset of the type with `baker` until the gem unloads. The assets bake again after a change of the
+ `source_version` of the gem. The baker gets the state of the gem in `bake.state`.
 
  @param [&inout] self
  @require baker.bake != null
 *>
 fn void Gem.register_baker(&self, assets::Baker baker)
 {
+    baker.version = self.version_with(baker.version);
+    baker.state = self.state;
     self.app.assets.register_baker(baker);
     self.registrations.push({ .kind = BAKER, .baker = baker });
 }
@@ -234,6 +239,13 @@ fn bool Gem.register_asset_trait(&self, assets::TraitType type)
 
 module magic::gems @private;
 import std::collections::list, magic;
+
+<*
+ Gives the version of a thing that the gem registers, which is new after a change of the thing or of the gem.
+
+ @param [&in] self
+*>
+fn ulong Gem.version_with(&self, ulong version) => version * 31 + self.description.source_version;
 
 <*
  Swaps the library of the gem for the new one while the app runs, and keeps the state.

@@ -787,28 +787,6 @@ fn void a_new_version_of_the_serializer_bakes_each_file_again() @test
     };
 }
 
-fn void a_new_version_of_the_shader_compiler_bakes_only_each_shader_again() @test
-{
-    FakeFile[*] files = {
-        { "b.glsl", "" },
-        { "b.glsl.meta", `{ "id": 2 }` },
-        { "c.model", `{}` },
-        { "c.model.meta", `{ "id": 3 }` },
-    };
-    support::@with_app(files: files[..]; app::Application* app, Machine* machine)
-    {
-        app.assets.register_baker(assets::baker{assets::Model}(fn(bake, model) {}));
-        app.assets.bake_all("");
-        test::eq(machine.heard.count("Baking '"), 2);
-        app.shader_compiler.api.version = fn(compiler) => 12;
-
-        app.assets.bake_all("");
-
-        test::eq(machine.heard.count("Baking 'Assets/b.glsl'"), 2);
-        test::eq(machine.heard.count("Baking '"), 3);
-    };
-}
-
 fn void a_change_of_the_steps_of_a_type_bakes_each_file_of_the_type_again() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)

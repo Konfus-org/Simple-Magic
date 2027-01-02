@@ -57,8 +57,8 @@ This is when the files bake:
   where, and the app keeps the last asset that was right.
 - `build.sh` runs each sample with the option `--bake`, so a mistake in an asset that bakes also fails the build.
 - The baked files are in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes,
-  or of what bakes it: the `version` of the serializer, the version of a baker of that type, or, for a shader, the
-  sources of the shader compiler. Its `.meta` file also counts, because a baker can read a trait.
+  or of what bakes it: the `source_version` of a gem that loads or bakes the type, or the `version` that a program gives
+  its serializer or its baker. Its `.meta` file also counts, because a baker can read a trait.
 - A release cannot bake, and has no `--bake`. Its serializers read a baked file as they read each other asset. So
   `build.sh --release` first does an optimized build, which then bakes a copy of the assets for the release.
 - With `--no-filament`, the build bakes nothing, so such a release shows no model.

@@ -112,6 +112,78 @@ fn void the_baker_of_a_gem_is_gone_with_the_gem() @test
     };
 }
 
+fn void a_new_source_version_of_a_gem_bakes_only_its_types_again() @test
+{
+    FakeFile[*] files = {
+        { "b.glsl", "" }, { "b.glsl.meta", `{ "id": 2 }` }, { "c.model", `{}` }, { "c.model.meta", `{ "id": 3 }` }
+    };
+    support::@with_app(libraries: { support::SHADER_GEM }, files: files[..]; app::Application* app, Machine* machine)
+    {
+        app.assets.register_baker(assets::baker{assets::Model}(fn(bake, model) {}));
+        test::eq(app.assets.bake_all(""), true);
+        gems::Gem* gem = loaded(app, "shaders");
+        gem.unload();
+        gem.description.source_version = 12;
+        gem.load();
+
+        test::eq(app.assets.bake_all(""), true);
+
+        test::eq(machine.heard.count("Baking 'Assets/b.glsl'"), 2);
+        test::eq(machine.heard.count("Baking 'Assets/c.model'"), 1);
+    };
+}
+
+fn void the_serializer_of_a_gem_has_the_source_version_of_the_gem() @test
+{
+    support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "archive");
+        ulong before = app.assets.serializers.items[^1].version;
+        gem.unload();
+        gem.description.source_version = 12;
+        gem.load();
+
+        test::ne(app.assets.serializers.items[^1].version, before);
+    };
+}
+
+<* The version of a JSON serializer is new after a change of its type, also if the gem does not name the file of it. *>
+fn void the_serializer_of_a_gem_keeps_its_own_version_too() @test
+{
+    support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "archive");
+        gem.register_asset_serializer(assets::json_serializer{Dust}());
+        ulong dust = app.assets.serializers.items[^1].version;
+
+        gem.register_asset_serializer(assets::json_serializer{Taken}());
+
+        test::ne(app.assets.serializers.items[^1].version, dust);
+    };
+}
+
+fn void the_baker_of_a_gem_gets_the_state_of_the_gem() @test
+{
+    FakeFile[*] files = { { "c.model", `{}` }, { "c.model.meta", `{ "id": 3 }` } };
+    support::@with_app(libraries: ARCHIVE[..], files: files[..]; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "archive");
+        uint bakes;
+        gem.state = &bakes;
+        defer gem.state = null;
+        gem.register_baker(assets::baker{assets::Model}(fn(bake, model) => (void)(*(uint*)bake.state)++));
+        // The one of a program, which has no state.
+        app.assets.register_baker(assets::baker{assets::Model}(fn(bake, model)
+        {
+            if (bake.state) return NOT_FOUND~;
+        }));
+
+        test::eq(app.assets.bake_all(""), true);
+
+        test::eq(bakes, 1u);
+    };
+}
+
 fn void the_asset_trait_of_a_gem_is_gone_with_the_gem() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)

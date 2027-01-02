@@ -22,7 +22,8 @@ const cli::Command HELLO @private = {
 <* @param [&out] out *>
 fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 {
-    // `gems::describe` also takes `requires`, `implements`, `state` and `reload` (src/core/gems/description.c3).
+    // `gems::describe` also takes `requires`, `implements`, `state`, `reload` and, for a gem that bakes or
+    // loads assets, `source_version` (src/core/gems/description.c3).
     return gems::describe(
         out,
         abi,
