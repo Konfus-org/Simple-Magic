@@ -173,11 +173,39 @@ fn void try_reload_reads_the_trait_again() @test
     };
 }
 
+fn void a_bake_with_a_wrong_trait_names_the_trait_in_the_log() @test
+{
+    @with_trait(`{ "strength": "much" }`; assets::Registry* registry, Machine* machine)
+    {
+        registry.register_loader(assets::baked_loader{Note}({ "txt" }, &try_read_note));
+        registry.register_bake_step(assets::bake_step{Note}(&try_add_scent));
+
+        test::@error(assets::try_load(registry, FIRST), assets::NOT_LOADED);
+
+        test::eq(machine.heard.count("'Assets/first.txt' has a wrong trait 'Scent': "), 1);
+    };
+}
+
+<* The watch gives a change only after the file is quiet, so an asset can load before. *>
+fn void a_load_reads_the_trait_again() @test
+{
+    @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
+    {
+        assets::try_get_trait{Scent}(registry, FIRST)!!;
+        machine.files[1].text = `{ "id": 1, "Scent": { "strength": 6 } }`;
+
+        assets::try_load(registry, FIRST)!!;
+
+        test::eq(assets::try_get_trait{Scent}(registry, FIRST)!!.strength, 6);
+    };
+}
+
 fn void try_read_trait_says_what_is_wrong() @test => @pool()
 {
     @with_trait(`{}`; assets::Registry* registry, Machine* machine)
     {
-        assets::Source source = { .registry = registry, .meta = `{ "id": 1, "Scent": { "strength": -1 } }` };
+        assets::Source source = { .registry = registry, .path = "a" };
+        source.meta = `{ "id": 1, "Scent": { "strength": -1 } }`;
         test::@error(assets::try_read_trait{Scent}(&source), NOT_FOUND); // From `try_check`.
 
         source.meta = `{ "id": 1 }`;

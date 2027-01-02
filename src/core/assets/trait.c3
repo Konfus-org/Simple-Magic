@@ -59,7 +59,7 @@ fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
      lod::Lod*? lod = assets::try_get_trait{lod::Lod}(registry, tree);
 
  @param [&inout] registry
- @return "not owned, valid until the end of the frame"
+ @return "not owned, valid until the end of the frame or a load of the asset"
  @return? NOT_FOUND : "the asset has no such trait, or the type is not registered; a wrong trait gives its own fault"
 *>
 macro Trait*? try_get_trait(assets::Registry* registry, handle) <Trait>
@@ -81,9 +81,14 @@ fn Trait? try_read_trait(assets::Source* source) <Trait>
 {
     assets::TraitType* type = source.registry.trait_type_of(Trait::cname);
     if (!type) return NOT_FOUND~;
-    Trait* trait = (Trait*)type.try_read_from(tmem, source.meta)!;
+    void*? trait = type.try_read_from(tmem, source.meta);
+    if (catch cause = trait)
+    {
+        source.registry.log.error("'%s' has a wrong trait '%s': %s.", source.path, type.name, cause);
+        return cause~;
+    }
     if (!trait) return NOT_FOUND~;
-    return *trait;
+    return *(Trait*)trait;
 }
 
 <*

@@ -277,7 +277,6 @@ fn void? Registry.try_reload(&self, ulong id, String name) => @pool()
     self.retry_failed();
     if (!file.users || !file.can_be(name) || !file.can_load()) return NOT_LOADED~;
     self.try_load_again(file)!;
-    file.free_traits(self.allocator);
     foreach (part : self.parts_of(id)) self.drop_asset(part); // The next `try_get` loads it.
 }
 
@@ -377,6 +376,8 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 
     file.asset = asset;
     file.version = ++self.last_version;
+    // They can be from before the last save. Not for a part, because a gem can load the parts that a trait names.
+    if (!file.part) file.free_traits(self.allocator);
 }
 
 <*

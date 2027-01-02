@@ -289,10 +289,16 @@ fn void Registry.reload(&self, String path) => @pool()
     {
         self.set_type(part, meta.type);
         if (!part.asset) continue;
+        if (!part.has_meta_type(part.asset_type))
+        {
+            self.drop_asset(part);
+            continue;
+        }
         // With no user of the whole asset, nothing read the new file yet.
-        if (is_right && !file.users && part.has_meta_type(part.asset_type)) is_right = @ok(self.try_bake(tmem, path));
+        assets::Loader* loader = self.loader_of(part);
+        if (is_right && !file.users && loader) is_right = @ok(self.try_bake_with(tmem, loader, path));
         // The next `try_get` loads it, if the new file has it. A file with a mistake keeps the old ones.
-        if (is_right || !part.has_meta_type(part.asset_type)) self.drop_asset(part);
+        if (is_right) self.drop_asset(part);
     }
     if (is_right)
     {

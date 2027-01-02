@@ -1,6 +1,6 @@
 <* Tests of the parts of an asset: which ones it has, and when they load again. *>
 module magic::tests::assets;
-import magic;
+import magic, magic::tests::assets::other;
 
 // --- Public API ---
 
@@ -251,6 +251,24 @@ fn void a_part_of_a_file_with_a_different_type_is_gone() @test
             test::eq(text_of(registry, second), "");
         };
     }
+}
+
+fn void a_part_changes_when_a_loader_of_a_different_type_reads_the_extension() @test
+{
+    FakeFile[*] files = { { "first.txt", "one two" }, { "first.txt.meta", `{ "id": 1 }` } };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register_loader(assets::baked_loader{Note}({ "txt" }, &try_read_note));
+        registry.register_bake_step(assets::bake_step{Note}(&try_split));
+        registry.register_loader(assets::loader{other::Note}({ "txt" }, &try_load_other));
+        assets::Handle{Note} second = assets::part(registry, FIRST, 2);
+        assets::try_load(registry, second)!!;
+        machine.files[0].text = "six ten";
+
+        registry.reload("Assets/first.txt");
+
+        test::eq(text_of(registry, second), "ten");
+    };
 }
 
 // --- Private API ---
