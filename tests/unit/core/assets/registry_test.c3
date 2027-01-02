@@ -291,6 +291,35 @@ fn void unregister_gives_the_type_the_serializer_that_it_had() @test
     };
 }
 
+<* The linker can give two functions with the same code one address. *>
+fn void unregister_keeps_a_serializer_with_the_same_functions_and_a_different_type() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register_serializer(meta_serializer());
+        assets::Serializer other = meta_serializer();
+        other.type = utils::type_id(Page);
+
+        registry.unregister_serializer(other);
+
+        (void)assets::try_load(registry, FIRST);
+        test::eq(text_of(registry, FIRST), FIRST_META.text);
+    };
+}
+
+fn void a_new_baker_leaves_the_assets_of_a_different_type_loaded() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        assets::try_load(registry, FIRST)!!;
+        ulong before = assets::try_version(registry, FIRST)!!;
+
+        registry.register_baker(assets::baker{Page}(fn(bake, page) {}));
+
+        test::eq(assets::try_version(registry, FIRST)!!, before);
+    };
+}
+
 fn void unregister_removes_the_serializer_with_the_same_extensions() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)

@@ -551,7 +551,7 @@ fn utils::TypeId Registry.type_of(&self, assets::File* file)
 fn String Registry.name_of(&self, utils::TypeId type)
 {
     assets::Serializer* serializer = self.serializers.find(type);
-    return serializer ? serializer.name : "type with no serializer";
+    return serializer ? serializer.name : "unknown type";
 }
 
 <*

@@ -2,6 +2,22 @@
 module magic::tests::ecs::domains;
 import magic, magic::tests::ecs::domains::other;
 
+// --- Types ---
+
+struct Crate <Item>
+{
+    Item item;
+}
+
+struct Chest <Item>
+{
+    Item item;
+}
+
+alias MarkCrate = Crate{Mark};
+
+alias MarkChest = Chest{Mark};
+
 // --- Public API ---
 
 fn void unregister_removes_the_component_type_with_the_same_defaults() @test
@@ -27,6 +43,18 @@ fn void a_component_type_with_the_name_of_another_is_refused() @test
     {
         test::eq(world.register_component(ecs::component_type{Mark}()), true);
         test::eq(world.register_component(ecs::component_type{other::Mark}()), false);
+    };
+}
+
+fn void two_generic_component_types_with_one_parameter_each_keep_their_name() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        test::eq(world.register_component(ecs::component_type{MarkCrate}()), true);
+        test::eq(world.register_component(ecs::component_type{MarkChest}()), true);
+
+        test::eq(world.find_type("Crate{Mark}").type, utils::type_id(MarkCrate));
+        test::eq(world.find_type("Chest{Mark}").type, utils::type_id(MarkChest));
     };
 }
 
