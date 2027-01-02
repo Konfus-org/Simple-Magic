@@ -92,7 +92,20 @@ fn void? try_read_value(json::JsonDeserializer* reader, Value* out) <Value>
         $case is_handle(Value):
             if (json::peek_char(reader) == '{') // As the JSON writer of C3 gives it.
             {
-                try_read_struct{Value}(reader, out)!;
+                bool has_id; // Without it, a wrong name such as `Id` would make an empty handle.
+                json::@read_entries(reader; String key)
+                {
+                    if (key == "id")
+                    {
+                        has_id = true;
+                        try_read_value{ulong}(reader, &out.id)!;
+                    }
+                    else
+                    {
+                        try_skip_value(reader)!;
+                    }
+                }!;
+                if (!has_id) return encoding::MALFORMED_DATA~;
             }
             else
             {

@@ -30,8 +30,8 @@ struct BakeRequest
 
 <*
  What bakes the assets of one type. Make one with `assets::baker`. A type can have more than one: each gets the asset as
- the one before it left it, in the order of the registration. The baker of a gem that reloads goes to the end, so the
- assets then bake again.
+ the one before it left it, in the order of the registration. The baker of a gem that reloads goes to the end. The
+ assets then bake again in the new order, but only if the versions of the bakers are different.
 *>
 struct Baker
 {
@@ -327,7 +327,7 @@ fn uint? Registry.try_make(
 
     self.files.delete_file(record_of(target)); // First, so that a write that stops part way bakes again.
     self.files.create_dir(target[:target.rindex_of_char('/') ?? 0]);
-    self.try_save(baked_path(target, 0, serializer.name), serializer.name, asset, file.baked_meta(meta)!)!;
+    self.try_save(baked_path(target, 0, serializer.name), serializer.name, asset, self.baked_meta(file, meta)!)!;
     foreach (i, added : bake.added)
     {
         String added_meta = string::tformat(`{ "id": %d }`, added_id(id, (uint)i + 1));
@@ -340,23 +340,28 @@ fn uint? Registry.try_make(
  Gives the meta file of the baked asset: the one of the person, with the traits as the bakers left them.
 
  @param [&in] self
+ @param [&in] file
  @param meta : "what the person wrote"
  @return "from the temporary allocator"
 *>
-fn String? File.baked_meta(&self, String meta)
+fn String? Registry.baked_meta(&self, assets::File* file, String meta)
 {
     DString made;
     made.tinit();
     foreach (entry : try_split_json(meta)!)
     {
-        if (!self.has_trait(entry.name)) append_entry(&made, entry.name, (String)entry.value)!;
+        if (!file.has_trait(entry.name)) append_entry(&made, entry.name, (String)entry.value)!;
     }
-    for (FileTrait* trait = self.traits; trait; trait = trait.next)
+    for (FileTrait* trait = file.traits; trait; trait = trait.next)
     {
         if (!trait.data) continue;
         DString text;
         text.tinit();
-        trait.type.write(trait.data, &text)!;
+        if (catch err = trait.type.write(trait.data, &text))
+        {
+            self.log.error("Cannot save the trait '%s' of '%s': %s.", trait.type.name, file.path, err);
+            return err~;
+        }
         append_entry(&made, utils::short_name(trait.type.name), text.str_view())!;
     }
     made.append(" }\n");
@@ -640,6 +645,8 @@ fn String record_of(String target) => string::tformat("%s.baked", target);
 fn String Registry.baker_line(&self, assets::Serializer* serializer)
 {
     ulong tools = self.version_of_bakers(serializer.name) * 31 + core_version();
+    assets::Serializer* saver = self.reader_of(serializer.name, baked_extension(serializer.name));
+    if (saver) tools = tools * 31 + saver.version;
     graphics::ShaderCompiler* compiler = self.shader_compiler;
     if (compiler && serializer.name == assets::Shader::cname) tools = tools * 31 + compiler.api.version(compiler);
     return string::tformat("%s %x %016x", serializer.name, serializer.version, tools);

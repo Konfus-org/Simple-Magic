@@ -293,6 +293,8 @@ fn void a_handle_can_be_its_id_or_an_object_with_the_id() @test
 fn void an_object_with_a_wrong_id_is_no_handle() @test
 {
     test::ne(fault_of(`{ "song": { "id": "12" } }`), (fault){});
+    test::ne(fault_of(`{ "song": {} }`), (fault){});
+    test::ne(fault_of(`{ "song": { "Id": 12 } }`), (fault){});
     test::ne(fault_of(`{ "song": { "id": -1 } }`), (fault){});
     test::ne(fault_of(`{ "song": { "id": 12 }`), (fault){});
 }

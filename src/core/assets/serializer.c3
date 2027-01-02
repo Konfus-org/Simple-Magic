@@ -78,7 +78,7 @@ alias SaveFn <Loaded> = fn void(Loaded* asset, DString* out);
 
  @param [in] extensions : "of the files that the serializer reads, without the dot"
  @param unload : "null if the assets own nothing"
- @param version : "a new number after a change of `load`, for what keeps a result of it, such as the baker"
+ @param version : "a new number after a change of `load` or of the method `save`, so that the assets bake again"
  @require extensions.len > 0 && extensions.len <= MAX_EXTENSIONS : "a serializer has 1 to 4 extensions"
  @require load != null
 *>

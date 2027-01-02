@@ -480,6 +480,25 @@ fn void a_type_whose_baked_file_no_serializer_reads_does_not_bake() @test
     };
 }
 
+fn void a_new_version_of_the_serializer_that_saves_bakes_again() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/b.raw", "two");
+        disk.write("Assets/b.raw.meta", `{ "id": 2 }`);
+        registry.register_serializer(assets::serializer{Poem}({ "raw" }, &try_read_raw, &unload_poem));
+        registry.register("Assets/b.raw");
+        assets::Handle{Poem} raw = { 2 };
+        assets::try_load(registry, raw)!!;
+        int before = disk.bakes;
+
+        registry.register_serializer(assets::serializer{Poem}({ "poem" }, &try_read_poem, &unload_poem, 2));
+        assets::try_get(registry, raw)!!;
+
+        test::eq(disk.bakes, before + 1);
+    };
+}
+
 <* A number that is infinite has no JSON. *>
 fn void a_trait_that_json_cannot_keep_is_a_mistake() @test
 {
@@ -493,7 +512,7 @@ fn void a_trait_that_json_cannot_keep_is_a_mistake() @test
 
         test::@error(assets::bake(registry, "Assets/a.poem"), assets::NOT_BAKED);
 
-        test::eq(disk.heard.count("'Assets/a.poem' is not baked: json::INVALID_NUMBER"), 1);
+        test::eq(disk.heard.count("Size' of 'Assets/a.poem': json::INVALID_NUMBER"), 1);
     };
 }
 
