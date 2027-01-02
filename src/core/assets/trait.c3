@@ -75,7 +75,7 @@ macro Trait*? try_get_trait(assets::Registry* registry, handle) <Trait>
 
  @param [&in] source
  @return "with its slices and texts from the temporary allocator"
- @return? NOT_FOUND : "the meta file has no such trait, or the type is not registered; a wrong trait gives its own fault"
+ @return? NOT_FOUND : "the meta file has no such trait, or its type is not registered; a wrong one gives its own fault"
 *>
 fn Trait? try_read_trait(assets::Source* source) <Trait>
 {
