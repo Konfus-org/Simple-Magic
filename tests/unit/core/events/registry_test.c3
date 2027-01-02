@@ -485,10 +485,7 @@ fn bool Recorder.on_resize(&self, void* sender, events::WindowResize* evt)
  @param [in] sender
  @param [&in] evt
 *>
-fn bool Recorder.on_open(&self, void* sender, events::WindowOpened* evt)
-{
-    return self.keep(type_id(events::WindowOpened));
-}
+fn bool Recorder.on_open(&self, void* sender, events::WindowOpened* evt) => self.keep(type_id(events::WindowOpened));
 
 <*
  @param [&inout] self
@@ -508,10 +505,7 @@ fn bool Recorder.on_open_leave(&self, void* sender, events::WindowOpened* evt)
  @param [in] sender
  @param [&in] evt
 *>
-fn bool Recorder.on_press(&self, void* sender, events::InputPress* evt)
-{
-    return self.keep(type_id(events::InputPress));
-}
+fn bool Recorder.on_press(&self, void* sender, events::InputPress* evt) => self.keep(type_id(events::InputPress));
 
 <*
  @param [&inout] self
@@ -536,10 +530,7 @@ fn bool Recorder.on_explosion(&self, void* sender, Explosion* evt)
  @param [in] sender
  @param [&in] evt
 *>
-fn bool other_hook(Recorder* r, void* sender, events::WindowResize* evt)
-{
-    return r.keep(type_id(events::WindowResize));
-}
+fn bool other_hook(Recorder* r, void* sender, events::WindowResize* evt) => r.keep(type_id(events::WindowResize));
 
 <* @param [&inout] self *>
 fn bool Recorder.keep(&self, TypeId type)

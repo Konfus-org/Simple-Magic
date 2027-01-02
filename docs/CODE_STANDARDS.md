@@ -100,7 +100,8 @@ goes around our modules. `build.sh` checks the first row.
 
 - Do not repeat the module in a name: `events::Registry`, not `EventRegistry`.
 - Write the module before each type of `src/core`, also in its own module: `gems::Loader`, not `Loader`. The exceptions
-  are the declaration of the type and of its methods, and a type that a gem, a test or the QA app keeps for itself.
+  are the declaration of the type and of its methods, a type that a gem, a test or the QA app keeps for itself, and a
+  type of the root module `magic`.
 - Put the action first: `read_dir`, `find_symbol`.
 - Use the words that the code already uses. One word means one thing.
 - Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl`.

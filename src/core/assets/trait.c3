@@ -85,10 +85,7 @@ macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trai
  @param [&inout] self
  @return "not owned, valid until the end of the frame or a load of the asset; null if the log says that there is none"
 *>
-macro Registry.add_trait(&self, handle, $Type)
-{
-    return ($Type*)self.make_trait(handle.id, type_id($Type), $Type::cname);
-}
+macro Registry.add_trait(&self, handle, $Type) => ($Type*)self.make_trait(handle.id, type_id($Type), $Type::cname);
 
 <*
  Lets a meta file name the trait type. A gem calls `Gem.register_asset_trait`.
