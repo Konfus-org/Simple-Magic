@@ -32,6 +32,8 @@ struct Ball
 struct Chooser
 {
     HashMap{ulong, KnownModel} models; // By the id of the full model.
+    // The id of the full model of each level. It stays after the model is gone: an entity can still have a level.
+    HashMap{ulong, ulong} full_ids;
     List{ecs::Eye} eyes; // The cameras of the last update.
 }
 
@@ -41,6 +43,7 @@ struct Chooser
 fn void Chooser.init(&self, Allocator allocator)
 {
     self.models.init(allocator);
+    self.full_ids.init(allocator);
     self.eyes.init(allocator, 0);
 }
 
@@ -48,6 +51,7 @@ fn void Chooser.init(&self, Allocator allocator)
 fn void Chooser.free(&self)
 {
     self.models.free();
+    self.full_ids.free();
     self.eyes.free();
 }
 
@@ -72,7 +76,7 @@ fn void Chooser.update(&self, ecs::World* world)
         if (shown.id != last.id)
         {
             last = *shown;
-            full = assets::whole(world.assets, last);
+            full = self.full_of(last);
             known = self.find(world.assets, full);
         }
         if (known && known.levels.len)
@@ -97,10 +101,11 @@ fn void Chooser.clear(&self, ecs::World* world)
 {
     world.@each(ModelRow; ecs::Entity entity, ModelRow it)
     {
-        it.renderer.model = assets::whole(world.assets, it.renderer.model);
+        it.renderer.model = self.full_of(it.renderer.model);
     };
     self.models.@each(; ulong id, KnownModel known) { known.free(world.assets, self.models.allocator); };
     self.models.clear();
+    self.full_ids.clear();
 }
 
 <* @param [&in] model *>
@@ -131,7 +136,7 @@ fn lod::Level[] levels_for(Allocator allocator, lod::Lod* trait, float radius)
 {
     if (trait.levels.len) return trait.levels;
     lod::Level[] levels = alloc::new_array(allocator, lod::Level, DEFAULTS.len);
-    foreach (i, level : DEFAULTS) levels[i] = { distance_of(radius, level.size), level.triangles };
+    foreach (i, level : DEFAULTS) levels[i] = { distance_of(radius, level.size), level.triangles, {} };
     return levels;
 }
 
@@ -184,6 +189,16 @@ fn void Chooser.forget_old(&self, assets::Registry* registry) => @pool()
 }
 
 <*
+ Gives the full model of a level, or `shown` if that is no level.
+
+ @param [&in] self
+*>
+fn assets::Handle{assets::Model} Chooser.full_of(&self, assets::Handle{assets::Model} shown)
+{
+    return { self.full_ids.get(shown.id) ?? shown.id };
+}
+
+<*
  Gives what the gem knows of a model, and loads its levels at the first use.
 
  @param [&inout] self
@@ -197,24 +212,19 @@ fn KnownModel* Chooser.find(&self, assets::Registry* registry, assets::Handle{as
     if (catch model) return null;
 
     KnownModel made = { .full = full, .ball = ball_around(model), .version = assets::try_version(registry, full) ?? 0 };
-    lod::Lod*? trait = assets::try_get_trait{lod::Lod}(registry, full);
+    lod::Lod*? trait = registry.try_get_trait(full, lod::Lod);
     if (try trait)
     {
         List{ReadyLevel} ready;
         ready.tinit();
-        foreach (i, level : levels_for(tmem, trait, made.ball.radius))
+        foreach (level : trait.levels)
         {
-            assets::Handle{assets::Model} part = assets::part(registry, full, (uint)i + 1);
-            assets::Model*? simple = assets::try_load(registry, part);
-            if (catch simple) continue;
-            if (!simple.meshes.len)
-            {
-                assets::unload(registry, part);
-                continue;
-            }
-            ready.push({ part, level.distance });
+            if (!level.model.id) continue; // Nothing baked it.
+            if (catch assets::try_load(registry, level.model)) continue; // The log says why.
+            ready.push({ level.model, level.distance });
         }
         made.levels = ready.to_array(self.models.allocator);
+        foreach (level : made.levels) self.full_ids.set(level.model.id, full.id);
     }
     self.models.set(full.id, made);
     return self.models.get_ref(full.id) ?? null;

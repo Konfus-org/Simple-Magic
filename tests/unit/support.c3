@@ -15,6 +15,9 @@ const usz MAX_LIBRARIES = 12;
 
 const usz MAX_FILES = 24;
 
+<* The folder of the baked files, in which a `Machine` keeps what an app writes. *>
+const String BAKED_FOLDER = "Baked/";
+
 <* A command line with no options. *>
 const String[] NO_OPTIONS = { "app" };
 
@@ -39,7 +42,7 @@ const platform::ClockApi CLOCK = {
 
 const platform::FileSystemApi FILES = {
     .copy_file = fn(f, from, to) => machine_of(f).did("copy_file %s %s", from, to),
-    .delete_file = fn(f, path) => machine_of(f).did("delete_file %s", path),
+    .delete_file = &delete_file,
     .move_file = fn(f, from, to) => machine_of(f).did("move_file %s %s", from, to),
     .has_file = &has_file,
     .has_dir = fn(f, path) => machine_of(f).did("has_dir %s", path) && !path.contains("."),
@@ -49,7 +52,7 @@ const platform::FileSystemApi FILES = {
     .read_dir = &read_dir,
     .stat_dir = &stat_dir,
     .try_read_file = &try_read_file,
-    .write_file = fn(f, path, data) => machine_of(f).did("write_file %s %s", path, (String)data),
+    .write_file = &write_file,
 };
 
 const platform::ThreadsApi THREADS = {
@@ -168,6 +171,7 @@ struct Machine (app::Hooks)
     FakeLibrary[MAX_LIBRARIES] libraries;
     FakeFile[MAX_FILES] files; // What is in its asset folder.
     chrono::Nanos[MAX_FILES] file_stamps; // The modification stamp of each one of `files`; 0 for a file that is gone.
+    List{FakeFile} baked; // What the app wrote in `BAKED_FOLDER`, by path. Owned.
     Backing backing; // Everything the app allocates comes from here.
 
     chrono::Millis now;
@@ -363,6 +367,7 @@ fn void Machine.init(&self, FakeLibrary[] libraries = {}, FakeFile[] files = {})
     foreach (&stamp : self.file_stamps) *stamp = 1;
     self.heard.init();
     self.calls.init();
+    self.baked.init(mem);
     self.platform = {
         .window = WINDOW,
         .input = INPUT,
@@ -387,6 +392,8 @@ fn void Machine.free(&self)
 {
     self.heard.free();
     self.calls.free();
+    for (sz i = self.baked.len(); i > 0; i--) self.forget_baked(self.baked[i - 1].name);
+    self.baked.free();
 }
 
 <*
@@ -562,6 +569,7 @@ fn bool has_file(platform::FileSystem* files, String path)
 {
     Machine* machine = files.backend;
     if (!machine.did("has_file %s", path)) return false;
+    if (path.starts_with(BAKED_FOLDER)) return @ok(machine.try_baked(path));
     return !path.starts_with(ASSET_FOLDER) || @ok(machine.try_file_at(path));
 }
 
@@ -626,7 +634,67 @@ fn char[]? try_read_file(platform::FileSystem* files, Allocator allocator, Strin
         if (!file) return platform::FILE_NOT_FOUND~;
         return (char[])file.text.copy(allocator);
     }
+    if (path.starts_with(BAKED_FOLDER))
+    {
+        FakeFile* baked = machine_of(files).try_baked(path) ?? null;
+        if (!baked) return platform::FILE_NOT_FOUND~;
+        return (char[])baked.text.copy(allocator);
+    }
     return (char[])string::format(allocator, "the text of %s", path);
+}
+
+<*
+ As on a disk, a write goes to the end of the file.
+
+ @param [&inout] files
+ @param [in] data
+*>
+fn bool write_file(platform::FileSystem* files, String path, char[] data)
+{
+    Machine* machine = files.backend;
+    if (!machine.did("write_file %s %s", path, (String)data)) return false;
+    if (!path.starts_with(BAKED_FOLDER)) return true;
+    if (try file = machine.try_baked(path))
+    {
+        String old = file.text;
+        file.text = old.concat(mem, (String)data);
+        old.free(mem);
+        return true;
+    }
+    machine.baked.push({ path.copy(mem), ((String)data).copy(mem) });
+    return true;
+}
+
+<* @param [&inout] files *>
+fn bool delete_file(platform::FileSystem* files, String path)
+{
+    Machine* machine = files.backend;
+    if (!machine.did("delete_file %s", path)) return false;
+    machine.forget_baked(path);
+    return true;
+}
+
+<*
+ @param [&inout] self
+ @return? NOT_FOUND
+*>
+fn FakeFile*? Machine.try_baked(&self, String path)
+{
+    foreach (&file : self.baked) if (file.name == path) return file;
+    return NOT_FOUND~;
+}
+
+<* @param [&inout] self *>
+fn void Machine.forget_baked(&self, String path)
+{
+    foreach (i, file : self.baked)
+    {
+        if (file.name != path) continue;
+        self.baked.remove_at(i);
+        file.name.free(mem);
+        file.text.free(mem);
+        return;
+    }
 }
 
 <* @param [&in] libraries *>

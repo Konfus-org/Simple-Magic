@@ -153,15 +153,15 @@ fn void*? Registry.try_load(&self, ulong id, String name)
 {
     assets::File* file = self.try_find_file(id, name)!;
     // A file that loads now can have failed before, and then the log must say that it needs itself.
-    if (!file.asset && file.state != LOADING && !file.can_load()) return NOT_LOADED~;
+    if (!file.asset && !file.is_loading() && !file.can_load()) return NOT_LOADED~;
 
     // The first user sets the type. A copy, because the text can be in the library of a gem.
-    bool is_first = !file.users && file.state != LOADING;
+    bool is_first = !file.users && !file.is_loading();
     if (is_first) file.asset_type = name.copy(self.allocator);
     defer catch if (is_first) self.forget_type(file);
 
     // An asset that reloads is there, but it must not become its own user: that user would never leave.
-    if (!file.asset || file.state == LOADING) self.try_load_file(file)!;
+    if (!file.asset || file.is_loading()) self.try_load_file(file)!;
     file.users++;
     return file.asset;
 }
@@ -178,7 +178,7 @@ fn void? Registry.try_add_dependency(&self, ulong id, String name)
 {
     assets::File* file = self.try_find_file(id, name)!;
     // Its new user would be the asset itself, and would never leave. The load says so in the log.
-    if (file.state == LOADING) return self.try_load_file(file);
+    if (file.is_loading()) return self.try_load_file(file);
 
     if (!file.users) file.asset_type = name.copy(self.allocator);
     // The log says why it did not load.
@@ -195,9 +195,8 @@ fn bool Registry.is_asset(&self, ulong id, String name)
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return false;
     if (!file.can_be(name)) return false;
-    // The type in the meta file or of a user is enough. A file that is gone has no extension, and its type is known
-    // when it comes back.
-    return file.state == MISSING || file.meta_type.len || file.users || !self.is_for_others(file, name);
+    // A file that is gone has no extension, and its type is known when it comes back.
+    return file.state == MISSING || file.users || !self.is_for_others(file, name);
 }
 
 <*
@@ -210,7 +209,7 @@ fn bool Registry.is_asset(&self, ulong id, String name)
 fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool()
 {
     // An empty slot is not a mistake, and the log has the line of a handle that failed.
-    if (self.loads_nothing || !id || id & FAILED_BIT) return NOT_LOADED~;
+    if (!id || id & FAILED_BIT) return NOT_LOADED~;
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file)
     {
@@ -277,7 +276,6 @@ fn void? Registry.try_reload(&self, ulong id, String name) => @pool()
     self.retry_failed();
     if (!file.users || !file.can_be(name) || !file.can_load()) return NOT_LOADED~;
     self.try_load_again(file)!;
-    foreach (part : self.parts_of(id)) self.drop_asset(part); // The next `try_get` loads it.
 }
 
 <*
@@ -330,35 +328,35 @@ fn void Registry.unload(&self, ulong id, String name) => @pool()
 *>
 fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 {
-    if (self.running_unloads)
+    if (self.has_state(UNLOADING))
     {
         // The loader of the file can be on its way out, and then nothing frees what it loads now.
         self.log.error("'%s' did not load: a loader frees an asset now.", file.path);
         return NOT_LOADED~;
     }
-    if (file.state == LOADING)
+    if (file.is_loading())
     {
         self.log.error("'%s' did not load: it needs itself.", file.path);
         return NOT_LOADED~;
     }
 
     file.state = LOADING;
-    self.running_loads++;
     defer
     {
         // A reload that failed keeps the old asset.
         file.state = file.asset ? LOADED : FAILED;
-        self.running_loads--;
     }
 
+    String? path = bake(self, file.path);
+    if (catch path) return NOT_LOADED~; // The log says why.
     assets::Loader* loader = self.loader_of(file);
     if (!loader)
     {
         self.log.error("'%s' did not load: no loader of '%s' reads its extension.", file.path, file.asset_type);
         return NOT_LOADED~;
     }
-    String? meta = self.files.try_read_text(tmem, string::tformat("%s%s", file.path, META_EXT));
-    String? data = self.files.try_read_text(tmem, file.path);
+    String? meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT));
+    String? data = self.files.try_read_text(tmem, path);
     if (catch meta, data)
     {
         self.log.error("'%s' did not load: the file or its meta file did not read.", file.path);
@@ -366,8 +364,10 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     void* asset = self.new_asset(loader);
-    assets::Source source = { .registry = self, .path = file.path, .meta = meta, .data = (char[])data };
-    if (catch err = loader.try_fill(&source, file.part, asset))
+    assets::Source source = {
+        .registry = self, .id = self.id_of(file.path), .path = path, .meta = meta, .data = (char[])data
+    };
+    if (catch err = loader.load(&source, asset))
     {
         alloc::free(self.allocator, asset);
         self.log.error("'%s' did not load: %s.", file.path, err);
@@ -375,9 +375,8 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     file.asset = asset;
-    file.version = ++self.last_version;
-    // They can be from before the last save. Not for a part, because a gem can load the parts that a trait names.
-    if (!file.part) file.free_traits(self.allocator);
+    file.version++;
+    file.free_traits(self.allocator); // They can be from before the last save.
 }
 
 <*
@@ -411,13 +410,14 @@ fn void Registry.drop_asset(&self, assets::File* file)
  Frees `asset`, which the loader of `file` made.
 
  @param [&inout] self
- @param [&in] file
+ @param [&inout] file
  @param [&inout] asset
 *>
 fn void Registry.free_asset(&self, assets::File* file, void* asset)
 {
-    self.running_unloads++;
-    defer self.running_unloads--;
+    assets::FileState before = file.state;
+    file.state = UNLOADING;
+    defer file.state = before;
     // Its loader is there: the registry drops the assets of a loader before a different one takes its place.
     assets::Loader* loader = self.loader_of(file);
     if (loader && loader.unload) loader.unload(self, asset);

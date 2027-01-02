@@ -25,17 +25,30 @@ fn void a_shader_that_is_a_text_compiles_when_it_loads() @test
     };
 }
 
-fn void a_shader_that_is_compiled_loads_as_it_is() @test => @pool()
+fn void a_shader_that_is_baked_loads_as_it_is() @test
 {
-    support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
+    FakeFile[*] files = { { "water.glsl.shader", "co\0de" }, { "water.glsl.shader.meta", `{ "id": 7 }` } };
+    support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {
-        machine.files[0].text = baked_file("co\0de");
+        // As in a release, which has no step.
+        app.assets.unregister_bake_step(assets::shader_step());
 
         assets::Shader* water = assets::try_load(&app.assets, WATER)!!;
 
         test::eq((String)water.code, "co\0de");
         test::eq(machine.calls.count("compile_shader"), 0);
     };
+}
+
+fn void write_gives_the_code() @test
+{
+    DString file;
+    file.init(mem);
+    defer file.free();
+
+    (assets::Shader){ .code = (char[])"co\0de"[..] }.write(&file);
+
+    test::eq(file.str_view(), "co\0de");
 }
 
 fn void each_mistake_in_a_shader_gets_a_line_in_the_log() @test
@@ -48,7 +61,7 @@ fn void each_mistake_in_a_shader_gets_a_line_in_the_log() @test
 
         test::eq(machine.heard.count("water.glsl:2: No such name."), 1);
         test::eq(machine.heard.count("water.glsl:5: No such type."), 1);
-        test::eq(machine.heard.count("'Assets/water.glsl' did not load"), 1);
+        test::eq(machine.heard.count("'Assets/water.glsl' is not baked"), 1);
     };
 }
 
@@ -59,6 +72,7 @@ fn void a_shader_stays_when_its_new_text_does_not_compile() @test
         assets::try_load(&app.assets, WATER)!!;
         ulong version = assets::try_version(&app.assets, WATER)!!;
         machine.shader_error = "water.glsl:2: No such name.";
+        machine.files[0].text = "void surface() { no }";
 
         app.assets.reload("Assets/water.glsl");
 
@@ -73,6 +87,7 @@ fn void a_shader_changes_after_its_text_is_right_again() @test
     {
         assets::try_load(&app.assets, WATER)!!;
         machine.shader_error = "water.glsl:2: No such name.";
+        machine.files[0].text = "void surface() { no }";
         app.assets.reload("Assets/water.glsl");
         machine.shader_error = "";
 

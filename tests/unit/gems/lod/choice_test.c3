@@ -166,9 +166,9 @@ fn void each_model_has_its_own_levels() @test
         chooser.update(&app.world);
 
         test::eq(level_of(app, house), 1);
-        test::eq(level_of(app, tree), 0);
+        test::eq(app.world.get(tree, components::Renderer).model.id, graphics::TREE);
         test::eq(level_of(app, second), 2);
-        test::eq(level_of(app, nothing), 0);
+        test::eq(app.world.get(nothing, components::Renderer).model.id, 0UL);
     };
 }
 
@@ -347,13 +347,15 @@ fn void clear_gives_each_entity_its_full_model() @test
 
 fn void levels_that_are_not_from_near_to_far_are_wrong() @test
 {
-    lod::Level[*] wrong = { { 0, 0.5 }, { -1, 0.5 }, { 10, 0 }, { 10, 1 }, { float::nan, 0.5 }, { 5, 0.5 } };
+    lod::Level[*] wrong = {
+        { 0, 0.5, {} }, { -1, 0.5, {} }, { 10, 0, {} }, { 10, 1, {} }, { float::nan, 0.5, {} }, { 5, 0.5, {} }
+    };
     foreach (level : wrong)
     {
-        lod::Level[*] levels = { { 5, 0.5 }, level };
+        lod::Level[*] levels = { { 5, 0.5, {} }, level };
         test::@error((lod::Lod){ .levels = &levels }.try_check(), lod::BAD_LEVELS);
     }
-    lod::Level[*] right = { { 5, 0.5 }, { 6, 0.9 } };
+    lod::Level[*] right = { { 5, 0.5, {} }, { 6, 0.9, {} } };
     (lod::Lod){ .levels = &right }.try_check()!!;
     (lod::Lod){}.try_check()!!;
 }
@@ -373,7 +375,7 @@ fn void the_ball_of_a_model_is_around_the_box_of_all_its_meshes() @test
 
 fn void a_trait_chooses_its_levels_before_the_gem() @test => @pool()
 {
-    lod::Level[*] own = { { 5, 0.5 } };
+    lod::Level[*] own = { { 5, 0.5, {} } };
 
     test::eq(choice::levels_for(tmem, &&(lod::Lod){ .levels = &own }, 2).len, 1);
     lod::Level[] levels = choice::levels_for(tmem, &&(lod::Lod){}, 2);
@@ -409,23 +411,24 @@ macro @with_chooser(; @body(app::Application* app, Machine* machine, choice::Cho
 }
 
 <*
- Gives each level one empty mesh.
+ Gives the model one model with one empty mesh for each level, but none for a level that is not worth it.
 
- @param [&in] source
+ @param [&inout] bake
  @param [&in] model
 *>
-fn assets::Model[]? try_make_levels(assets::Source* source, assets::Model* model) => @pool()
+fn void? try_make_levels(assets::Bake* bake, assets::Model* model) => @pool()
 {
-    lod::Lod? trait = assets::try_read_trait{lod::Lod}(source);
-    if (catch trait) return {};
-    Allocator allocator = source.registry.allocator;
-    lod::Level[] levels = choice::levels_for(tmem, &trait, 1);
-    assets::Model[] made = alloc::new_array(allocator, assets::Model, levels.len);
-    foreach (i, level : levels)
+    assets::Registry* registry = bake.source.registry;
+    lod::Lod*? trait = registry.try_get_trait((assets::Handle{assets::Model}){ bake.source.id }, lod::Lod);
+    if (catch trait) return;
+    float radius = choice::ball_around(model).radius;
+    if (!trait.levels.len) trait.levels = choice::levels_for(registry.allocator, trait, radius);
+    foreach (&level : trait.levels)
     {
-        if (level.triangles != NOT_WORTH_IT) made[i].meshes = alloc::new_array(allocator, assets::Mesh, 1);
+        if (level.triangles == NOT_WORTH_IT) continue;
+        assets::Mesh[1] meshes;
+        level.model = bake.add(&&(assets::Model){ &meshes });
     }
-    return made;
 }
 
 <*
@@ -438,14 +441,16 @@ fn void move(app::Application* app, ecs::Entity camera, float x)
 }
 
 <*
- Gives the number of the part that the entity shows, or -1 for a different model.
+ Gives the number of the level of the house that the entity shows, or -1 for a different model.
 
  @param [&inout] app
 *>
 fn int level_of(app::Application* app, ecs::Entity entity)
 {
     assets::Handle{assets::Model} shown = app.world.get(entity, components::Renderer).model;
-    assets::Handle{assets::Model} full = assets::whole(&app.assets, shown);
-    for (uint i; i <= 3; i++) if (assets::part(&app.assets, full, i).id == shown.id) return (int)i;
+    if (shown.id == graphics::HOUSE) return 0;
+    lod::Lod*? trait = app.assets.try_get_trait((assets::Handle{assets::Model}){ graphics::HOUSE }, lod::Lod);
+    if (catch trait) return -1;
+    foreach (i, level : trait.levels) if (level.model.id == shown.id) return (int)i + 1;
     return -1;
 }

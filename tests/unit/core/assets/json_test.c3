@@ -48,6 +48,27 @@ struct Size
     float width;
 }
 
+enum Mood2
+{
+    GLAD,
+    SAD,
+}
+
+<* A value with a field of each kind that JSON can keep. *>
+struct Written
+{
+    int age;
+    Mood2 mood;
+    maths::Vector3 place;
+    String name;
+    float[] lengths;
+    ushort[2] pairs;
+    assets::Handle{assets::Texture} icon;
+    assets::Json raw;
+    bool is_dry;
+    double exact;
+}
+
 // --- Public API ---
 
 fn void json_fills_in_each_kind_of_field() @test
@@ -254,6 +275,42 @@ fn void an_array_can_end_with_a_comma() @test
     test::eq(@ok(try_read(`{ "legs": [4, 5,] }`, &beast)), true);
 
     test::eq(beast.legs[1], (char)5);
+}
+
+fn void write_json_gives_what_try_read_json_reads() @test => @pool()
+{
+    float[*] lengths = { 0.1, -2.5e-20 };
+    Written value = {
+        .age = -7,
+        .mood = Mood2.SAD,
+        .place = { 1, 2, 3 },
+        .name = "a \"b\" \\ \n\x01",
+        .lengths = &lengths,
+        .pairs = { 5, 6 },
+        .icon = { 12 },
+        .raw = (assets::Json)`[1, { "a": null }]`,
+        .is_dry = true,
+        .exact = 0.1,
+    };
+    DString text;
+    text.tinit();
+
+    assets::write_json{Written}(&text, &value);
+    Written back;
+    assets::try_read_json{Written}(tmem, text.str_view(), &back)!!;
+
+    test::eq(back.age, value.age);
+    test::eq(back.mood, value.mood);
+    test::eq(back.place, value.place);
+    test::eq(back.name, value.name);
+    test::eq(back.lengths.len, 2);
+    test::eq(back.lengths[0], 0.1f);
+    test::eq(back.lengths[1], -2.5e-20f);
+    test::eq(back.pairs[1], (ushort)6);
+    test::eq(back.icon.id, 12UL);
+    test::eq((String)back.raw, (String)value.raw);
+    test::eq(back.is_dry, true);
+    test::eq(back.exact, 0.1);
 }
 
 // --- Private API ---

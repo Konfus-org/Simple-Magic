@@ -17,11 +17,11 @@ fn void an_asset_has_the_trait_of_its_meta_file() @test
 {
     @with_trait(`{ "strength": 5, "name": "pine" }`; assets::Registry* registry, Machine* machine)
     {
-        Scent* scent = assets::try_get_trait{Scent}(registry, FIRST)!!; // The asset has no user.
+        Scent* scent = registry.try_get_trait(FIRST, Scent)!!; // The asset has no user.
 
         test::eq(scent.strength, 5);
         test::eq(scent.name, "pine");
-        test::eq(assets::try_get_trait{Scent}(registry, FIRST)!! == scent, true);
+        test::eq(registry.try_get_trait(FIRST, Scent)!! == scent, true);
     };
 }
 
@@ -32,8 +32,8 @@ fn void an_asset_with_no_trait_has_none_and_no_error() @test
     {
         registry.register_trait(assets::trait_type{Scent}());
 
-        for (int i; i < 2; i++) test::@error(assets::try_get_trait{Scent}(registry, FIRST), NOT_FOUND);
-        test::@error(assets::try_get_trait{Scent}(registry, SECOND), NOT_FOUND);
+        for (int i; i < 2; i++) test::@error(registry.try_get_trait(FIRST, Scent), NOT_FOUND);
+        test::@error(registry.try_get_trait(SECOND, Scent), NOT_FOUND);
 
         test::eq(machine.heard.count("first.txt"), 0);
     };
@@ -43,11 +43,11 @@ fn void a_trait_type_that_is_not_registered_gives_no_trait() @test
 {
     @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
     {
-        assets::try_get_trait{Scent}(registry, FIRST)!!;
+        registry.try_get_trait(FIRST, Scent)!!;
 
         registry.unregister_trait(assets::trait_type{Scent}());
 
-        test::@error(assets::try_get_trait{Scent}(registry, FIRST), NOT_FOUND);
+        test::@error(registry.try_get_trait(FIRST, Scent), NOT_FOUND);
     };
 }
 
@@ -56,11 +56,11 @@ fn void a_trait_type_that_comes_late_gives_its_traits() @test
     @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
     {
         registry.unregister_trait(assets::trait_type{Scent}());
-        test::@error(assets::try_get_trait{Scent}(registry, FIRST), NOT_FOUND);
+        test::@error(registry.try_get_trait(FIRST, Scent), NOT_FOUND);
 
         registry.register_trait(assets::trait_type{Scent}());
 
-        test::eq(assets::try_get_trait{Scent}(registry, FIRST)!!.strength, 5);
+        test::eq(registry.try_get_trait(FIRST, Scent)!!.strength, 5);
     };
 }
 
@@ -72,7 +72,7 @@ fn void a_field_that_the_meta_file_leaves_out_has_its_default() @test
         registry.unregister_trait(assets::trait_type{Scent}());
         registry.register_trait(assets::trait_type{Scent}(&defaults));
 
-        test::eq(assets::try_get_trait{Scent}(registry, FIRST)!!.strength, 3);
+        test::eq(registry.try_get_trait(FIRST, Scent)!!.strength, 3);
     };
 }
 
@@ -83,7 +83,7 @@ fn void a_wrong_trait_gets_one_line_in_the_log() @test
     {
         @with_trait(trait; assets::Registry* registry, Machine* machine)
         {
-            for (int i; i < 2; i++) test::eq(@ok(assets::try_get_trait{Scent}(registry, FIRST)), false);
+            for (int i; i < 2; i++) test::eq(@ok(registry.try_get_trait(FIRST, Scent)), false);
 
             test::eq(machine.heard.count("'Assets/first.txt' has a wrong trait 'Scent'"), 1);
         };
@@ -97,7 +97,7 @@ fn void a_trait_type_with_the_name_of_another_is_refused() @test
         test::eq(registry.register_trait(assets::trait_type{other::Scent}()), false);
 
         test::eq(machine.heard.count("other.Scent' is not registered: "), 1);
-        test::@error(assets::try_get_trait{other::Scent}(registry, FIRST), NOT_FOUND);
+        test::@error(registry.try_get_trait(FIRST, other::Scent), NOT_FOUND);
         test::eq(registry.register_trait(assets::trait_type{Scent}()), true); // A gem that loads again.
     };
 }
@@ -106,12 +106,12 @@ fn void a_change_of_the_meta_file_changes_the_trait() @test
 {
     @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
     {
-        assets::try_get_trait{Scent}(registry, FIRST)!!;
+        registry.try_get_trait(FIRST, Scent)!!;
         machine.files[1].text = `{ "id": 1, "Scent": { "strength": 6 } }`;
 
         registry.reload("Assets/first.txt.meta");
 
-        test::eq(assets::try_get_trait{Scent}(registry, FIRST)!!.strength, 6);
+        test::eq(registry.try_get_trait(FIRST, Scent)!!.strength, 6);
     };
 }
 
@@ -119,28 +119,14 @@ fn void an_asset_whose_file_is_gone_has_no_trait() @test
 {
     @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
     {
-        assets::try_get_trait{Scent}(registry, FIRST)!!;
+        registry.try_get_trait(FIRST, Scent)!!;
 
         registry.unregister("Assets/first.txt");
 
-        test::eq(@ok(assets::try_get_trait{Scent}(registry, FIRST)), false);
+        test::eq(@ok(registry.try_get_trait(FIRST, Scent)), false);
         machine.files[1].text = `{ "id": 1, "Scent": { "strength": 6 } }`;
         registry.register("Assets/first.txt");
-        test::eq(assets::try_get_trait{Scent}(registry, FIRST)!!.strength, 6);
-    };
-}
-
-fn void a_part_has_the_trait_of_its_asset() @test
-{
-    @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
-    {
-        assets::Handle{Note} part = assets::part(registry, FIRST, 1);
-
-        test::eq(assets::try_get_trait{Scent}(registry, part)!!.strength, 5);
-
-        machine.files[1].text = `{ "id": 1, "Scent": { "strength": 6 } }`;
-        registry.reload("Assets/first.txt.meta");
-        test::eq(assets::try_get_trait{Scent}(registry, part)!!.strength, 6);
+        test::eq(registry.try_get_trait(FIRST, Scent)!!.strength, 6);
     };
 }
 
@@ -148,7 +134,7 @@ fn void a_bake_step_can_read_the_trait() @test
 {
     @with_trait(`{ "name": "pine" }`; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::baked_loader{Note}({ "txt" }, &try_read_note));
+        registry.register_loader(assets::loader{Note}({ "note" }, &try_load_note, &unload_note));
         registry.register_bake_step(assets::bake_step{Note}(&try_add_scent));
 
         test::eq(assets::try_load(registry, FIRST)!!.text, "pine");
@@ -164,12 +150,12 @@ fn void try_reload_reads_the_trait_again() @test
     @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
     {
         assets::try_load(registry, FIRST)!!;
-        assets::try_get_trait{Scent}(registry, FIRST)!!;
+        registry.try_get_trait(FIRST, Scent)!!;
         machine.files[1].text = `{ "id": 1, "Scent": { "strength": 6 } }`;
 
         assets::try_reload(registry, FIRST)!!;
 
-        test::eq(assets::try_get_trait{Scent}(registry, FIRST)!!.strength, 6);
+        test::eq(registry.try_get_trait(FIRST, Scent)!!.strength, 6);
     };
 }
 
@@ -177,7 +163,7 @@ fn void a_bake_with_a_wrong_trait_names_the_trait_in_the_log() @test
 {
     @with_trait(`{ "strength": "much" }`; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::baked_loader{Note}({ "txt" }, &try_read_note));
+        registry.register_loader(assets::loader{Note}({ "note" }, &try_load_note, &unload_note));
         registry.register_bake_step(assets::bake_step{Note}(&try_add_scent));
 
         test::@error(assets::try_load(registry, FIRST), assets::NOT_LOADED);
@@ -191,30 +177,60 @@ fn void a_load_reads_the_trait_again() @test
 {
     @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
     {
-        assets::try_get_trait{Scent}(registry, FIRST)!!;
+        registry.try_get_trait(FIRST, Scent)!!;
         machine.files[1].text = `{ "id": 1, "Scent": { "strength": 6 } }`;
 
         assets::try_load(registry, FIRST)!!;
 
-        test::eq(assets::try_get_trait{Scent}(registry, FIRST)!!.strength, 6);
+        test::eq(registry.try_get_trait(FIRST, Scent)!!.strength, 6);
     };
 }
 
-fn void try_read_trait_says_what_is_wrong() @test => @pool()
+fn void add_trait_gives_a_new_one_with_the_defaults() @test
+{
+    FakeFile[*] files = { FIRST_FILE, FIRST_META };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        Scent defaults = { .strength = 3 };
+        registry.register_trait(assets::trait_type{Scent}(&defaults));
+
+        Scent* scent = registry.add_trait(FIRST, Scent);
+
+        test::eq(scent.strength, 3);
+        test::eq(registry.try_get_trait(FIRST, Scent)!! == scent, true);
+    };
+}
+
+fn void add_trait_gives_the_one_that_is_there() @test
+{
+    @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
+    {
+        test::eq(registry.add_trait(FIRST, Scent).strength, 5);
+    };
+}
+
+fn void add_trait_says_that_there_is_no_such_asset_or_type() @test
 {
     @with_trait(`{}`; assets::Registry* registry, Machine* machine)
     {
-        assets::Source source = { .registry = registry, .path = "a" };
-        source.meta = `{ "id": 1, "Scent": { "strength": -1 } }`;
-        test::@error(assets::try_read_trait{Scent}(&source), NOT_FOUND); // From `try_check`.
+        test::eq(registry.add_trait(SECOND, Scent) == null, true);
+        test::eq(registry.add_trait(FIRST, Tint) == null, true);
 
-        source.meta = `{ "id": 1 }`;
-        test::@error(assets::try_read_trait{Scent}(&source), NOT_FOUND);
+        test::eq(machine.heard.count("gets no trait"), 2);
+    };
+}
 
-        source.meta = `{ "id": 1, "Scent": { "strength": 4 } }`;
-        test::eq(assets::try_read_trait{Scent}(&source)!!.strength, 4);
-        registry.unregister_trait(assets::trait_type{Scent}());
-        test::@error(assets::try_read_trait{Scent}(&source), NOT_FOUND);
+fn void an_added_trait_goes_when_the_asset_loads() @test
+{
+    FakeFile[*] files = { FIRST_FILE, FIRST_META };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register_trait(assets::trait_type{Scent}());
+        registry.add_trait(FIRST, Scent);
+
+        assets::try_load(registry, FIRST)!!;
+
+        test::@error(registry.try_get_trait(FIRST, Scent), NOT_FOUND);
     };
 }
 
@@ -246,15 +262,15 @@ macro @with_trait(String trait; @body(assets::Registry* registry, Machine* machi
 }
 
 <*
- @param [&in] source
+ @param [&inout] bake
  @param [&inout] note
 *>
-fn Note[]? try_add_scent(assets::Source* source, Note* note) => @pool()
+fn void? try_add_scent(assets::Bake* bake, Note* note)
 {
-    Scent scent = assets::try_read_trait{Scent}(source)!;
-    note.text.free(source.registry.allocator);
-    note.text = scent.name.copy(source.registry.allocator);
-    return {};
+    assets::Registry* registry = bake.source.registry;
+    Scent* scent = registry.try_get_trait((assets::Handle{Note}){ bake.source.id }, Scent)!;
+    note.text.free(registry.allocator);
+    note.text = scent.name.copy(registry.allocator);
 }
 
 module magic::tests::assets::other;

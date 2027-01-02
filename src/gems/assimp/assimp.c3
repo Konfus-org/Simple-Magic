@@ -45,7 +45,7 @@ import std::collections::list, std::encoding::json, std::hash::fnv64a, assimp_c,
 fn void on_load(gems::Gem* gem)
 {
     ulong version;
-    $if build::HOT_RELOAD:
+    $if build::CAN_BAKE:
         // The hash of what reads a model, so that nobody has to give the loader a new number.
         version = version * 31 + fnv64a::hash($embed("assimp.c3"));
         version = version * 31 + fnv64a::hash($embed("bindings.c3"));
@@ -53,8 +53,9 @@ fn void on_load(gems::Gem* gem)
         version = version * 31 + fnv64a::hash($embed("CMakeLists.txt"));
         version = version * 31 + fnv64a::hash($embed("deps.sh"));
     $endif
+    String[*] extensions = { "glb", "gltf", "fbx", "obj" };
     gem.register_asset_loader(
-        assets::baked_loader{assets::Model}({ "glb", "gltf", "fbx", "obj" }, &try_read_model, version)
+        assets::loader{assets::Model}(extensions[..], &try_read_model, &assets::unload_model, version)
     );
 }
 

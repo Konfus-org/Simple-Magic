@@ -43,6 +43,70 @@ fn void a_model_with_part_of_a_triangle_does_not_load() @test
     };
 }
 
+fn void a_model_loads_from_the_bytes_that_write_gives() @test
+{
+    DString file;
+    file.init(mem);
+    defer file.free();
+    triangle().write(&file);
+
+    @with_model(file.str_view(); assets::Registry* registry)
+    {
+        assets::Model* model = assets::try_load(registry, MODEL)!!;
+
+        test::eq(model.meshes.len, 2);
+        test::eq(model.meshes[0].vertices.len, 0);
+        test::eq(model.meshes[1].vertices.len, 3);
+        test::eq(model.meshes[1].vertices[2].uv, (maths::Vector2){ 4, 5 });
+        test::eq(model.meshes[1].indices[1], 2U);
+        test::eq(model.meshes[1].material_slot, 7U);
+    };
+}
+
+<* If a count came first to an allocation, it could want more memory than there is. *>
+fn void bytes_that_stop_early_are_no_model() @test
+{
+    DString file;
+    file.init(mem);
+    defer file.free();
+    triangle().write(&file);
+    String whole = file.str_view();
+
+    for (sz size; size < whole.len; size++)
+    {
+        @with_model(whole[:size]; assets::Registry* registry)
+        {
+            test::@error(assets::try_load(registry, MODEL), assets::NOT_LOADED);
+        };
+    }
+}
+
+fn void bytes_with_an_index_past_the_vertices_are_no_model() @test
+{
+    uint[*] indices = { 0, 1, 3 };
+    assets::Vertex[3] vertices;
+    assets::Mesh[*] meshes = { { .vertices = &vertices, .indices = &indices } };
+    DString file;
+    file.init(mem);
+    defer file.free();
+    (assets::Model){ &meshes }.write(&file);
+
+    @with_model(file.str_view(); assets::Registry* registry)
+    {
+        test::@error(assets::try_load(registry, MODEL), assets::NOT_LOADED);
+    };
+}
+
+fn void unload_model_leaves_no_mesh() @test
+{
+    assets::Registry registry = { .allocator = mem };
+    assets::Model model = { .meshes = alloc::new_array(mem, assets::Mesh, 1) };
+
+    assets::unload_model(&registry, &model);
+
+    test::eq(model.meshes.len, 0);
+}
+
 <* The test stops if memory stays. *>
 fn void free_meshes_frees_what_each_mesh_owns() @test
 {
@@ -55,10 +119,20 @@ fn void free_meshes_frees_what_each_mesh_owns() @test
 
 // --- Private API ---
 
+<* Gives a model with an empty mesh and a triangle. *>
+fn assets::Model triangle()
+{
+    static uint[3] indices = { 0, 2, 1 };
+    static assets::Vertex[3] vertices = { [2] = { .uv = { 4, 5 } } };
+    static assets::Mesh[2] meshes;
+    meshes[1] = { .vertices = &vertices, .indices = &indices, .material_slot = 7 };
+    return { &meshes };
+}
+
 <* Runs the body with the registry of an app that has one model. The app stops if the model does not free its memory. *>
 macro @with_model(String text; @body(assets::Registry* registry))
 {
-    FakeFile[*] files = { { "a.model", text }, { "a.model.meta", `{ "id": 9, "type": "Model" }` } };
+    FakeFile[*] files = { { "a.model", text }, { "a.model.meta", `{ "id": 9 }` } };
     support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {
         @body(&app.assets);

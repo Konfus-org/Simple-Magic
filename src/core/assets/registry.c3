@@ -1,6 +1,6 @@
 <* The assets of an app: the files that have a meta file, and the loaders of each asset type. *>
 module magic::assets;
-import std::collections::list, std::collections::map, std::collections::object, std::encoding::json, magic;
+import std::collections::map, std::collections::object, std::encoding::json, magic;
 
 // --- Constants and faults ---
 
@@ -14,8 +14,7 @@ const String META_EXT = ".meta";
 
      { "id": 300085 }
 
- The type of the handle and the extension of the file give the loader. A meta file can also have a `"type"`, such as
- `"Texture"`, and the file then loads only for a handle of that type.
+ The type of the handle and the extension of the file give the loader.
 
  An id is a number from 1 to 9223372036854775807, the largest one that the JSON parser reads. To use an asset, call
  `assets::try_load`, `assets::try_get` and `assets::unload`.
@@ -28,14 +27,11 @@ struct Registry
     events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
     graphics::ShaderCompiler* shader_compiler; // Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
-    List{assets::Loader} loaders; // The last one that can read a file loads it.
-    List{assets::BakeStep} bake_steps; // In the order in which they run.
-    List{assets::TraitType} trait_types; // The ones that a meta file can name.
-    ulong last_version; // The last version that an asset got.
-    uint running_loads; // The number of loads that run now. An asset can load the assets that it needs.
-    uint running_unloads; // The number of unloads that run now.
-    String cache_folder; // Of the baked assets. Empty for no cache. Not owned.
-    bool loads_nothing; // For an app that only bakes: it must not bake an asset one more time to load it.
+    utils::NameRegistry{assets::Loader} loaders; // The last one that can read a file loads it.
+    utils::NameRegistry{assets::BakeStep} bake_steps; // In the order in which they run.
+    utils::NameRegistry{assets::TraitType} trait_types; // The ones that a meta file can name.
+    String folder; // Of what a person made. Empty for an app with no assets. Not owned.
+    String baked_folder; // What the baker writes. Not owned.
 }
 
 <* What the registry can do with a file. *>
@@ -43,6 +39,8 @@ enum FileState : char @private
 {
     UNLOADED, // It loads for its next user, or for the users that it has at their next `try_get`.
     LOADING, // The old asset is there during a reload.
+    BAKING,
+    UNLOADING, // The loader frees an asset of the file.
     LOADED,
     FAILED, // It does not load again before `retry_failed`.
     MISSING, // The file is gone. The entry stays for its users.
@@ -52,15 +50,11 @@ enum FileState : char @private
 struct File @private
 {
     String path; // Empty if it is MISSING. Owned.
-    String meta_type; // The type in the meta file, which has no module. Empty if that has none. Owned.
     String asset_type; // The type name of the handles of its users. Empty while it has no user. Owned.
     void* asset; // Null while it is not loaded, which can be true of a file that has users. Owned.
     FileTrait* traits; // The ones that somebody asked for. Owned.
-    ulong whole; // The id of the asset that it is a part of.
-    uint part; // The number of the part. 0 for the asset of the file itself.
-    String[] needs; // The path of each file that its baked data is made of. Empty if nothing baked it. Owned.
     usz users;
-    ulong version; // New after each load.
+    ulong version; // The number of its loads.
     assets::FileState state;
 }
 
@@ -75,7 +69,7 @@ struct File @private
  @param folder : "empty for an app with no assets"
  @param [inout] events : "gets each `events::AssetChange`; must stay in memory until the registry is free, or null"
  @param [inout] shader_compiler : "must stay in memory until the registry is free, or null"
- @param cache_folder : "gets the baked assets; empty for none; must stay in memory until the registry is free"
+ @param baked_folder : "gets the baked assets; must stay in memory until the registry is free"
 *>
 fn void Registry.init(
     &self,
@@ -85,7 +79,7 @@ fn void Registry.init(
     String folder,
     events::Registry* events = null,
     graphics::ShaderCompiler* shader_compiler = null,
-    String cache_folder = ""
+    String baked_folder = "Baked"
 )
 {
     *self = {
@@ -94,18 +88,20 @@ fn void Registry.init(
         .log = log,
         .events = events,
         .shader_compiler = shader_compiler,
-        .cache_folder = cache_folder,
+        .folder = folder,
+        .baked_folder = baked_folder,
     };
     self.by_id.init(allocator);
-    self.loaders.init(allocator, 0);
-    self.bake_steps.init(allocator, 0);
-    self.trait_types.init(allocator, 0);
+    self.loaders.init(allocator);
+    self.bake_steps.init(allocator);
+    self.trait_types.init(allocator);
     // The first ones, so that a loader of a gem wins over them.
     self.register_loader(assets::model_loader());
     self.register_loader(assets::material_loader());
     self.register_loader(assets::domain_loader());
     self.register_loader(assets::shader_loader());
     self.register_loader(assets::texture_loader());
+    self.register_bake_step(assets::shader_step());
 
     if (!folder.len || !files.has_dir(folder)) return;
     @pool()
@@ -141,9 +137,7 @@ fn void Registry.free(&self)
     self.by_id.@each_entry(; entry)
     {
         entry.value.path.free(self.allocator);
-        entry.value.meta_type.free(self.allocator);
         entry.value.asset_type.free(self.allocator);
-        entry.value.free_needs(self.allocator);
         entry.value.free_traits(self.allocator);
     };
     self.by_id.free();
@@ -163,7 +157,7 @@ fn void Registry.free(&self)
 fn bool Registry.register_loader(&self, assets::Loader loader)
 {
     // The asset that loads now would get the `unload` of the new loader.
-    if (self.running_loads || self.running_unloads)
+    if (self.is_busy())
     {
         self.log.error("The loader of '%s' is not registered during a load or a free.", loader.name);
         return false;
@@ -172,39 +166,27 @@ fn bool Registry.register_loader(&self, assets::Loader loader)
     self.retry_failed(); // One of them can need an asset that the loader reads.
     self.by_id.@each_entry(; entry)
     {
-        assets::File* file = &entry.value;
-        if (file.asset_type == loader.name && loader.can_read(file.path))
-        {
-            self.drop_asset(file);
-        }
+        if (entry.value.asset_type == loader.name && self.can_use(&loader, &entry.value)) self.drop_asset(&entry.value);
     };
-    self.loaders.push(loader);
+    self.loaders.register(loader);
     return true;
 }
 
 <*
- Removes `loader`, and frees the assets that it loaded. A loader before it that can read them loads them again at the
+ Removes `loader`, and frees the assets that it can load. A loader before it that can read them loads them again at the
  next `try_get`.
 
  @param [&inout] self
- @require !self.running_loads && !self.running_unloads : "a loader must not remove a loader"
+ @require !self.is_busy() : "a loader must not remove a loader"
 *>
 fn void Registry.unregister_loader(&self, assets::Loader loader)
 {
-    foreach_r (i, &registered : self.loaders)
+    self.retry_failed();
+    self.by_id.@each_entry(; entry)
     {
-        if (!registered.is_same(&loader)) continue;
-        self.retry_failed();
-        self.by_id.@each_entry(; entry)
-        {
-            if (self.loader_of(&entry.value) == registered)
-            {
-                self.drop_asset(&entry.value);
-            }
-        };
-        self.loaders.remove_at(i);
-        return;
-    }
+        if (entry.value.asset_type == loader.name && self.can_use(&loader, &entry.value)) self.drop_asset(&entry.value);
+    };
+    self.loaders.unregister(loader);
 }
 
 <*
@@ -254,7 +236,7 @@ fn void Registry.unregister(&self, String path) => @pool()
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return;
     self.lose_file(file);
-    foreach (part : self.parts_of(id)) self.lose_file(part);
+    $if build::CAN_BAKE: self.lose_added(id, 1); $endif
     self.log.info("The file of the asset %d is gone.", id);
     self.fire_change(id, REMOVED);
 }
@@ -271,9 +253,9 @@ fn void Registry.reload(&self, String path) => @pool()
     ulong id = self.id_of(path);
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return self.register(path); // Such as after a person made its meta file right.
-    Meta? meta = self.try_read_meta(path);
-    if (catch meta) return;
-    if (meta.id != id)
+    ulong? new_id = self.try_read_id(path);
+    if (catch new_id) return;
+    if (new_id != id)
     {
         self.unregister(path);
         self.register(path);
@@ -281,32 +263,15 @@ fn void Registry.reload(&self, String path) => @pool()
     }
 
     self.retry_failed(); // One of them can need this one.
-    self.set_type(file, meta.type);
     file.free_traits(self.allocator);
-    bool was_loaded = file.asset != null;
     bool is_right = self.refresh(file);
-    foreach (part : self.parts_of(id))
-    {
-        self.set_type(part, meta.type);
-        if (!part.asset) continue;
-        if (!part.has_meta_type(part.asset_type))
-        {
-            self.drop_asset(part);
-            continue;
-        }
-        // With no user of the whole asset, nothing read the new file yet.
-        assets::Loader* loader = self.loader_of(part);
-        if (is_right && !file.users && loader) is_right = @ok(self.try_bake_with(tmem, loader, path));
-        // The next `try_get` loads it, if the new file has it. A file with a mistake keeps the old ones.
-        if (is_right) self.drop_asset(part);
-    }
-    if (is_right)
-    {
-        self.log.info("Asset file '%s' changed.", path);
-        self.fire_change(id, CHANGED);
-        return;
-    }
-    if (was_loaded && !file.asset) self.fire_change(id, REMOVED);
+    // With no user of the asset itself, nothing read the new file for the ones that a bake step added.
+    $if build::CAN_BAKE:
+        if (!file.users && self.by_id.has_key(added_id(id, 1))) is_right = @ok(bake(self, path));
+    $endif
+    if (!is_right) return;
+    self.log.info("Asset file '%s' changed.", path);
+    self.fire_change(id, CHANGED);
 }
 
 <*
@@ -327,14 +292,7 @@ fn String? Registry.try_name_of(&self, ulong id)
 // --- Private API ---
 
 module magic::assets @private;
-import std::collections::list, std::collections::map, std::collections::object, std::encoding::json, magic;
-
-<* What the engine reads from a meta file. A loader can read more. *>
-struct Meta
-{
-    ulong id;
-    String type; // Empty for none. Not owned.
-}
+import std::collections::map, std::collections::object, std::encoding::json, magic;
 
 <*
  Gives the path of the asset file, also for the path of its meta file.
@@ -352,15 +310,15 @@ fn String asset_path(String path) => path.ends_with(META_EXT) ? path[:path.len -
 *>
 fn assets::File*? Registry.add_file(&self, String path) => @pool()
 {
-    Meta meta = self.try_read_meta(path)!;
-    if (!self.by_id.has_key(meta.id)) self.by_id.set(meta.id, { .state = MISSING });
-    assets::File*? file = self.by_id.get_ref(meta.id);
+    ulong id = self.try_read_id(path)!;
+    if (!self.by_id.has_key(id)) self.by_id.set(id, { .state = MISSING });
+    assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
     if (file.state != MISSING)
     {
-        if (self.has_file_of(file.path, meta.id))
+        if (self.has_file_of(file.path, id))
         {
-            self.log.error("'%s' is not an asset: '%s' has the id %d too.", path, file.path, meta.id);
+            self.log.error("'%s' is not an asset: '%s' has the id %d too.", path, file.path, id);
             return NOT_LOADED~;
         }
         // It moved, or two meta files have each the id of the other one now.
@@ -369,8 +327,6 @@ fn assets::File*? Registry.add_file(&self, String path) => @pool()
     }
     file.path = path.copy(self.allocator);
     file.state = UNLOADED;
-    self.set_type(file, meta.type);
-    foreach (part : self.parts_of(meta.id)) self.find_part(part, file);
     return file;
 }
 
@@ -381,7 +337,7 @@ fn assets::File*? Registry.add_file(&self, String path) => @pool()
 *>
 fn bool Registry.has_file_of(&self, String path, ulong id)
 {
-    return self.has_files(path) && (self.try_read_meta(path) ?? (Meta){}).id == id;
+    return self.has_files(path) && (self.try_read_id(path) ?? 0) == id;
 }
 
 <* @param [&in] self *>
@@ -406,35 +362,13 @@ fn void Registry.lose_file(&self, assets::File* file)
 }
 
 <*
- @param [&inout] self
- @param [&inout] file
-*>
-fn void Registry.set_type(&self, assets::File* file, String type)
-{
-    file.meta_type.free(self.allocator);
-    file.meta_type = type.copy(self.allocator);
-}
-
-<*
- Loads the asset again for the users that it has. If the file has a different type now, they lose the asset.
+ Loads the asset again for the users that it has.
 
  @param [&inout] self
  @param [&inout] file
  @return "false if its users do not get the file; the log says why"
 *>
-fn bool Registry.refresh(&self, assets::File* file)
-{
-    if (!file.users) return true;
-    if (file.has_meta_type(file.asset_type)) return @ok(self.try_load_again(file));
-    self.drop_asset(file);
-    self.log.error(
-        "'%s' is a '%s' now, and its users have handles of a '%s'.",
-        file.path,
-        file.meta_type,
-        file.asset_type
-    );
-    return false;
-}
+fn bool Registry.refresh(&self, assets::File* file) => !file.users || @ok(self.try_load_again(file));
 
 <* @param [&in] self *>
 fn void Registry.fire_change(&self, ulong id, platform::FileChange change)
@@ -443,13 +377,12 @@ fn void Registry.fire_change(&self, ulong id, platform::FileChange change)
 }
 
 <*
- Reads the meta file of the asset file at `path`, or logs what is wrong with it.
+ Gives the id in the meta file of the asset file at `path`, or logs what is wrong with it.
 
  @param [&inout] self
- @return "with a type from the temporary allocator"
  @return? NOT_LOADED
 *>
-fn Meta? Registry.try_read_meta(&self, String path)
+fn ulong? Registry.try_read_id(&self, String path)
 {
     String meta = string::tformat("%s%s", path, META_EXT);
     String? text = self.files.try_read_text(tmem, meta);
@@ -470,14 +403,7 @@ fn Meta? Registry.try_read_meta(&self, String path)
         self.log.error("'%s' must have an \"id\" of 1 or more, so the app does not use it.", meta);
         return NOT_LOADED~;
     }
-    if (!root.has_key("type")) return { id, "" };
-    String? type = root.get_string("type");
-    if (catch type)
-    {
-        self.log.error("'%s' has a \"type\" that is not a text, so the app does not use it.", meta);
-        return NOT_LOADED~;
-    }
-    return { id, type };
+    return id;
 }
 
 <*
@@ -489,7 +415,7 @@ fn ulong Registry.id_of(&self, String path)
 {
     self.by_id.@each_entry(; entry)
     {
-        if (entry.value.path == path && !entry.value.part) return entry.key;
+        if (entry.value.path == path) return entry.key;
     };
     return 0;
 }
@@ -509,6 +435,23 @@ fn void Registry.retry_failed(&self)
 }
 
 <*
+ Says if a loader runs now. The loaders and the steps must then stay as they are.
+
+ @param [&in] self
+*>
+fn bool Registry.is_busy(&self)
+{
+    return self.has_state(LOADING) || self.has_state(BAKING) || self.has_state(UNLOADING);
+}
+
+<* @param [&in] self *>
+fn bool Registry.has_state(&self, assets::FileState state)
+{
+    self.by_id.@each_entry(; entry) { if (entry.value.state == state) return true; };
+    return false;
+}
+
+<*
  Gives what the log calls the file: its path, or its id if it is MISSING.
 
  @param [&in] self
@@ -517,59 +460,81 @@ fn void Registry.retry_failed(&self)
 fn String File.label(&self, ulong id) => self.path.len ? self.path : string::tformat("asset %d", id);
 
 <*
- Says if a load of the file can work for its users. A file that failed thus gives one line in the log, and not one for
- each entity that uses it.
+ Says if a load of the file can work. A file that failed thus gives one line in the log, and not one for each entity
+ that uses it.
 
  @param [&in] self
 *>
-fn bool File.can_load(&self)
-{
-    return (self.state == UNLOADED || self.state == LOADED) && (!self.users || self.has_meta_type(self.asset_type));
-}
+fn bool File.can_load(&self) => self.state == UNLOADED || self.state == LOADED;
 
 <*
- Gives the loader that loads `file` for its users, or null.
+ Says if a loader makes an asset from the file now. What it needs must not be the asset itself.
+
+ @param [&in] self
+*>
+fn bool File.is_loading(&self) => self.state == LOADING || self.state == BAKING;
+
+<*
+ Gives the loader that loads `file` for its users, or null. A file that bakes has the loader of the baked file.
 
  @param [&in] self
  @param [&in] file
 *>
 fn assets::Loader* Registry.loader_of(&self, assets::File* file)
 {
-    foreach_r (&loader : self.loaders)
-    {
-        if (loader.name == file.asset_type && loader.can_read(file.path))
-        {
-            return loader;
-        }
-    }
+    assets::Loader* loader = self.reader_of(file.asset_type, file.path);
+    if (!loader || self.is_baked(file.path)) return loader;
+    assets::BakeStep* step = self.step_of(file.asset_type);
+    return step ? self.reader_of(file.asset_type, step.extension) : loader;
+}
+
+<*
+ Gives the last loader of an asset type that can read `path`, or null.
+
+ @param [&in] self
+*>
+fn assets::Loader* Registry.reader_of(&self, String asset_type, String path)
+{
+    foreach_r (&loader : self.loaders.items) if (loader.name == asset_type && loader.can_read(path)) return loader;
     return null;
 }
 
 <*
- Says if a handle of the type `name` can use the file. The meta file has no module, so two types can have the type of
- the file, and a pointer of the wrong one reads memory that is not its own. The first user thus sets the type.
+ Gives the first step of an asset type, or null if the type does not bake.
+
+ @param [&in] self
+*>
+fn assets::BakeStep* Registry.step_of(&self, String asset_type)
+{
+    foreach (&step : self.bake_steps.items) if (step.name == asset_type) return step;
+    return null;
+}
+
+<*
+ Says if the loader reads the file, or what the baker makes of it.
+
+ @param [&in] self
+ @param [&in] loader
+ @param [&in] file
+*>
+fn bool Registry.can_use(&self, assets::Loader* loader, assets::File* file)
+{
+    if (loader.can_read(file.path)) return true;
+    assets::BakeStep* step = self.step_of(file.asset_type);
+    return step && loader.can_read(step.extension);
+}
+
+<*
+ Says if a handle of the type `name` can use the file. A pointer of the wrong type reads memory that is not its own, so
+ the first user sets the type.
 
  @param [&in] self
  @param name : "with its module"
 *>
-fn bool File.can_be(&self, String name)
-{
-    return self.users ? self.asset_type == name : self.has_meta_type(name);
-}
+fn bool File.can_be(&self, String name) => !self.users || self.asset_type == name;
 
 <*
- Says if the meta file lets the file be of the type `name`: it has no type, or the last part of `name`. Each type of C3
- is in a module, so its full name has a dot.
-
- @param [&in] self
-*>
-fn bool File.has_meta_type(&self, String name)
-{
-    return !self.meta_type.len || self.meta_type == name[(name.rindex_of_char('.') ?? -1) + 1..];
-}
-
-<*
- Gives the type of the file for the log: from its meta file, its users or a loader that reads its extension.
+ Gives the type of the file for the log: from its users or a loader that reads its extension.
 
  @param [&in] self
  @param [&in] file
@@ -577,9 +542,8 @@ fn bool File.has_meta_type(&self, String name)
 *>
 fn String Registry.type_name_of(&self, assets::File* file)
 {
-    if (file.meta_type.len) return file.meta_type;
     if (file.users) return file.asset_type;
-    foreach_r (&loader : self.loaders) if (loader.can_read(file.path)) return loader.name;
+    foreach_r (&loader : self.loaders.items) if (loader.can_read(file.path)) return loader.name;
     return "";
 }
 
@@ -592,7 +556,7 @@ fn String Registry.type_name_of(&self, assets::File* file)
 fn bool Registry.is_for_others(&self, assets::File* file, String name)
 {
     bool is_read;
-    foreach (&loader : self.loaders)
+    foreach (&loader : self.loaders.items)
     {
         if (!loader.can_read(file.path)) continue;
         if (loader.name == name) return false;

@@ -48,6 +48,68 @@ fn void? try_read_json(Allocator allocator, String text, Type* out) <Type>
 }
 
 <*
+ Writes `value` as the JSON from which `try_read_json` makes the same value. It cannot write a rotation.
+
+ @param [&inout] out
+ @param [&in] value
+*>
+fn void write_json(DString* out, Written* value) <Written>
+{
+    $switch:
+        $case is_handle(Written):
+            out.appendf("%d", value.id);
+        $case Written == maths::Quaternion:
+            $error "JSON cannot keep a rotation.";
+        $case Written == String:
+            write_text(out, *value);
+        $case Written == assets::Json:
+            out.append((String)*value);
+        $default:
+            $switch Written::kind:
+                $case STRUCT:
+                    out.append("{");
+                    bool has_one;
+                    $foreach $member : Written::members:
+                        out.append(has_one ? `, "` : `"`);
+                        out.append($member.name);
+                        out.append(`": `);
+                        write_json{$member.type}(out, &value.$member);
+                        has_one = true;
+                    $endforeach
+                    out.append("}");
+                $case SLICE:
+                $case ARRAY:
+                $case VECTOR:
+                    var $Item = Written::inner;
+                    out.append("[");
+                    for (sz i; i < (sz)value.len; i++)
+                    {
+                        if (i) out.append(", ");
+                        $Item item = (*value)[i];
+                        write_json{$Item}(out, &item);
+                    }
+                    out.append("]");
+                $case TYPEDEF:
+                $case CONSTDEF:
+                    var $Inner = Written::inner;
+                    write_json{$Inner}(out, ($Inner*)value);
+                $case BOOL:
+                    out.append(*value ? "true" : "false");
+                $case ENUM:
+                    out.appendf(`"%s"`, *value);
+                $case SIGNED_INT:
+                $case UNSIGNED_INT:
+                    out.appendf("%d", *value);
+                $case FLOAT:
+                    // The digits that a number of this size needs to come back as it was.
+                    out.appendf(Written::size > 4 ? "%.17g" : "%.9g", (double)*value);
+                $default:
+                    $error "JSON cannot keep a value of this type.";
+            $endswitch
+    $endswitch
+}
+
+<*
  Gives the names and the values of the JSON object in `text`, in the order of the text.
 
  @return "in temporary memory, with values that are parts of `text`"
@@ -282,4 +344,24 @@ fn void replace_text(Allocator allocator, String* out, String text)
 {
     object::recursively_free{String}(allocator, out);
     *out = text.copy(allocator);
+}
+
+<* @param [&inout] out *>
+fn void write_text(DString* out, String text)
+{
+    out.append(`"`);
+    foreach (c : text)
+    {
+        switch
+        {
+            case c == '"' || c == '\\':
+                out.append('\\');
+                out.append(c);
+            case c < ' ':
+                out.appendf("\\u%04x", (uint)c);
+            default:
+                out.append(c);
+        }
+    }
+    out.append(`"`);
 }

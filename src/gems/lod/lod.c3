@@ -1,8 +1,7 @@
 <*
  A gem for the levels of detail of the models that have the trait `Lod`. It makes the levels with meshoptimizer when a
- model bakes, as the parts of the model. While the app runs, it puts the level for the distance in the `Renderer` of
- each entity, so a game that reads the model of an entity can get a level. `assets::whole` gives the full model, which
- is the one to unload. The gem takes each part of a model as a level, so no other gem can add parts to a model.
+ model bakes, as models of their own that the trait names. While the app runs, it puts the level for the distance in the
+ `Renderer` of each entity, so a game that reads the model of an entity can get a level.
 *>
 module lod;
 import lod::choice, lod::pieces, meshopt_c, magic;
@@ -62,9 +61,7 @@ fn void on_load(gems::Gem* gem)
     if (!self.is_ready) self.chooser.init(gem.memory.allocator(ENTITY));
     self.is_ready = true;
     gem.register_asset_trait(assets::trait_type{Lod}());
-    $if build::HOT_RELOAD: // A release bakes nothing.
-        gem.register_bake_step(assets::bake_step{assets::Model}(&try_make_levels, version()));
-    $endif
+    gem.register_bake_step(assets::bake_step{assets::Model}(&try_make_levels, version()));
 }
 
 <* @param [&inout] gem *>
@@ -92,7 +89,7 @@ fn void on_unload(gems::Gem* gem)
 fn ulong version()
 {
     ulong version;
-    $if build::HOT_RELOAD:
+    $if build::CAN_BAKE:
         version = version * 31 + fnv64a::hash($embed("lod.c3"));
         version = version * 31 + fnv64a::hash($embed("bindings.c3"));
         version = version * 31 + fnv64a::hash($embed("choice/choice.c3"));
@@ -104,42 +101,41 @@ fn ulong version()
 }
 
 <*
- Gives the levels of a model that has the trait, in the order of the trait. One that is not worth its memory is empty.
+ Makes the levels of a model that has the trait, and keeps only the ones that are worth their memory.
 
- @param [&in] source
+ @param [&inout] bake
  @param [&in] model
- @return "from the allocator of the registry"
 *>
-fn assets::Model[]? try_make_levels(assets::Source* source, assets::Model* model) => @pool()
+fn void? try_make_levels(assets::Bake* bake, assets::Model* model) => @pool()
 {
-    Lod? trait = assets::try_read_trait{Lod}(source);
+    assets::Registry* registry = bake.source.registry;
+    Lod*? trait = registry.try_get_trait((assets::Handle{assets::Model}){ bake.source.id }, Lod);
     if (catch cause = trait)
     {
-        if (cause == NOT_FOUND) return {};
+        if (cause == NOT_FOUND) return;
         return cause~;
     }
     float radius = choice::ball_around(model).radius;
     sz last = count_triangles(model.meshes);
     bool is_simple = !trait.levels.len && last < MIN_TRIANGLES;
 
-    Allocator allocator = source.registry.allocator;
-    Level[] levels = choice::levels_for(tmem, &trait, radius);
-    assets::Model[] made = alloc::new_array(allocator, assets::Model, levels.len);
-    foreach (i, level : levels)
+    Allocator allocator = registry.allocator;
+    List{Level} levels;
+    levels.tinit();
+    foreach (wanted : choice::levels_for(tmem, trait, radius))
     {
         if (!radius || is_simple) break;
-        assets::Mesh[] meshes = alloc::new_array(allocator, assets::Mesh, model.meshes.len);
-        foreach (k, &mesh : model.meshes) meshes[k] = simplify(allocator, mesh, level, radius);
-        sz triangles = count_triangles(meshes);
-        if (!triangles || triangles > (sz)((float)last * MAX_PART))
-        {
-            assets::free_meshes(allocator, meshes);
-            continue;
-        }
+        assets::Model made = { .meshes = alloc::new_array(allocator, assets::Mesh, model.meshes.len) };
+        defer assets::free_meshes(allocator, made.meshes);
+        foreach (i, &mesh : model.meshes) made.meshes[i] = simplify(allocator, mesh, wanted, radius);
+        sz triangles = count_triangles(made.meshes);
+        if (!triangles || triangles > (sz)((float)last * MAX_PART)) continue;
         last = triangles;
-        made[i].meshes = meshes;
+        wanted.model = bake.add(&made);
+        levels.push(wanted);
     }
-    return made;
+    alloc::free(allocator, trait.levels);
+    trait.levels = levels.to_array(allocator);
 }
 
 <*

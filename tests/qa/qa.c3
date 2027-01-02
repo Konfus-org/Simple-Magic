@@ -40,14 +40,14 @@ const String QA_SHORT = `{
 <* The files that QA loads with the loaders of the gems. They are here, so that the build output has only the app. *>
 const QaFile[*] QA_FILES = {
     { "QA/triangle.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n" },
-    { "QA/triangle.obj.meta", `{ "id": 1, "type": "Model", "origin": [0, 1, 0] }` },
+    { "QA/triangle.obj.meta", `{ "id": 1, "origin": [0, 1, 0] }` },
     { "QA/mirror.gltf", QA_MIRROR },
-    { "QA/mirror.gltf.meta", `{ "id": 3, "type": "Model" }` },
+    { "QA/mirror.gltf.meta", `{ "id": 3 }` },
     { "QA/short.gltf", QA_SHORT },
-    { "QA/short.gltf.meta", `{ "id": 4, "type": "Model" }` },
+    { "QA/short.gltf.meta", `{ "id": 4 }` },
     { "QA/short.bin", "cut" },
     { "QA/colors.bmp", (String)&QA_BMP },
-    { "QA/colors.bmp.meta", `{ "id": 2, "type": "Texture" }` },
+    { "QA/colors.bmp.meta", `{ "id": 2 }` },
 };
 
 // --- Types ---
@@ -251,7 +251,7 @@ fn void Qa.check_loaders(&self, app::Application* app)
     assets::Registry registry;
     registry.init(app.memory.allocator(ASSET), &files, &app.log, "QA");
     defer registry.free();
-    foreach (loader : app.assets.loaders) registry.register_loader(loader);
+    foreach (loader : app.assets.loaders.items) registry.register_loader(loader);
 
     if (app.gems.find("assimp"))
     {

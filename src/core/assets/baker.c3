@@ -1,32 +1,23 @@
 <*
- The baker: it makes what an app loads from what a person wrote, such as the code of a shader or the simpler versions of
- a model. The build does this with the option `--bake` of the app, so that a mistake in a file stops the build. An app
- that is not a release also does it, for a file that changed. A release loads only baked files.
+ The baker: it makes normal asset files from what a person made, such as a compiled shader, or a model with its simpler
+ versions. An asset type bakes if it has a bake step. That is the only way to bake.
 
- A baked file has the values of the fields of the asset one after the other, and of each part that a step adds.
+ For the type `Model` and the file `Trees/Fir.fbx`, the folder of the baked files gets:
 
- The cache keeps the results, so that a file bakes one time and not at each start of the app. An entry is one file. Its
- first line says what baked it. Then it has each file that the data is made of with its hash, the hash of the data, and
- the data:
+     Trees/Fir.fbx.model     Trees/Fir.fbx.model.meta        With the id of `Fir.fbx`. An app loads it in its place.
+     Trees/Fir.fbx.1.model   Trees/Fir.fbx.1.model.meta      The first asset that a step added, with an id of its own.
+     Trees/Fir.fbx.baked                                     What they are made of, to bake only after a change.
 
-     magic.assets.Shader 0 4f1be0aa27c0d3c5
-     9ae16a3b2f90404f Assets/water.glsl
-     05b4a1ff2b1e7c10 Assets/waves.glsl
-     data c96c5795d7870f42
+ A release has no baker. Its folder of assets has the baked files in place of `Fir.fbx`, and it loads them as it loads
+ each other asset.
 *>
 module magic::assets;
 import std::collections::list, std::core::dstring, magic;
 
 // --- Constants and faults ---
 
-<* What a baked file starts with. A text has no byte that is 0. *>
-const char[16] BAKED_MARK = "\0magic is baked\n";
-
-<* The file has a mistake, or its loader bakes nothing. The log says what is wrong with a file. *>
+<* The file has a mistake. The log says which one. *>
 excuse NOT_BAKED;
-
-<* The baked data stops early, has a count that is too large, or does not have the part. *>
-excuse BAD_BAKED_DATA;
 
 // --- Types ---
 
@@ -34,367 +25,532 @@ excuse BAD_BAKED_DATA;
 struct BakeRequest
 {
     bool is_due;
-    String output; // The folder for `Registry.bake_all`. Empty for none. Not owned.
+    String output; // A copy of the folder of the assets, which gets the baked files. Empty for none. Not owned.
 }
 
-<*
- One step of the bake of an asset type. Make it with `assets::bake_step`. A type can have more than one, and they run in
- the order of their registration.
-*>
+<* One step of the bake of an asset type. Make it with `assets::bake_step`. A type can have more than one. *>
 struct BakeStep
 {
     String name; // The name of the asset type, as `Loader.name` has it. Not owned.
-    ulong version; // Give it a new number after a change of `run`, so that the assets of the type bake again.
+    String extension; // Of the baked files, with the dot. Not owned.
+    ulong version;
     assets::UntypedStepFn run;
+    assets::WriteFn write;
 }
 
 <*
- Changes `asset` before it bakes, and gives the parts that the file gets after the ones of the steps before it.
- `assets::part` gives the handle of a part. It logs each mistake with the path. It reads a different file only with
- `source.registry.files.try_read_text`, so that a change of that file bakes the asset again.
+ Changes `asset` before the baker writes it. The baked meta file gets the traits of the asset as the step leaves them. A
+ step logs each mistake with the path. It reads a different file only with
+ `bake.source.registry.files.try_read_text`, so that a change of that file bakes the asset again.
 
- @param [&in] source : "its `data` is what the person wrote"
+ @param [&inout] bake
  @param [&inout] asset : "what it owns is from the allocator of the registry"
- @return "also from the allocator of the registry, which the baker frees; empty for no part"
 *>
-alias BakeStepFn <Stepped> = fn Stepped[]?(assets::Source* source, Stepped* asset);
+alias BakeStepFn <Stepped> = fn void?(assets::Bake* bake, Stepped* asset);
 
-<* A `BakeStepFn` of any type. The pointer and the count of the slice are the ones of the real type. *>
-alias UntypedStepFn @private = fn char[]?(assets::Source* source, void* asset);
+<* A `BakeStepFn` of any type. *>
+alias UntypedStepFn @private = fn void?(assets::Bake* bake, void* asset);
 
-<* How the baker writes and reads an asset type. `BakedForm.write` is null for a type that does not bake. *>
-struct BakedForm
+<* The method `write` of any type. *>
+alias WriteFn @private = fn void(DString* out, void* asset);
+
+<* One asset while it bakes. *>
+struct Bake
 {
-    assets::WriteBakedFn write;
-    assets::ReadBakedFn read;
-    assets::FreeFieldsFn free;
+    assets::Source source; // What the person wrote.
+    List{DString} added; // The files of the added assets. Owned.
 }
-
-alias WriteBakedFn @private = fn void(DString* out, void* asset);
-
-alias ReadBakedFn @private = fn void?(assets::Registry* registry, char[] data, void* asset);
-
-alias FreeFieldsFn @private = fn void(Allocator allocator, void* asset);
 
 // --- Public API ---
 
-// `BakedAsset` and not `Asset`, because C3 makes each function of a module that has the same name for its type: each
-// JSON asset would have a baked form too.
-
 <*
- Makes the loader of the struct `BakedAsset` for a file format that only the baker reads. An app loads the baked file,
- in which each handle is a user of its asset, as `assets::json_loader` says.
+ Makes a step for the type `Stepped`, whose assets then bake. The steps of a type run in the order in which they were
+ registered.
 
-     assets::baked_loader{assets::Model}({ "glb", "gltf" }, &try_read_model)
-
- A field can be a number, an enum, a text, a slice, or a struct or an array of them.
-
- @param [in] extensions : "of the files that the loader reads, without the dot"
- @param load : "fills in the asset from what the person wrote, with all that it owns from the allocator of the registry"
- @param version : "a new number after a change of `load`, so that the cache does not count"
- @require extensions.len > 0 && extensions.len <= MAX_EXTENSIONS : "a loader has 1 to 4 extensions"
- @require load != null
-*>
-fn assets::Loader baked_loader(
-    String[] extensions,
-    assets::LoadFn{BakedAsset} load,
-    ulong version = 0
-) <BakedAsset>
-{
-    assets::Loader made = loader{BakedAsset}(extensions, load, &unload_fields{BakedAsset});
-    made.form = { &write_asset{BakedAsset}, &try_read_asset{BakedAsset}, &free_fields{BakedAsset} };
-    made.bake_version = version * 31 + baked_version{BakedAsset}();
-    return made;
-}
-
-<*
- Makes a step for the type `Stepped`. It runs for each loader from `assets::baked_loader`.
+ The type must have a method `fn void write(&self, DString* out)`, which writes the baked file. Its extension
+ is the name of the type in small letters, and a loader of the type must read it. `assets::write_json` can write most
+ types.
 
      gem.register_bake_step(assets::bake_step{assets::Model}(&try_make_levels, VERSION));
 
+ @param version : "a new number after a change of `run`, so that the assets of the type bake again"
  @require run != null
 *>
 fn assets::BakeStep bake_step(assets::BakeStepFn{Stepped} run, ulong version = 0) <Stepped>
 {
-    return { .name = Stepped::cname, .version = version, .run = (assets::UntypedStepFn)run };
+    $assert $defined(Stepped.write) : "A type that bakes must have a method `write`.";
+    return {
+        .name = Stepped::cname,
+        .extension = "." +++ Stepped::name,
+        .version = version,
+        .run = (assets::UntypedStepFn)run,
+        .write = &write_stepped{Stepped},
+    };
 }
 
 <*
- Adds `step`. An asset that is loaded keeps the form that it has until it loads again. A gem calls
+ Writes one more asset beside the one that bakes, such as a simpler version of a model. Keep the handle in a trait, so
+ that an app can find the asset.
+
+ @param [&inout] self
+ @param [&in] asset : "of the type that bakes"
+ @return "a handle that stays the same after the next bake, if the step adds the assets in the same order"
+*>
+macro Bake.add(&self, asset)
+{
+    DString file;
+    file.init(mem);
+    asset.write(&file);
+    self.added.push(file);
+    return (assets::Handle{$Typeof(*asset)}){ added_id(self.source.id, (uint)self.added.len()) };
+}
+
+<*
+ Bakes the asset file at `path`, if its type has a step and the baked file is not there or is old. The registry calls it
+ before each load. In a release, it does nothing.
+
+ @param [&inout] registry
+ @return "the path of the file to load: the baked file, or `path`; from the temporary allocator"
+ @return? NOT_BAKED
+*>
+fn String? bake(assets::Registry* registry, String path)
+{
+    $if build::CAN_BAKE: return registry.try_bake(path); $else return path; $endif
+}
+
+<*
+ Adds `step`. The assets of its type in use load again at the next `try_get`. In a release, it does nothing. A gem calls
  `Gem.register_bake_step`.
 
  @param [&inout] self
  @require step.run != null
+ @require !self.is_busy() : "a loader must not add a step"
 *>
-fn void Registry.register_bake_step(&self, assets::BakeStep step) => self.bake_steps.push(step);
+fn void Registry.register_bake_step(&self, assets::BakeStep step)
+{
+    $if build::CAN_BAKE:
+        self.drop_baked(step.name); // Before the step is there, because it says which loader frees them.
+        self.bake_steps.register(step);
+    $endif
+}
 
-<* @param [&inout] self *>
+<*
+ Removes `step`. The assets of its type in use load again at the next `try_get`.
+
+ @param [&inout] self
+ @require !self.is_busy() : "a loader must not remove a step"
+*>
 fn void Registry.unregister_bake_step(&self, assets::BakeStep step)
 {
-    foreach_r (i, registered : self.bake_steps)
-    {
-        if (registered.run != step.run) continue;
-        self.bake_steps.remove_at(i);
-        return;
-    }
-}
-
-<*
- @param [&in] self
- @param path : "of an asset file"
-*>
-fn bool Registry.can_bake(&self, String path)
-{
-    assets::File*? file = self.by_id.get_ref(self.id_of(path));
-    if (catch file) return false;
-    return self.baker_of(file) != null;
-}
-
-<*
- Gives the baked data of the file at `path`, from the cache if that has it. The log says what is wrong with the file.
-
- @param [&inout] self
- @param path : "of an asset file"
- @return "with `BAKED_MARK`; from `allocator`"
- @return? NOT_BAKED
-*>
-fn char[]? Registry.try_bake(&self, Allocator allocator, String path)
-{
-    assets::File*? file = self.by_id.get_ref(self.id_of(path));
-    if (catch file) return NOT_BAKED~;
-    assets::Loader* loader = self.baker_of(file);
-    if (!loader) return NOT_BAKED~;
-    return self.try_bake_with(allocator, loader, path);
-}
-
-<*
- Bakes each asset whose loader bakes it, and fills the cache. The log has the mistakes of all the files.
-
- @param [&inout] self
- @param folder : "the one of `init`"
- @param output : "a copy of `folder`, whose files get the baked data if no file has a mistake; empty for none"
- @return "false if a file is not baked"
-*>
-fn bool Registry.bake_all(&self, String folder, String output = "") => @pool()
-{
-    List{String} paths;
-    paths.tinit();
-    self.by_id.@each_entry(; entry)
-    {
-        if (!entry.value.part && self.baker_of(&entry.value)) paths.push(entry.value.path);
-    };
-
-    List{char[]} baked;
-    baked.tinit();
-    foreach (path : paths)
-    {
-        char[]? data = self.try_bake(tmem, path);
-        if (try data) baked.push(data);
-    }
-    if (baked.len() != paths.len()) return false;
-    if (!output.len) return true;
-
-    bool is_right = true;
-    foreach (i, path : paths)
-    {
-        String target = string::tformat("%s%s", output, path[folder.len..]);
-        if (self.replace_file(target, baked[i])) continue;
-        self.log.error("Cannot write '%s'.", target);
-        is_right = false;
-    }
-    return is_right;
-}
-
-<* @param [in] data : "what a file has" *>
-fn bool is_baked(char[] data)
-{
-    return data.len >= BAKED_MARK.len && data[:BAKED_MARK.len] == BAKED_MARK[..];
+    $if build::CAN_BAKE:
+        self.drop_baked(step.name);
+        self.bake_steps.unregister(step);
+    $endif
 }
 
 // --- Private API ---
 
 module magic::assets @private;
-import std::collections::list, std::collections::object, std::core::dstring, std::hash::fnv64a, magic;
+import std::collections::list, std::core::dstring, std::hash::fnv64a, magic;
 
-// --- Types ---
+<*
+ @param [&in] self
+ @param [&in] other
+*>
+fn bool BakeStep.is_same(&self, assets::BakeStep* other) => self.run == other.run;
 
-struct BakedReader
+<* The bit in the id of each added asset, so that it is not in the range of the ids that a person counts up. *>
+const ulong ADDED_BIT = 1UL << 62;
+
+<* Gives the id of an asset that a step added. It is the same in each bake and on each machine. *>
+fn ulong added_id(ulong id, uint number)
 {
-    Allocator allocator;
-    char[] data; // What is not read. Not owned.
+    ulong[2] key = { id, number };
+    return (fnv64a::hash(((char*)&key)[:ulong[2]::size]) & (ADDED_BIT - 1)) | ADDED_BIT;
 }
 
 <*
- Gives the loader that bakes the file, or null. It is the last one that reads the file, which is also the one that
- loads it.
+ @param [&inout] out
+ @param [&in] asset
+*>
+fn void write_stepped(DString* out, void* asset) <Stepped> => ((Stepped*)asset).write(out);
+
+<*
+ Frees the assets of a type that bakes or stops to bake. The ones that a step added stay, because they never bake.
+
+ @param [&inout] self
+*>
+fn void Registry.drop_baked(&self, String name)
+{
+    self.retry_failed();
+    self.by_id.@each_entry(; entry)
+    {
+        if (entry.value.asset_type == name && !self.is_baked(entry.value.path)) self.drop_asset(&entry.value);
+    };
+}
+
+<*
+ Says if the baker made the file.
+
+ @param [&in] self
+*>
+fn bool Registry.is_baked(&self, String path)
+{
+    String folder = self.baked_folder;
+    return path.len > folder.len && path.starts_with(folder) && path[folder.len] == '/';
+}
+
+<* What the baker of an app has. A release does not have it. *>
+module magic::assets @private @if(build::CAN_BAKE);
+import std::collections::list, std::core::dstring, std::hash::fnv64a, magic;
+
+<*
+ @param [&inout] self
+ @return "from the temporary allocator, or `path`"
+ @return? NOT_BAKED
+*>
+fn String? Registry.try_bake(&self, String path)
+{
+    ulong id = self.id_of(path);
+    assets::File*? file = self.by_id.get_ref(id);
+    if (catch file) return path;
+    assets::BakeStep* step = self.step_for(file);
+    if (!step) return path;
+
+    String target = self.target_of(path);
+    @pool()
+    {
+        List{platform::FileRead} reads;
+        reads.init(mem); // Not the temporary allocator, because a loader can read in a `@pool` of its own.
+        defer
+        {
+            foreach (read : reads) read.path.free(mem);
+            reads.free();
+        }
+        assets::Loader* loader = self.baker_of(file);
+        uint? count = self.try_read_record(loader, target);
+        bool is_new = @catch(count) != (fault){};
+        if (is_new)
+        {
+            self.log.info("Baking '%s'.", path);
+            List{platform::FileRead}* outer = self.files.reads;
+            self.files.reads = &reads;
+            count = self.try_make(loader, step, id, file, target);
+            self.files.reads = outer;
+            // Also after a mistake, which can be in one of the files: a change of it then loads the asset again.
+            String result = string::tformat("adds %d", count) ?? "failed";
+            self.write_record(loader, target, reads.array_view(), result);
+        }
+        if (catch err = count)
+        {
+            self.log.error("'%s' is not baked: %s.", path, err);
+            return NOT_BAKED~;
+        }
+        self.find_added(id, step, target, count, is_new);
+    };
+    return baked_path(target, 0, step);
+}
+
+<*
+ Gives the first step of a file, or null if it does not bake.
+
+ @param [&in] self
+ @param [&in] file
+*>
+fn assets::BakeStep* Registry.step_for(&self, assets::File* file)
+{
+    if (self.is_baked(file.path)) return null;
+    assets::Loader* baker = self.baker_of(file);
+    return baker ? self.step_of(baker.name) : null;
+}
+
+<*
+ Gives the loader of what the person made, or null.
 
  @param [&in] self
  @param [&in] file
 *>
 fn assets::Loader* Registry.baker_of(&self, assets::File* file)
 {
-    foreach_r (&loader : self.loaders)
-    {
-        if (loader.can_read(file.path) && file.has_meta_type(loader.name)) return loader.form.write ? loader : null;
-    }
+    if (file.asset_type.len) return self.reader_of(file.asset_type, file.path);
+    foreach_r (&loader : self.loaders.items) if (loader.can_read(file.path)) return loader;
     return null;
 }
 
 <*
- Fills in `asset` from the data that the build baked, or that the loader bakes now.
+ Gives the path of the asset file `path` in the folder of the baked files.
 
  @param [&in] self
- @param [&inout] source
- @param part : "of the file; 0 for the asset itself"
- @param [&inout] asset
-*>
-fn void? Loader.try_fill(&self, assets::Source* source, uint part, void* asset) => @pool()
-{
-    if (!self.form.write) return part ? BAD_BAKED_DATA~ : self.load(source, asset);
-    char[] data = source.data;
-    if (!is_baked(data))
-    {
-        $if build::HOT_RELOAD:
-            data = source.registry.try_bake_with(tmem, self, source.path)!;
-        $else
-            source.registry.log.error("The build did not bake '%s', and a release does not.", source.path);
-            return NOT_BAKED~;
-        $endif
-    }
-    return self.form.read(source.registry, try_find_part(data[BAKED_MARK.len..], part)!, asset);
-}
-
-<*
- Bakes the file at `path` with `loader`, or takes the data from the cache.
-
- @param [&inout] self
- @param [&in] loader
- @return "with `BAKED_MARK`; from `allocator`"
- @return? NOT_BAKED
-*>
-fn char[]? Registry.try_bake_with(&self, Allocator allocator, assets::Loader* loader, String path) => @pool()
-{
-    List{platform::FileRead} reads;
-    reads.init(mem); // Not the temporary allocator, because a loader can read in a `@pool` of its own.
-    defer
-    {
-        foreach (read : reads) read.path.free(mem);
-        reads.free();
-    }
-    char[]? cached = self.try_read_cache(allocator, loader, path, &reads);
-    if (try cached)
-    {
-        self.set_needs(path, reads.array_view());
-        return cached;
-    }
-
-    foreach (read : reads) read.path.free(mem);
-    reads.clear();
-    self.log.info("Baking '%s'.", path);
-    List{platform::FileRead}* outer = self.files.reads;
-    self.files.reads = &reads;
-    char[]? made = self.try_make(allocator, loader, path);
-    self.files.reads = outer;
-    // Also after a mistake, which can be in one of the files.
-    self.set_needs(path, reads.array_view());
-    if (catch err = made)
-    {
-        self.log.error("'%s' is not baked: %s.", path, err);
-        return NOT_BAKED~;
-    }
-    self.write_cache(loader, path, reads.array_view(), made);
-    return made;
-}
-
-<*
- Bakes the file with no cache.
-
- @param [&inout] self
- @param [&in] loader
-*>
-fn char[]? Registry.try_make(&self, Allocator allocator, assets::Loader* loader, String path) => @pool()
-{
-    String data = self.files.try_read_text(tmem, path)!;
-    if (is_baked((char[])data)) return (char[])data.copy(allocator);
-    String meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT))!;
-    assets::Source source = { .registry = self, .path = path, .meta = meta, .data = (char[])data };
-    void* asset = self.new_asset(loader);
-    defer alloc::free(self.allocator, asset);
-    loader.load(&source, asset)!;
-    defer loader.form.free(self.allocator, asset);
-
-    List{DString} forms;
-    forms.tinit();
-    forms.push({}); // Of the asset itself, which each step can change.
-    foreach (step : self.bake_steps)
-    {
-        if (step.name != loader.name) continue;
-        char[] parts = step.run(&source, asset)!;
-        for (sz i = 0; i < parts.len; i++)
-        {
-            void* part = parts.ptr + i * loader.size;
-            forms.push(loader.form_of(part));
-            loader.form.free(self.allocator, part);
-        }
-        alloc::free(self.allocator, parts.ptr);
-    }
-    forms[0] = loader.form_of(asset);
-
-    DString made;
-    made.tinit();
-    made.append((String)BAKED_MARK[..]);
-    foreach (baked : forms)
-    {
-        append_count(&made, baked.len());
-        made.append(baked.str_view());
-    }
-    return (char[])made.copy_str(allocator);
-}
-
-<*
- @param [&in] self
- @param [&in] asset
  @return "from the temporary allocator"
 *>
-fn DString Loader.form_of(&self, void* asset)
+fn String Registry.target_of(&self, String path)
 {
-    DString made;
-    made.tinit();
-    self.form.write(&made, asset);
-    return made;
+    return string::tformat("%s%s", self.baked_folder, path[self.folder.len..]);
 }
 
 <*
- Gives the form of one part in the data of a baked file.
+ Gives the path of a baked file.
 
- @param [in] data : "what comes after `BAKED_MARK`"
- @return "a part of `data`"
- @return? BAD_BAKED_DATA
+ @param target : "the path of the asset file, in the folder of the baked files"
+ @param number : "of the added asset; 0 for the asset itself"
+ @return "from the temporary allocator"
 *>
-fn char[]? try_find_part(char[] data, uint part)
+fn String baked_path(String target, uint number, assets::BakeStep* step)
 {
-    BakedReader reader = { .data = data };
-    while (true)
+    String extension = step.extension.to_lower_tcopy();
+    return number ? string::tformat("%s.%d%s", target, number, extension) : string::tformat("%s%s", target, extension);
+}
+
+<*
+ Loads what the person made, runs the steps and writes the baked files.
+
+ @param [&inout] self
+ @param [&in] loader
+ @param [&in] first : "the first step of the type"
+ @param [&inout] file
+ @return "the number of the added assets"
+*>
+fn uint? Registry.try_make(
+    &self,
+    assets::Loader* loader,
+    assets::BakeStep* first,
+    ulong id,
+    assets::File* file,
+    String target
+) => @pool()
+{
+    assets::FileState before = file.state;
+    file.state = BAKING;
+    file.free_traits(self.allocator); // They can be from before the last save.
+    defer
     {
-        sz size = reader.try_read_count(1)!;
-        if (!part--) return reader.data[:size];
-        reader.data = reader.data[size..];
+        file.free_traits(self.allocator); // The baked meta file has them now.
+        file.state = before;
+    }
+    String path = file.path;
+    String data = self.files.try_read_text(tmem, path)!;
+    String meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT))!;
+    Bake bake = {
+        .source = { .registry = self, .id = id, .path = path, .meta = meta, .data = (char[])data }
+    };
+    bake.added.init(mem);
+    defer
+    {
+        foreach (added : bake.added) added.free();
+        bake.added.free();
+    }
+
+    void* asset = self.new_asset(loader);
+    defer alloc::free(self.allocator, asset);
+    loader.load(&bake.source, asset)!;
+    defer if (loader.unload) loader.unload(self, asset);
+    foreach (step : self.bake_steps.items) if (step.name == loader.name) step.run(&bake, asset)!;
+
+    self.files.delete_file(record_of(target)); // First, so that a write that stops part way bakes again.
+    self.files.create_dir(target[:target.rindex_of_char('/') ?? 0]);
+    DString main;
+    main.tinit();
+    first.write(&main, asset);
+    self.try_write(baked_path(target, 0, first), main.str_view(), file.baked_meta(meta)!)!;
+    foreach (i, added : bake.added)
+    {
+        String added_meta = string::tformat(`{ "id": %d }`, added_id(id, (uint)i + 1));
+        self.try_write(baked_path(target, (uint)i + 1, first), added.str_view(), added_meta)!;
+    }
+    return (uint)bake.added.len();
+}
+
+<*
+ Gives the meta file of the baked asset: the one of the person, with the traits as the steps left them.
+
+ @param [&in] self
+ @param meta : "what the person wrote"
+ @return "from the temporary allocator"
+*>
+fn String? File.baked_meta(&self, String meta)
+{
+    DString made;
+    made.tinit();
+    foreach (entry : try_split_json(meta)!)
+    {
+        if (!self.has_trait(entry.name)) append_entry(&made, entry.name, (String)entry.value);
+    }
+    for (FileTrait* trait = self.traits; trait; trait = trait.next)
+    {
+        if (!trait.data) continue;
+        DString json;
+        json.tinit();
+        trait.type.write(&json, trait.data);
+        append_entry(&made, utils::short_name(trait.type.name), json.str_view());
+    }
+    made.append(" }\n");
+    return made.str_view();
+}
+
+<*
+ @param [&in] self
+ @param name : "without the module"
+*>
+fn bool File.has_trait(&self, String name)
+{
+    for (FileTrait* trait = self.traits; trait; trait = trait.next)
+    {
+        if (trait.data && utils::short_name(trait.type.name) == name) return true;
+    }
+    return false;
+}
+
+<* @param [&inout] meta *>
+fn void append_entry(DString* meta, String name, String value)
+{
+    meta.append(meta.len() ? ", " : "{ ");
+    write_json{String}(meta, &name);
+    meta.appendf(": %s", value);
+}
+
+<*
+ Writes an asset file and its meta file.
+
+ @param [&inout] self
+ @return? NOT_BAKED
+*>
+fn void? Registry.try_write(&self, String path, String data, String meta)
+{
+    String meta_path = string::tformat("%s%s", path, META_EXT);
+    if (self.replace_file(path, data) && self.replace_file(meta_path, meta)) return;
+    self.log.error("Cannot write '%s'.", path);
+    return NOT_BAKED~;
+}
+
+<* @param [&inout] self *>
+fn bool Registry.replace_file(&self, String path, String data)
+{
+    self.files.delete_file(path); // A write goes to the end of the file.
+    return self.files.write_file(path, (char[])data);
+}
+
+<*
+ Makes each added asset known to the registry. In a release, the search for the assets finds them.
+
+ @param [&inout] self
+ @param [&in] step
+ @param is_new : "true if the baker wrote the files now, so that the ones in use load again"
+*>
+fn void Registry.find_added(&self, ulong id, assets::BakeStep* step, String target, uint count, bool is_new)
+{
+    for (uint i = 1; i <= count; i++)
+    {
+        String path = baked_path(target, i, step);
+        assets::File*? known = self.by_id.get_ref(added_id(id, i));
+        if (try known && known.state != MISSING && known.path == path)
+        {
+            if (!is_new) continue;
+            known.free_traits(self.allocator);
+            (void)self.refresh(known); // The log says why it did not load.
+            continue;
+        }
+        // After a new id of the asset, a different entry has the path.
+        assets::File*? old = self.by_id.get_ref(self.id_of(path));
+        if (try old) self.lose_file(old);
+        (void)self.add_file(path);
+    }
+    self.lose_added(id, count + 1); // The ones that the steps no longer add.
+}
+
+<*
+ @param [&inout] self
+ @param id : "of the asset that baked"
+ @param first : "the number of the first added asset that goes"
+*>
+fn void Registry.lose_added(&self, ulong id, uint first)
+{
+    for (uint i = first; true; i++)
+    {
+        assets::File*? gone = self.by_id.get_ref(added_id(id, i));
+        if (catch gone) return;
+        if (gone.state != MISSING) self.lose_file(gone);
     }
 }
 
 <*
- Keeps the files that the data of an asset is made of, so that a change of one of them loads the asset again.
+ Does what the option `--bake` asks for. The log has the mistakes of all the files.
 
  @param [&inout] self
- @param [in] needs
+ @param output : "a copy of the folder of the assets, which gets the baked files in place of the others; empty for none"
+ @return "false if a file is not baked"
 *>
-fn void Registry.set_needs(&self, String path, platform::FileRead[] needs) => @pool()
+fn bool Registry.bake_all(&self, String output) => @pool()
 {
-    assets::File*? file = self.by_id.get_ref(self.id_of(path));
-    if (catch file) return;
-    file.free_needs(self.allocator);
-    file.needs = alloc::new_array(self.allocator, String, needs.len);
-    foreach (i, need : needs) file.needs[i] = plain_path(need.path).copy(self.allocator);
+    List{String} paths;
+    paths.tinit();
+    self.by_id.@each_entry(; entry) { paths.push(entry.value.path); };
+    bool is_right = true;
+    foreach (path : paths) if (catch bake(self, path)) is_right = false;
+    if (!is_right || !output.len) return is_right;
+
+    if (self.is_own_folder(output))
+    {
+        self.log.error("'%s' is the folder of the assets, and not a copy of it.", output);
+        return false;
+    }
+    foreach (path : paths) if (!self.copy_baked(path, output)) is_right = false;
+    return is_right;
+}
+
+<*
+ Says if `output` is the folder of the assets, also by a different path. A bake would delete the files of the person.
+
+ @param [&inout] self
+*>
+fn bool Registry.is_own_folder(&self, String output) => @pool()
+{
+    const String PROBE = "/magic.probe";
+    String path = string::tformat("%s%s", output, PROBE);
+    self.replace_file(path, "probe");
+    bool is_own = self.files.has_file(string::tformat("%s%s", self.folder, PROBE));
+    self.files.delete_file(path);
+    return is_own;
+}
+
+<*
+ Puts the baked files of one asset in `output`, and takes the file of the person away from there.
+
+ @param [&inout] self
+ @return "false if a file is not there; the log says which one"
+*>
+fn bool Registry.copy_baked(&self, String path, String output) => @pool()
+{
+    ulong id = self.id_of(path);
+    assets::File*? file = self.by_id.get_ref(id);
+    if (catch file) return true; // A file that a step added, or that is gone.
+    assets::BakeStep* step = self.step_for(file);
+    if (!step) return true;
+
+    String name = path[self.folder.len..];
+    List{String} names; // In each of the two folders.
+    names.tinit();
+    names.push(baked_path(name, 0, step));
+    for (uint i = 1; true; i++)
+    {
+        assets::File*? added = self.by_id.get_ref(added_id(id, i));
+        if (catch added) break;
+        if (added.state == MISSING) break;
+        names.push(baked_path(name, i, step));
+    }
+    foreach (baked : names)
+    {
+        foreach (extension : (String[2]){ "", META_EXT })
+        {
+            String from = string::tformat("%s%s%s", self.baked_folder, baked, extension);
+            String to = string::tformat("%s%s%s", output, baked, extension);
+            if (self.files.copy_file(from, to)) continue;
+            self.log.error("Cannot write '%s'.", to);
+            return false;
+        }
+    }
+    self.files.delete_file(string::tformat("%s%s", output, name));
+    self.files.delete_file(string::tformat("%s%s%s", output, name, META_EXT));
+    return true;
 }
 
 <*
@@ -419,16 +575,8 @@ fn String plain_path(String path)
     return string::tjoin(parts.array_view(), "/");
 }
 
-<* @param [&inout] self *>
-fn void File.free_needs(&self, Allocator allocator)
-{
-    foreach (need : self.needs) need.free(allocator);
-    alloc::free(allocator, self.needs.ptr);
-    self.needs = {};
-}
-
 <*
- Loads each asset again that is made of the file at `path`, but not the asset of that file.
+ Loads each asset in use again that is made of the file at `path`, but not the asset of that file.
 
  @param [&inout] self
 *>
@@ -439,32 +587,47 @@ fn void Registry.reload_users_of(&self, String path) => @pool()
     self.by_id.@each_entry(; entry)
     {
         // A copy, because a reload can change the path.
-        if (entry.value.is_made_of(path)) users.push(entry.value.path.tcopy());
+        if (self.is_made_of(&entry.value, path)) users.push(entry.value.path.tcopy());
     };
     foreach (user : users) self.reload(user);
 }
 
-<* @param [&in] self *>
-fn bool File.is_made_of(&self, String path)
+<*
+ Says if the record of the last bake has the file at `path`. Only the record has it, because such a file, as one that a
+ shader includes, can have no meta file and thus no id.
+
+ @param [&in] self
+ @param [&in] file
+*>
+fn bool Registry.is_made_of(&self, assets::File* file, String path) => @pool()
 {
-    if (!self.path.len || self.path == asset_path(path)) return false;
-    foreach (need : self.needs) if (need == path) return true;
+    if (!file.users || !file.path.len || file.path == asset_path(path) || !self.step_for(file)) return false;
+    String? record = self.files.try_read_text(tmem, record_of(self.target_of(file.path)));
+    if (catch record) return false;
+    foreach (line : record.tsplit("\n"))
+    {
+        if (line.len >= PATH_IN_LINE && plain_path(line[PATH_IN_LINE..]) == path) return true;
+    }
     return false;
 }
 
 <*
- Gives the path of the entry. The path of an asset has folders, so the entry has the hash of it.
+ Gives the path of the record of a bake. It has the version of the baker, the hash of each file that went in, and the
+ number of the added assets:
 
- @param [&in] self
+     magic.assets.Model 0 4f1be0aa27c0d3c5
+     9ae16a3b2f90404f Assets/Trees/Fir.fbx
+     05b4a1ff2b1e7c10 Assets/Trees/Fir.fbx.meta
+     adds 3
+
+ The last line is `failed` after a bake with a mistake. Such a record only says which files the asset is made of.
+
  @return "from the temporary allocator"
 *>
-fn String Registry.entry_of(&self, String path)
-{
-    return string::tformat("%s/%016x.baked", self.cache_folder, platform::hash_of((char[])path));
-}
+fn String record_of(String target) => string::tformat("%s.baked", target);
 
 <*
- Gives the first line of an entry, which is new after a change of what bakes.
+ Gives the first line of a record, which is new after a change of what bakes.
 
  @param [&in] self
  @param [&in] loader
@@ -472,13 +635,25 @@ fn String Registry.entry_of(&self, String path)
 *>
 fn String Registry.baker_line(&self, assets::Loader* loader)
 {
-    ulong tools = self.version_of_steps(loader.name);
+    ulong tools = self.version_of_steps(loader.name) * 31 + core_version();
     graphics::ShaderCompiler* compiler = self.shader_compiler;
     if (compiler && loader.name == assets::Shader::cname) tools = tools * 31 + compiler.api.version(compiler);
-    return string::tformat("%s %x %016x", loader.name, loader.bake_version, tools);
+    return string::tformat("%s %x %016x", loader.name, loader.version, tools);
 }
 
-<* @return "the line of a file in an entry, from the temporary allocator" *>
+<* Gives the hash of the files of the core that say what a baked file has. *>
+fn ulong core_version()
+{
+    ulong version = fnv64a::hash($embed("baker.c3"));
+    version = version * 31 + fnv64a::hash($embed("json.c3"));
+    version = version * 31 + fnv64a::hash($embed("model.c3"));
+    return version * 31 + fnv64a::hash($embed("shader.c3"));
+}
+
+<* Where the path starts in the line of a file, after the hash. *>
+const usz PATH_IN_LINE = 17;
+
+<* @return "the line of a file in a record, from the temporary allocator" *>
 fn String need_line(platform::FileRead need) => string::tformat("%016x %s", need.hash, need.path);
 
 <*
@@ -493,50 +668,33 @@ fn ulong Registry.hash_of(&self, String path) => @pool()
 }
 
 <*
- Gives the data of an entry that fits the files as they are now.
+ Reads the record of a bake, if it fits the files as they are now.
 
  @param [&in] self
  @param [&in] loader
- @param [&inout] needs : "gets each file that the data is made of"
- @return "from `allocator`"
+ @return "the number of the added assets"
  @return? NOT_FOUND, platform::FILE_NOT_FOUND
 *>
-fn char[]? Registry.try_read_cache(
-    &self,
-    Allocator allocator,
-    assets::Loader* loader,
-    String path,
-    List{platform::FileRead}* needs
-) => @pool()
+fn uint? Registry.try_read_record(&self, assets::Loader* loader, String target) => @pool()
 {
-    if (!self.cache_folder.len) return NOT_FOUND~;
-    String rest = self.files.try_read_text(tmem, self.entry_of(path))!;
+    String rest = self.files.try_read_text(tmem, record_of(target))!;
     if (try_take_line(&rest)! != self.baker_line(loader)) return NOT_FOUND~;
     while (true)
     {
         String line = try_take_line(&rest)!;
-        if (line.starts_with("data "))
+        if (line.starts_with("adds "))
         {
-            // Two paths can have the same hash, and the first file is the asset itself.
-            if (!needs.len() || needs.first()!.path != path) return NOT_FOUND~;
-            // A write that stopped part way, or two apps that wrote at the same time, give a different hash.
-            if (line != data_line((char[])rest)) return NOT_FOUND~;
-            return (char[])rest.copy(allocator);
+            uint count = line[5..].to_uint()!;
+            assets::BakeStep* step = self.step_of(loader.name);
+            // A person can delete one of them.
+            for (uint i; i <= count; i++) if (!self.has_files(baked_path(target, i, step))) return NOT_FOUND~;
+            return count;
         }
-        if (line.len < 18) return NOT_FOUND~;
-        platform::FileRead need = { .path = line[17..] };
-        need.hash = self.hash_of(need.path);
-        if (line != need_line(need)) return NOT_FOUND~;
-        need.path = need.path.copy(needs.allocator);
-        needs.push(need);
+        if (line.len <= PATH_IN_LINE) return NOT_FOUND~;
+        String path = line[PATH_IN_LINE..];
+        if (line != need_line({ path, self.hash_of(path) })) return NOT_FOUND~;
     }
 }
-
-<*
- @param [in] data
- @return "from the temporary allocator"
-*>
-fn String data_line(char[] data) => string::tformat("data %016x", platform::hash_of(data));
 
 <*
  Gives the first line of `text` and takes it away from there.
@@ -554,41 +712,26 @@ fn String? try_take_line(String* text)
 }
 
 <*
- Puts the data in the cache. If that fails, the next app bakes the file again.
-
  @param [&inout] self
  @param [&in] loader
  @param [in] needs
- @param [in] data
+ @param result : "the last line"
 *>
-fn void Registry.write_cache(
+fn void Registry.write_record(
     &self,
     assets::Loader* loader,
-    String path,
+    String target,
     platform::FileRead[] needs,
-    char[] data
+    String result
 ) => @pool()
 {
-    if (!self.cache_folder.len) return;
-    DString entry;
-    entry.tinit();
-    entry.appendf("%s\n", self.baker_line(loader));
-    foreach (need : needs) entry.appendf("%s\n", need_line(need));
-    entry.appendf("%s\n", data_line(data));
-    entry.append((String)data);
-    self.files.create_dir(self.cache_folder);
-    if (self.replace_file(self.entry_of(path), (char[])entry.str_view())) return;
-    self.log.warn("The cache did not take '%s'.", path);
-}
-
-<*
- @param [&inout] self
- @param [in] data
-*>
-fn bool Registry.replace_file(&self, String path, char[] data)
-{
-    self.files.delete_file(path); // A write goes to the end of the file.
-    return self.files.write_file(path, data);
+    DString record;
+    record.tinit();
+    record.appendf("%s\n", self.baker_line(loader));
+    foreach (need : needs) record.appendf("%s\n", need_line(need));
+    record.appendf("%s\n", result);
+    self.files.create_dir(target[:target.rindex_of_char('/') ?? 0]);
+    self.replace_file(record_of(target), record.str_view()); // Without it, the asset bakes again at the next load.
 }
 
 <*
@@ -600,208 +743,6 @@ fn bool Registry.replace_file(&self, String path, char[] data)
 fn ulong Registry.version_of_steps(&self, String name)
 {
     ulong version;
-    foreach (step : self.bake_steps) if (step.name == name) version = version * 31 + step.version + 1;
+    foreach (step : self.bake_steps.items) if (step.name == name) version = version * 31 + step.version + 1;
     return version;
-}
-
-<*
- The `WriteBakedFn` of a type.
-
- @param [&inout] out
- @param [&in] asset
-*>
-fn void write_asset(DString* out, void* asset) <BakedAsset> => write_value{BakedAsset}(out, (BakedAsset*)asset);
-
-<*
- The `ReadBakedFn` of a type. The asset owns nothing after a fault.
-
- @param [&inout] registry
- @param [in] data
- @param [&inout] asset
-*>
-fn void? try_read_asset(assets::Registry* registry, char[] data, void* asset) <BakedAsset>
-{
-    BakedAsset* made = asset;
-    *made = {};
-    defer catch free_fields{BakedAsset}(registry.allocator, made);
-    BakedReader reader = { registry.allocator, data };
-    try_read_baked{BakedAsset}(&reader, made)!;
-    try_use_fields{BakedAsset}(registry, made)!;
-}
-
-<*
- The `FreeFieldsFn` of a type. It unloads no asset, because what the baker reads is a user of none.
-
- @param [&inout] asset
-*>
-fn void free_fields(Allocator allocator, void* asset) <BakedAsset>
-{
-    object::recursively_free{BakedAsset}(allocator, (BakedAsset*)asset);
-}
-
-<*
- Gives a number that is new after a change of the baked form or of the fields of the type. A release bakes nothing, so
- it gives 0.
-*>
-fn ulong baked_version() <BakedAsset>
-{
-    $if build::HOT_RELOAD:
-        return add_layout{BakedAsset}(fnv64a::hash($embed("baker.c3")));
-    $else
-        return 0;
-    $endif
-}
-
-<* Gives `version` with the names and the kinds of all that `BakedValue` has. *>
-fn ulong add_layout(ulong version) <BakedValue>
-{
-    version = version * 31 + (ulong)BakedValue::kind.ordinal * 31 + BakedValue::size;
-    $switch BakedValue::kind:
-        $case STRUCT:
-            $foreach $member : BakedValue::members:
-                version = add_layout{$member.type}(version * 31 + fnv64a::hash($member.name));
-            $endforeach
-        $case ENUM:
-            foreach (name : BakedValue::names) version = version * 31 + fnv64a::hash(name);
-        $case SLICE:
-        $case ARRAY:
-        $case VECTOR:
-        $case TYPEDEF:
-        $case CONSTDEF:
-            version = add_layout{BakedValue::inner}(version);
-        $default:
-    $endswitch
-    return version;
-}
-
-<* Says if a copy of the bytes of a value is a copy of the value. *>
-macro bool is_flat($Type) @const
-{
-    $switch $Type::kind:
-        $case STRUCT:
-            $foreach $member : $Type::members:
-                $if !is_flat($member.type): return false; $endif
-            $endforeach
-            return true;
-        $case ARRAY:
-        $case VECTOR:
-        $case TYPEDEF:
-        $case CONSTDEF:
-            return is_flat($Type::inner);
-        $case BOOL:
-        $case ENUM:
-        $case SIGNED_INT:
-        $case UNSIGNED_INT:
-        $case FLOAT:
-            return true;
-        $default:
-            return false;
-    $endswitch
-}
-
-<*
- @param [&inout] out
- @param [&in] value
-*>
-fn void write_value(DString* out, BakedValue* value) <BakedValue>
-{
-    $if is_flat(BakedValue):
-        append_data(out, value, BakedValue::size);
-    $else
-        $switch BakedValue::kind:
-            $case STRUCT:
-                $foreach $member : BakedValue::members:
-                    write_value{$member.type}(out, &value.$member);
-                $endforeach
-            $case ARRAY:
-                foreach (&item : *value) write_value{BakedValue::inner}(out, item);
-            $case TYPEDEF:
-                var $Inner = BakedValue::inner;
-                write_value{$Inner}(out, ($Inner*)value);
-            $case SLICE:
-                var $Item = BakedValue::inner;
-                append_count(out, (sz)value.len);
-                $if is_flat($Item):
-                    append_data(out, value.ptr, (sz)value.len * $Item::size);
-                $else
-                    foreach (&item : *value) write_value{$Item}(out, item);
-                $endif
-            $default:
-                $error "The baked form has no place for a field of the type " +++ BakedValue::qname +++ ".";
-        $endswitch
-    $endif
-}
-
-<* @param [&inout] out *>
-fn void append_count(DString* out, sz count)
-{
-    uint written = (uint)count;
-    append_data(out, &written, uint::size);
-}
-
-<*
- @param [&inout] out
- @param [in] data
-*>
-fn void append_data(DString* out, void* data, sz size) => out.append((String)((char*)data)[:size]);
-
-<*
- @param [&inout] reader
- @param [&inout] value : "its slices are not freed first; the caller frees them, also after a fault"
- @return? BAD_BAKED_DATA
-*>
-fn void? try_read_baked(BakedReader* reader, BakedValue* value) <BakedValue>
-{
-    $if is_flat(BakedValue):
-        reader.try_read(value, BakedValue::size)!;
-    $else
-        $switch BakedValue::kind:
-            $case STRUCT:
-                $foreach $member : BakedValue::members:
-                    try_read_baked{$member.type}(reader, &value.$member)!;
-                $endforeach
-            $case ARRAY:
-                foreach (&item : *value) try_read_baked{BakedValue::inner}(reader, item)!;
-            $case TYPEDEF:
-                var $Inner = BakedValue::inner;
-                try_read_baked{$Inner}(reader, ($Inner*)value)!;
-            $case SLICE:
-                var $Item = BakedValue::inner;
-                // An item that is not flat has a count.
-                sz count = reader.try_read_count(is_flat($Item) ? $Item::size : uint::size)!;
-                *value = alloc::new_array(reader.allocator, $Item, count);
-                $if is_flat($Item):
-                    reader.try_read(value.ptr, count * $Item::size)!;
-                $else
-                    foreach (&item : *value) try_read_baked{$Item}(reader, item)!;
-                $endif
-            $default:
-        $endswitch
-    $endif
-}
-
-<*
- @param [&inout] self
- @param [out] to
- @return? BAD_BAKED_DATA : "the data stops before"
-*>
-fn void? BakedReader.try_read(&self, void* to, sz size)
-{
-    if (size > self.data.len) return BAD_BAKED_DATA~;
-    if (!size) return;
-    mem::copy(to, self.data.ptr, size);
-    self.data = self.data[size..];
-}
-
-<*
- @param [&inout] self
- @param least : "what one of the counted things takes at least, so that a bad count allocates nothing"
- @return? BAD_BAKED_DATA
-*>
-fn sz? BakedReader.try_read_count(&self, sz least)
-{
-    uint count;
-    self.try_read(&count, uint::size)!;
-    if (count * least > self.data.len) return BAD_BAKED_DATA~;
-    return count;
 }

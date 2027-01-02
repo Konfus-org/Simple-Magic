@@ -63,7 +63,7 @@ Write replies, docs and comments in Simplified Technical English (the ste-docs s
 | hook | A function of a gem or a program that the engine calls, such as `on_load`. |
 | Api | A table of functions that a gem can replace, such as `platform::WindowApi`. |
 | level | A simpler version of a model, which the gem `lod` shows when the model is far from the camera. |
-| part | One more asset in the file of an asset, which a bake step adds, such as a level. |
+| bake step | A function that changes an asset before the app uses it, or adds more assets, such as the levels of a model. |
 | trait | Data that a gem adds to an asset, in the `.meta` file of the asset, such as `lod::Lod`. An entity has components, an asset has traits. |
 | domain | An asset: a part of a world, whose entities load and unload as one, such as a house or a forest. |
 | chunk | A place in the world where the gem `world_streaming` loads a domain when the camera of a player comes near. |

@@ -15,6 +15,7 @@ const usz MAX_ALIGNMENT = 16;
 struct Source
 {
     assets::Registry* registry; // Its `allocator` gives the memory of the asset. Not owned.
+    ulong id; // Of the asset.
     String path; // Not owned.
     // The JSON of the meta file. It is a text, because a gem cannot read an `Object` that the engine parsed: the two
     // have different type ids. Not owned.
@@ -34,8 +35,7 @@ struct Loader
     // `void` in place of the type, because the registry keeps the loaders of all types in one list.
     assets::LoadFn{void} load;
     assets::UnloadFn{void} unload; // Null if the assets own nothing.
-    assets::BakedForm form; // Empty if the app reads the file as a person wrote it. `assets::baked_loader` sets it.
-    ulong bake_version; // Give it a new number after a change of `load`, so that the cache does not count.
+    ulong version;
     void* defaults; // What a new asset starts as. Null for an asset that is all zero. Not owned.
 }
 
@@ -67,13 +67,15 @@ alias UnloadFn <Loaded> = fn void(assets::Registry* registry, Loaded* asset);
 
  @param [in] extensions : "of the files that the loader reads, without the dot"
  @param unload : "null if the assets own nothing"
+ @param version : "a new number after a change of `load`, for what keeps a result of it, such as the baker"
  @require extensions.len > 0 && extensions.len <= MAX_EXTENSIONS : "a loader has 1 to 4 extensions"
  @require load != null
 *>
 fn assets::Loader loader(
     String[] extensions,
     assets::LoadFn{Asset} load,
-    assets::UnloadFn{Asset} unload = null
+    assets::UnloadFn{Asset} unload = null,
+    ulong version = 0
 ) <Asset>
 {
     $assert Asset::alignment <= MAX_ALIGNMENT : "The alignment of an asset must be 16 or less.";
@@ -82,6 +84,7 @@ fn assets::Loader loader(
         .size = Asset::size,
         .load = (assets::LoadFn{void})load,
         .unload = (assets::UnloadFn{void})unload,
+        .version = version,
     };
     made.extensions[:extensions.len] = extensions[..];
     return made;

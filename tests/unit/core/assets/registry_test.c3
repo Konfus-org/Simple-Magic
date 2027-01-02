@@ -22,12 +22,12 @@ fn void init_registers_the_loaders_of_the_engine() @test
         registry.init(mem, &files, &log, "");
         defer registry.free();
 
-        test::eq(registry.loaders.len(), 5);
-        test::@check(registry.loaders[0].can_read("a.model"), "no loader reads a model");
-        test::@check(registry.loaders[1].can_read("a.material"), "no loader reads a material");
-        test::@check(registry.loaders[2].can_read("a.domain"), "no loader reads a domain");
-        test::@check(registry.loaders[3].can_read("a.glsl"), "no loader reads a shader");
-        test::@check(registry.loaders[4].can_read("a.texture"), "no loader reads a texture");
+        test::eq(registry.loaders.items.len(), 5);
+        test::@check(registry.loaders.items[0].can_read("a.model"), "no loader reads a model");
+        test::@check(registry.loaders.items[1].can_read("a.material"), "no loader reads a material");
+        test::@check(registry.loaders.items[2].can_read("a.domain"), "no loader reads a domain");
+        test::@check(registry.loaders.items[3].can_read("a.glsl"), "no loader reads a shader");
+        test::@check(registry.loaders.items[4].can_read("a.texture"), "no loader reads a texture");
     };
 }
 
@@ -143,7 +143,7 @@ fn void try_load_refuses_a_handle_of_a_different_type() @test
         Page*? page = assets::try_load(registry, (assets::Handle{Page}){ 1 });
 
         test::eq(@catch(page), assets::NOT_LOADED);
-        test::eq(machine.heard.count("it is a 'Note', and the handle is of a 'magic.tests.assets.Page'"), 1);
+        test::eq(machine.heard.count("it is a 'magic.tests.assets.Note', and the handle is of a 'magic."), 1);
     };
 }
 
@@ -171,7 +171,7 @@ fn void try_load_refuses_a_type_that_only_shares_the_name() @test
 
 fn void try_load_refuses_an_extension_that_the_loader_does_not_read() @test
 {
-    FakeFile[*] files = { { "first.png", "one" }, { "first.png.meta", `{ "id": 1, "type": "Note" }` } };
+    FakeFile[*] files = { { "first.png", "one" }, { "first.png.meta", `{ "id": 1 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         Note*? note = assets::try_load(registry, FIRST);
@@ -183,7 +183,7 @@ fn void try_load_refuses_an_extension_that_the_loader_does_not_read() @test
 
 fn void try_load_says_that_a_type_has_no_loader() @test
 {
-    FakeFile[*] files = { { "a.bin", "one" }, { "a.bin.meta", `{ "id": 1, "type": "Note" }` } };
+    FakeFile[*] files = { { "a.bin", "one" }, { "a.bin.meta", `{ "id": 1 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         registry.unregister_loader(note_loader());
@@ -308,7 +308,7 @@ fn void unregister_removes_the_loader_with_the_same_extensions() @test
 
 fn void unregister_removes_the_loader_with_the_same_defaults() @test
 {
-    FakeFile[*] files = { { "a.tint", "{}" }, { "a.tint.meta", `{ "id": 9, "type": "Tint" }` } };
+    FakeFile[*] files = { { "a.tint", "{}" }, { "a.tint.meta", `{ "id": 9 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         Tint first = { 1 };
@@ -401,7 +401,7 @@ fn void a_meta_file_that_is_not_an_object_makes_no_asset() @test
 
 fn void a_meta_file_with_only_an_id_makes_an_asset() @test
 {
-    @with_assets(NOTE_WITH_NO_TYPE[..]; assets::Registry* registry, Machine* machine)
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
 
@@ -410,9 +410,9 @@ fn void a_meta_file_with_only_an_id_makes_an_asset() @test
     };
 }
 
-fn void a_file_with_no_type_refuses_a_handle_that_its_loaders_do_not_make() @test
+fn void a_file_refuses_a_handle_that_its_loaders_do_not_make() @test
 {
-    @with_assets(NOTE_WITH_NO_TYPE[..]; assets::Registry* registry, Machine* machine)
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         test::eq(@catch(assets::try_load(registry, (assets::Handle{Page}){ 1 })), assets::NOT_LOADED);
         test::eq(machine.heard.count("'Assets/first.txt' did not load: it is a 'magic.tests.assets.Note'"), 1);
@@ -425,9 +425,9 @@ fn void a_file_with_no_type_refuses_a_handle_that_its_loaders_do_not_make() @tes
     };
 }
 
-fn void a_file_with_no_type_can_be_what_two_loaders_make() @test
+fn void a_file_can_be_what_two_loaders_make() @test
 {
-    @with_assets(NOTE_WITH_NO_TYPE[..]; assets::Registry* registry, Machine* machine)
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         registry.register_loader(assets::loader{Page}({ "txt" }, &try_load_empty_page));
 
@@ -436,18 +436,6 @@ fn void a_file_with_no_type_can_be_what_two_loaders_make() @test
 
         test::eq(@ok(assets::try_load(registry, (assets::Handle{Page}){ 1 })), true);
         test::eq(machine.heard.problems, 0);
-    };
-}
-
-fn void the_type_of_a_meta_file_wins_over_the_extension() @test
-{
-    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
-    {
-        registry.register_loader(assets::loader{Page}({ "txt" }, &try_load_empty_page));
-
-        test::eq(@catch(assets::try_load(registry, (assets::Handle{Page}){ 1 })), assets::NOT_LOADED);
-
-        test::eq(machine.heard.count("it is a 'Note', and the handle is of a '"), 1);
     };
 }
 
@@ -467,7 +455,7 @@ fn void a_file_that_no_loader_reads_says_so_and_loads_when_there_is_one() @test
 
 fn void a_file_that_gets_an_extension_of_a_different_type_is_an_error() @test
 {
-    @with_assets(NOTE_WITH_NO_TYPE[..]; assets::Registry* registry, Machine* machine)
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
         machine.files[0].name = "first.page";
@@ -480,19 +468,9 @@ fn void a_file_that_gets_an_extension_of_a_different_type_is_an_error() @test
     };
 }
 
-fn void a_meta_file_with_a_type_that_is_no_text_makes_no_asset() @test
-{
-    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": 1, "type": 5 }` } };
-    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
-    {
-        test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
-        test::eq(machine.heard.count("so the app does not use it"), 1);
-    };
-}
-
 fn void a_meta_file_with_an_id_that_is_a_text_makes_no_asset() @test
 {
-    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": "1", "type": "Note" }` } };
+    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": "1" }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         Note*? note = assets::try_load(registry, FIRST);
@@ -504,7 +482,7 @@ fn void a_meta_file_with_an_id_that_is_a_text_makes_no_asset() @test
 
 fn void a_meta_file_with_a_negative_id_makes_no_asset() @test
 {
-    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": -1, "type": "Note" }` } };
+    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": -1 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         Note*? note = assets::try_load(registry, FIRST);
@@ -516,7 +494,7 @@ fn void a_meta_file_with_a_negative_id_makes_no_asset() @test
 
 fn void a_meta_file_with_no_file_beside_it_makes_no_asset() @test
 {
-    @with_assets({ { "first.txt.meta", `{ "id": 1, "type": "Note" }` } }; assets::Registry* registry, Machine* machine)
+    @with_assets({ { "first.txt.meta", `{ "id": 1 }` } }; assets::Registry* registry, Machine* machine)
     {
         Note*? note = assets::try_load(registry, FIRST);
 
@@ -537,7 +515,7 @@ fn void a_file_with_no_meta_file_is_no_asset() @test
 
 fn void the_first_of_two_files_with_one_id_is_the_asset() @test
 {
-    FakeFile[*] files = { FIRST_FILE, FIRST_META, { "b.txt", "two" }, { "b.txt.meta", `{ "id": 1, "type": "Note" }` } };
+    FakeFile[*] files = { FIRST_FILE, FIRST_META, { "b.txt", "two" }, { "b.txt.meta", `{ "id": 1 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
@@ -612,7 +590,7 @@ fn void unload_refuses_a_handle_of_a_different_type() @test
         Note* after = assets::try_get(registry, FIRST) ?? null;
         test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
         test::eq((uptr)after, (uptr)note);
-        test::eq(machine.heard.count("'Assets/first.txt' keeps its user: it is a 'Note'"), 1);
+        test::eq(machine.heard.count("'Assets/first.txt' keeps its user: it is a 'magic.tests.assets.Note'"), 1);
     };
 }
 
@@ -734,11 +712,11 @@ fn void a_changed_meta_file_loads_its_asset_again() @test
     {
         registry.register_loader(meta_loader());
         (void)assets::try_load(registry, FIRST);
-        machine.files[1].text = `{ "id": 1, "type": "Note", "size": 4 }`;
+        machine.files[1].text = `{ "id": 1, "size": 4 }`;
 
         registry.reload("Assets/first.txt.meta");
 
-        test::eq(text_of(registry, FIRST), `{ "id": 1, "type": "Note", "size": 4 }`);
+        test::eq(text_of(registry, FIRST), `{ "id": 1, "size": 4 }`);
     };
 }
 
@@ -788,7 +766,7 @@ fn void a_new_file_with_a_meta_file_is_a_new_asset() @test
     {
         machine.files[2] = { "second.txt", "new" };
         registry.reload("Assets/second.txt"); // Its meta file is not there yet.
-        machine.files[3] = { "second.txt.meta", `{ "id": 2, "type": "Note" }` };
+        machine.files[3] = { "second.txt.meta", `{ "id": 2 }` };
 
         registry.reload("Assets/second.txt.meta");
 
@@ -802,43 +780,12 @@ fn void a_meta_file_with_a_new_id_is_a_different_asset() @test
     @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
-        machine.files[1].text = `{ "id": 2, "type": "Note" }`;
+        machine.files[1].text = `{ "id": 2 }`;
 
         registry.reload("Assets/first.txt.meta");
 
         test::eq(@catch(assets::try_get(registry, FIRST)), assets::NOT_LOADED);
         test::eq((assets::try_load(registry, SECOND) ?? &&(Note){}).text, "one");
-    };
-}
-
-fn void a_meta_file_with_a_new_type_frees_the_asset() @test
-{
-    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
-    {
-        (void)assets::try_load(registry, FIRST);
-        machine.files[1].text = `{ "id": 1, "type": "Page" }`;
-
-        registry.reload("Assets/first.txt.meta");
-        test::eq(@catch(assets::try_get(registry, FIRST)), assets::NOT_LOADED);
-        test::eq(machine.heard.count("is a 'Page' now"), 1);
-        machine.files[1].text = `{ "id": 1, "type": "Note" }`;
-        registry.reload("Assets/first.txt.meta");
-
-        test::eq(text_of(registry, FIRST), "one");
-    };
-}
-
-fn void a_file_with_a_new_type_loads_for_a_user_of_that_type() @test
-{
-    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
-    {
-        registry.register_loader(assets::loader{Page}({ "txt" }, &try_load_empty_page));
-        machine.files[1].text = `{ "id": 1, "type": "Page" }`;
-
-        registry.reload("Assets/first.txt.meta");
-
-        test::eq(@ok(assets::try_load(registry, (assets::Handle{Page}){ 1 })), true);
-        test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
     };
 }
 
@@ -1078,21 +1025,6 @@ fn void a_new_asset_fires_one_event() @test
     };
 }
 
-fn void an_asset_that_goes_for_its_new_type_fires_an_event() @test
-{
-    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
-    {
-        machine.files[1].text = `{ "id": 1, "type": "Page" }`;
-        machine.file_stamps[1] = 5;
-
-        settle(app, machine, 300);
-
-        test::eq(text_of(&app.assets, FIRST), "");
-        test::eq(changes.count, 1);
-        test::eq(changes.last.change, platform::FileChange.REMOVED);
-    };
-}
-
 fn void a_file_with_a_new_name_that_does_not_load_is_not_added() @test
 {
     @with_frames(; app::Application* app, Machine* machine, Changes* changes)
@@ -1110,22 +1042,6 @@ fn void a_file_with_a_new_name_that_does_not_load_is_not_added() @test
         test::eq(text_of(&app.assets, FIRST), "two");
         test::eq(changes.count, 2);
         test::eq(changes.last.change, platform::FileChange.CHANGED);
-    };
-}
-
-fn void a_broken_file_whose_meta_file_loses_its_type_keeps_the_asset() @test
-{
-    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
-    {
-        machine.files[0].text = "";
-        machine.file_stamps[0] = 5;
-        machine.files[1].text = `{ "id": 1 }`;
-        machine.file_stamps[1] = 5;
-
-        settle(app, machine, 300);
-
-        test::eq(text_of(&app.assets, FIRST), "one");
-        test::eq(changes.count, 0);
     };
 }
 
@@ -1525,13 +1441,13 @@ fn void a_file_with_a_new_name_can_have_a_new_type() @test
     @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
     {
         machine.files[0].name = "a.page";
-        machine.files[1] = { "a.page.meta", `{ "id": 1, "type": "Page" }` };
+        machine.files[1] = { "a.page.meta", `{ "id": 1 }` };
 
         registry.register("Assets/a.page");
 
         test::eq(machine.heard.count("Found the asset 'Assets/a.page'"), 1);
         test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
-        test::eq(machine.heard.count("it is a 'Page', and the handle is of a"), 1);
+        test::eq(machine.heard.count("it is a 'magic.tests.assets.Page', and the handle is of a"), 1);
     };
 }
 

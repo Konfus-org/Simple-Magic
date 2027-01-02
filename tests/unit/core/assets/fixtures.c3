@@ -1,6 +1,6 @@
 <* The asset types, the loaders and the files that the assets tests share. *>
 module magic::tests::assets;
-import std::core::dstring, magic, magic::tests::assets::other;
+import magic, magic::tests::assets::other;
 
 // --- Constants and faults ---
 
@@ -12,13 +12,11 @@ const assets::Handle{Page} PAGE = { 3 };
 
 const FakeFile FIRST_FILE = { "first.txt", "one" };
 
-const FakeFile FIRST_META = { "first.txt.meta", `{ "id": 1, "type": "Note" }` };
-
-const FakeFile[*] NOTE_WITH_NO_TYPE = { FIRST_FILE, { "first.txt.meta", `{ "id": 1 }` } };
+const FakeFile FIRST_META = { "first.txt.meta", `{ "id": 1 }` };
 
 const FakeFile PAGE_FILE = { "deep/a.page", "" };
 
-const FakeFile PAGE_META = { "deep/a.page.meta", `{ "id": 3, "type": "Page" }` };
+const FakeFile PAGE_META = { "deep/a.page.meta", `{ "id": 3 }` };
 
 // --- Types ---
 
@@ -72,28 +70,12 @@ fn String text_of(assets::Registry* registry, assets::Handle{Note} handle)
 }
 
 <*
- Gives the baked file of an asset that has only a text, such as a `Note`, with the texts of its parts after it.
-
- @return "from the temporary allocator"
+ @param [&in] self
+ @param [&inout] out
 *>
-fn String baked_file(String... texts)
-{
-    DString file;
-    file.tinit();
-    file.append((String)assets::BAKED_MARK[..]);
-    foreach (text : texts)
-    {
-        append_number(&file, (uint)text.len + uint::size); // The size of the form: a text with its size.
-        append_number(&file, (uint)text.len);
-        file.append(text);
-    }
-    return file.str_view();
-}
+fn void Note.write(&self, DString* out) => out.append(self.text);
 
 // --- Private API ---
-
-<* @param [&inout] file *>
-fn void append_number(DString* file, uint number) => file.append((String)((char*)&number)[:uint::size]);
 
 <*
  @param [&in] source

@@ -37,10 +37,11 @@ It must show no warning and no failed test.
 ### Baked assets
 
 Some assets need work before the app can use them, such as a shader, which must compile, or a model, which gets its
-levels of detail. An asset that is ready for the app is baked.
+levels of detail. The baker makes normal asset files with normal `.meta` files from what a person made, and the app loads
+those files.
 
-- `src/core/assets/baker.c3` says how a type bakes, and how a gem adds a step to the bake of a type.
-- `src/core/assets/part.c3` says how a step adds more assets to a file, as the gem `lod` does for the levels.
+- `src/core/assets/baker.c3` says how a type bakes. A type bakes only if something registered a bake step for it. A step
+  can also add more assets, as the gem `lod` does for the levels.
 - `src/core/assets/trait.c3` says how a meta file has data for a gem.
 - `src/core/assets/shader.c3` says what a shader has in it.
 
@@ -53,14 +54,13 @@ This is when the files bake:
   loads again. The app bakes a changed shader itself and stops for about a second. If the file has a mistake, the log says
   where, and the app keeps the last asset that was right.
 - `build.sh` runs each sample with the option `--bake`, so a mistake in an asset that bakes also fails the build.
-- The cache is in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes, or of
-  what bakes it: the `bake_version` of the loader, the version of a step for that type, or, for a shader, the sources of
-  the shader compiler. Its `.meta` file also counts, because a step can read a trait.
-- A release loads only baked files, and has no `--bake`. So `build.sh --release` first does an optimized build, which
-  then bakes a copy of the assets for the release.
-- No asset loads in an app that bakes, so `on_init` must accept an asset that does not load.
+- The baked files are in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes,
+  or of what bakes it: the `version` of the loader, the version of a step for that type, or, for a shader, the sources
+  of the shader compiler. Its `.meta` file also counts, because a step can read a trait.
+- A release cannot bake, and has no `--bake`. Its loaders read a baked file as they read each other asset. So
+  `build.sh --release` first does an optimized build, which then bakes a copy of the assets for the release.
 - With `--no-filament`, the build bakes nothing, so such a release shows no model.
-- For a program of your own, set `cache_folder` in the `dirs` of its `app::Config`. For its release, copy the assets and
+- For a program of your own, set `baked_folder` in the `dirs` of its `app::Config`. For its release, copy the assets and
   run `./game --bake <the copy>`.
 
 ### The build output

@@ -103,12 +103,12 @@ fn void the_bake_step_of_a_gem_is_gone_with_the_gem() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        loaded(app, "archive").register_bake_step(assets::bake_step{Dust}(fn(source, dust) => {}));
-        test::eq(app.assets.bake_steps.len(), 1);
+        loaded(app, "archive").register_bake_step(assets::bake_step{Dust}(fn(bake, dust) {}));
+        test::ne(app.assets.bake_steps.find(Dust::cname), null);
 
         app.gems.unload(loaded(app, "archive"));
 
-        test::eq(app.assets.bake_steps.len(), 0);
+        test::eq(app.assets.bake_steps.find(Dust::cname), null);
     };
 }
 
@@ -119,15 +119,21 @@ fn void the_asset_trait_of_a_gem_is_gone_with_the_gem() @test
         test::eq(loaded(app, "archive").register_asset_trait(assets::trait_type{Dust}()), true);
         test::eq(loaded(app, "archive").register_asset_trait(assets::trait_type{Taken}()), true);
         test::eq(loaded(app, "archive").register_asset_trait(assets::trait_type{other::Taken}()), false);
-        test::eq(app.assets.trait_types.len(), 2);
+        test::eq(app.assets.trait_types.items.len(), 2);
 
         app.gems.unload(loaded(app, "archive"));
 
-        test::eq(app.assets.trait_types.len(), 0);
+        test::eq(app.assets.trait_types.items.len(), 0);
     };
 }
 
 // --- Private API ---
+
+<*
+ @param [&in] self
+ @param [&inout] out
+*>
+fn void Dust.write(&self, DString* out) => assets::write_json{Dust}(out, self);
 
 <* @param [&inout] gem *>
 fn void archive_on_load(gems::Gem* gem)

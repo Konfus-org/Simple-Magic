@@ -27,6 +27,7 @@ struct Level
     // of 1 and a camera with an angle of 60 degrees that fills the window. A larger entity starts it farther away.
     float distance;
     float triangles; // The part of the triangles of the model that the level has, from 0 to 1.
+    assets::Handle{assets::Model} model; // The simpler version. The bake sets it.
 }
 
 // --- Public API ---

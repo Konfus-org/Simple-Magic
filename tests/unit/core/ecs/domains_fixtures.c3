@@ -25,13 +25,13 @@ const ecs::EntitiesApi ENTITIES = {
 <* Three domains, each with one entity. *>
 const FakeFile[*] FILES = {
     { "a.domain", `{ "entities": [{ "Mark": { "number": 7 }, "tags": ["sky"] }] }` },
-    { "a.domain.meta", `{ "id": 7, "type": "Domain" }` },
+    { "a.domain.meta", `{ "id": 7 }` },
     { "b.domain", `{ "entities": [{ "Transform": { "position": [1, 2, 3] }, "Mark": { "number": 8 } }] }` },
-    { "b.domain.meta", `{ "id": 8, "type": "Domain" }` },
+    { "b.domain.meta", `{ "id": 8 }` },
     { "c.domain", `{ "entities": [{ "Renderer": { "model": 99, "materials": [5] }, "Mark": { "number": 10 } }] }` },
-    { "c.domain.meta", `{ "id": 10, "type": "Domain" }` },
+    { "c.domain.meta", `{ "id": 10 }` },
     { "c.material", "{}" },
-    { "c.material.meta", `{ "id": 5, "type": "Material" }` },
+    { "c.material.meta", `{ "id": 5 }` },
 };
 
 const assets::Handle{assets::Domain} FIRST = { 7 };

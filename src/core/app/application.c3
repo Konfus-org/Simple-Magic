@@ -29,7 +29,7 @@ struct Dirs
     String root;
     String gem_folder;
     String asset_folder;
-    String cache_folder; // For the baked assets of an app that is not a release. Empty for a bake at each start.
+    String baked_folder; // What the baker of an app that is not a release writes. Empty for `Baked`.
 }
 
 <* The engine instance, which owns each registry, the gem loader, and each part that a program or a gem uses. *>
@@ -129,9 +129,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         self.dirs.asset_folder,
         &self.events,
         &self.shader_compiler,
-        self.dirs.cache_folder
+        self.dirs.baked_folder ?: "Baked"
     );
-    self.assets.loads_nothing = self.bake.is_due;
     // Before the gems, which can register a component type.
     self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
     self.renderer.init(self.memory.allocator(RENDERING), &self.assets, &self.log);
@@ -408,7 +407,7 @@ fn bool Application.bake_assets(&self)
         self.log.error("There is no folder '%s' with assets to bake.", folder);
         return false;
     }
-    return self.assets.bake_all(folder, self.bake.output);
+    return self.assets.bake_all(self.bake.output);
 }
 
 <*

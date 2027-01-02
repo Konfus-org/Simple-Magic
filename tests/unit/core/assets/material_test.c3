@@ -10,7 +10,7 @@ const assets::Handle{assets::Texture} TEXTURE = { 9 };
 
 const assets::Handle{assets::Shader} SHADER = { 10 };
 
-const String TEXTURE_META = `{ "id": 9, "type": "Texture" }`;
+const String TEXTURE_META = `{ "id": 9 }`;
 
 // --- Public API ---
 
@@ -49,7 +49,7 @@ fn void a_value_with_more_than_four_numbers_does_not_load() @test
 {
     FakeFile[*] files = {
         { "a.material", `{ "values": { "tint": [1, 2, 3, 4, 5] } }` },
-        { "a.material.meta", `{ "id": 8, "type": "Material" }` },
+        { "a.material.meta", `{ "id": 8 }` },
     };
     support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {
@@ -63,17 +63,16 @@ fn void a_material_loads_and_unloads_its_shader_and_its_textures() @test
 {
     FakeFile[*] files = {
         { "a.material", `{ "shader": 10, "textures": { "floor_map": 9 } }` },
-        { "a.material.meta", `{ "id": 8, "type": "Material" }` },
+        { "a.material.meta", `{ "id": 8 }` },
         { "a.png", "pixels" },
         { "a.png.meta", TEXTURE_META },
         { "a.glsl", "code" },
-        { "a.glsl.meta", `{ "id": 10, "type": "Shader" }` },
+        { "a.glsl.meta", `{ "id": 10 }` },
     };
     support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {
         assets::Registry* registry = &app.assets;
         registry.register_loader(assets::loader{assets::Texture}({ "png" }, &try_load_texture));
-        registry.register_loader(assets::loader{assets::Shader}({ "glsl" }, &try_load_shader));
 
         test::eq(@ok(assets::try_load(registry, MATERIAL)), true);
         test::eq(@ok(assets::try_get(registry, TEXTURE)), true);
@@ -112,7 +111,7 @@ fn void a_material_unloads_its_color_map() @test
 
 fn void a_material_with_no_color_map_to_load_does_not_load() @test
 {
-    @with_textured_material(`{ "id": 5, "type": "Texture" }`; assets::Registry* registry)
+    @with_textured_material(`{ "id": 5 }`; assets::Registry* registry)
     {
         test::eq(@catch(assets::try_load(registry, MATERIAL)), assets::NOT_LOADED);
     };
@@ -120,7 +119,7 @@ fn void a_material_with_no_color_map_to_load_does_not_load() @test
 
 fn void a_material_gets_a_texture_that_failed_after_its_file_is_right() @test
 {
-    @with_textured_material(`{ "id": 9, "type": "Texture" }`; assets::Registry* registry)
+    @with_textured_material(`{ "id": 9 }`; assets::Registry* registry)
     {
         registry.register_loader(assets::loader{assets::Texture}({ "png" }, &try_load_no_texture));
 
@@ -146,7 +145,7 @@ fn void? try_load_no_texture(assets::Source* source, assets::Texture* texture) =
 <* Runs the body with the material that the text of a file makes. *>
 macro @with_material(String text; @body(assets::Material* material))
 {
-    FakeFile[*] files = { { "a.material", text }, { "a.material.meta", `{ "id": 8, "type": "Material" }` } };
+    FakeFile[*] files = { { "a.material", text }, { "a.material.meta", `{ "id": 8 }` } };
     support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {
         assets::Material* material = assets::try_load(&app.assets, MATERIAL) ?? null;
@@ -160,7 +159,7 @@ macro @with_textured_material(String texture_meta; @body(assets::Registry* regis
 {
     FakeFile[*] files = {
         { "a.material", `{ "color_map": 9, "normal_map": 9 }` },
-        { "a.material.meta", `{ "id": 8, "type": "Material" }` },
+        { "a.material.meta", `{ "id": 8 }` },
         { "a.png", "pixels" },
         { "a.png.meta", texture_meta },
     };
@@ -179,9 +178,3 @@ fn void? try_load_texture(assets::Source* source, assets::Texture* texture)
 {
     texture.width = 1;
 }
-
-<*
- @param [&in] source
- @param [&inout] shader
-*>
-fn void? try_load_shader(assets::Source* source, assets::Shader* shader) {}

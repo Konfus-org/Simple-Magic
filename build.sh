@@ -117,7 +117,7 @@ build_gem() {
     build_target "$1" "$out/Gems" ${gem_args[@]+"${gem_args[@]}"} ${deps_args[@]+"${deps_args[@]}"}
 }
 
-# Bakes the assets of one sample into its cache in deps/, so that a mistake in an asset stops the build. An app that is
+# Bakes the assets of one sample into its folder in deps/, so that a mistake in an asset stops the build. An app that is
 # not a release reads the files of `samples/` itself, and bakes the ones that change.
 # <sample> [folder for the baked files]
 bake_assets() {

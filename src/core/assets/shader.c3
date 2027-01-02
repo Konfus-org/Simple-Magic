@@ -92,8 +92,19 @@ struct Shader
 
 // --- Public API ---
 
-<* Makes the loader of `.glsl` files, which each app has. *>
-fn assets::Loader shader_loader() => baked_loader{Shader}({ "glsl" }, &try_compile_shader);
+<* Makes the loader of `.shader` files, which the baker makes of `.glsl` files. Each app has it. *>
+fn assets::Loader shader_loader() => loader{Shader}({ "shader", "glsl" }, &try_load_shader, &unload_shader);
+
+<* Makes the step that compiles each shader. Each app has it. *>
+fn assets::BakeStep shader_step() => bake_step{Shader}(&try_compile_shader);
+
+<*
+ Writes a `.shader` file.
+
+ @param [&in] self
+ @param [&inout] out
+*>
+fn void Shader.write(&self, DString* out) => out.append((String)self.code);
 
 // --- Private API ---
 
@@ -105,19 +116,47 @@ import magic;
  @param [&inout] shader
  @return? BAD_SHADER
 *>
-fn void? try_compile_shader(assets::Source* source, assets::Shader* shader)
+fn void? try_load_shader(assets::Source* source, assets::Shader* shader)
 {
-    assets::Registry* registry = source.registry;
+    if (!build::CAN_BAKE && source.path.ends_with(".glsl"))
+    {
+        source.registry.log.error("'%s' is not baked, and a release cannot do it.", source.path);
+        return BAD_SHADER~;
+    }
+    shader.code = alloc::new_array(source.registry.allocator, char, source.data.len);
+    shader.code[..] = source.data[..];
+}
+
+<*
+ @param [&inout] registry
+ @param [&inout] shader
+*>
+fn void unload_shader(assets::Registry* registry, assets::Shader* shader)
+{
+    alloc::free(registry.allocator, shader.code);
+}
+
+<*
+ @param [&inout] bake
+ @param [&inout] shader
+ @return? BAD_SHADER
+*>
+fn void? try_compile_shader(assets::Bake* bake, assets::Shader* shader)
+{
+    assets::Registry* registry = bake.source.registry;
     graphics::ShaderCompiler* compiler = registry.shader_compiler;
     if (!compiler)
     {
-        registry.log.error("'%s' is not compiled, and there is no shader compiler.", source.path);
+        registry.log.error("'%s' is not compiled, and there is no shader compiler.", bake.source.path);
         return BAD_SHADER~;
     }
-    graphics::CompiledShader made = compiler.api.compile_shader(compiler, registry.allocator, source.path);
-    shader.code = made.code;
-    if (made.code.len) return;
-
+    graphics::CompiledShader made = compiler.api.compile_shader(compiler, registry.allocator, bake.source.path);
+    if (made.code.len)
+    {
+        alloc::free(registry.allocator, shader.code);
+        shader.code = made.code;
+        return;
+    }
     foreach (line : made.error.tsplit("\n")) if (line.len) registry.log.error("%s", line);
     made.error.free(registry.allocator);
     return BAD_SHADER~;
