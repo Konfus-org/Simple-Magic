@@ -55,6 +55,18 @@ fn void a_json_serializer_reads_the_type_as_the_extension() @test
     test::eq(can_read, true);
 }
 
+fn void a_json_serializer_saves_with_the_method_of_the_type() @test
+{
+    DString file;
+    file.init(mem);
+    defer file.free();
+    Note note = { .text = "hello" };
+
+    assets::json_serializer{Note}().save(&note, &file);
+
+    test::eq(file.str_view(), "hello");
+}
+
 fn void a_json_serializer_fills_in_the_fields() @test
 {
     @with_json(`{ "text": "hello", "more": [1, 2] }`; assets::Registry* registry, Machine* machine)

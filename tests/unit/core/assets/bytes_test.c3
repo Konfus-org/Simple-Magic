@@ -19,6 +19,12 @@ struct Leaf
     int size; // After a gap, which has no value.
 }
 
+struct Branch
+{
+    String name; // Owned.
+    Point[] knots; // Owned.
+}
+
 struct Point
 {
     float x;
@@ -41,7 +47,8 @@ struct Tree
     Weather weather;
     bool is_old;
     Metres height;
-    Tree[] young; // Owned.
+    Branch[] branches; // Owned.
+    bool[<2>] sides;
 }
 
 struct OldPoint
@@ -90,8 +97,9 @@ fn void a_struct_comes_back_as_it_was() @test
         test::eq(back.weather, Weather.RAIN);
         test::eq(back.is_old, true);
         test::eq((float)back.height, 2.5f);
-        test::eq(back.young.len, 1);
-        test::eq(back.young[0].name, "Twig");
+        test::eq(back.branches[0].name, "Twig");
+        test::eq(back.branches[0].knots[1].x, 3f);
+        test::eq(back.sides[1], true);
     };
 }
 
@@ -122,6 +130,36 @@ fn void bytes_that_stop_early_or_go_on_are_wrong() @test
         defer longer.free(mem);
         test::eq(fault_of((char[])longer), encoding::MALFORMED_DATA);
     };
+}
+
+<* Without the check, a small file could want a lot of memory. *>
+fn void least_size_is_what_an_item_has_in_the_file() @test
+{
+    test::eq(assets::least_size(Point), 8UL);
+    test::eq(assets::least_size(Leaf), 5UL);
+    test::eq(assets::least_size(String), 8UL);
+    test::eq(assets::least_size(Branch), 16UL);
+    test::eq(assets::least_size(assets::Mesh), 20UL);
+    test::eq(assets::least_size(Weather[3]), 12UL);
+    test::eq(assets::least_size(assets::Handle{assets::Texture}), 8UL);
+    test::eq(assets::least_size(bool), 1UL);
+    test::eq(assets::least_size(Metres), 4UL);
+}
+
+fn void a_count_that_is_too_large_gets_no_memory() @test
+{
+    DString file;
+    file.init(mem);
+    defer file.free();
+    Branch[] branches = alloc::new_array(mem, Branch, 2);
+    defer free(branches.ptr);
+    assets::save_bytes{Branch[]}(&branches, &file);
+    file.set(assets::BYTES_MARK.len + ulong::size, 3); // Three branches need more than the 32 bytes that follow.
+    Branch[] back;
+
+    test::@error(assets::try_read_bytes{Branch[]}(mem, (char[])file.str_view(), &back), encoding::MALFORMED_DATA);
+
+    test::eq(back.ptr, null);
 }
 
 fn void an_enum_with_no_such_value_is_wrong() @test
@@ -167,6 +205,18 @@ fn void the_version_of_a_json_serializer_is_new_after_a_change_of_the_type() @te
     test::ne(assets::json_serializer{Point}().version, assets::json_serializer{OldPoint}().version);
 }
 
+<* The bytes have the value of a field that the person left out. *>
+fn void the_version_of_a_json_serializer_is_new_after_a_change_of_the_defaults() @test
+{
+    Point first = { 1, 2 };
+    Point second = { 1, 3 };
+    ulong version = assets::json_serializer{Point}(&first).version;
+
+    test::eq(assets::json_serializer{Point}(&first).version, version);
+    test::ne(assets::json_serializer{Point}(&second).version, version);
+    test::ne(assets::json_serializer{Point}().version, version);
+}
+
 fn void a_slice_of_plain_values_is_one_block() @test
 {
     test::eq(assets::is_plain(Point), true);
@@ -192,7 +242,7 @@ macro @with_tree(; @body(Tree* tree, char[] data))
     Leaf[*] leaves = { { 7, 1 }, { 8, -9 } };
     String[*] words = { "", "a\0b" };
     Weather[*] days = { SUN, RAIN };
-    Tree[*] young = { { .name = "Twig" } };
+    Branch[*] branches = { { "Twig", &roots } };
     Tree tree = {
         .name = "Fir",
         .roots = &roots,
@@ -207,7 +257,8 @@ macro @with_tree(; @body(Tree* tree, char[] data))
         .weather = RAIN,
         .is_old = true,
         .height = (Metres)2.5,
-        .young = &young,
+        .branches = &branches,
+        .sides = { false, true },
     };
     DString file;
     file.init(mem);

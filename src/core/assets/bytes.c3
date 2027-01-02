@@ -17,13 +17,6 @@ import std::core::dstring, std::encoding, std::hash::fnv64a, magic;
 <* The start of a baked file. No JSON starts like this. After it comes the number that `layout_of` gives. *>
 const String BYTES_MARK = "Magic bytes 1\n";
 
-<* A struct in which `layout_of` is now. *>
-struct LayoutPath
-{
-    String type; // Not owned.
-    LayoutPath* outer; // Null for the first one. Not owned.
-}
-
 <*
  Writes an asset so that `try_read_bytes` makes it again.
 
@@ -53,22 +46,15 @@ fn void? try_read_bytes(Allocator allocator, char[] data, Read* out) <Read>
     if (rest.len) return encoding::MALFORMED_DATA~;
 }
 
-<*
- Gives a number that is new after a change of a field of the type, or of a type in it.
-
- @param [in] outer : "the structs that have this type in them"
-*>
-fn ulong layout_of(LayoutPath* outer = null) <Laid>
+<* Gives a number that is new after a change of a field of the type, or of a type in it. *>
+fn ulong layout_of() <Laid>
 {
     ulong layout = (ulong)Laid::size * 31 + (ulong)Laid::kind;
     $switch Laid::kind:
         $case STRUCT:
-            // A struct can have a slice of itself.
-            for (LayoutPath* known = outer; known; known = known.outer) if (known.type == Laid::cname) return layout;
-            LayoutPath path = { Laid::cname, outer };
             $foreach $member : Laid::members:
                 layout = layout * 31 + fnv64a::hash($member.name);
-                layout = layout * 31 + layout_of{$member.type}(&path);
+                layout = layout * 31 + layout_of{$member.type}();
             $endforeach
         $case ENUM:
             foreach (value : Laid::values) layout = layout * 31 + fnv64a::hash(value.description);
@@ -78,7 +64,7 @@ fn ulong layout_of(LayoutPath* outer = null) <Laid>
         $case TYPEDEF:
         $case CONSTDEF:
             var $Item = Laid::inner;
-            layout = layout * 31 + layout_of{$Item}(outer);
+            layout = layout * 31 + layout_of{$Item}();
         $default:
     $endswitch
     return layout;
@@ -148,14 +134,12 @@ fn void? try_take_value(Allocator allocator, char[]* data, Taken* out) <Taken>
                     var $Item = Taken::inner;
                     ulong count;
                     try_take_bytes(data, &count, ulong::size)!;
+                    // Before it gets the memory, because a wrong count can want more than there is.
+                    if (count > data.len / least_size($Item)) return encoding::MALFORMED_DATA~;
+                    *out = alloc::new_array(allocator, $Item, (sz)count);
                     $if is_plain($Item):
-                        // Before it gets the memory, because a wrong count can want more than there is.
-                        if (count > data.len / $Item::size) return encoding::MALFORMED_DATA~;
-                        *out = alloc::new_array(allocator, $Item, (sz)count);
                         try_take_bytes(data, out.ptr, (sz)count * $Item::size)!;
                     $else
-                        if (count > data.len) return encoding::MALFORMED_DATA~;
-                        *out = alloc::new_array(allocator, $Item, (sz)count);
                         foreach (&item : *out) try_take_value{$Item}(allocator, data, item)!;
                     $endif
                 $case ARRAY:
@@ -191,8 +175,8 @@ macro bool is_plain($Type) @const
         $case SIGNED_INT:
         $case UNSIGNED_INT:
         $case FLOAT:
-            return true;
         $case VECTOR:
+            return true;
         $case ARRAY:
         $case TYPEDEF:
             return is_plain($Type::inner);
@@ -207,6 +191,29 @@ macro bool is_plain($Type) @const
             return $size == $Type::size;
         $default:
             return false;
+    $endswitch
+}
+
+<* Gives the number of bytes that a value has in the file, with no item in each slice. *>
+macro usz least_size($Type) @const
+{
+    $if is_handle($Type) ||| is_plain($Type): return $Type::size; $endif
+    $switch $Type::kind:
+        $case STRUCT:
+            usz $size = 0;
+            $foreach $member : $Type::members: $size += least_size($member.type); $endforeach
+            return $size;
+        $case SLICE:
+            return ulong::size;
+        $case ARRAY:
+            return $Type::len * least_size($Type::inner);
+        $case TYPEDEF:
+        $case CONSTDEF:
+            return least_size($Type::inner);
+        $case ENUM:
+            return uint::size;
+        $default:
+            return 1;
     $endswitch
 }
 

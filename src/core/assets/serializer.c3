@@ -1,6 +1,6 @@
 <* The serializer of one asset type: how a file becomes an asset, and an asset a file. *>
 module magic::assets;
-import std::collections::object, magic;
+import std::collections::object, std::core::dstring, std::hash::fnv64a, magic;
 
 // --- Constants and faults ---
 
@@ -107,7 +107,8 @@ fn assets::Serializer serializer(
 
 <*
  Makes the serializer of the struct `Asset` for the files that have the name of the type as the extension. A person
- writes them in JSON. The baker writes them as bytes, which load faster.
+ writes them in JSON. The baker writes them as bytes, which load faster, or with the method `save` of the type, if it
+ has one. A field cannot be a pointer, a `bitstruct`, or a struct with one of them, such as a `HashMap`.
 
  `assets::try_read_json` says how a field gets its value.
 
@@ -131,6 +132,17 @@ fn assets::Serializer json_serializer(Asset* defaults = null) <Asset>
         layout_of{Asset}()
     );
     made.defaults = defaults;
+    if (defaults)
+    {
+        // A baked file has the value of each field that the person left out.
+        @pool()
+        {
+            DString file;
+            file.tinit();
+            save_bytes{Asset}(defaults, &file);
+            made.version = made.version * 31 + fnv64a::hash(file.str_view());
+        };
+    }
     if (!made.save)
     {
         assets::SaveFn{Asset} save = &save_bytes{Asset};
