@@ -53,12 +53,12 @@ fn void two_generic_component_types_with_one_parameter_each_keep_their_name() @t
         test::eq(world.register_component(ecs::component_type{MarkCrate}()), true);
         test::eq(world.register_component(ecs::component_type{MarkChest}()), true);
 
-        test::eq(world.find_type("Crate{Mark}").type, type_id(MarkCrate));
-        test::eq(world.find_type("Chest{Mark}").type, type_id(MarkChest));
+        test::eq(world.component_types.find_named("Crate{Mark}").type, type_id(MarkCrate));
+        test::eq(world.component_types.find_named("Chest{Mark}").type, type_id(MarkChest));
     };
 }
 
-fn void a_refused_component_type_is_an_error_with_both_names() @test
+fn void a_refused_component_type_is_an_error_with_its_name() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)
     {
@@ -66,7 +66,7 @@ fn void a_refused_component_type_is_an_error_with_both_names() @test
 
         world.register_component(ecs::component_type{other::Mark}());
 
-        test::eq(machine.heard.count("domains.other.Mark' is not registered: '"), 1);
+        test::eq(machine.heard.count("The component 'Mark' is not registered: a different type has its name."), 1);
     };
 }
 
@@ -80,7 +80,7 @@ fn void a_component_type_with_the_type_id_of_another_is_refused() @test
 
         test::eq(world.register_component(fake), false);
 
-        test::eq(machine.heard.count("domains.Mark' has its type id."), 1);
+        test::eq(machine.heard.count("'Mark' has its type id."), 1);
     };
 }
 

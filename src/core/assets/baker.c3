@@ -36,7 +36,7 @@ struct BakeRequest
 struct Baker
 {
     TypeId type; // The asset type.
-    String name; // Of the asset type, with its module. Not owned.
+    String name; // Of the asset type, such as `Model`. Not owned.
     ulong version;
     assets::BakeFn{void} bake; // `void` for the same reason as in `Serializer`.
     void* state; // For `Bake.state`. `Gem.register` sets it. Not owned.
@@ -80,7 +80,7 @@ fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeab
 {
     return {
         .type = type_id(Bakeable),
-        .name = Bakeable::cname,
+        .name = Bakeable::name,
         .version = version,
         .bake = (assets::BakeFn{void})bake,
     };
@@ -186,12 +186,12 @@ fn void Bake.add_file(&self, TypeId type, void* asset)
 }
 
 <*
- Gives the extension of the baked files of a type, such as `.model` for `magic.assets.Model`.
+ Gives the extension of the baked files of a type, such as `.model` for `assets::Model`.
 
  @param name : "of the type"
  @return "from the temporary allocator"
 *>
-fn String baked_extension(String name) => string::tformat(".%s", short_name(name).to_lower_tcopy());
+fn String baked_extension(String name) => string::tformat(".%s", name.to_lower_tcopy());
 
 <*
  Gives the serializer that saves and loads the baked files of a type, or null.
@@ -418,7 +418,7 @@ fn String? Registry.baked_meta(&self, assets::File* file, String meta)
             self.log.error("Cannot save the trait '%s' of '%s': %s.", trait.type.name, file.path, err);
             return err~;
         }
-        append_entry(&made, short_name(trait.type.name), text.str_view())!;
+        append_entry(&made, trait.type.name, text.str_view())!;
     }
     made.append(" }\n");
     return made.str_view();
@@ -426,13 +426,13 @@ fn String? Registry.baked_meta(&self, assets::File* file, String meta)
 
 <*
  @param [&in] self
- @param name : "without the module"
+ @param name : "of the trait type"
 *>
 fn bool File.has_trait(&self, String name)
 {
     for (FileTrait* trait = self.traits; trait; trait = trait.next)
     {
-        if (trait.data && short_name(trait.type.name) == name) return true;
+        if (trait.data && trait.type.name == name) return true;
     }
     return false;
 }
@@ -721,7 +721,7 @@ fn String Registry.baker_line(&self, assets::Serializer* serializer)
     ulong tools = self.version_of_bakers(serializer.type) * 31 + core_version();
     assets::Serializer* saver = self.baked_serializer_of(serializer.type);
     if (saver) tools = tools * 31 + saver.version;
-    return string::tformat("%s %x %016x", serializer.name, serializer.version, tools);
+    return string::tformat("%016x %x %016x", (ulong)serializer.type, serializer.version, tools);
 }
 
 <* Gives the hash of the files of the core that say what a baked file has. *>

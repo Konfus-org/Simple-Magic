@@ -8,8 +8,7 @@ import magic;
 struct ComponentType
 {
     TypeId type;
-    String name; // With the module of the type. Not owned.
-    String short_name; // In a file, such as `Transform` or `Crate{Mark}`. Not owned.
+    String name; // Of the type, for a file, such as `Transform` or `Crate{Mark}`. Not owned.
     ecs::ReadComponentFn read;
     void* defaults; // What the component starts as. Null for a component that is all zero. Not owned.
 }
@@ -47,8 +46,7 @@ fn ecs::ComponentType component_type(Component* defaults = null) <Component>
     $assert !has_slice(Component) : "Nothing frees a component, so one from a file cannot have a slice.";
     return {
         .type = type_id(Component),
-        .name = Component::cname,
-        .short_name = Component::name, // Not from `name`, which has the parameter of a generic type in another form.
+        .name = Component::name,
         .read = &try_read_component{Component},
         .defaults = defaults,
     };
@@ -63,10 +61,10 @@ fn ecs::ComponentType component_type(Component* defaults = null) <Component>
 *>
 fn bool World.register_component(&self, ecs::ComponentType type)
 {
-    ecs::ComponentType* known = self.find_type(type.short_name);
+    ecs::ComponentType* known = self.component_types.find_named(type.name);
     if (known && known.type != type.type)
     {
-        self.log.error("The component '%s' is not registered: '%s' has its name.", type.name, known.name);
+        self.log.error("The component '%s' is not registered: a different type has its name.", type.name);
         return false;
     }
     if (ecs::ComponentType* other = self.component_types.find_clash(&type))
@@ -142,17 +140,6 @@ macro bool has_slice($Type) @const
 }
 
 <*
- Gives the last type with the name, or null.
-
- @param [&in] self
-*>
-fn ecs::ComponentType* World.find_type(&self, String name)
-{
-    foreach_r (&type : self.component_types.items) if (type.short_name == name) return type;
-    return null;
-}
-
-<*
  Makes an entity from the JSON of a file. A component that does not read gets a line in the log, and the entity stays
  without it.
 
@@ -176,7 +163,7 @@ fn ecs::Entity World.create_entity_from(&self, String text, ecs::DomainEntities*
             if (catch err = self.try_add_tags(entity, entry.value)) self.log_bad_component(domain, entry.name, err);
             continue;
         }
-        ecs::ComponentType* type = self.find_type(entry.name);
+        ecs::ComponentType* type = self.component_types.find_named(entry.name);
         if (!type)
         {
             self.log.error(

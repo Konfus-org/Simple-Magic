@@ -30,7 +30,7 @@ struct Source
 struct Serializer
 {
     TypeId type; // The asset type.
-    String name; // Of the asset type, with its module. Not owned.
+    String name; // Of the asset type, such as `Model`. Not owned.
     String[MAX_EXTENSIONS] extensions; // Without the dot. Not owned.
     sz size; // Of the asset type.
     // `void` in place of the type, because the registry keeps the serializers of all types in one list.
@@ -94,7 +94,7 @@ fn assets::Serializer serializer(
     $assert Asset::alignment <= MAX_ALIGNMENT : "The alignment of an asset must be 16 or less.";
     assets::Serializer made = {
         .type = type_id(Asset),
-        .name = Asset::cname,
+        .name = Asset::name,
         .size = Asset::size,
         .load = (assets::LoadFn{void})load,
         .unload = (assets::UnloadFn{void})unload,

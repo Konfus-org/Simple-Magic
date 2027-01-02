@@ -26,9 +26,9 @@ struct Registry
     debug::Log* log; // Not owned.
     events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
-    NameRegistry{assets::Serializer} serializers; // The last one that can read a file loads it.
-    NameRegistry{assets::Baker} bakers; // In the order in which they run.
-    NameRegistry{assets::TraitType} trait_types; // The ones that a meta file can name.
+    TypeRegistry{assets::Serializer} serializers; // The last one that can read a file loads it.
+    TypeRegistry{assets::Baker} bakers; // In the order in which they run.
+    TypeRegistry{assets::TraitType} trait_types; // The ones that a meta file can name.
     String folder; // Of what a person made. Empty for an app with no assets. Not owned.
     String baked_folder; // What the baker writes. Not owned.
 }

@@ -62,7 +62,7 @@ struct World
 
     List{ecs::DomainEntities} domains;
     ulong last_domain; // The number of domains that loaded, which gives the next one its id.
-    NameRegistry{ecs::ComponentType} component_types; // The ones that a file can name.
+    TypeRegistry{ecs::ComponentType} component_types; // The ones that a file can name.
 }
 
 <* @param [&inout] world *>

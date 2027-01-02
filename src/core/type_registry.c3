@@ -8,10 +8,11 @@ import std::collections::list;
  The things that the engine, the gems and the program registered, in that order. Two can have the same type, and the
  last one wins. So a gem can replace a thing of the engine, which is there again after the gem unloads.
 
- An `Item` has a `TypeId type`, a `String name`, which is the name of the type with its module, and a method
- `fn bool is_same(&self, Item* other)`, because C3 cannot compare functions in a struct with `==`.
+ An `Item` has a `TypeId type`, a `String name` and a method `fn bool is_same(&self, Item* other)`, because C3 cannot
+ compare functions in a struct with `==`. The name is `Type::name`, such as `Model` or `Crate{Mark}`, which a file that
+ a person writes can have. Two types of different modules can share it, so code compares types and not names.
 *>
-struct NameRegistry <Item>
+struct TypeRegistry <Item>
 {
     List{Item} items;
 }
@@ -19,20 +20,20 @@ struct NameRegistry <Item>
 // --- Public API ---
 
 <* @param [&inout] self *>
-fn void NameRegistry.init(&self, Allocator allocator) => self.items.init(allocator, 0);
+fn void TypeRegistry.init(&self, Allocator allocator) => self.items.init(allocator, 0);
 
 <* @param [&inout] self *>
-fn void NameRegistry.free(&self) => self.items.free();
+fn void TypeRegistry.free(&self) => self.items.free();
 
 <* @param [&inout] self *>
-fn void NameRegistry.register(&self, Item item) => self.items.push(item);
+fn void TypeRegistry.register(&self, Item item) => self.items.push(item);
 
 <*
  Removes the last thing that is the same as `item`. Does nothing if there is none.
 
  @param [&inout] self
 *>
-fn void NameRegistry.unregister(&self, Item item)
+fn void TypeRegistry.unregister(&self, Item item)
 {
     foreach_r (i, &known : self.items)
     {
@@ -48,7 +49,7 @@ fn void NameRegistry.unregister(&self, Item item)
  @param [&in] self
  @return "not owned, valid until the next `register` or `unregister`"
 *>
-fn Item* NameRegistry.find(&self, TypeId type)
+fn Item* TypeRegistry.find(&self, TypeId type)
 {
     foreach_r (&item : self.items) if (item.type == type) return item;
     return null;
@@ -61,27 +62,20 @@ fn Item* NameRegistry.find(&self, TypeId type)
  @param [&in] self
  @param [&in] item
 *>
-fn Item* NameRegistry.find_clash(&self, Item* item)
+fn Item* TypeRegistry.find_clash(&self, Item* item)
 {
     Item* known = self.find(item.type);
     return known && known.name != item.name ? known : null;
 }
 
 <*
- Gives the last thing whose name has `name` after its module, or null. A file that a person writes has such a name.
+ Gives the last thing with the name, or null. Only for a name from a file: code knows the type.
 
  @param [&in] self
  @return "not owned, valid until the next `register` or `unregister`"
 *>
-fn Item* NameRegistry.find_short(&self, String name)
+fn Item* TypeRegistry.find_named(&self, String name)
 {
-    foreach_r (&item : self.items) if (short_name(item.name) == name) return item;
+    foreach_r (&item : self.items) if (item.name == name) return item;
     return null;
 }
-
-<*
- Gives the name of a type without its module, such as `Model` for `magic.assets.Model`.
-
- @return "a part of `name`"
-*>
-fn String short_name(String name) @builtin => name[(name.rindex_of_char('.') ?? -1) + 1..];

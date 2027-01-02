@@ -143,7 +143,7 @@ fn void try_load_refuses_a_handle_of_a_different_type() @test
         Page*? page = assets::try_load(registry, (assets::Handle{Page}){ 1 });
 
         test::eq(@catch(page), assets::NOT_LOADED);
-        test::eq(machine.heard.count("it is a 'magic.tests.assets.Note', and the handle is of a 'magic."), 1);
+        test::eq(machine.heard.count("it is a 'Note', and the handle is of a '"), 1);
     };
 }
 
@@ -444,13 +444,13 @@ fn void a_file_refuses_a_handle_that_its_serializers_do_not_make() @test
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         test::eq(@catch(assets::try_load(registry, (assets::Handle{Page}){ 1 })), assets::NOT_LOADED);
-        test::eq(machine.heard.count("'Assets/first.txt' did not load: it is a 'magic.tests.assets.Note'"), 1);
+        test::eq(machine.heard.count("'Assets/first.txt' did not load: it is a 'Note'"), 1);
 
         (void)assets::try_load(registry, FIRST); // The wrong handle does not stop the right one.
 
         test::eq(text_of(registry, FIRST), "one");
         test::eq(@catch(assets::try_load(registry, (assets::Handle{Page}){ 1 })), assets::NOT_LOADED);
-        test::eq(machine.heard.count("'Assets/first.txt' did not load: it is a 'magic.tests.assets.Note'"), 2);
+        test::eq(machine.heard.count("'Assets/first.txt' did not load: it is a 'Note'"), 2);
     };
 }
 
@@ -634,7 +634,7 @@ fn void unload_refuses_a_handle_of_a_different_type() @test
         Note* after = assets::try_get(registry, FIRST) ?? null;
         test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
         test::eq((uptr)after, (uptr)note);
-        test::eq(machine.heard.count("'Assets/first.txt' keeps its user: it is a 'magic.tests.assets.Note'"), 1);
+        test::eq(machine.heard.count("'Assets/first.txt' keeps its user: it is a 'Note'"), 1);
     };
 }
 
@@ -734,7 +734,7 @@ fn void a_serializer_with_the_type_id_of_a_different_type_is_not_registered() @t
 
         test::eq(registry.register_serializer(serializer), false);
 
-        test::eq(machine.heard.count("is not registered: 'magic.tests.assets.Note' has its type id."), 1);
+        test::eq(machine.heard.count("is not registered: 'Note' has its type id."), 1);
     };
 }
 
@@ -1534,7 +1534,7 @@ fn void a_file_with_a_new_name_can_have_a_new_type() @test
 
         test::eq(machine.heard.count("Found the asset 'Assets/a.page'"), 1);
         test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
-        test::eq(machine.heard.count("it is a 'magic.tests.assets.Page', and the handle is of a"), 1);
+        test::eq(machine.heard.count("it is a 'Page', and the handle is of a"), 1);
     };
 }
 
