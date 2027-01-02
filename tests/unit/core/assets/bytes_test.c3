@@ -223,6 +223,9 @@ fn void a_slice_of_plain_values_is_one_block() @test
     test::eq(assets::is_plain(assets::Vertex), true);
     test::eq(assets::is_plain(Leaf), false); // The gap has no value, so two bakes would not give the same file.
     test::eq(assets::is_plain(Weather), false);
+    test::eq(assets::is_plain(bool[<2>]), true);
+    test::eq(assets::is_plain(Weather[<2>]), false); // It does not compile as a field, because nothing checks it.
+    test::eq(assets::is_plain(void*[<2>]), false);
     test::eq(assets::is_plain(assets::Handle{assets::Texture}), false);
 }
 

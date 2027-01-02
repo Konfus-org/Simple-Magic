@@ -175,8 +175,9 @@ macro bool is_plain($Type) @const
         $case SIGNED_INT:
         $case UNSIGNED_INT:
         $case FLOAT:
-        $case VECTOR:
             return true;
+        $case VECTOR:
+            return $Type::inner == bool ||| is_plain($Type::inner);
         $case ARRAY:
         $case TYPEDEF:
             return is_plain($Type::inner);
