@@ -10,6 +10,12 @@ Write the engine as data that flows through functions.
 - **Top to bottom.** A reader starts at `main` and follows direct calls down. Do not chain events into more events.
 - **Nothing is global.** Do not write a module-level variable. Pass in each thing that a function uses.
 - **State is in structs.** The app owns its memory, its log, its platform and its renderer.
+- **A system keeps what most of its functions need.** A system, such as the asset registry, the world or the renderer,
+  takes the log and the other systems in its `init`, and keeps a pointer to each. The calls thus stay short, and `init`
+  shows in one place what the system uses. What only one or two functions need is a parameter of those functions, such
+  as the window of `Renderer.draw`.
+- **Data is only data.** An asset, a component or an event holds no pointer to a system. A function that belongs to no
+  system takes what it uses as a parameter.
 - **Direct calls.** Use a function pointer only for a hook or an `Api` entry, and an interface only for a thing with
   data of its own that a gem or a program adds, such as a `debug::LogSink`.
 - **Shallow.** Keep functions flat, folders flat and call chains short.

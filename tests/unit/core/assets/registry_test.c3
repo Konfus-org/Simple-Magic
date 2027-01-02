@@ -1222,6 +1222,18 @@ fn void a_handle_that_failed_takes_no_user_from_a_later_asset() @test
     };
 }
 
+fn void load_counts_each_handle_of_a_list_that_failed() @test
+{
+    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
+    {
+        assets::Handle{Note}[3] notes = { { 98 }, { 99 }, FIRST }; // The last one loads.
+
+        test::eq(assets::load(registry, &notes), 2U);
+
+        assets::unload(registry, &notes);
+    };
+}
+
 fn void a_broken_file_that_goes_is_in_the_log() @test
 {
     @with_frames(; app::Application* app, Machine* machine, Changes* changes)
