@@ -500,6 +500,38 @@ fn void a_new_version_of_the_serializer_that_saves_bakes_again() @test
     };
 }
 
+fn void a_type_with_a_serializer_that_cannot_save_does_not_bake() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/b.mood", "calm");
+        disk.write("Assets/b.mood.meta", `{ "id": 2 }`);
+        registry.register_serializer(assets::serializer{Mood}({ "mood" }, fn(source, mood) {}));
+        registry.register_baker(assets::baker{Mood}(fn(bake, mood) => (void)bake.add(mood)));
+        registry.register("Assets/b.mood");
+
+        test::@error(assets::bake(registry, "Assets/b.mood"), assets::NOT_BAKED);
+
+        test::eq(disk.heard.count("Cannot save 'Baked/b.mood.mood': no serializer of '"), 1);
+    };
+}
+
+fn void an_asset_in_json_cannot_need_itself_while_it_bakes() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/a.ring", `{ "next": 9 }`);
+        disk.write("Assets/a.ring.meta", `{ "id": 9 }`);
+        registry.register_serializer(assets::json_serializer{assets::Ring}());
+        registry.register_baker(assets::baker{assets::Ring}(fn(bake, ring) {}));
+        registry.register("Assets/a.ring");
+
+        test::@error(assets::try_load(registry, (assets::Handle{assets::Ring}){ 9 }), assets::NOT_LOADED);
+
+        test::eq(disk.heard.count("'Assets/a.ring' did not load: it needs itself."), 1);
+    };
+}
+
 <* The type has no code for its files. *>
 fn void a_type_in_json_bakes_to_bytes() @test
 {

@@ -63,7 +63,6 @@ fn ulong layout_of(LayoutPath* outer = null) <Laid>
     ulong layout = (ulong)Laid::size * 31 + (ulong)Laid::kind;
     $switch Laid::kind:
         $case STRUCT:
-            layout = layout * 31 + fnv64a::hash(Laid::cname);
             // A struct can have a slice of itself.
             for (LayoutPath* known = outer; known; known = known.outer) if (known.type == Laid::cname) return layout;
             LayoutPath path = { Laid::cname, outer };

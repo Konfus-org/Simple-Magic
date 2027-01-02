@@ -50,6 +50,19 @@ struct OldPoint
     float z;
 }
 
+<* The same as a point, but for the type of one field. *>
+struct WholePoint
+{
+    float x;
+    int y;
+}
+
+enum OldWeather
+{
+    SUN,
+    SNOW,
+}
+
 // --- Public API ---
 
 fn void a_struct_comes_back_as_it_was() @test
@@ -133,6 +146,25 @@ fn void the_bytes_of_an_older_struct_are_old() @test
     Point point;
 
     test::@error(assets::try_read_bytes{Point}(mem, (char[])file.str_view(), &point), assets::OLD_FIELDS);
+}
+
+fn void the_layout_is_new_after_each_change_of_a_type() @test
+{
+    ulong point = assets::layout_of{Point}();
+
+    test::eq(assets::layout_of{Point}(), point);
+    test::ne(assets::layout_of{OldPoint}(), point);
+    test::ne(assets::layout_of{WholePoint}(), point);
+    test::ne(assets::layout_of{float}(), assets::layout_of{int}());
+    test::ne(assets::layout_of{float}(), assets::layout_of{double}());
+    test::ne(assets::layout_of{Point[]}(), assets::layout_of{OldPoint[]}());
+    test::ne(assets::layout_of{Weather}(), assets::layout_of{OldWeather}());
+}
+
+<* The baker sees the version, so it bakes the assets of a changed struct again. *>
+fn void the_version_of_a_json_serializer_is_new_after_a_change_of_the_type() @test
+{
+    test::ne(assets::json_serializer{Point}().version, assets::json_serializer{OldPoint}().version);
 }
 
 fn void a_slice_of_plain_values_is_one_block() @test
