@@ -114,6 +114,19 @@ fn void a_trait_type_with_the_name_of_another_is_refused() @test
     };
 }
 
+fn void a_trait_type_with_the_type_id_of_another_is_refused() @test
+{
+    @with_trait(`{}`; assets::Registry* registry, Machine* machine)
+    {
+        assets::TraitType type = assets::trait_type{Scent}();
+        type.name = "a.Smell";
+
+        test::eq(registry.register_trait(type), false);
+
+        test::eq(machine.heard.count("The trait 'a.Smell' is not registered: '"), 1);
+    };
+}
+
 fn void a_change_of_the_meta_file_changes_the_trait() @test
 {
     @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)

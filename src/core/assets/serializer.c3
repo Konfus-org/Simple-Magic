@@ -29,7 +29,8 @@ struct Source
 *>
 struct Serializer
 {
-    String name; // The name of the asset type, as `Handle.asset_type` gives it. Not owned.
+    utils::TypeId type; // The asset type.
+    String name; // Of the asset type, with its module. Not owned.
     String[MAX_EXTENSIONS] extensions; // Without the dot. Not owned.
     sz size; // Of the asset type.
     // `void` in place of the type, because the registry keeps the serializers of all types in one list.
@@ -91,6 +92,7 @@ fn assets::Serializer serializer(
 {
     $assert Asset::alignment <= MAX_ALIGNMENT : "The alignment of an asset must be 16 or less.";
     assets::Serializer made = {
+        .type = utils::type_id(Asset),
         .name = Asset::cname,
         .size = Asset::size,
         .load = (assets::LoadFn{void})load,
@@ -182,7 +184,7 @@ import std::collections::object, magic;
 fn bool Serializer.is_same(&self, assets::Serializer* other)
 {
     foreach (i, extension : self.extensions) if (extension != other.extensions[i]) return false;
-    return self.name == other.name && self.load == other.load && self.unload == other.unload
+    return self.type == other.type && self.load == other.load && self.unload == other.unload
         && self.defaults == other.defaults;
 }
 

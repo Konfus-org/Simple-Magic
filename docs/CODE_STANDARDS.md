@@ -51,6 +51,8 @@ Write the engine as data that flows through functions.
   allocator that the gem makes. If you must, use `reload: WARM`.
 - Do not pass an `Object` or an `any` between a gem and the engine. Each has its own type ids. An interface can pass,
   because its methods come with it.
+- Name a type with `utils::type_id(Model)`, which is the same number in each library. Do not compare the names of types. A
+  name is only for a file that a person reads, and for the log.
 - Allocate from `gem.memory`, not from `gem.app.memory`. If a gem does not free all of it, the app stops.
 
 ### Load and unload

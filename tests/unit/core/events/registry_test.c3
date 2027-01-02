@@ -7,7 +7,7 @@ import std::collections::list, magic;
 <* A listener that keeps what it hears. *>
 struct Recorder
 {
-    List{String} heard; // The type of each event. Owned.
+    List{utils::TypeId} heard; // The type of each event.
     uint width; // Of the last resize.
     events::Registry* requeue; // If set, queue an AppExitRequest on hearing a WindowMinimized.
     events::Registry* leaves; // `on_open_leave` unregisters itself and `early` from it, and registers `added`.
@@ -45,7 +45,7 @@ fn void an_event_can_have_a_type_that_the_engine_does_not_know() @test
 fn void try_as_gives_only_the_type_of_the_event() @test
 {
     Explosion explosion = { 7 };
-    events::Event event = { Explosion::cname, &explosion };
+    events::Event event = { utils::type_id(Explosion), &explosion };
 
     test::eq((event.try_as(Explosion) ?? &&(Explosion){}).size, 7u);
     test::@error(event.try_as(events::WindowResize), NOT_FOUND);
@@ -337,8 +337,8 @@ fn void processing_the_queue_delivers_in_queued_order() @test
 
         registry.process_queue();
 
-        test::eq(r.heard[0], "magic.events.WindowOpened");
-        test::eq(r.heard[1], "magic.events.InputPress");
+        test::eq(r.heard[0], utils::type_id(events::WindowOpened));
+        test::eq(r.heard[1], utils::type_id(events::InputPress));
     };
 }
 
@@ -371,7 +371,7 @@ fn void events_queued_while_processing_are_delivered_too() @test
         registry.process_queue();
 
         test::eq(r.heard.len(), 2);
-        test::eq(r.heard[1], "magic.events.AppExitRequest");
+        test::eq(r.heard[1], utils::type_id(events::AppExitRequest));
     };
 }
 
@@ -435,7 +435,6 @@ fn void each_list_gets_its_memory_from_the_allocator() @test
 <* @param [&inout] self *>
 fn void Recorder.free(&self)
 {
-    foreach (type : self.heard) type.free(mem);
     self.heard.free();
 }
 
@@ -459,7 +458,7 @@ fn bool Recorder.on_any(&self, void* sender, events::Event* evt)
 fn bool Recorder.on_resize(&self, void* sender, events::WindowResize* evt)
 {
     self.width = evt.size.width;
-    return self.keep("WindowResize");
+    return self.keep(utils::type_id(events::WindowResize));
 }
 
 <*
@@ -467,7 +466,10 @@ fn bool Recorder.on_resize(&self, void* sender, events::WindowResize* evt)
  @param [in] sender
  @param [&in] evt
 *>
-fn bool Recorder.on_open(&self, void* sender, events::WindowOpened* evt) => self.keep("WindowOpened");
+fn bool Recorder.on_open(&self, void* sender, events::WindowOpened* evt)
+{
+    return self.keep(utils::type_id(events::WindowOpened));
+}
 
 <*
  @param [&inout] self
@@ -479,7 +481,7 @@ fn bool Recorder.on_open_leave(&self, void* sender, events::WindowOpened* evt)
     if (self.early) self.leaves.unregister(self.early, &Recorder.on_resize);
     self.leaves.unregister(self, &Recorder.on_open_leave);
     if (self.added) self.leaves.register(self.added, &Recorder.on_open);
-    return self.keep("WindowOpened");
+    return self.keep(utils::type_id(events::WindowOpened));
 }
 
 <*
@@ -487,14 +489,17 @@ fn bool Recorder.on_open_leave(&self, void* sender, events::WindowOpened* evt)
  @param [in] sender
  @param [&in] evt
 *>
-fn bool Recorder.on_press(&self, void* sender, events::InputPress* evt) => self.keep("InputPress");
+fn bool Recorder.on_press(&self, void* sender, events::InputPress* evt)
+{
+    return self.keep(utils::type_id(events::InputPress));
+}
 
 <*
  @param [&inout] self
  @param [in] sender
  @param [&in] evt
 *>
-fn bool Recorder.on_quit(&self, void* sender, events::AppQuit* evt) => self.keep("AppQuit");
+fn bool Recorder.on_quit(&self, void* sender, events::AppQuit* evt) => self.keep(utils::type_id(events::AppQuit));
 
 <*
  @param [&inout] self
@@ -504,7 +509,7 @@ fn bool Recorder.on_quit(&self, void* sender, events::AppQuit* evt) => self.keep
 fn bool Recorder.on_explosion(&self, void* sender, Explosion* evt)
 {
     self.width = evt.size;
-    return self.keep("Explosion");
+    return self.keep(utils::type_id(Explosion));
 }
 
 <*
@@ -512,12 +517,15 @@ fn bool Recorder.on_explosion(&self, void* sender, Explosion* evt)
  @param [in] sender
  @param [&in] evt
 *>
-fn bool other_hook(Recorder* r, void* sender, events::WindowResize* evt) => r.keep("other");
+fn bool other_hook(Recorder* r, void* sender, events::WindowResize* evt)
+{
+    return r.keep(utils::type_id(events::WindowResize));
+}
 
 <* @param [&inout] self *>
-fn bool Recorder.keep(&self, String type)
+fn bool Recorder.keep(&self, utils::TypeId type)
 {
-    self.heard.push(type.copy(mem));
+    self.heard.push(type);
     if (self.order) self.order.push(self.name);
     return self.handles;
 }

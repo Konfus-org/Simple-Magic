@@ -642,7 +642,8 @@ fn void a_gem_hears_each_event_that_it_listens_to() @test
     {
         app.events.fire(null, (events::WindowResize){});
 
-        test::eq(machine.calls.count("hearer: heard magic.events.WindowResize"), 1);
+        String line = string::tformat("hearer: heard %x", (ulong)utils::type_id(events::WindowResize));
+        test::eq(machine.calls.count(line), 1);
     };
 }
 

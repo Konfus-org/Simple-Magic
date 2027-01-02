@@ -104,11 +104,11 @@ fn void the_baker_of_a_gem_is_gone_with_the_gem() @test
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
         loaded(app, "archive").register_baker(assets::baker{Dust}(fn(bake, dust) {}));
-        test::ne(app.assets.bakers.find(Dust::cname), null);
+        test::ne(app.assets.bakers.find(utils::type_id(Dust)), null);
 
         app.gems.unload(loaded(app, "archive"));
 
-        test::eq(app.assets.bakers.find(Dust::cname), null);
+        test::eq(app.assets.bakers.find(utils::type_id(Dust)), null);
     };
 }
 

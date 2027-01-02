@@ -681,6 +681,19 @@ fn void try_get_does_not_give_what_the_serializer_of_a_type_that_shares_the_name
     };
 }
 
+fn void a_serializer_with_the_type_id_of_a_different_type_is_not_registered() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        assets::Serializer serializer = assets::serializer{Page}({ "page" }, &try_load_page, &unload_page);
+        serializer.type = utils::type_id(Note);
+
+        test::eq(registry.register_serializer(serializer), false);
+
+        test::eq(machine.heard.count("is not registered: 'magic.tests.assets.Note' has its type id."), 1);
+    };
+}
+
 fn void a_serializer_of_a_different_type_leaves_the_asset_loaded() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)

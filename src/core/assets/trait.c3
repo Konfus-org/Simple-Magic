@@ -13,6 +13,7 @@ import std::core::dstring, std::encoding::json, magic;
 <* How the registry reads a trait from a meta file. Make one with `assets::trait_type`. *>
 struct TraitType
 {
+    utils::TypeId type;
     String name; // With the module of the type. A meta file has the part after the module, such as `Lod`. Not owned.
     sz size;
     assets::ReadTraitFn read;
@@ -53,6 +54,7 @@ alias FreeTraitFn @private = fn void(Allocator allocator, void* trait);
 fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
 {
     return {
+        .type = utils::type_id(Trait),
         .name = Trait::cname,
         .size = Trait::size,
         .read = &try_fill_trait{Trait},
@@ -72,7 +74,7 @@ fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
  @return "not owned, valid until the end of the frame or a load of the asset"
  @return? NOT_FOUND : "the asset has no such trait, or the type is not registered; a wrong trait gives its own fault"
 *>
-macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trait(handle.id, $Type::cname)!;
+macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trait(handle.id, utils::type_id($Type))!;
 
 <*
  Gives the trait of an asset, and adds one with the defaults if the asset has none. The added one stays until the asset
@@ -83,20 +85,28 @@ macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trai
  @param [&inout] self
  @return "not owned, valid until the end of the frame or a load of the asset; null if the log says that there is none"
 *>
-macro Registry.add_trait(&self, handle, $Type) => ($Type*)self.make_trait(handle.id, $Type::cname);
+macro Registry.add_trait(&self, handle, $Type)
+{
+    return ($Type*)self.make_trait(handle.id, utils::type_id($Type), $Type::cname);
+}
 
 <*
  Lets a meta file name the trait type. A gem calls `Gem.register_asset_trait`.
 
  @param [&inout] self
- @return "false if a type with the same name in a different module is there"
+ @return "false if a type with the same name in a different module, or with the same type id, is there"
 *>
 fn bool Registry.register_trait(&self, assets::TraitType type)
 {
     assets::TraitType* known = self.trait_types.find_short(utils::short_name(type.name));
-    if (known && known.name != type.name)
+    if (known && known.type != type.type)
     {
         self.log.error("The trait '%s' is not registered: '%s' has its name.", type.name, known.name);
+        return false;
+    }
+    if (assets::TraitType* other = self.trait_types.find_clash(&type))
+    {
+        self.log.error("The trait '%s' is not registered: '%s' has its type id.", type.name, other.name);
         return false;
     }
     self.trait_types.register(type);
@@ -139,24 +149,23 @@ fn bool TraitType.is_same(&self, assets::TraitType* other) => self.read == other
 
 <*
  @param [&inout] self
- @param name : "of the trait type, with its module"
  @return? NOT_FOUND
 *>
-fn void*? Registry.try_find_trait(&self, ulong id, String name)
+fn void*? Registry.try_find_trait(&self, ulong id, utils::TypeId type)
 {
-    FileTrait* trait = self.try_look_up_trait(id, name)!;
+    FileTrait* trait = self.try_look_up_trait(id, type)!;
     if (!trait.data) return trait.cause~;
     return trait.data;
 }
 
 <*
  @param [&inout] self
- @param name : "of the trait type, with its module"
+ @param name : "of the type with its module, for the log"
  @return "null if there is no such asset or trait type"
 *>
-fn void* Registry.make_trait(&self, ulong id, String name)
+fn void* Registry.make_trait(&self, ulong id, utils::TypeId type, String name)
 {
-    FileTrait*? trait = self.try_look_up_trait(id, name);
+    FileTrait*? trait = self.try_look_up_trait(id, type);
     if (catch trait)
     {
         self.log.error("Asset %d gets no trait '%s': there is no such asset or no such trait.", id, name);
@@ -170,26 +179,29 @@ fn void* Registry.make_trait(&self, ulong id, String name)
  Gives the entry of a trait, and reads the meta file at the first look.
 
  @param [&inout] self
- @param name : "of the trait type, with its module"
  @return? NOT_FOUND : "there is no such asset or trait type"
 *>
-fn FileTrait*? Registry.try_look_up_trait(&self, ulong id, String name) => @pool()
+fn FileTrait*? Registry.try_look_up_trait(&self, ulong id, utils::TypeId type) => @pool()
 {
     assets::File* file = self.by_id.get_ref(id)!;
     if (file.state == MISSING) return NOT_FOUND~;
-    for (FileTrait* known = file.traits; known; known = known.next) if (known.type.name == name) return known;
-    assets::TraitType* type = self.trait_types.find(name);
-    if (!type) return NOT_FOUND~;
+    for (FileTrait* known = file.traits; known; known = known.next) if (known.type.type == type) return known;
+    assets::TraitType* trait_type = self.trait_types.find(type);
+    if (!trait_type) return NOT_FOUND~;
 
     String path = file.path;
     // The baked one has what the bakers wrote. The log has each mistake of the bake.
     if (file.state != BAKING) path = bake(self, path) ?? path;
-    FileTrait* made = alloc::new(self.allocator, FileTrait, { .next = file.traits, .type = *type, .cause = NOT_FOUND });
+    FileTrait* made = alloc::new(
+        self.allocator,
+        FileTrait,
+        { .next = file.traits, .type = *trait_type, .cause = NOT_FOUND }
+    );
     file.traits = made;
-    void*? data = self.try_read_trait(path, type);
+    void*? data = self.try_read_trait(path, trait_type);
     if (catch cause = data)
     {
-        self.log.error("'%s' has a wrong trait '%s': %s.", file.path, utils::short_name(name), cause);
+        self.log.error("'%s' has a wrong trait '%s': %s.", file.path, utils::short_name(trait_type.name), cause);
         made.cause = cause;
     }
     made.data = data ?? null;

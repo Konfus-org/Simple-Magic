@@ -1,15 +1,15 @@
-<* A registry of things that have a name, such as the serializers of the assets. *>
+<* A registry of things that belong to a type, such as the serializers of the assets. *>
 module magic::utils;
 import std::collections::list;
 
 // --- Types ---
 
 <*
- The things that the engine, the gems and the program registered, in that order. Two can have the same name, and the
+ The things that the engine, the gems and the program registered, in that order. Two can have the same type, and the
  last one wins. So a gem can replace a thing of the engine, which is there again after the gem unloads.
 
- An `Item` has a `String name`, and a method `fn bool is_same(&self, Item* other)`, because C3 cannot compare functions
- in a struct with `==`.
+ An `Item` has a `utils::TypeId type`, a `String name`, which is the name of the type with its module, and a method
+ `fn bool is_same(&self, Item* other)`, because C3 cannot compare functions in a struct with `==`.
 *>
 struct NameRegistry <Item>
 {
@@ -43,15 +43,28 @@ fn void NameRegistry.unregister(&self, Item item)
 }
 
 <*
- Gives the last thing with the name, or null.
+ Gives the last thing of the type, or null.
 
  @param [&in] self
  @return "not owned, valid until the next `register` or `unregister`"
 *>
-fn Item* NameRegistry.find(&self, String name)
+fn Item* NameRegistry.find(&self, utils::TypeId type)
 {
-    foreach_r (&item : self.items) if (item.name == name) return item;
+    foreach_r (&item : self.items) if (item.type == type) return item;
     return null;
+}
+
+<*
+ Gives a thing with the same type id as `item` and a different name, or null. The names of two types can give one id,
+ but the chance is very small.
+
+ @param [&in] self
+ @param [&in] item
+*>
+fn Item* NameRegistry.find_clash(&self, Item* item)
+{
+    Item* known = self.find(item.type);
+    return known && known.name != item.name ? known : null;
 }
 
 <*
