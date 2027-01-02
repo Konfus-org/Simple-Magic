@@ -32,30 +32,28 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
         "1.0",
         "Loads models from .glb, .gltf, .fbx and .obj files",
         "Jeremy Hummel",
-        hooks: { .on_load = &on_load }
+        hooks: { .on_load = &on_load },
+        source_version: gems::@source_version(
+            $embed("assimp.c3"),
+            $embed("bindings.c3"),
+            $embed("wrapper.c"),
+            $embed("CMakeLists.txt"),
+            $embed("deps.sh")
+        )
     );
 }
 
 // --- Private API ---
 
 module assimp @private;
-import std::collections::list, std::encoding::json, std::hash::fnv64a, assimp_c, magic;
+import std::collections::list, std::encoding::json, assimp_c, magic;
 
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    ulong version;
-    $if build::CAN_BAKE:
-        // The hash of what reads a model, so that nobody has to give the serializer a new number.
-        version = version * 31 + fnv64a::hash($embed("assimp.c3"));
-        version = version * 31 + fnv64a::hash($embed("bindings.c3"));
-        version = version * 31 + fnv64a::hash($embed("wrapper.c"));
-        version = version * 31 + fnv64a::hash($embed("CMakeLists.txt"));
-        version = version * 31 + fnv64a::hash($embed("deps.sh"));
-    $endif
     String[*] extensions = { "glb", "gltf", "fbx", "obj" };
     gem.register_asset_serializer(
-        assets::serializer{assets::Model}(extensions[..], &try_read_model, &assets::unload_model, version)
+        assets::serializer{assets::Model}(extensions[..], &try_read_model, &assets::unload_model)
     );
 }
 

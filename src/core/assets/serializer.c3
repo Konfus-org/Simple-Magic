@@ -38,6 +38,7 @@ struct Serializer
     assets::UnloadFn{void} unload; // Null if the assets own nothing.
     assets::SaveFn{void} save; // Null if it can only load, such as a picture.
     ulong version;
+    bool needs_baker; // A file of it is of no use before a baker of the type changes it, such as the text of a shader.
     void* defaults; // What a new asset starts as. Null for an asset that is all zero. Not owned.
 }
 

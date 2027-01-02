@@ -50,12 +50,21 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
                 .begin_view = &begin_view,
                 .end_view = fn(renderer) {}, // `present` draws the views.
                 .present = &present,
-            },
-            (graphics::ShaderCompilerApi){ .compile_shader = &compile_shader, .version = &compiler_version }
+            }
         ),
         state: gems::@state(Filament),
         // Filament has threads that run its library.
-        reload: WARM
+        reload: WARM,
+        source_version: gems::@source_version(
+            $embed("compiler.c3"),
+            $embed("compiler.cpp"),
+            $embed("deps.sh"),
+            $embed("shaders/translator.c3"),
+            $embed("shaders/tokens.c3"),
+            $embed("shaders/messages.c3"),
+            $embed("shaders/vertex.glsl"),
+            $embed("shaders/fragment.glsl")
+        )
     );
 }
 
@@ -78,7 +87,7 @@ fn void on_load(gems::Gem* gem)
     self.app = gem.app;
     self.materials.init(gem.memory.allocator(RENDERING), &gem.app.log);
     gem.app.renderer.backend = self;
-    gem.app.shader_compiler.backend = self;
+    gem.register_baker(assets::baker{assets::Shader}(&try_compile_shader));
 }
 
 <* @param [&inout] gem *>
@@ -91,7 +100,6 @@ fn void on_unload(gems::Gem* gem)
         gem.app.renderer.close();
         gem.app.renderer.backend = null;
     }
-    if (gem.app.shader_compiler.backend == gem.state) gem.app.shader_compiler.backend = null;
     self.materials.free();
 }
 

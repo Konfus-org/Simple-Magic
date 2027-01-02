@@ -70,7 +70,6 @@ struct Application
     platform::FileSystem files;
     platform::Libraries libraries;
     platform::Threads threads;
-    graphics::ShaderCompiler shader_compiler;
     graphics::Renderer renderer;
     ecs::World world;
 }
@@ -100,7 +99,6 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         .files = { .api = platform.files, .backend = platform.backend },
         .libraries = { .api = platform.libraries, .backend = platform.backend },
         .threads = { .api = platform.threads, .backend = platform.backend },
-        .shader_compiler = { .api = platform.shader_compiler, .backend = platform.backend },
         .renderer = { .api = platform.renderer, .backend = platform.backend },
         .world = { .entities = platform.entities, .backend = platform.backend },
     };
@@ -128,7 +126,6 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         &self.log,
         self.dirs.asset_folder,
         &self.events,
-        &self.shader_compiler,
         self.dirs.baked_folder ?: "Baked"
     );
     // Before the gems, which can register a component type.

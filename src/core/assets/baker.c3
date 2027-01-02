@@ -39,6 +39,7 @@ struct Baker
     String name; // Of the asset type, with its module. Not owned.
     ulong version;
     assets::BakeFn{void} bake; // `void` for the same reason as in `Serializer`.
+    void* state; // For `Bake.state`. `Gem.register_baker` sets it. Not owned.
 }
 
 // `Baked` and not the name of `baker`, because `BakeFn{void}` would also make each function of that name for `void`.
@@ -58,6 +59,7 @@ alias BakeFn <Baked> = fn void?(assets::Bake* bake, Baked* asset);
 struct Bake
 {
     assets::Source source; // What the person wrote.
+    void* state; // The state slot of the gem whose baker runs now. Null for a baker of the program. Not owned.
     List{DString} added; // The files of the added assets. Owned.
 }
 
@@ -109,6 +111,11 @@ macro Bake.add(&self, asset)
 *>
 fn String? bake(assets::Registry* registry, String path)
 {
+    if (assets::Serializer* source = registry.find_unbaked(path))
+    {
+        registry.log.error("'%s' is not baked, and no gem here bakes a '%s'.", path, source.name);
+        return NOT_BAKED~;
+    }
     $if build::CAN_BAKE: return registry.try_bake(path); $else return path; $endif
 }
 
@@ -287,6 +294,22 @@ fn assets::Serializer* Registry.source_serializer_of(&self, assets::File* file)
 }
 
 <*
+ Gives the serializer of a file that is of no use before it bakes, if nothing bakes it, or null.
+
+ @param [&in] self
+*>
+fn assets::Serializer* Registry.find_unbaked(&self, String path) => @pool()
+{
+    foreach_r (&serializer : self.serializers.items)
+    {
+        if (!serializer.can_read(path)) continue;
+        if (!serializer.needs_baker || path.ends_with(baked_extension(serializer.name))) return null;
+        return self.bakers.find(serializer.type) ? null : serializer;
+    }
+    return null;
+}
+
+<*
  Gives the path of the asset file `path` in the folder of the baked files.
 
  @param [&in] self
@@ -352,7 +375,12 @@ fn uint? Registry.try_make(
     defer alloc::free(self.allocator, asset);
     serializer.load(&bake.source, asset)!;
     defer if (serializer.unload) serializer.unload(self, asset);
-    foreach (baker : self.bakers.items) if (baker.type == serializer.type) baker.bake(&bake, asset)!;
+    foreach (baker : self.bakers.items)
+    {
+        if (baker.type != serializer.type) continue;
+        bake.state = baker.state;
+        baker.bake(&bake, asset)!;
+    }
 
     self.files.delete_file(record_of(target)); // First, so that a write that stops part way bakes again.
     self.files.create_dir(target[:target.rindex_of_char('/') ?? 0]);
@@ -682,9 +710,6 @@ fn String Registry.baker_line(&self, assets::Serializer* serializer)
     ulong tools = self.version_of_bakers(serializer.type) * 31 + core_version();
     assets::Serializer* saver = self.baked_serializer_of(serializer.type);
     if (saver) tools = tools * 31 + saver.version;
-    graphics::ShaderCompiler* compiler = self.shader_compiler;
-    bool is_shader = serializer.type == type_id(assets::Shader);
-    if (compiler && is_shader) tools = tools * 31 + compiler.api.version(compiler);
     return string::tformat("%s %x %016x", serializer.name, serializer.version, tools);
 }
 
@@ -693,8 +718,7 @@ fn ulong core_version()
 {
     ulong version = fnv64a::hash($embed("baker.c3"));
     version = version * 31 + fnv64a::hash($embed("trait.c3"));
-    version = version * 31 + fnv64a::hash($embed("bytes.c3"));
-    return version * 31 + fnv64a::hash($embed("shader.c3"));
+    return version * 31 + fnv64a::hash($embed("bytes.c3"));
 }
 
 <* Where the path starts in the line of a file, after the hash. *>

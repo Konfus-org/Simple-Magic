@@ -52,6 +52,25 @@ fn void describe_keeps_what_the_gem_implements() @test
     test::eq(description.implements().len, 1);
 }
 
+fn void source_version_is_new_after_a_change_of_a_file() @test
+{
+    ulong version = gems::@source_version("one", "two");
+
+    test::eq(gems::@source_version("one", "two"), version);
+    test::ne(gems::@source_version("one!", "two"), version);
+    test::ne(gems::@source_version("one", "two!"), version);
+    test::ne(gems::@source_version("two", "one"), version);
+}
+
+fn void describe_keeps_the_source_version() @test
+{
+    gems::Description description;
+
+    gems::describe(&description, gems::ABI_VERSION, "test", "1.0", "a test gem", "nobody", source_version: 7);
+
+    test::eq(description.source_version, 7UL);
+}
+
 fn void state_has_the_size_of_its_type() @test
 {
     gems::State state = gems::@state(HotState);

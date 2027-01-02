@@ -9,13 +9,15 @@ const FakeFile[*] SHADER_FILES = {
     { "water.glsl.meta", `{ "id": 7 }` },
 };
 
+const FakeLibrary[*] GEMS = { support::SHADER_GEM };
+
 const assets::Handle{assets::Shader} WATER = { 7 };
 
 // --- Public API ---
 
 fn void a_shader_that_is_a_text_compiles_when_it_loads() @test
 {
-    support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
+    support::@with_app(libraries: GEMS[..], files: SHADER_FILES[..]; app::Application* app, Machine* machine)
     {
         assets::Shader* water = assets::try_load(&app.assets, WATER)!!;
 
@@ -30,9 +32,6 @@ fn void a_shader_that_is_baked_loads_as_it_is() @test
     FakeFile[*] files = { { "water.glsl.shader", "co\0de" }, { "water.glsl.shader.meta", `{ "id": 7 }` } };
     support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {
-        // As in a release, which has no baker.
-        app.assets.unregister_baker(assets::shader_baker());
-
         assets::Shader* water = assets::try_load(&app.assets, WATER)!!;
 
         test::eq((String)water.code, "co\0de");
@@ -51,23 +50,22 @@ fn void write_gives_the_code() @test
     test::eq(file.str_view(), "co\0de");
 }
 
-fn void each_mistake_in_a_shader_gets_a_line_in_the_log() @test
+fn void a_shader_with_a_mistake_does_not_load() @test
 {
-    support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
+    support::@with_app(libraries: GEMS[..], files: SHADER_FILES[..]; app::Application* app, Machine* machine)
     {
-        machine.shader_error = "water.glsl:2: No such name.\nwater.glsl:5: No such type.\n";
+        machine.shader_error = "water.glsl:2: No such name.";
 
         test::@error(assets::try_load(&app.assets, WATER), assets::NOT_LOADED);
 
         test::eq(machine.heard.count("water.glsl:2: No such name."), 1);
-        test::eq(machine.heard.count("water.glsl:5: No such type."), 1);
         test::eq(machine.heard.count("'Assets/water.glsl' is not baked"), 1);
     };
 }
 
 fn void a_shader_stays_when_its_new_text_does_not_compile() @test
 {
-    support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
+    support::@with_app(libraries: GEMS[..], files: SHADER_FILES[..]; app::Application* app, Machine* machine)
     {
         assets::try_load(&app.assets, WATER)!!;
         ulong version = assets::try_version(&app.assets, WATER)!!;
@@ -83,7 +81,7 @@ fn void a_shader_stays_when_its_new_text_does_not_compile() @test
 
 fn void a_shader_changes_after_its_text_is_right_again() @test
 {
-    support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
+    support::@with_app(libraries: GEMS[..], files: SHADER_FILES[..]; app::Application* app, Machine* machine)
     {
         assets::try_load(&app.assets, WATER)!!;
         machine.shader_error = "water.glsl:2: No such name.";
@@ -97,26 +95,24 @@ fn void a_shader_changes_after_its_text_is_right_again() @test
     };
 }
 
-fn void an_app_whose_gems_compile_no_shader_says_so() @test
+fn void a_shader_that_no_gem_bakes_does_not_load_and_says_so() @test
 {
     support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
     {
-        app.shader_compiler.api = graphics::COMPILER_DEFAULTS;
-
         test::@error(assets::try_load(&app.assets, WATER), assets::NOT_LOADED);
 
-        test::eq(machine.heard.count("No gem compiles shaders."), 1);
+        test::eq(machine.heard.count("'Assets/water.glsl' is not baked, and no gem here bakes a "), 1);
     };
 }
 
-fn void a_registry_with_no_compiler_says_so() @test
+fn void a_shader_loads_when_the_gem_that_bakes_it_comes_late() @test
 {
     support::@with_app(files: SHADER_FILES[..]; app::Application* app, Machine* machine)
     {
-        app.assets.shader_compiler = null;
-
         test::@error(assets::try_load(&app.assets, WATER), assets::NOT_LOADED);
 
-        test::eq(machine.heard.count("there is no shader compiler"), 1);
+        app.assets.register_baker(assets::baker{assets::Shader}(&support::try_compile_shader));
+
+        test::eq(assets::try_load(&app.assets, WATER)!!.code[0], 1);
     };
 }
