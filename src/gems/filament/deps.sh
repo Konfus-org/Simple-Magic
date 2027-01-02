@@ -82,8 +82,8 @@ fi
 
 # A file that is not there does not bake the shaders again after a change.
 for file in "$source_dir"/shaders/*; do
-    if ! grep -qF "\$embed(\"shaders/$(basename "$file")\")" "$source_dir/compiler.c3"; then
-        echo "compiler_version in $source_dir/compiler.c3 does not have $file." >&2
+    if ! grep -qF "\$embed(\"shaders/$(basename "$file")\")" "$source_dir/filament.c3"; then
+        echo "The source_version in $source_dir/filament.c3 does not have $file." >&2
         exit 1
     fi
 done
