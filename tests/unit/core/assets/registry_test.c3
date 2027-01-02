@@ -681,6 +681,20 @@ fn void try_get_does_not_give_what_the_serializer_of_a_type_that_shares_the_name
     };
 }
 
+fn void a_serializer_of_a_different_type_leaves_the_asset_loaded() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        assets::try_load(registry, FIRST)!!;
+        ulong before = assets::try_version(registry, FIRST)!!;
+
+        registry.register_serializer(assets::serializer{Page}({ "txt" }, &try_load_page, &unload_page));
+
+        assets::try_get(registry, FIRST)!!;
+        test::eq(assets::try_version(registry, FIRST)!!, before);
+    };
+}
+
 fn void a_serializer_for_a_different_extension_leaves_the_asset_loaded() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)

@@ -24,8 +24,8 @@ struct Source
 }
 
 <*
- The functions that load and unload the assets of one type from some extensions. Make one with `assets::serializer` or
- `assets::json_serializer`. A type can have a serializer for each of its file formats.
+ The functions that load, unload and save the assets of one type, for some extensions. Make one with
+ `assets::serializer` or `assets::json_serializer`. A type can have a serializer for each of its file formats.
 *>
 struct Serializer
 {

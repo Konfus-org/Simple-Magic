@@ -138,6 +138,17 @@ fn void a_baked_asset_is_a_normal_file_with_a_meta_file() @test
     };
 }
 
+fn void the_type_of_the_handle_says_which_baker_bakes_the_file() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        // The last one that can read the file, so that the extension alone would give the wrong type.
+        registry.register_serializer(assets::serializer{Shelf}({ "poem" }, fn(source, shelf) {}));
+
+        test::eq(assets::try_load(registry, POEM)!!.text, "ONE");
+    };
+}
+
 fn void an_asset_of_a_type_with_no_baker_does_not_bake() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)

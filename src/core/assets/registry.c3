@@ -534,7 +534,7 @@ fn bool Registry.can_use(&self, assets::Serializer* serializer, assets::File* fi
 fn bool File.can_be(&self, String name) => !self.users || self.asset_type == name;
 
 <*
- Gives the type of the file for the log: from its users or a serializer that reads its extension.
+ Gives the type of the file: from its users, or from the last serializer that reads its extension.
 
  @param [&in] self
  @param [&in] file
