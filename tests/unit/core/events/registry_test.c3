@@ -229,12 +229,12 @@ fn void unregister_leaves_other_listeners() @test
         defer b.free();
         registry.register(&a, &Recorder.on_open);
         registry.register(&b, &Recorder.on_open);
-        registry.unregister(&b, &Recorder.on_open);
+        registry.unregister(&a, &Recorder.on_open); // Not the last one, which goes if nothing compares the listener.
 
         registry.fire(null, (events::WindowOpened){});
 
-        test::eq(a.heard.len(), 1);
-        test::eq(b.heard.len(), 0);
+        test::eq(a.heard.len(), 0);
+        test::eq(b.heard.len(), 1);
     };
 }
 

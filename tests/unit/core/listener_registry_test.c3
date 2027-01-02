@@ -36,6 +36,25 @@ fn void try_next_goes_on_after_things_that_are_gone() @test
     };
 }
 
+fn void try_next_finds_each_thing_in_a_list_with_gaps() @test
+{
+    @with_ears(; ListenerRegistry{Ear}* ears)
+    {
+        for (int i; i < 20; i++) ears.register({ .name = i % 3 ? "gone" : "kept" });
+        while (@ok(ears.try_unregister({ .name = "gone" })));
+
+        sz at;
+        ulong number;
+        while (try ear = ears.try_next(number, ears.last_number))
+        {
+            test::eq(ear.number, ears.items[at++].number);
+            number = ear.number;
+        }
+
+        test::eq(at, 10); // The three first ones, and seven that stay.
+    };
+}
+
 fn void try_next_does_not_give_a_thing_that_came_after_the_last_one() @test
 {
     @with_ears(; ListenerRegistry{Ear}* ears)

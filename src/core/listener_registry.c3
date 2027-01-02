@@ -66,6 +66,21 @@ fn Listening? ListenerRegistry.try_unregister(&self, Listening item)
 *>
 fn Listening? ListenerRegistry.try_next(&self, ulong number, ulong last)
 {
-    foreach (item : self.items) if (item.number > number && item.number <= last) return item;
-    return NOT_FOUND~;
+    // The numbers go up, so half of the rest goes in each step. A program can have hundreds of listeners.
+    sz low;
+    sz high = self.items.len();
+    while (low < high)
+    {
+        sz middle = (low + high) / 2;
+        if (self.items[middle].number > number)
+        {
+            high = middle;
+        }
+        else
+        {
+            low = middle + 1;
+        }
+    }
+    if (low == self.items.len() || self.items[low].number > last) return NOT_FOUND~;
+    return self.items[low];
 }
