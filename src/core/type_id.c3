@@ -4,7 +4,7 @@ module magic;
 // --- Constants and faults ---
 
 <* The id of no type. *>
-const TypeId NO_TYPE = 0;
+const magic::TypeId NO_TYPE = 0;
 
 // --- Types ---
 
@@ -23,7 +23,7 @@ typedef TypeId @constinit = ulong;
 
  It comes from the name of the type and its module, so a type that gets a new name gets a new id.
 *>
-macro TypeId type_id($Type) @const => (TypeId)hash_name($Type::cname);
+macro magic::TypeId type_id($Type) @const => (magic::TypeId)hash_name($Type::cname);
 
 // --- Private API ---
 
