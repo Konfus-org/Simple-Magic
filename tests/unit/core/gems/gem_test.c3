@@ -147,6 +147,21 @@ fn void the_serializer_of_a_gem_has_the_source_version_of_the_gem() @test
     };
 }
 
+<* The version of a JSON serializer is new after a change of its type, also if the gem does not name the file of it. *>
+fn void the_serializer_of_a_gem_keeps_its_own_version_too() @test
+{
+    support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
+    {
+        gems::Gem* gem = loaded(app, "archive");
+        gem.register_asset_serializer(assets::json_serializer{Dust}());
+        ulong dust = app.assets.serializers.items[^1].version;
+
+        gem.register_asset_serializer(assets::json_serializer{Taken}());
+
+        test::ne(app.assets.serializers.items[^1].version, dust);
+    };
+}
+
 fn void the_baker_of_a_gem_gets_the_state_of_the_gem() @test
 {
     FakeFile[*] files = { { "c.model", `{}` }, { "c.model.meta", `{ "id": 3 }` } };
