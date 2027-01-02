@@ -236,16 +236,21 @@ fn void try_reload_changes_the_parts_too() @test
 
 fn void a_part_of_a_file_with_a_different_type_is_gone() @test
 {
-    @with_parts("one two"; assets::Registry* registry, Machine* machine)
+    bool[*] has_user_cases = { false, true }; // Of the whole asset.
+    foreach (has_user : has_user_cases)
     {
-        assets::Handle{Note} second = assets::part(registry, FIRST, 2);
-        assets::try_load(registry, second)!!;
-        machine.files[1].text = `{ "id": 1, "type": "Page" }`;
+        @with_parts("one two"; assets::Registry* registry, Machine* machine)
+        {
+            assets::Handle{Note} second = assets::part(registry, FIRST, 2);
+            assets::try_load(registry, second)!!;
+            if (has_user) assets::try_load(registry, FIRST)!!;
+            machine.files[1].text = `{ "id": 1, "type": "Page" }`;
 
-        registry.reload("Assets/first.txt.meta");
+            registry.reload("Assets/first.txt.meta");
 
-        test::eq(text_of(registry, second), "");
-    };
+            test::eq(text_of(registry, second), "");
+        };
+    }
 }
 
 // --- Private API ---
