@@ -48,7 +48,7 @@ import magic;
 fn void on_load(gems::Gem* gem)
 {
     // Register with `gem`, not with `gem.app`: the engine then removes the command when the gem unloads.
-    gem.register_command(HELLO);
+    gem.register(HELLO);
 }
 
 <*

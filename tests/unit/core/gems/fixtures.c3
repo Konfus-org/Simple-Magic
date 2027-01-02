@@ -249,7 +249,7 @@ fn void shout(app::Application* app, String[] args)
 fn void whisper(app::Application* app, String[] args) => app.log.info("whisper");
 
 <* @param [&inout] gem *>
-fn void commander_on_load(gems::Gem* gem) => (void)gem.register_command({ .name = "shout", .action = &shout });
+fn void commander_on_load(gems::Gem* gem) => (void)gem.register((cli::Command){ .name = "shout", .action = &shout });
 
 <* @param [&out] out *>
 fn uint describe_commander(void* out, uint abi)

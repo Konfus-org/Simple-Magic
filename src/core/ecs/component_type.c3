@@ -1,6 +1,6 @@
 <* The component types that a file can name, and how an entity of a file gets its components. *>
 module magic::ecs;
-import std::collections::list, magic;
+import magic;
 
 // --- Types ---
 
@@ -8,8 +8,8 @@ import std::collections::list, magic;
 struct ComponentType
 {
     TypeId type;
-    String name; // In a file, such as `Transform`. Not owned.
-    String full_name; // With the module of the type, for the log. Not owned.
+    String name; // With the module of the type. Not owned.
+    String short_name; // In a file, such as `Transform` or `Crate{Mark}`. Not owned.
     ecs::ReadComponentFn read;
     void* defaults; // What the component starts as. Null for a component that is all zero. Not owned.
 }
@@ -32,7 +32,7 @@ alias ReadComponentFn @private = fn void?(
 // --- Public API ---
 
 <*
- Describes the component type `Component`, for `World.register_component` or `Gem.register_component`.
+ Describes the component type `Component`, for `World.register_component` or `Gem.register`.
  `assets::try_read_json` says how a field gets its value.
 
      struct Spin { float speed; }
@@ -47,8 +47,8 @@ fn ecs::ComponentType component_type(Component* defaults = null) <Component>
     $assert !has_slice(Component) : "Nothing frees a component, so one from a file cannot have a slice.";
     return {
         .type = type_id(Component),
-        .name = Component::name,
-        .full_name = Component::cname,
+        .name = Component::cname,
+        .short_name = Component::name, // Not from `name`, which has the parameter of a generic type in another form.
         .read = &try_read_component{Component},
         .defaults = defaults,
     };
@@ -56,20 +56,25 @@ fn ecs::ComponentType component_type(Component* defaults = null) <Component>
 
 <*
  Lets a file name the component type. Register a type before the world loads a domain that has it. A gem calls
- `Gem.register_component`.
+ `Gem.register`.
 
  @param [&inout] self
- @return "false if a type with the same name in a different module is there"
+ @return "false if a type with the same name in a different module, or with the same type id, is there"
 *>
 fn bool World.register_component(&self, ecs::ComponentType type)
 {
-    ecs::ComponentType* known = self.find_type(type.name);
+    ecs::ComponentType* known = self.find_type(type.short_name);
     if (known && known.type != type.type)
     {
-        self.log.error("The component '%s' is not registered: '%s' has its name.", type.full_name, known.full_name);
+        self.log.error("The component '%s' is not registered: '%s' has its name.", type.name, known.name);
         return false;
     }
-    self.component_types.push(type);
+    if (ecs::ComponentType* other = self.component_types.find_clash(&type))
+    {
+        self.log.error("The component '%s' is not registered: '%s' has its type id.", type.name, other.name);
+        return false;
+    }
+    self.component_types.register(type);
     return true;
 }
 
@@ -78,20 +83,21 @@ fn bool World.register_component(&self, ecs::ComponentType type)
 
  @param [&inout] self
 *>
-fn void World.unregister_component(&self, ecs::ComponentType type)
-{
-    foreach_r (i, known : self.component_types)
-    {
-        if (known.read != type.read || known.defaults != type.defaults) continue;
-        self.component_types.remove_at(i);
-        return;
-    }
-}
+fn void World.unregister_component(&self, ecs::ComponentType type) => self.component_types.unregister(type);
 
 // --- Private API ---
 
 module magic::ecs @private;
-import std::collections::list, magic, magic::ecs::components;
+import magic, magic::ecs::components;
+
+<*
+ @param [&in] self
+ @param [&in] other
+*>
+fn bool ComponentType.is_same(&self, ecs::ComponentType* other)
+{
+    return self.read == other.read && self.defaults == other.defaults;
+}
 
 <*
  @param [&inout] world
@@ -142,10 +148,7 @@ macro bool has_slice($Type) @const
 *>
 fn ecs::ComponentType* World.find_type(&self, String name)
 {
-    foreach_r (&type : self.component_types)
-    {
-        if (type.name == name) return type;
-    }
+    foreach_r (&type : self.component_types.items) if (type.short_name == name) return type;
     return null;
 }
 

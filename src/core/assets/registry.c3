@@ -142,7 +142,7 @@ fn void Registry.free(&self)
 
 <*
  Adds `serializer`, which wins over each serializer before it that reads the same extension for the same type. The
- assets in use that it can read load again with it at the next `try_get`. A gem calls `Gem.register_asset_serializer`.
+ assets in use that it can read load again with it at the next `try_get`. A gem calls `Gem.register`.
 
  @param [&inout] self
  @return "false if a serializer calls this, or if a different type has the same type id"

@@ -62,7 +62,7 @@ struct World
 
     List{ecs::DomainEntities} domains;
     ulong last_domain; // The number of domains that loaded, which gives the next one its id.
-    List{ecs::ComponentType} component_types; // The ones that a file can name.
+    NameRegistry{ecs::ComponentType} component_types; // The ones that a file can name.
 }
 
 <* @param [&inout] world *>
@@ -128,7 +128,7 @@ fn void World.init(&self, Allocator allocator, assets::Registry* assets, debug::
     self.assets = assets;
     self.log = log;
     self.domains.init(allocator, 0);
-    self.component_types.init(allocator, 0);
+    self.component_types.init(allocator);
     self.register_component(ecs::component_type{components::Transform}(&components::DEFAULT_TRANSFORM));
     self.register_component(ecs::component_type{components::Renderer}());
     self.register_component(ecs::component_type{components::Camera}(&components::DEFAULT_CAMERA));

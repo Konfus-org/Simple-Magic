@@ -39,7 +39,7 @@ struct Baker
     String name; // Of the asset type, with its module. Not owned.
     ulong version;
     assets::BakeFn{void} bake; // `void` for the same reason as in `Serializer`.
-    void* state; // For `Bake.state`. `Gem.register_baker` sets it. Not owned.
+    void* state; // For `Bake.state`. `Gem.register` sets it. Not owned.
 }
 
 // `Baked` and not the name of `baker`, because `BakeFn{void}` would also make each function of that name for `void`.
@@ -71,7 +71,7 @@ struct Bake
  The extension of the baked file is the name of the type in small letters. A serializer of the type must save and load
  it, such as the one that `assets::json_serializer` gives.
 
-     gem.register_baker(assets::baker{assets::Model}(&try_make_levels, VERSION));
+     gem.register(assets::baker{assets::Model}(&try_make_levels, VERSION));
 
  @param version : "a new number after a change of `bake`, so that the assets of the type bake again"
  @require bake != null
@@ -121,7 +121,7 @@ fn String? bake(assets::Registry* registry, String path)
 
 <*
  Adds `baker`. The assets of its type in use load again at the next `try_get`. In a release, it does nothing. A gem
- calls `Gem.register_baker`.
+ calls `Gem.register`.
 
  @param [&inout] self
  @require baker.bake != null

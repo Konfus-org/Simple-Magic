@@ -40,7 +40,7 @@ alias FreeTraitFn @private = fn void(Allocator allocator, void* trait);
 // --- Public API ---
 
 <*
- Describes the struct `Trait`, for `Registry.register_trait` or `Gem.register_asset_trait`. `assets::try_read_json` says
+ Describes the struct `Trait`, for `Registry.register_trait` or `Gem.register`. `assets::try_read_json` says
  how a field gets its value. If the type has a method `fn void? try_check(&self)`, an asset does not get a trait for
  which it gives a fault.
 
@@ -88,7 +88,7 @@ macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trai
 macro Registry.add_trait(&self, handle, $Type) => ($Type*)self.make_trait(handle.id, type_id($Type), $Type::cname);
 
 <*
- Lets a meta file name the trait type. A gem calls `Gem.register_asset_trait`.
+ Lets a meta file name the trait type. A gem calls `Gem.register`.
 
  @param [&inout] self
  @return "false if a type with the same name in a different module, or with the same type id, is there"

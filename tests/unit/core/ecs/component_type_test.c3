@@ -70,6 +70,20 @@ fn void a_refused_component_type_is_an_error_with_both_names() @test
     };
 }
 
+fn void a_component_type_with_the_type_id_of_another_is_refused() @test
+{
+    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
+    {
+        ecs::ComponentType fake = ecs::component_type{Extra}();
+        fake.type = type_id(Mark);
+        world.register_component(ecs::component_type{Mark}());
+
+        test::eq(world.register_component(fake), false);
+
+        test::eq(machine.heard.count("domains.Mark' has its type id."), 1);
+    };
+}
+
 fn void an_entity_that_does_not_read_is_an_error_that_names_the_part() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)

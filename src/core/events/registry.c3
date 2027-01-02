@@ -8,9 +8,8 @@ import std::collections::list, magic;
 struct Registry
 {
     Allocator allocator;
-    List{events::Registration} listeners;
+    ListenerRegistry{events::Registration} listeners;
     List{events::QueuedEvent} pending;
-    ulong last_number; // The number of the last registration.
 }
 
 <* One listener of one type of event. `events::registration` makes it. *>
@@ -19,7 +18,7 @@ struct Registration
     TypeId type; // Of the event.
     void* listener; // Not owned.
     events::ListenerHook{void, void} hook;
-    ulong number; // From 1, in the order of registration. The registry sets it.
+    ulong number; // For `ListenerRegistry`.
 }
 
 struct QueuedEvent @private
@@ -34,7 +33,7 @@ struct QueuedEvent @private
 fn void Registry.init(&self, Allocator allocator)
 {
     self.allocator = allocator;
-    self.listeners.init(allocator, 0);
+    self.listeners.init(allocator);
     self.pending.init(allocator, 0);
 }
 
@@ -127,11 +126,7 @@ macro events::Registration registration(listener, hook)
 
  @param [&inout] self
 *>
-fn void Registry.add_listener(&self, events::Registration registration)
-{
-    registration.number = ++self.last_number;
-    self.listeners.push(registration);
-}
+fn void Registry.add_listener(&self, events::Registration registration) => self.listeners.register(registration);
 
 <*
  Does the work of `unregister`.
@@ -140,13 +135,7 @@ fn void Registry.add_listener(&self, events::Registration registration)
 *>
 fn void Registry.remove_listener(&self, events::Registration registration)
 {
-    foreach (i, r : self.listeners)
-    {
-        if (r.type != registration.type) continue;
-        if (r.listener != registration.listener || r.hook != registration.hook) continue;
-        self.listeners.remove_at(i);
-        return;
-    }
+    (void)self.listeners.try_unregister(registration);
 }
 
 // --- Private API ---
@@ -159,13 +148,22 @@ const usz MAX_ALIGNMENT = 16;
 
 <*
  @param [&in] self
+ @param [&in] other
+*>
+fn bool Registration.is_same(&self, events::Registration* other)
+{
+    return self.type == other.type && self.listener == other.listener && self.hook == other.hook;
+}
+
+<*
+ @param [&in] self
  @param [in] sender
  @param [&in] event
  @return "true if a hook handled the event"
 *>
 fn bool Registry.fire_event(&self, void* sender, events::Event* event)
 {
-    ulong last = self.last_number;
+    ulong last = self.listeners.last_number;
     return self.call_hooks(type_id(events::Event), sender, event, last)
         || self.call_hooks(event.type, sender, event.data, last);
 }
@@ -181,25 +179,12 @@ fn bool Registry.fire_event(&self, void* sender, events::Event* event)
 fn bool Registry.call_hooks(&self, TypeId type, void* sender, void* evt, ulong last)
 {
     ulong number;
-    while (try next = self.next_listener(type, number))
+    while (try next = self.listeners.try_next(number, last))
     {
-        if (next.number > last) return false;
         number = next.number;
-        if (next.hook(next.listener, sender, evt)) return true;
+        if (next.type == type && next.hook(next.listener, sender, evt)) return true;
     }
     return false;
-}
-
-<*
- Gives the first listener of `type` after `number`. By number and not by index, because a hook can remove listeners.
-
- @param [&in] self
- @return? NOT_FOUND
-*>
-fn events::Registration? Registry.next_listener(&self, TypeId type, ulong number)
-{
-    foreach (r : self.listeners) if (r.number > number && r.type == type) return r;
-    return NOT_FOUND~;
 }
 
 <*

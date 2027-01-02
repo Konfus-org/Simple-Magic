@@ -253,7 +253,7 @@ fn uint describe_shader_gem(void* out, uint abi)
         "1.0",
         "Bakes shaders",
         "The tests",
-        hooks: { .on_load = fn(gem) => gem.register_baker(assets::baker{assets::Shader}(&try_compile_shader)) }
+        hooks: { .on_load = fn(gem) => (void)gem.register(assets::baker{assets::Shader}(&try_compile_shader)) }
     );
 }
 

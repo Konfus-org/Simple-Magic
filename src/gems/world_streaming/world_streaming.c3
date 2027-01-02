@@ -99,7 +99,7 @@ fn void on_load(gems::Gem* gem)
         self.chunks.init(gem.memory.allocator(ENTITY), 0);
         self.eyes.init(gem.memory.allocator(ENTITY), 0);
     }
-    gem.register_component(ecs::component_type{Chunk}(&DEFAULT_CHUNK));
+    gem.register(ecs::component_type{Chunk}(&DEFAULT_CHUNK));
 }
 
 <* @param [&inout] self *>
