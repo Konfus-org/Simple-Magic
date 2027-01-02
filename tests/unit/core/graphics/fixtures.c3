@@ -69,8 +69,12 @@ macro @with_scene(; @body(app::Application* app, Machine* machine))
     {
         app.world.entities = domains::ENTITIES;
         app.world.backend = &entities;
-        app.assets.register_loader(assets::loader{assets::Texture}({ "picture" }, &try_load_picture, &unload_picture));
-        app.assets.register_loader(assets::loader{assets::Shader}({ "program" }, &try_load_program, &unload_program));
+        app.assets.register_serializer(
+            assets::serializer{assets::Texture}({ "picture" }, &try_load_picture, &unload_picture)
+        );
+        app.assets.register_serializer(
+            assets::serializer{assets::Shader}({ "program" }, &try_load_program, &unload_program)
+        );
         @body(app, machine);
     };
 }

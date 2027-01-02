@@ -142,12 +142,12 @@ fn void an_asset_whose_file_is_gone_has_no_trait() @test
     };
 }
 
-fn void a_bake_step_can_read_the_trait() @test
+fn void a_baker_can_read_the_trait() @test
 {
     @with_trait(`{ "name": "pine" }`; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{Note}({ "note" }, &try_load_note, &unload_note));
-        registry.register_bake_step(assets::bake_step{Note}(&try_add_scent));
+        registry.register_serializer(assets::serializer{Note}({ "note" }, &try_load_note, &unload_note));
+        registry.register_baker(assets::baker{Note}(&try_add_scent));
 
         test::eq(assets::try_load(registry, FIRST)!!.text, "pine");
 
@@ -175,8 +175,8 @@ fn void a_bake_with_a_wrong_trait_names_the_trait_in_the_log() @test
 {
     @with_trait(`{ "strength": "much" }`; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{Note}({ "note" }, &try_load_note, &unload_note));
-        registry.register_bake_step(assets::bake_step{Note}(&try_add_scent));
+        registry.register_serializer(assets::serializer{Note}({ "note" }, &try_load_note, &unload_note));
+        registry.register_baker(assets::baker{Note}(&try_add_scent));
 
         test::@error(assets::try_load(registry, FIRST), assets::NOT_LOADED);
 

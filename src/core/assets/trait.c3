@@ -6,7 +6,7 @@
  An entity has components, and an asset has traits.
 *>
 module magic::assets;
-import magic;
+import std::core::dstring, std::encoding::json, magic;
 
 // --- Types ---
 
@@ -16,7 +16,7 @@ struct TraitType
     String name; // With the module of the type. A meta file has the part after the module, such as `Lod`. Not owned.
     sz size;
     assets::ReadTraitFn read;
-    assets::WriteFn write;
+    assets::WriteTraitFn write;
     assets::FreeTraitFn free;
     void* defaults; // What the trait starts as. Null for a trait that is all zero. Not owned.
 }
@@ -27,6 +27,13 @@ struct TraitType
 *>
 alias ReadTraitFn @private = fn void?(Allocator allocator, String text, void* trait);
 
+<*
+ @param [&in] trait
+ @param [&inout] out
+ @return? json::INVALID_NUMBER : "a number is infinite, or is no number"
+*>
+alias WriteTraitFn @private = fn void?(void* trait, DString* out);
+
 alias FreeTraitFn @private = fn void(Allocator allocator, void* trait);
 
 // --- Public API ---
@@ -35,6 +42,9 @@ alias FreeTraitFn @private = fn void(Allocator allocator, void* trait);
  Describes the struct `Trait`, for `Registry.register_trait` or `Gem.register_asset_trait`. `assets::try_read_json` says
  how a field gets its value. If the type has a method `fn void? try_check(&self)`, an asset does not get a trait for
  which it gives a fault.
+
+ A trait cannot have a field of the type `Json` or a rotation, because the baked meta file gets the trait from the JSON
+ writer of C3, which does not know them.
 
  A handle in a trait is a user of no asset. Call `assets::load` for the trait if it must be one.
 
@@ -53,8 +63,8 @@ fn assets::TraitType trait_type(Trait* defaults = null) <Trait>
 }
 
 <*
- Gives the trait of an asset, also of one that is not loaded. In a bake step, it gives what the person wrote, and the
- step can change it. The log says what is wrong with a trait one time.
+ Gives the trait of an asset, also of one that is not loaded. In a baker, it gives what the person wrote, and the
+ baker can change it. The log says what is wrong with a trait one time.
 
      Lod* lod = app.assets.try_get_trait(tree, Lod)!;
 
@@ -66,7 +76,7 @@ macro Registry.try_get_trait(&self, handle, $Type) => ($Type*)self.try_find_trai
 
 <*
  Gives the trait of an asset, and adds one with the defaults if the asset has none. The added one stays until the asset
- loads again, but one that a bake step adds is in the baked meta file.
+ loads again, but one that a baker adds is in the baked meta file.
 
      app.assets.add_trait(tree, Lod).levels = levels;
 
@@ -108,7 +118,7 @@ fn void Registry.unregister_trait(&self, assets::TraitType type)
 // --- Private API ---
 
 module magic::assets @private;
-import std::collections::object, std::core::dstring, magic;
+import std::collections::object, std::core::dstring, std::encoding::json, magic;
 
 // --- Types ---
 
@@ -172,7 +182,7 @@ fn FileTrait*? Registry.try_look_up_trait(&self, ulong id, String name) => @pool
     if (!type) return NOT_FOUND~;
 
     String path = file.path;
-    // The baked one has what the steps wrote. The log has each mistake of the bake.
+    // The baked one has what the bakers wrote. The log has each mistake of the bake.
     if (file.state != BAKING) path = bake(self, path) ?? path;
     FileTrait* made = alloc::new(self.allocator, FileTrait, { .next = file.traits, .type = *type, .cause = NOT_FOUND });
     file.traits = made;
@@ -249,7 +259,7 @@ fn void free_trait(Allocator allocator, void* data) <Trait>
 }
 
 <*
- @param [&inout] out
  @param [&in] data
+ @param [&inout] out
 *>
-fn void write_trait(DString* out, void* data) <Trait> => write_json{Trait}(out, (Trait*)data);
+fn void? write_trait(void* data, DString* out) <Trait> => json::marshal_to(out, *(Trait*)data);

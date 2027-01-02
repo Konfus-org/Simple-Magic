@@ -46,7 +46,7 @@ fn void on_load(gems::Gem* gem)
 {
     ulong version;
     $if build::CAN_BAKE:
-        // The hash of what reads a model, so that nobody has to give the loader a new number.
+        // The hash of what reads a model, so that nobody has to give the serializer a new number.
         version = version * 31 + fnv64a::hash($embed("assimp.c3"));
         version = version * 31 + fnv64a::hash($embed("bindings.c3"));
         version = version * 31 + fnv64a::hash($embed("wrapper.c"));
@@ -54,8 +54,8 @@ fn void on_load(gems::Gem* gem)
         version = version * 31 + fnv64a::hash($embed("deps.sh"));
     $endif
     String[*] extensions = { "glb", "gltf", "fbx", "obj" };
-    gem.register_asset_loader(
-        assets::loader{assets::Model}(extensions[..], &try_read_model, &assets::unload_model, version)
+    gem.register_asset_serializer(
+        assets::serializer{assets::Model}(extensions[..], &try_read_model, &assets::unload_model, version)
     );
 }
 

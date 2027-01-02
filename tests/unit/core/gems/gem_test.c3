@@ -1,6 +1,6 @@
-<* Tests of the asset loader of a gem: it goes with the gem, and so do the assets that it loaded. *>
+<* Tests of the asset serializer of a gem: it goes with the gem, and so do the assets that it loaded. *>
 module magic::tests::gems;
-import magic, magic::tests::assets, magic::tests::gems::other;
+import std::encoding::json, magic, magic::tests::assets, magic::tests::gems::other;
 
 // --- Constants and faults ---
 
@@ -23,7 +23,7 @@ struct Taken @private
 
 // --- Public API ---
 
-fn void a_gem_replaces_the_loader_of_an_asset_type() @test
+fn void a_gem_replaces_the_serializer_of_an_asset_type() @test
 {
     support::@with_app(libraries: ARCHIVE[..], files: NOTE_FILES[..]; app::Application* app, Machine* machine)
     {
@@ -91,24 +91,24 @@ fn void a_gem_is_told_if_its_component_type_is_registered() @test
     };
 }
 
-fn void a_gem_is_told_if_its_asset_loader_is_registered() @test
+fn void a_gem_is_told_if_its_asset_serializer_is_registered() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        test::eq(loaded(app, "archive").register_asset_loader(tests::assets::note_loader()), true);
+        test::eq(loaded(app, "archive").register_asset_serializer(tests::assets::note_serializer()), true);
     };
 }
 
-fn void the_bake_step_of_a_gem_is_gone_with_the_gem() @test
+fn void the_baker_of_a_gem_is_gone_with_the_gem() @test
 {
     support::@with_app(libraries: ARCHIVE[..]; app::Application* app, Machine* machine)
     {
-        loaded(app, "archive").register_bake_step(assets::bake_step{Dust}(fn(bake, dust) {}));
-        test::ne(app.assets.bake_steps.find(Dust::cname), null);
+        loaded(app, "archive").register_baker(assets::baker{Dust}(fn(bake, dust) {}));
+        test::ne(app.assets.bakers.find(Dust::cname), null);
 
         app.gems.unload(loaded(app, "archive"));
 
-        test::eq(app.assets.bake_steps.find(Dust::cname), null);
+        test::eq(app.assets.bakers.find(Dust::cname), null);
     };
 }
 
@@ -133,12 +133,12 @@ fn void the_asset_trait_of_a_gem_is_gone_with_the_gem() @test
  @param [&in] self
  @param [&inout] out
 *>
-fn void Dust.write(&self, DString* out) => assets::write_json{Dust}(out, self);
+fn void Dust.save(&self, DString* out) => (void)json::marshal_to(out, *self);
 
 <* @param [&inout] gem *>
 fn void archive_on_load(gems::Gem* gem)
 {
-    gem.register_asset_loader(tests::assets::meta_loader());
+    gem.register_asset_serializer(tests::assets::meta_serializer());
     gem.register_component(ecs::component_type{Dust}());
 }
 
@@ -160,7 +160,7 @@ fn uint describe_archive(void* out, uint abi)
         abi,
         "archive",
         "1.0",
-        "Registers an asset loader",
+        "Registers an asset serializer",
         "The tests",
         hooks: { .on_load = &archive_on_load, .on_unload = &archive_on_unload }
     );

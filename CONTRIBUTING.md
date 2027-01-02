@@ -40,7 +40,7 @@ Some assets need work before the app can use them, such as a shader, which must 
 levels of detail. The baker makes normal asset files with normal `.meta` files from what a person made, and the app loads
 those files.
 
-- `src/core/assets/baker.c3` says how a type bakes. A type bakes only if something registered a bake step for it. A step
+- `src/core/assets/baker.c3` says how a type bakes. A type bakes only if something registered a baker for it. A baker
   can also add more assets, as the gem `lod` does for the levels.
 - `src/core/assets/trait.c3` says how a meta file has data for a gem.
 - `src/core/assets/shader.c3` says what a shader has in it.
@@ -55,9 +55,9 @@ This is when the files bake:
   where, and the app keeps the last asset that was right.
 - `build.sh` runs each sample with the option `--bake`, so a mistake in an asset that bakes also fails the build.
 - The baked files are in `deps/baked/`. A file bakes again only after a change of the file, of a file that it includes,
-  or of what bakes it: the `version` of the loader, the version of a step for that type, or, for a shader, the sources
-  of the shader compiler. Its `.meta` file also counts, because a step can read a trait.
-- A release cannot bake, and has no `--bake`. Its loaders read a baked file as they read each other asset. So
+  or of what bakes it: the `version` of the serializer, the version of a baker of that type, or, for a shader, the
+  sources of the shader compiler. Its `.meta` file also counts, because a baker can read a trait.
+- A release cannot bake, and has no `--bake`. Its serializers read a baked file as they read each other asset. So
   `build.sh --release` first does an optimized build, which then bakes a copy of the assets for the release.
 - With `--no-filament`, the build bakes nothing, so such a release shows no model.
 - For a program of your own, set `baked_folder` in the `dirs` of its `app::Config`. For its release, copy the assets and

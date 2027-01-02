@@ -92,11 +92,11 @@ struct Shader
 
 // --- Public API ---
 
-<* Makes the loader of `.shader` files, which the baker makes of `.glsl` files. Each app has it. *>
-fn assets::Loader shader_loader() => loader{Shader}({ "shader", "glsl" }, &try_load_shader, &unload_shader);
+<* Makes the serializer of `.shader` files, which the baker makes of `.glsl` files. Each app has it. *>
+fn assets::Serializer shader_serializer() => serializer{Shader}({ "shader", "glsl" }, &try_load_shader, &unload_shader);
 
-<* Makes the step that compiles each shader. Each app has it. *>
-fn assets::BakeStep shader_step() => bake_step{Shader}(&try_compile_shader);
+<* Makes the baker that compiles each shader. Each app has it. *>
+fn assets::Baker shader_baker() => baker{Shader}(&try_compile_shader);
 
 <*
  Writes a `.shader` file.
@@ -104,7 +104,7 @@ fn assets::BakeStep shader_step() => bake_step{Shader}(&try_compile_shader);
  @param [&in] self
  @param [&inout] out
 *>
-fn void Shader.write(&self, DString* out) => out.append((String)self.code);
+fn void Shader.save(&self, DString* out) => out.append((String)self.code);
 
 // --- Private API ---
 

@@ -37,7 +37,9 @@ const String QA_SHORT = `{
     "buffers": [{ "byteLength": 36, "uri": "short.bin" }]
 }`;
 
-<* The files that QA loads with the loaders of the gems. They are here, so that the build output has only the app. *>
+<*
+ The files that QA loads with the serializers of the gems. They are here, so that the build output has only the app.
+*>
 const QaFile[*] QA_FILES = {
     { "QA/triangle.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n" },
     { "QA/triangle.obj.meta", `{ "id": 1, "origin": [0, 1, 0] }` },
@@ -143,7 +145,7 @@ fn void Qa.on_init(&self, app::Application* app) @dynamic
     app.world.add(app.world.create(), Counter);
     self.check_gems(app);
     self.check_stamps(app);
-    self.check_loaders(app);
+    self.check_serializers(app);
     if (app.gems.find("flecs")) self.check_tags(app);
 }
 
@@ -233,12 +235,12 @@ fn void Qa.check_tags(&self, app::Application* app)
 }
 
 <*
- Loads the files of QA with the asset loaders of the app, which the gems registered.
+ Loads the files of QA with the asset serializers of the app, which the gems registered.
 
  @param [&in] self
  @param [&inout] app
 *>
-fn void Qa.check_loaders(&self, app::Application* app)
+fn void Qa.check_serializers(&self, app::Application* app)
 {
     platform::FileSystem files = {
         .api = {
@@ -251,7 +253,7 @@ fn void Qa.check_loaders(&self, app::Application* app)
     assets::Registry registry;
     registry.init(app.memory.allocator(ASSET), &files, &app.log, "QA");
     defer registry.free();
-    foreach (loader : app.assets.loaders.items) registry.register_loader(loader);
+    foreach (known : app.assets.serializers.items) registry.register_serializer(known);
 
     if (app.gems.find("assimp"))
     {

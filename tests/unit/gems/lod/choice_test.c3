@@ -396,7 +396,7 @@ macro @with_chooser(; @body(app::Application* app, Machine* machine, choice::Cho
     graphics::@with_scene(; app::Application* app, Machine* machine)
     {
         app.assets.register_trait(assets::trait_type{lod::Lod}());
-        app.assets.register_bake_step(assets::bake_step{assets::Model}(&try_make_levels));
+        app.assets.register_baker(assets::baker{assets::Model}(&try_make_levels));
         graphics::change(app, machine, graphics::HOUSE_FILE, HOUSE_MODEL);
         graphics::change(app, machine, META_FILE, HOUSE_META);
         choice::Chooser chooser;

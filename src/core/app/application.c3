@@ -115,8 +115,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.events.init(self.memory.allocator(EVENT));
     self.events.register(self, &on_request_exit);
     self.apis.init(self);
-    // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
-    // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
+    // Before the gems, which can register a serializer and load an asset. The search for the assets thus uses the
+    // default `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
     if (build::HOT_RELOAD && self.dirs.asset_folder.len && self.files.has_dir(self.dirs.asset_folder))
     {
         // Before the search, so that a file that changes during it is a change.
@@ -152,7 +152,7 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     }
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
 
-    // After the program, which can register a loader.
+    // After the program, which can register a serializer.
     $if build::CAN_BAKE:
         if (self.bake.is_due && self.state != ERROR) self.state = self.bake_assets() ? EXITING : ERROR;
     $endif

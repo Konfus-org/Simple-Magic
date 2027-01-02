@@ -49,7 +49,7 @@ fn void a_model_loads_from_the_bytes_that_write_gives() @test
     DString file;
     file.init(mem);
     defer file.free();
-    triangle().write(&file);
+    triangle().save(&file);
 
     @with_model(file.str_view(); assets::Registry* registry)
     {
@@ -70,7 +70,7 @@ fn void bytes_that_stop_early_are_no_model() @test
     DString file;
     file.init(mem);
     defer file.free();
-    triangle().write(&file);
+    triangle().save(&file);
     String whole = file.str_view();
 
     for (sz size; size < whole.len; size++)
@@ -88,7 +88,7 @@ fn void bytes_with_a_number_that_is_too_large_are_no_model() @test
     DString file;
     file.init(mem);
     defer file.free();
-    triangle().write(&file);
+    triangle().save(&file);
     sz count = assets::MODEL_MARK.len; // The number of the meshes, and then the ones of each mesh.
 
     foreach (at : (sz[3]){ count, count + 4, count + 8 })
@@ -111,7 +111,7 @@ fn void bytes_with_an_index_past_the_vertices_are_no_model() @test
     DString file;
     file.init(mem);
     defer file.free();
-    (assets::Model){ &meshes }.write(&file);
+    (assets::Model){ &meshes }.save(&file);
 
     @with_model(file.str_view(); assets::Registry* registry)
     {
@@ -137,6 +137,12 @@ fn void free_meshes_frees_what_each_mesh_owns() @test
     meshes[1].indices = alloc::new_array(mem, uint, 3);
 
     assets::free_meshes(mem, meshes);
+}
+
+fn void each_serializer_of_a_model_can_save_it() @test
+{
+    test::ne(assets::model_serializer().save, null);
+    test::eq(assets::texture_serializer().save, null); // It has no method `save`.
 }
 
 // --- Private API ---

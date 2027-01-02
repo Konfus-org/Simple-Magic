@@ -54,7 +54,7 @@ enum Mood2
     SAD,
 }
 
-<* A value with a field of each kind that JSON can keep. *>
+<* A value with a field of each kind that a trait can have. *>
 struct Written
 {
     int age;
@@ -64,7 +64,6 @@ struct Written
     float[] lengths;
     ushort[2] pairs;
     assets::Handle{assets::Texture} icon;
-    assets::Json raw;
     bool is_dry;
     double exact;
 }
@@ -277,7 +276,29 @@ fn void an_array_can_end_with_a_comma() @test
     test::eq(beast.legs[1], (char)5);
 }
 
-fn void write_json_gives_what_try_read_json_reads() @test => @pool()
+fn void a_handle_can_be_its_id_or_an_object_with_the_id() @test
+{
+    String[*] texts = { `{ "song": 12 }`, `{ "song": { "id": 12 } }` };
+    foreach (text : texts)
+    {
+        Beast beast;
+        defer free(&beast);
+
+        try_read(text, &beast)!!;
+
+        test::eq(beast.song.id, 12UL);
+    }
+}
+
+fn void an_object_with_a_wrong_id_is_no_handle() @test
+{
+    test::ne(fault_of(`{ "song": { "id": "12" } }`), (fault){});
+    test::ne(fault_of(`{ "song": { "id": -1 } }`), (fault){});
+    test::ne(fault_of(`{ "song": { "id": 12 }`), (fault){});
+}
+
+<* The baker writes a trait with the JSON writer of C3, and the app reads it with `try_read_json`. *>
+fn void try_read_json_reads_what_the_json_writer_of_c3_gives() @test => @pool()
 {
     float[*] lengths = { 1.00000012, -2.5e-20 }; // The first one needs 9 digits.
     Written value = {
@@ -288,14 +309,13 @@ fn void write_json_gives_what_try_read_json_reads() @test => @pool()
         .lengths = &lengths,
         .pairs = { 5, 6 },
         .icon = { 12 },
-        .raw = (assets::Json)`[1, { "a": null }]`,
         .is_dry = true,
         .exact = 0.30000000000000004, // It needs 17 digits.
     };
     DString text;
     text.tinit();
 
-    assets::write_json{Written}(&text, &value);
+    json::marshal_to(&text, value)!!;
     Written back;
     assets::try_read_json{Written}(tmem, text.str_view(), &back)!!;
 
@@ -308,7 +328,6 @@ fn void write_json_gives_what_try_read_json_reads() @test => @pool()
     test::eq(back.lengths[1], -2.5e-20f);
     test::eq(back.pairs[1], (ushort)6);
     test::eq(back.icon.id, 12UL);
-    test::eq((String)back.raw, (String)value.raw);
     test::eq(back.is_dry, true);
     test::eq(back.exact, value.exact);
 }

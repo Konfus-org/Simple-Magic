@@ -1,4 +1,4 @@
-<* The assets of an app: the files that have a meta file, and the loaders of each asset type. *>
+<* The assets of an app: the files that have a meta file, and the serializers of each asset type. *>
 module magic::assets;
 import std::collections::map, std::collections::object, std::encoding::json, magic;
 
@@ -14,7 +14,7 @@ const String META_EXT = ".meta";
 
      { "id": 300085 }
 
- The type of the handle and the extension of the file give the loader.
+ The type of the handle and the extension of the file give the serializer.
 
  An id is a number from 1 to 9223372036854775807, the largest one that the JSON parser reads. To use an asset, call
  `assets::try_load`, `assets::try_get` and `assets::unload`.
@@ -27,8 +27,8 @@ struct Registry
     events::Registry* events; // Gets each `events::AssetChange`. Null for none. Not owned.
     graphics::ShaderCompiler* shader_compiler; // Null for none. Not owned.
     HashMap{ulong, assets::File} by_id;
-    utils::NameRegistry{assets::Loader} loaders; // The last one that can read a file loads it.
-    utils::NameRegistry{assets::BakeStep} bake_steps; // In the order in which they run.
+    utils::NameRegistry{assets::Serializer} serializers; // The last one that can read a file loads it.
+    utils::NameRegistry{assets::Baker} bakers; // In the order in which they run.
     utils::NameRegistry{assets::TraitType} trait_types; // The ones that a meta file can name.
     String folder; // Of what a person made. Empty for an app with no assets. Not owned.
     String baked_folder; // What the baker writes. Not owned.
@@ -40,7 +40,7 @@ enum FileState : char @private
     UNLOADED, // It loads for its next user, or for the users that it has at their next `try_get`.
     LOADING, // The old asset is there during a reload.
     BAKING,
-    UNLOADING, // The loader frees an asset of the file.
+    UNLOADING, // The serializer frees an asset of the file.
     LOADED,
     FAILED, // It does not load again before `retry_failed`.
     MISSING, // The file is gone. The entry stays for its users.
@@ -61,7 +61,7 @@ struct File @private
 // --- Public API ---
 
 <*
- Registers the loaders of the engine and finds each asset below `folder`. It loads none.
+ Registers the serializers of the engine and finds each asset below `folder`. It loads none.
 
  @param [&inout] self
  @param [&inout] files : "must stay in memory until the registry is free"
@@ -92,16 +92,16 @@ fn void Registry.init(
         .baked_folder = baked_folder,
     };
     self.by_id.init(allocator);
-    self.loaders.init(allocator);
-    self.bake_steps.init(allocator);
+    self.serializers.init(allocator);
+    self.bakers.init(allocator);
     self.trait_types.init(allocator);
-    // The first ones, so that a loader of a gem wins over them.
-    self.register_loader(assets::model_loader());
-    self.register_loader(assets::material_loader());
-    self.register_loader(assets::domain_loader());
-    self.register_loader(assets::shader_loader());
-    self.register_loader(assets::texture_loader());
-    self.register_bake_step(assets::shader_step());
+    // The first ones, so that a serializer of a gem wins over them.
+    self.register_serializer(assets::model_serializer());
+    self.register_serializer(assets::material_serializer());
+    self.register_serializer(assets::domain_serializer());
+    self.register_serializer(assets::shader_serializer());
+    self.register_serializer(assets::texture_serializer());
+    self.register_baker(assets::shader_baker());
 
     if (!folder.len || !files.has_dir(folder)) return;
     @pool()
@@ -141,52 +141,52 @@ fn void Registry.free(&self)
         entry.value.free_traits(self.allocator);
     };
     self.by_id.free();
-    self.loaders.free();
-    self.bake_steps.free();
+    self.serializers.free();
+    self.bakers.free();
     self.trait_types.free();
 }
 
 <*
- Adds `loader`, which wins over each loader before it that reads the same extension for the same type. The assets in
- use that it can read load again with it at the next `try_get`. A gem calls `Gem.register_asset_loader`.
+ Adds `serializer`, which wins over each serializer before it that reads the same extension for the same type. The
+ assets in use that it can read load again with it at the next `try_get`. A gem calls `Gem.register_asset_serializer`.
 
  @param [&inout] self
- @return "false if a loader calls this"
- @require loader.load != null
+ @return "false if a serializer calls this"
+ @require serializer.load != null
 *>
-fn bool Registry.register_loader(&self, assets::Loader loader)
+fn bool Registry.register_serializer(&self, assets::Serializer serializer)
 {
-    // The asset that loads now would get the `unload` of the new loader.
+    // The asset that loads now would get the `unload` of the new serializer.
     if (self.is_busy())
     {
-        self.log.error("The loader of '%s' is not registered during a load or a free.", loader.name);
+        self.log.error("The serializer of '%s' is not registered during a load or a free.", serializer.name);
         return false;
     }
 
-    self.retry_failed(); // One of them can need an asset that the loader reads.
+    self.retry_failed(); // One of them can need an asset that the serializer reads.
     self.by_id.@each_entry(; entry)
     {
-        if (entry.value.asset_type == loader.name && self.can_use(&loader, &entry.value)) self.drop_asset(&entry.value);
+        if (self.can_use(&serializer, &entry.value)) self.drop_asset(&entry.value);
     };
-    self.loaders.register(loader);
+    self.serializers.register(serializer);
     return true;
 }
 
 <*
- Removes `loader`, and frees the assets that it can load. A loader before it that can read them loads them again at the
- next `try_get`.
+ Removes `serializer`, and frees the assets that it can load. A serializer before it that can read them loads them
+ again at the next `try_get`.
 
  @param [&inout] self
- @require !self.is_busy() : "a loader must not remove a loader"
+ @require !self.is_busy() : "a serializer must not remove a serializer"
 *>
-fn void Registry.unregister_loader(&self, assets::Loader loader)
+fn void Registry.unregister_serializer(&self, assets::Serializer serializer)
 {
     self.retry_failed();
     self.by_id.@each_entry(; entry)
     {
-        if (entry.value.asset_type == loader.name && self.can_use(&loader, &entry.value)) self.drop_asset(&entry.value);
+        if (self.can_use(&serializer, &entry.value)) self.drop_asset(&entry.value);
     };
-    self.loaders.unregister(loader);
+    self.serializers.unregister(serializer);
 }
 
 <*
@@ -349,7 +349,7 @@ fn bool Registry.has_files(&self, String path) => @pool()
 *>
 fn void Registry.lose_file(&self, assets::File* file)
 {
-    self.drop_asset(file); // Before the path goes, because the path gives the loader.
+    self.drop_asset(file); // Before the path goes, because the path gives the serializer.
     file.free_traits(self.allocator);
     file.path.free(self.allocator);
     file.path = {};
@@ -366,7 +366,7 @@ fn void Registry.lose_file(&self, assets::File* file)
 fn bool Registry.refresh(&self, assets::File* file) => !file.users || @ok(self.try_load_again(file));
 
 <*
- Loads the asset again for its users, and the ones that a bake step added for theirs.
+ Loads the asset again for its users, and the ones that a baker added for theirs.
 
  @param [&inout] self
  @param [&inout] file
@@ -374,7 +374,7 @@ fn bool Registry.refresh(&self, assets::File* file) => !file.users || @ok(self.t
 *>
 fn bool Registry.refresh_all(&self, assets::File* file)
 {
-    // With no user of the asset itself, no load bakes the file for the ones that a step added.
+    // With no user of the asset itself, no load bakes the file for the ones that a baker added.
     $if build::CAN_BAKE:
         if (!file.users && self.by_id.has_key(added_id(self.id_of(file.path), 1))) return @ok(bake(self, file.path));
     $endif
@@ -446,7 +446,7 @@ fn void Registry.retry_failed(&self)
 }
 
 <*
- Says if a loader runs now. The loaders and the steps must then stay as they are.
+ Says if a serializer runs now. The serializers and the bakers must then stay as they are.
 
  @param [&in] self
 *>
@@ -479,60 +479,49 @@ fn String File.label(&self, ulong id) => self.path.len ? self.path : string::tfo
 fn bool File.can_load(&self) => self.state == UNLOADED || self.state == LOADED;
 
 <*
- Says if a loader makes an asset from the file now. What it needs must not be the asset itself.
+ Says if a serializer makes an asset from the file now. What it needs must not be the asset itself.
 
  @param [&in] self
 *>
 fn bool File.is_loading(&self) => self.state == LOADING || self.state == BAKING;
 
 <*
- Gives the loader that loads `file` for its users, or null. A file that bakes has the loader of the baked file.
+ Gives the serializer that loads `file` for its users, or null. A file that bakes has the serializer of the baked file.
 
  @param [&in] self
  @param [&in] file
 *>
-fn assets::Loader* Registry.loader_of(&self, assets::File* file)
+fn assets::Serializer* Registry.serializer_of(&self, assets::File* file) => @pool()
 {
-    assets::Loader* loader = self.reader_of(file.asset_type, file.path);
-    if (!loader) return null;
-    assets::BakeStep* step = self.step_of(file.asset_type);
-    return step ? self.reader_of(file.asset_type, step.extension) : loader;
+    assets::Serializer* serializer = self.reader_of(file.asset_type, file.path);
+    if (!serializer) return null;
+    if (!self.bakers.find(file.asset_type)) return serializer;
+    return self.reader_of(file.asset_type, baked_extension(file.asset_type));
 }
 
 <*
- Gives the last loader of an asset type that can read `path`, or null.
+ Gives the last serializer of an asset type that can read `path`, or null.
 
  @param [&in] self
 *>
-fn assets::Loader* Registry.reader_of(&self, String asset_type, String path)
+fn assets::Serializer* Registry.reader_of(&self, String asset_type, String path)
 {
-    foreach_r (&loader : self.loaders.items) if (loader.name == asset_type && loader.can_read(path)) return loader;
+    foreach_r (&known : self.serializers.items) if (known.name == asset_type && known.can_read(path)) return known;
     return null;
 }
 
 <*
- Gives the first step of an asset type, or null if the type does not bake.
+ Says if the serializer reads the file, or what the baker makes of it.
 
  @param [&in] self
-*>
-fn assets::BakeStep* Registry.step_of(&self, String asset_type)
-{
-    foreach (&step : self.bake_steps.items) if (step.name == asset_type) return step;
-    return null;
-}
-
-<*
- Says if the loader reads the file, or what the baker makes of it.
-
- @param [&in] self
- @param [&in] loader
+ @param [&in] serializer
  @param [&in] file
 *>
-fn bool Registry.can_use(&self, assets::Loader* loader, assets::File* file)
+fn bool Registry.can_use(&self, assets::Serializer* serializer, assets::File* file) => @pool()
 {
-    if (loader.can_read(file.path)) return true;
-    assets::BakeStep* step = self.step_of(file.asset_type);
-    return step && loader.can_read(step.extension);
+    if (file.asset_type != serializer.name) return false;
+    if (serializer.can_read(file.path)) return true;
+    return self.bakers.find(file.asset_type) && serializer.can_read(baked_extension(file.asset_type));
 }
 
 <*
@@ -545,7 +534,7 @@ fn bool Registry.can_use(&self, assets::Loader* loader, assets::File* file)
 fn bool File.can_be(&self, String name) => !self.users || self.asset_type == name;
 
 <*
- Gives the type of the file for the log: from its users or a loader that reads its extension.
+ Gives the type of the file for the log: from its users or a serializer that reads its extension.
 
  @param [&in] self
  @param [&in] file
@@ -553,13 +542,14 @@ fn bool File.can_be(&self, String name) => !self.users || self.asset_type == nam
 *>
 fn String Registry.type_name_of(&self, assets::File* file)
 {
-    if (file.users) return file.asset_type;
-    foreach_r (&loader : self.loaders.items) if (loader.can_read(file.path)) return loader.name;
+    if (file.asset_type.len) return file.asset_type;
+    foreach_r (&serializer : self.serializers.items) if (serializer.can_read(file.path)) return serializer.name;
     return "";
 }
 
 <*
- Says if only loaders of different types than `name` read the file. If no loader reads it, its gem can load later.
+ Says if only serializers of different types than `name` read the file. If no serializer reads it, its gem can load
+ later.
 
  @param [&in] self
  @param [&in] file
@@ -567,10 +557,10 @@ fn String Registry.type_name_of(&self, assets::File* file)
 fn bool Registry.is_for_others(&self, assets::File* file, String name)
 {
     bool is_read;
-    foreach (&loader : self.loaders.items)
+    foreach (&serializer : self.serializers.items)
     {
-        if (!loader.can_read(file.path)) continue;
-        if (loader.name == name) return false;
+        if (!serializer.can_read(file.path)) continue;
+        if (serializer.name == name) return false;
         is_read = true;
     }
     return is_read;

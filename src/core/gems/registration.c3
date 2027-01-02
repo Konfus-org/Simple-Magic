@@ -10,8 +10,8 @@ enum RegistrationKind : char
     FILE_WATCH,
     LOG_SINK,
     COMMAND,
-    ASSET_LOADER,
-    BAKE_STEP,
+    ASSET_SERIALIZER,
+    BAKER,
     ASSET_TRAIT,
     COMPONENT_TYPE,
 }
@@ -26,8 +26,8 @@ struct Registration
         gems::GemWatch file_watch;
         debug::LogSink log_sink;
         cli::Command command;
-        assets::Loader asset_loader;
-        assets::BakeStep bake_step;
+        assets::Serializer asset_serializer;
+        assets::Baker baker;
         assets::TraitType asset_trait;
         ecs::ComponentType component_type;
     }
@@ -66,10 +66,10 @@ fn void Registration.undo(&self, app::Application* app)
             {
                 app.commands.registry.unregister(self.command.name);
             }
-        case ASSET_LOADER:
-            app.assets.unregister_loader(self.asset_loader);
-        case BAKE_STEP:
-            app.assets.unregister_bake_step(self.bake_step);
+        case ASSET_SERIALIZER:
+            app.assets.unregister_serializer(self.asset_serializer);
+        case BAKER:
+            app.assets.unregister_baker(self.baker);
         case ASSET_TRAIT:
             app.assets.unregister_trait(self.asset_trait);
         case COMPONENT_TYPE:

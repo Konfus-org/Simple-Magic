@@ -1,4 +1,4 @@
-<* A registry of things that have a name, such as the loaders of the assets. *>
+<* A registry of things that have a name, such as the serializers of the assets. *>
 module magic::utils;
 import std::collections::list;
 

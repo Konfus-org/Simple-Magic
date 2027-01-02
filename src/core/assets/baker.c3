@@ -1,11 +1,11 @@
 <*
  The baker: it makes normal asset files from what a person made, such as a compiled shader, or a model with its simpler
- versions. An asset type bakes if it has a bake step. That is the only way to bake.
+ versions. An asset type bakes if it has a baker. That is the only way to bake.
 
  For the type `Model` and the file `Trees/Fir.fbx`, the folder of the baked files gets:
 
      Trees/Fir.fbx.model     Trees/Fir.fbx.model.meta        With the id of `Fir.fbx`. An app loads it in its place.
-     Trees/Fir.fbx.1.model   Trees/Fir.fbx.1.model.meta      The first asset that a step added, with an id of its own.
+     Trees/Fir.fbx.1.model   Trees/Fir.fbx.1.model.meta      The first asset that a baker added, with an id of its own.
      Trees/Fir.fbx.baked                                     What they are made of, to bake only after a change.
 
  A release has no baker. Its folder of assets has the baked files in place of `Fir.fbx`, and it loads them as it loads
@@ -28,31 +28,30 @@ struct BakeRequest
     String output; // A copy of the folder of the assets, which gets the baked files. Empty for none. Not owned.
 }
 
-<* One step of the bake of an asset type. Make it with `assets::bake_step`. A type can have more than one. *>
-struct BakeStep
+<*
+ What bakes the assets of one type. Make one with `assets::baker`. A type can have more than one: each gets the asset as
+ the one before it left it, in the order of the registration. The baker of a gem that reloads goes to the end, so the
+ assets then bake again.
+*>
+struct Baker
 {
-    String name; // The name of the asset type, as `Loader.name` has it. Not owned.
-    String extension; // Of the baked files, with the dot. Not owned.
+    String name; // The name of the asset type, as `Serializer.name` has it. Not owned.
     ulong version;
-    assets::UntypedStepFn run;
-    assets::WriteFn write;
+    assets::BakeFn{void} bake; // `void` for the same reason as in `Serializer`.
 }
 
+// `Baked` and not the name of `baker`, because `BakeFn{void}` would also make each function of that name for `void`.
+
 <*
- Changes `asset` before the baker writes it. The baked meta file gets the traits of the asset as the step leaves them. A
- step logs each mistake with the path. It reads a different file only with
- `bake.source.registry.files.try_read_text`, so that a change of that file bakes the asset again.
+ Changes `asset`, and adds new ones with `bake.add`. It writes no file: the registry does that after the last baker.
+ The baked meta file gets the traits of the asset as the bakers leave them. A baker logs each mistake with the path. It
+ reads a different file only with `bake.source.registry.files.try_read_text`, so that a change of that file bakes the
+ asset again.
 
  @param [&inout] bake
  @param [&inout] asset : "what it owns is from the allocator of the registry"
 *>
-alias BakeStepFn <Stepped> = fn void?(assets::Bake* bake, Stepped* asset);
-
-<* A `BakeStepFn` of any type. *>
-alias UntypedStepFn @private = fn void?(assets::Bake* bake, void* asset);
-
-<* The method `write` of any type. *>
-alias WriteFn @private = fn void(DString* out, void* asset);
+alias BakeFn <Baked> = fn void?(assets::Bake* bake, Baked* asset);
 
 <* One asset while it bakes. *>
 struct Bake
@@ -64,28 +63,20 @@ struct Bake
 // --- Public API ---
 
 <*
- Makes a step for the type `Stepped`, whose assets then bake. The steps of a type run in the order in which they were
- registered.
+ Makes a baker for the type `Bakeable`.
 
- The type must have a method `fn void write(&self, DString* out)`, which writes the baked file. Its extension
- is the name of the type in small letters, and a loader of the type must read it. `assets::write_json` can write most
- types.
+ The type must have a method `fn void save(&self, DString* out)`. The extension of the baked file is the name of the
+ type in small letters, and a serializer of the type must read it.
 
-     gem.register_bake_step(assets::bake_step{assets::Model}(&try_make_levels, VERSION));
+     gem.register_baker(assets::baker{assets::Model}(&try_make_levels, VERSION));
 
- @param version : "a new number after a change of `run`, so that the assets of the type bake again"
- @require run != null
+ @param version : "a new number after a change of `bake`, so that the assets of the type bake again"
+ @require bake != null
 *>
-fn assets::BakeStep bake_step(assets::BakeStepFn{Stepped} run, ulong version = 0) <Stepped>
+fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeable>
 {
-    $assert $defined(Stepped.write) : "A type that bakes must have a method `write`.";
-    return {
-        .name = Stepped::cname,
-        .extension = "." +++ Stepped::name,
-        .version = version,
-        .run = (assets::UntypedStepFn)run,
-        .write = &write_stepped{Stepped},
-    };
+    $assert $defined(Bakeable.save) : "A type that bakes must have a method `save`.";
+    return { .name = Bakeable::cname, .version = version, .bake = (assets::BakeFn{void})bake };
 }
 
 <*
@@ -95,20 +86,20 @@ fn assets::BakeStep bake_step(assets::BakeStepFn{Stepped} run, ulong version = 0
 
  @param [&inout] self
  @param [&in] asset : "of the type that bakes"
- @return "a handle that stays the same after the next bake, if the step adds the assets in the same order"
+ @return "a handle that stays the same after the next bake, if the bakers add the assets in the same order"
 *>
 macro Bake.add(&self, asset)
 {
     DString file;
     file.init(mem);
-    asset.write(&file);
+    asset.save(&file);
     self.added.push(file);
     return (assets::Handle{$Typeof(*asset)}){ added_id(self.source.id, (uint)self.added.len()) };
 }
 
 <*
- Bakes the asset file at `path`, if its type has a step and the baked file is not there or is old. The registry calls it
- before each load. In a release, it does nothing.
+ Bakes the asset file at `path`, if its type has a baker and the baked file is not there or is old. The registry calls
+ it before each load. In a release, it does nothing.
 
  @param [&inout] registry
  @return "the path of the file to load: the baked file, or `path`; from the temporary allocator"
@@ -120,32 +111,32 @@ fn String? bake(assets::Registry* registry, String path)
 }
 
 <*
- Adds `step`. The assets of its type in use load again at the next `try_get`. In a release, it does nothing. A gem calls
- `Gem.register_bake_step`.
+ Adds `baker`. The assets of its type in use load again at the next `try_get`. In a release, it does nothing. A gem
+ calls `Gem.register_baker`.
 
  @param [&inout] self
- @require step.run != null
- @require !self.is_busy() : "a loader must not add a step"
+ @require baker.bake != null
+ @require !self.is_busy() : "a serializer must not add a baker"
 *>
-fn void Registry.register_bake_step(&self, assets::BakeStep step)
+fn void Registry.register_baker(&self, assets::Baker baker)
 {
     $if build::CAN_BAKE:
-        self.drop_baked(step.name); // Before the step is there, because it says which loader frees them.
-        self.bake_steps.register(step);
+        self.drop_baked(baker.name); // Before the baker is there, because it says which serializer frees them.
+        self.bakers.register(baker);
     $endif
 }
 
 <*
- Removes `step`. The assets of its type in use load again at the next `try_get`.
+ Removes `baker`. The assets of its type in use load again at the next `try_get`.
 
  @param [&inout] self
- @require !self.is_busy() : "a loader must not remove a step"
+ @require !self.is_busy() : "a serializer must not remove a baker"
 *>
-fn void Registry.unregister_bake_step(&self, assets::BakeStep step)
+fn void Registry.unregister_baker(&self, assets::Baker baker)
 {
     $if build::CAN_BAKE:
-        self.drop_baked(step.name);
-        self.bake_steps.unregister(step);
+        self.drop_baked(baker.name);
+        self.bakers.unregister(baker);
     $endif
 }
 
@@ -158,12 +149,12 @@ import std::collections::list, std::core::dstring, std::hash::fnv64a, magic;
  @param [&in] self
  @param [&in] other
 *>
-fn bool BakeStep.is_same(&self, assets::BakeStep* other) => self.run == other.run;
+fn bool Baker.is_same(&self, assets::Baker* other) => self.bake == other.bake;
 
 <* The bit in the id of each added asset, so that it is not in the range of the ids that a person counts up. *>
 const ulong ADDED_BIT = 1UL << 62;
 
-<* Gives the id of an asset that a step added. It is the same in each bake and on each machine. *>
+<* Gives the id of an asset that a baker added. It is the same in each bake and on each machine. *>
 fn ulong added_id(ulong id, uint number)
 {
     ulong[2] key = { id, number };
@@ -171,10 +162,11 @@ fn ulong added_id(ulong id, uint number)
 }
 
 <*
- @param [&inout] out
- @param [&in] asset
+ Gives the extension of the baked files of a type, such as `.model` for `magic.assets.Model`.
+
+ @return "from the temporary allocator"
 *>
-fn void write_stepped(DString* out, void* asset) <Stepped> => ((Stepped*)asset).write(out);
+fn String baked_extension(String type) => string::tformat(".%s", utils::short_name(type).to_lower_tcopy());
 
 <*
  Frees the assets of a type that bakes or stops to bake.
@@ -187,7 +179,7 @@ fn void Registry.drop_baked(&self, String name)
     self.by_id.@each_entry(; entry)
     {
         if (entry.value.asset_type == name) self.drop_asset(&entry.value);
-        entry.value.free_traits(self.allocator); // A step can change them, also the ones of an asset with no user.
+        entry.value.free_traits(self.allocator); // A baker can change them, also the ones of an asset with no user.
     };
 }
 
@@ -202,9 +194,9 @@ fn bool Registry.is_baked(&self, String path)
     return path.len > folder.len && path.starts_with(folder) && path[folder.len] == '/';
 }
 
-<* What the baker of an app has. A release registers no step, so nothing bakes there. *>
+<* What the registry does with the bakers. A release registers none, so nothing bakes there. *>
 module magic::assets @private;
-import std::collections::list, std::core::dstring, std::hash::fnv64a, magic;
+import std::collections::list, std::core::dstring, std::encoding::json, std::hash::fnv64a, magic;
 
 <*
  @param [&inout] self
@@ -216,67 +208,53 @@ fn String? Registry.try_bake(&self, String path)
     ulong id = self.id_of(path);
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return path;
-    assets::BakeStep* step = self.step_for(file);
-    if (!step) return path;
+    assets::Serializer* source = self.source_serializer_of(file);
+    if (!source) return path;
 
     String target = self.target_of(path);
     @pool()
     {
         List{platform::FileRead} reads;
-        reads.init(mem); // Not the temporary allocator, because a loader can read in a `@pool` of its own.
+        reads.init(mem); // Not the temporary allocator, because a serializer can read in a `@pool` of its own.
         defer
         {
             foreach (read : reads) read.path.free(mem);
             reads.free();
         }
-        assets::Loader* loader = self.baker_of(file);
-        uint? count = self.try_read_record(loader, target);
+        uint? count = self.try_read_record(source, target);
         bool is_new = @catch(count) != (fault){};
         if (is_new)
         {
             self.log.info("Baking '%s'.", path);
             List{platform::FileRead}* outer = self.files.reads;
             self.files.reads = &reads;
-            count = self.try_make(loader, step, id, file, target);
+            count = self.try_make(source, id, file, target);
             self.files.reads = outer;
             // Also after a mistake, which can be in one of the files: a change of it then loads the asset again.
             String result = string::tformat("adds %d", count) ?? "failed";
-            self.write_record(loader, target, reads.array_view(), result);
+            self.write_record(source, target, reads.array_view(), result);
         }
         if (catch err = count)
         {
             self.log.error("'%s' is not baked: %s.", path, err);
             return NOT_BAKED~;
         }
-        self.find_added(id, step, target, count, is_new);
+        self.find_added(id, source.name, target, count, is_new);
     };
-    return baked_path(target, 0, step);
+    return baked_path(target, 0, source.name);
 }
 
 <*
- Gives the first step of a file, or null if it does not bake.
+ Gives the serializer of what the person made, or null if the file does not bake.
 
  @param [&in] self
  @param [&in] file
 *>
-fn assets::BakeStep* Registry.step_for(&self, assets::File* file)
+fn assets::Serializer* Registry.source_serializer_of(&self, assets::File* file)
 {
     if (self.is_baked(file.path)) return null;
-    assets::Loader* baker = self.baker_of(file);
-    return baker ? self.step_of(baker.name) : null;
-}
-
-<*
- Gives the loader of what the person made, or null.
-
- @param [&in] self
- @param [&in] file
-*>
-fn assets::Loader* Registry.baker_of(&self, assets::File* file)
-{
-    if (file.asset_type.len) return self.reader_of(file.asset_type, file.path);
-    foreach_r (&loader : self.loaders.items) if (loader.can_read(file.path)) return loader;
-    return null;
+    String type = self.type_name_of(file);
+    return self.bakers.find(type) ? self.reader_of(type, file.path) : null;
 }
 
 <*
@@ -295,27 +273,26 @@ fn String Registry.target_of(&self, String path)
 
  @param target : "the path of the asset file, in the folder of the baked files"
  @param number : "of the added asset; 0 for the asset itself"
+ @param type : "the name of the asset type"
  @return "from the temporary allocator"
 *>
-fn String baked_path(String target, uint number, assets::BakeStep* step)
+fn String baked_path(String target, uint number, String type)
 {
-    String extension = step.extension.to_lower_tcopy();
+    String extension = baked_extension(type);
     return number ? string::tformat("%s.%d%s", target, number, extension) : string::tformat("%s%s", target, extension);
 }
 
 <*
- Loads what the person made, runs the steps and writes the baked files.
+ Loads what the person made, runs the bakers and writes the baked files.
 
  @param [&inout] self
- @param [&in] loader
- @param [&in] first : "the first step of the type"
+ @param [&in] serializer
  @param [&inout] file
  @return "the number of the added assets"
 *>
 fn uint? Registry.try_make(
     &self,
-    assets::Loader* loader,
-    assets::BakeStep* first,
+    assets::Serializer* serializer,
     ulong id,
     assets::File* file,
     String target
@@ -342,28 +319,25 @@ fn uint? Registry.try_make(
         bake.added.free();
     }
 
-    void* asset = self.new_asset(loader);
+    void* asset = self.new_asset(serializer);
     defer alloc::free(self.allocator, asset);
-    loader.load(&bake.source, asset)!;
-    defer if (loader.unload) loader.unload(self, asset);
-    foreach (step : self.bake_steps.items) if (step.name == loader.name) step.run(&bake, asset)!;
+    serializer.load(&bake.source, asset)!;
+    defer if (serializer.unload) serializer.unload(self, asset);
+    foreach (baker : self.bakers.items) if (baker.name == serializer.name) baker.bake(&bake, asset)!;
 
     self.files.delete_file(record_of(target)); // First, so that a write that stops part way bakes again.
     self.files.create_dir(target[:target.rindex_of_char('/') ?? 0]);
-    DString main;
-    main.tinit();
-    first.write(&main, asset);
-    self.try_write(baked_path(target, 0, first), main.str_view(), file.baked_meta(meta)!)!;
+    self.try_save(baked_path(target, 0, serializer.name), serializer.name, asset, file.baked_meta(meta)!)!;
     foreach (i, added : bake.added)
     {
         String added_meta = string::tformat(`{ "id": %d }`, added_id(id, (uint)i + 1));
-        self.try_write(baked_path(target, (uint)i + 1, first), added.str_view(), added_meta)!;
+        self.try_write(baked_path(target, (uint)i + 1, serializer.name), added.str_view(), added_meta)!;
     }
     return (uint)bake.added.len();
 }
 
 <*
- Gives the meta file of the baked asset: the one of the person, with the traits as the steps left them.
+ Gives the meta file of the baked asset: the one of the person, with the traits as the bakers left them.
 
  @param [&in] self
  @param meta : "what the person wrote"
@@ -375,15 +349,15 @@ fn String? File.baked_meta(&self, String meta)
     made.tinit();
     foreach (entry : try_split_json(meta)!)
     {
-        if (!self.has_trait(entry.name)) append_entry(&made, entry.name, (String)entry.value);
+        if (!self.has_trait(entry.name)) append_entry(&made, entry.name, (String)entry.value)!;
     }
     for (FileTrait* trait = self.traits; trait; trait = trait.next)
     {
         if (!trait.data) continue;
-        DString json;
-        json.tinit();
-        trait.type.write(&json, trait.data);
-        append_entry(&made, utils::short_name(trait.type.name), json.str_view());
+        DString text;
+        text.tinit();
+        trait.type.write(trait.data, &text)!;
+        append_entry(&made, utils::short_name(trait.type.name), text.str_view())!;
     }
     made.append(" }\n");
     return made.str_view();
@@ -403,11 +377,33 @@ fn bool File.has_trait(&self, String name)
 }
 
 <* @param [&inout] meta *>
-fn void append_entry(DString* meta, String name, String value)
+fn void? append_entry(DString* meta, String name, String value)
 {
     meta.append(meta.len() ? ", " : "{ ");
-    write_json{String}(meta, &name);
+    json::marshal_to(meta, name)!;
     meta.appendf(": %s", value);
+}
+
+<*
+ Saves an asset with the serializer that reads the file, and writes its meta file.
+
+ @param [&inout] self
+ @param type : "the name of the asset type"
+ @param [&in] asset
+ @return? NOT_BAKED
+*>
+fn void? Registry.try_save(&self, String path, String type, void* asset, String meta) => @pool()
+{
+    assets::Serializer* serializer = self.reader_of(type, path);
+    if (!serializer)
+    {
+        self.log.error("Cannot save '%s': no serializer of '%s' reads its extension.", path, type);
+        return NOT_BAKED~;
+    }
+    DString data;
+    data.tinit();
+    serializer.save(asset, &data);
+    self.try_write(path, data.str_view(), meta)!;
 }
 
 <*
@@ -435,14 +431,14 @@ fn bool Registry.replace_file(&self, String path, String data)
  Makes each added asset known to the registry. In a release, the search for the assets finds them.
 
  @param [&inout] self
- @param [&in] step
+ @param type : "the name of the asset type"
  @param is_new : "true if the baker wrote the files now, so that the ones in use load again"
 *>
-fn void Registry.find_added(&self, ulong id, assets::BakeStep* step, String target, uint count, bool is_new)
+fn void Registry.find_added(&self, ulong id, String type, String target, uint count, bool is_new)
 {
     for (uint i = 1; i <= count; i++)
     {
-        String path = baked_path(target, i, step);
+        String path = baked_path(target, i, type);
         assets::File*? known = self.by_id.get_ref(added_id(id, i));
         if (try known && known.path == path)
         {
@@ -452,7 +448,7 @@ fn void Registry.find_added(&self, ulong id, assets::BakeStep* step, String targ
         }
         (void)self.add_file(path);
     }
-    self.lose_added(id, count + 1); // The ones that the steps no longer add.
+    self.lose_added(id, count + 1); // The ones that the bakers no longer add.
 }
 
 <*
@@ -481,7 +477,7 @@ fn bool Registry.bake_all(&self, String output) => @pool()
 {
     List{String} paths;
     paths.tinit();
-    // A copy, because a bake can take the path away from an asset that a step no longer adds.
+    // A copy, because a bake can take the path away from an asset that a baker no longer adds.
     self.by_id.@each_entry(; entry) { if (entry.value.path.len) paths.push(entry.value.path.tcopy()); };
     bool is_right = true;
     foreach (path : paths) if (catch bake(self, path)) is_right = false;
@@ -496,8 +492,8 @@ fn bool Registry.bake_all(&self, String output) => @pool()
     foreach (path : paths)
     {
         assets::File*? file = self.by_id.get_ref(self.id_of(path));
-        if (catch file) continue; // A file that a step no longer adds.
-        if (!self.step_for(file)) continue;
+        if (catch file) continue; // A file that a baker no longer adds.
+        if (!self.source_serializer_of(file)) continue;
         String name = path[self.folder.len..];
         self.files.delete_file(string::tformat("%s%s", output, name));
         self.files.delete_file(string::tformat("%s%s%s", output, name, META_EXT));
@@ -531,20 +527,20 @@ fn bool Registry.copy_baked(&self, String path, String output) => @pool()
 {
     ulong id = self.id_of(path);
     assets::File*? file = self.by_id.get_ref(id);
-    if (catch file) return true; // A file that a step added, or that is gone.
-    assets::BakeStep* step = self.step_for(file);
-    if (!step) return true;
+    if (catch file) return true; // A file that a baker added, or that is gone.
+    assets::Serializer* source = self.source_serializer_of(file);
+    if (!source) return true;
 
     String name = path[self.folder.len..];
     List{String} names; // In each of the two folders.
     names.tinit();
-    names.push(baked_path(name, 0, step));
+    names.push(baked_path(name, 0, source.name));
     for (uint i = 1; true; i++)
     {
         assets::File*? added = self.by_id.get_ref(added_id(id, i));
         if (catch added) break;
         if (added.state == MISSING) break;
-        names.push(baked_path(name, i, step));
+        names.push(baked_path(name, i, source.name));
     }
     foreach (baked : names)
     {
@@ -609,7 +605,7 @@ fn void Registry.reload_users_of(&self, String path) => @pool()
 *>
 fn bool Registry.is_made_of(&self, assets::File* file, String path) => @pool()
 {
-    if (!file.path.len || file.path == asset_path(path) || !self.step_for(file)) return false;
+    if (!file.path.len || file.path == asset_path(path) || !self.source_serializer_of(file)) return false;
     String? record = self.files.try_read_text(tmem, record_of(self.target_of(file.path)));
     if (catch record) return false;
     foreach (line : record.tsplit("\n"))
@@ -638,22 +634,22 @@ fn String record_of(String target) => string::tformat("%s.baked", target);
  Gives the first line of a record, which is new after a change of what bakes.
 
  @param [&in] self
- @param [&in] loader
+ @param [&in] serializer
  @return "from the temporary allocator"
 *>
-fn String Registry.baker_line(&self, assets::Loader* loader)
+fn String Registry.baker_line(&self, assets::Serializer* serializer)
 {
-    ulong tools = self.version_of_steps(loader.name) * 31 + core_version();
+    ulong tools = self.version_of_bakers(serializer.name) * 31 + core_version();
     graphics::ShaderCompiler* compiler = self.shader_compiler;
-    if (compiler && loader.name == assets::Shader::cname) tools = tools * 31 + compiler.api.version(compiler);
-    return string::tformat("%s %x %016x", loader.name, loader.version, tools);
+    if (compiler && serializer.name == assets::Shader::cname) tools = tools * 31 + compiler.api.version(compiler);
+    return string::tformat("%s %x %016x", serializer.name, serializer.version, tools);
 }
 
 <* Gives the hash of the files of the core that say what a baked file has. *>
 fn ulong core_version()
 {
     ulong version = fnv64a::hash($embed("baker.c3"));
-    version = version * 31 + fnv64a::hash($embed("json.c3"));
+    version = version * 31 + fnv64a::hash($embed("trait.c3"));
     version = version * 31 + fnv64a::hash($embed("model.c3"));
     return version * 31 + fnv64a::hash($embed("shader.c3"));
 }
@@ -679,23 +675,25 @@ fn ulong Registry.hash_of(&self, String path) => @pool()
  Reads the record of a bake, if it fits the files as they are now.
 
  @param [&in] self
- @param [&in] loader
+ @param [&in] serializer
  @return "the number of the added assets"
  @return? NOT_FOUND, platform::FILE_NOT_FOUND
 *>
-fn uint? Registry.try_read_record(&self, assets::Loader* loader, String target) => @pool()
+fn uint? Registry.try_read_record(&self, assets::Serializer* serializer, String target) => @pool()
 {
     String rest = self.files.try_read_text(tmem, record_of(target))!;
-    if (try_take_line(&rest)! != self.baker_line(loader)) return NOT_FOUND~;
+    if (try_take_line(&rest)! != self.baker_line(serializer)) return NOT_FOUND~;
     while (true)
     {
         String line = try_take_line(&rest)!;
         if (line.starts_with("adds "))
         {
             uint count = line[5..].to_uint()!;
-            assets::BakeStep* step = self.step_of(loader.name);
             // A person can delete one of them.
-            for (uint i; i <= count; i++) if (!self.has_files(baked_path(target, i, step))) return NOT_FOUND~;
+            for (uint i; i <= count; i++)
+            {
+                if (!self.has_files(baked_path(target, i, serializer.name))) return NOT_FOUND~;
+            }
             return count;
         }
         if (line.len <= PATH_IN_LINE) return NOT_FOUND~;
@@ -721,13 +719,13 @@ fn String? try_take_line(String* text)
 
 <*
  @param [&inout] self
- @param [&in] loader
+ @param [&in] serializer
  @param [in] needs
  @param result : "the last line"
 *>
 fn void Registry.write_record(
     &self,
-    assets::Loader* loader,
+    assets::Serializer* serializer,
     String target,
     platform::FileRead[] needs,
     String result
@@ -735,7 +733,7 @@ fn void Registry.write_record(
 {
     DString record;
     record.tinit();
-    record.appendf("%s\n", self.baker_line(loader));
+    record.appendf("%s\n", self.baker_line(serializer));
     foreach (need : needs) record.appendf("%s\n", need_line(need));
     record.appendf("%s\n", result);
     self.files.create_dir(target[:target.rindex_of_char('/') ?? 0]);
@@ -743,14 +741,14 @@ fn void Registry.write_record(
 }
 
 <*
- Gives a number that is new after a change of the steps of one asset type.
+ Gives a number that is new after a change of the bakers of one asset type.
 
  @param [&in] self
  @param name : "of the asset type"
 *>
-fn ulong Registry.version_of_steps(&self, String name)
+fn ulong Registry.version_of_bakers(&self, String name)
 {
     ulong version;
-    foreach (step : self.bake_steps.items) if (step.name == name) version = version * 31 + step.version + 1;
+    foreach (baker : self.bakers.items) if (baker.name == name) version = version * 31 + baker.version + 1;
     return version;
 }

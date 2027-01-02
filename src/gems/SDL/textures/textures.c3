@@ -32,7 +32,9 @@ import sdl3, magic;
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    gem.register_asset_loader(assets::loader{assets::Texture}({ "png", "bmp" }, &try_load_texture, &unload_texture));
+    gem.register_asset_serializer(
+        assets::serializer{assets::Texture}({ "png", "bmp" }, &try_load_texture, &unload_texture)
+    );
 }
 
 <*

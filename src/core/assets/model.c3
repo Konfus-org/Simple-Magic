@@ -12,7 +12,7 @@ excuse BAD_MESH;
 <*
  The meshes of one file, in the space of the engine: +X right, +Y up, +Z forward, in metres. The front of a triangle is
  the side from which its vertices go clockwise. A `.model` file has its fields in JSON, or is what
- `Model.write` gives.
+ `Model.save` gives.
 *>
 struct Model
 {
@@ -37,11 +37,11 @@ struct Vertex
 
 // --- Public API ---
 
-<* Makes the loader of `.model` files, which each app has. *>
-fn assets::Loader model_loader() => loader{Model}({ "model" }, &try_load_model, &unload_model);
+<* Makes the serializer of `.model` files, which each app has. *>
+fn assets::Serializer model_serializer() => serializer{Model}({ "model" }, &try_load_model, &unload_model);
 
 <*
- Frees the meshes of a model. Each loader of a model can use it.
+ Frees the meshes of a model. Each serializer of a model can use it.
 
  @param [&inout] registry
  @param [&inout] model
@@ -58,7 +58,7 @@ fn void unload_model(assets::Registry* registry, assets::Model* model)
  @param [&in] self
  @param [&inout] out
 *>
-fn void Model.write(&self, DString* out)
+fn void Model.save(&self, DString* out)
 {
     out.append(MODEL_MARK);
     append_bytes(out, &&(uint)self.meshes.len, uint::size);
@@ -83,7 +83,8 @@ fn void? Model.try_check(&self)
 }
 
 <*
- Makes sure that a renderer can draw the mesh. A loader calls it, because a bad index makes the GPU read other memory.
+ Makes sure that a renderer can draw the mesh. A serializer calls it, because a bad index makes the GPU read other
+ memory.
 
  @param [&in] self
  @return? BAD_MESH

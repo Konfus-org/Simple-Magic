@@ -29,8 +29,8 @@ struct Domain
 
 // --- Public API ---
 
-<* Makes the loader of `.domain` files, which each app has. *>
-fn assets::Loader domain_loader()
+<* Makes the serializer of `.domain` files, which each app has. *>
+fn assets::Serializer domain_serializer()
 {
-    return json_loader{Domain}();
+    return json_serializer{Domain}();
 }

@@ -20,9 +20,10 @@ struct JsonEntry
 <*
  Fills in `out` from `text`. A part that the text leaves out keeps its value, and a name that is not a field is ignored.
 
- A handle is the id of its asset, an enum is the name of its value, a vector is an array, and a rotation is the three
- angles of `maths::rotation`. A slice with one item can be the item. A slice of a struct that has only a `String name`
- and one more field can be an object, such as `{ "speed": 2 }` for an item with the name `speed`.
+ A handle is the id of its asset, such as `12` or `{ "id": 12 }`, an enum is the name of its value, a vector is an
+ array, and a rotation is the three angles of `maths::rotation`. A slice with one item can be the item. A slice of a
+ struct that has only a `String name` and one more field can be an object, such as `{ "speed": 2 }` for an item with
+ the name `speed`.
 
      Spell spell = DEFAULT_SPELL;
      assets::try_read_json{Spell}(allocator, `{ "damage": 8, "color": [1, 0, 0] }`, &spell)!;
@@ -45,68 +46,6 @@ fn void? try_read_json(Allocator allocator, String text, Type* out) <Type>
         json::skip_whitespace(&reader);
         if (reader.cursor < text.len) return json::UNEXPECTED_CHARACTER~;
     };
-}
-
-<*
- Writes `value` as the JSON from which `try_read_json` makes the same value. It cannot write a rotation.
-
- @param [&inout] out
- @param [&in] value
-*>
-fn void write_json(DString* out, Written* value) <Written>
-{
-    $switch:
-        $case is_handle(Written):
-            out.appendf("%d", value.id);
-        $case Written == maths::Quaternion:
-            $error "JSON cannot keep a rotation.";
-        $case Written == String:
-            write_text(out, *value);
-        $case Written == assets::Json:
-            out.append((String)*value);
-        $default:
-            $switch Written::kind:
-                $case STRUCT:
-                    out.append("{");
-                    bool has_one;
-                    $foreach $member : Written::members:
-                        out.append(has_one ? `, "` : `"`);
-                        out.append($member.name);
-                        out.append(`": `);
-                        write_json{$member.type}(out, &value.$member);
-                        has_one = true;
-                    $endforeach
-                    out.append("}");
-                $case SLICE:
-                $case ARRAY:
-                $case VECTOR:
-                    var $Item = Written::inner;
-                    out.append("[");
-                    for (sz i; i < (sz)value.len; i++)
-                    {
-                        if (i) out.append(", ");
-                        $Item item = (*value)[i];
-                        write_json{$Item}(out, &item);
-                    }
-                    out.append("]");
-                $case TYPEDEF:
-                $case CONSTDEF:
-                    var $Inner = Written::inner;
-                    write_json{$Inner}(out, ($Inner*)value);
-                $case BOOL:
-                    out.append(*value ? "true" : "false");
-                $case ENUM:
-                    out.appendf(`"%s"`, *value);
-                $case SIGNED_INT:
-                $case UNSIGNED_INT:
-                    out.appendf("%d", *value);
-                $case FLOAT:
-                    // The digits that a number of this size needs to come back as it was.
-                    out.appendf(Written::size > 4 ? "%.17g" : "%.9g", (double)*value);
-                $default:
-                    $error "JSON cannot keep a value of this type.";
-            $endswitch
-    $endswitch
 }
 
 <*
@@ -151,7 +90,14 @@ fn void? try_read_value(json::JsonDeserializer* reader, Value* out) <Value>
     json::skip_whitespace(reader);
     $switch:
         $case is_handle(Value):
-            try_read_value{ulong}(reader, &out.id)!;
+            if (json::peek_char(reader) == '{') // As the JSON writer of C3 gives it.
+            {
+                try_read_struct{Value}(reader, out)!;
+            }
+            else
+            {
+                try_read_value{ulong}(reader, &out.id)!;
+            }
             if (out.has_failed()) return json::INVALID_NUMBER~; // No meta file can have this id.
         $case Value == maths::Quaternion:
             maths::Vector3 angles;
@@ -344,24 +290,4 @@ fn void replace_text(Allocator allocator, String* out, String text)
 {
     object::recursively_free{String}(allocator, out);
     *out = text.copy(allocator);
-}
-
-<* @param [&inout] out *>
-fn void write_text(DString* out, String text)
-{
-    out.append(`"`);
-    foreach (c : text)
-    {
-        switch
-        {
-            case c == '"' || c == '\\':
-                out.append('\\');
-                out.append(c);
-            case c < ' ':
-                out.appendf("\\u%04x", (uint)c);
-            default:
-                out.append(c);
-        }
-    }
-    out.append(`"`);
 }

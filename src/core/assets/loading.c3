@@ -11,12 +11,12 @@ excuse NOT_LOADED;
 
 <*
  Adds a user to the asset, and loads it if it is not loaded. Call `unload` one time for each load. A file that failed
- is not read again before a call of `try_reload`, or a change of a file or of the loaders.
+ is not read again before a call of `try_reload`, or a change of a file or of the serializers.
 
      Material* material = assets::try_load(&app.assets, brass)!;
      defer assets::unload(&app.assets, brass);
 
- A pointer to an asset is valid until the end of the frame, because a gem that reloads can change the loader of the
+ A pointer to an asset is valid until the end of the frame, because a gem that reloads can change the serializer of the
  type. Keep the handle, and ask `try_get` for the pointer in each frame.
 
  @param [&inout] registry
@@ -330,8 +330,8 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 {
     if (self.has_state(UNLOADING))
     {
-        // The loader of the file can be on its way out, and then nothing frees what it loads now.
-        self.log.error("'%s' did not load: a loader frees an asset now.", file.path);
+        // The serializer of the file can be on its way out, and then nothing frees what it loads now.
+        self.log.error("'%s' did not load: a serializer frees an asset now.", file.path);
         return NOT_LOADED~;
     }
     if (file.is_loading())
@@ -349,10 +349,10 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 
     String? path = bake(self, file.path);
     if (catch path) return NOT_LOADED~; // The log says why.
-    assets::Loader* loader = self.loader_of(file);
-    if (!loader)
+    assets::Serializer* serializer = self.serializer_of(file);
+    if (!serializer)
     {
-        self.log.error("'%s' did not load: no loader of '%s' reads its extension.", file.path, file.asset_type);
+        self.log.error("'%s' did not load: no serializer of '%s' reads its extension.", file.path, file.asset_type);
         return NOT_LOADED~;
     }
     String? meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT));
@@ -363,11 +363,11 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
         return NOT_LOADED~;
     }
 
-    void* asset = self.new_asset(loader);
+    void* asset = self.new_asset(serializer);
     assets::Source source = {
         .registry = self, .id = self.id_of(file.path), .path = path, .meta = meta, .data = (char[])data
     };
-    if (catch err = loader.load(&source, asset))
+    if (catch err = serializer.load(&source, asset))
     {
         alloc::free(self.allocator, asset);
         self.log.error("'%s' did not load: %s.", file.path, err);
@@ -381,13 +381,13 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 
 <*
  @param [&inout] self
- @param [&in] loader
- @return "with the defaults of the loader, from the allocator of the registry"
+ @param [&in] serializer
+ @return "with the defaults of the serializer, from the allocator of the registry"
 *>
-fn void* Registry.new_asset(&self, assets::Loader* loader)
+fn void* Registry.new_asset(&self, assets::Serializer* serializer)
 {
-    void* asset = alloc::calloc(self.allocator, loader.size);
-    if (loader.defaults) mem::copy(asset, loader.defaults, loader.size);
+    void* asset = alloc::calloc(self.allocator, serializer.size);
+    if (serializer.defaults) mem::copy(asset, serializer.defaults, serializer.size);
     return asset;
 }
 
@@ -407,7 +407,7 @@ fn void Registry.drop_asset(&self, assets::File* file)
 }
 
 <*
- Frees `asset`, which the loader of `file` made.
+ Frees `asset`, which the serializer of `file` made.
 
  @param [&inout] self
  @param [&inout] file
@@ -418,9 +418,9 @@ fn void Registry.free_asset(&self, assets::File* file, void* asset)
     assets::FileState before = file.state;
     file.state = UNLOADING;
     defer file.state = before;
-    // Its loader is there: the registry drops the assets of a loader before a different one takes its place.
-    assets::Loader* loader = self.loader_of(file);
-    if (loader && loader.unload) loader.unload(self, asset);
+    // Its serializer is there: the registry drops the assets of a serializer before a different one takes its place.
+    assets::Serializer* serializer = self.serializer_of(file);
+    if (serializer && serializer.unload) serializer.unload(self, asset);
     alloc::free(self.allocator, asset);
 }
 

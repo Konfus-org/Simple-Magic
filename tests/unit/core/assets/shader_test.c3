@@ -1,4 +1,4 @@
-<* Tests of the loader of the shaders: what compiles, and what happens to a shader that does not. *>
+<* Tests of the serializer of the shaders: what compiles, and what happens to a shader that does not. *>
 module magic::tests::assets;
 import magic;
 
@@ -30,8 +30,8 @@ fn void a_shader_that_is_baked_loads_as_it_is() @test
     FakeFile[*] files = { { "water.glsl.shader", "co\0de" }, { "water.glsl.shader.meta", `{ "id": 7 }` } };
     support::@with_app(files: files[..]; app::Application* app, Machine* machine)
     {
-        // As in a release, which has no step.
-        app.assets.unregister_bake_step(assets::shader_step());
+        // As in a release, which has no baker.
+        app.assets.unregister_baker(assets::shader_baker());
 
         assets::Shader* water = assets::try_load(&app.assets, WATER)!!;
 
@@ -46,7 +46,7 @@ fn void write_gives_the_code() @test
     file.init(mem);
     defer file.free();
 
-    (assets::Shader){ .code = (char[])"co\0de"[..] }.write(&file);
+    (assets::Shader){ .code = (char[])"co\0de"[..] }.save(&file);
 
     test::eq(file.str_view(), "co\0de");
 }

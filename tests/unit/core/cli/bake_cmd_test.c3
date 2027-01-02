@@ -170,9 +170,9 @@ struct Song
  @param [&in] self
  @param [&inout] out
 *>
-fn void Song.write(&self, DString* out) => out.append("la");
+fn void Song.save(&self, DString* out) => out.append("la");
 
-<* A program that registers a loader in `on_init` and then loads a song. *>
+<* A program that registers a serializer in `on_init` and then loads a song. *>
 struct Singer (app::Hooks)
 {
     bool has_loaded;
@@ -184,7 +184,7 @@ struct Singer (app::Hooks)
 *>
 fn void Singer.on_init(&self, app::Application* app) @dynamic
 {
-    app.assets.register_loader(assets::loader{Song}({ "song" }, fn(source, song) {}));
-    app.assets.register_bake_step(assets::bake_step{Song}(fn(bake, song) {}));
+    app.assets.register_serializer(assets::serializer{Song}({ "song" }, fn(source, song) {}));
+    app.assets.register_baker(assets::baker{Song}(fn(bake, song) {}));
     self.has_loaded = @ok(assets::try_load(&app.assets, (assets::Handle{Song}){ 7 }));
 }
