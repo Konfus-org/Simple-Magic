@@ -51,7 +51,7 @@ Write the engine as data that flows through functions.
   allocator that the gem makes. If you must, use `reload: WARM`.
 - Do not pass an `Object` or an `any` between a gem and the engine. Each has its own type ids. An interface can pass,
   because its methods come with it.
-- Name a type with `magic::type_id(Model)`, which is the same number in each library. Do not compare the names of
+- Name a type with `type_id(Model)`, which is the same number in each library. Do not compare the names of
   types. A name is only for a file that a person reads, and for the log.
 - Allocate from `gem.memory`, not from `gem.app.memory`. If a gem does not free all of it, the app stops.
 
@@ -104,8 +104,10 @@ goes around our modules. `build.sh` checks the first row.
 - Put the action first: `read_dir`, `find_symbol`.
 - Use the words that the code already uses. One word means one thing.
 - Do not use `Manager`, `Helper`, `Handler`, `Util`, `Info` or `Impl`.
-- Put in the root module `magic` only what each module can need, such as `magic::TypeId`. A different thing goes in the
-  module that says what it is, such as `maths::Vector3`.
+- Put in the root module `magic` only what each module can need, such as `TypeId`. A different thing goes in the module
+  that says what it is, such as `maths::Vector3`.
+- Write no module before a name of the root module, as with a basic type: `TypeId`, `type_id(Model)`. Give a function, a
+  macro or a constant of it the attribute `@builtin`, which lets C3 find it with no module.
 - Start a function that can fail with `try`, such as `try_load` or `std_try_read_file`. It returns an optional, such as
   `void?`. The exception is a name that the standard library gives, such as `acquire`.
 - Start a function that answers a question with `is`, `has`, `can` or `was`. It returns a bool. A function that does

@@ -4,7 +4,7 @@ module magic;
 // --- Constants and faults ---
 
 <* The id of no type. *>
-const magic::TypeId NO_TYPE = 0;
+const TypeId NO_TYPE @builtin = 0;
 
 // --- Types ---
 
@@ -19,11 +19,11 @@ typedef TypeId @constinit = ulong;
 <*
  Gives the id of a type that has its own name, such as a struct:
 
-     if (event.type == magic::type_id(events::WindowResize)) ...
+     if (event.type == type_id(events::WindowResize)) ...
 
  It comes from the name of the type and its module, so a type that gets a new name gets a new id.
 *>
-macro magic::TypeId type_id($Type) @const => (magic::TypeId)hash_name($Type::cname);
+macro TypeId type_id($Type) @const @builtin => (TypeId)hash_name($Type::cname);
 
 // --- Private API ---
 

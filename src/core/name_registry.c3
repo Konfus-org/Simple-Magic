@@ -8,7 +8,7 @@ import std::collections::list;
  The things that the engine, the gems and the program registered, in that order. Two can have the same type, and the
  last one wins. So a gem can replace a thing of the engine, which is there again after the gem unloads.
 
- An `Item` has a `magic::TypeId type`, a `String name`, which is the name of the type with its module, and a method
+ An `Item` has a `TypeId type`, a `String name`, which is the name of the type with its module, and a method
  `fn bool is_same(&self, Item* other)`, because C3 cannot compare functions in a struct with `==`.
 *>
 struct NameRegistry <Item>
@@ -48,7 +48,7 @@ fn void NameRegistry.unregister(&self, Item item)
  @param [&in] self
  @return "not owned, valid until the next `register` or `unregister`"
 *>
-fn Item* NameRegistry.find(&self, magic::TypeId type)
+fn Item* NameRegistry.find(&self, TypeId type)
 {
     foreach_r (&item : self.items) if (item.type == type) return item;
     return null;
@@ -84,4 +84,4 @@ fn Item* NameRegistry.find_short(&self, String name)
 
  @return "a part of `name`"
 *>
-fn String short_name(String name) => name[(name.rindex_of_char('.') ?? -1) + 1..];
+fn String short_name(String name) @builtin => name[(name.rindex_of_char('.') ?? -1) + 1..];

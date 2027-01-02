@@ -35,7 +35,7 @@ struct BakeRequest
 *>
 struct Baker
 {
-    magic::TypeId type; // The asset type.
+    TypeId type; // The asset type.
     String name; // Of the asset type, with its module. Not owned.
     ulong version;
     assets::BakeFn{void} bake; // `void` for the same reason as in `Serializer`.
@@ -77,7 +77,7 @@ struct Bake
 fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeable>
 {
     return {
-        .type = magic::type_id(Bakeable),
+        .type = type_id(Bakeable),
         .name = Bakeable::cname,
         .version = version,
         .bake = (assets::BakeFn{void})bake,
@@ -95,7 +95,7 @@ fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeab
 *>
 macro Bake.add(&self, asset)
 {
-    self.add_file(magic::type_id($Typeof(*asset)), asset);
+    self.add_file(type_id($Typeof(*asset)), asset);
     return (assets::Handle{$Typeof(*asset)}){ added_id(self.source.id, (uint)self.added.len()) };
 }
 
@@ -168,7 +168,7 @@ fn ulong added_id(ulong id, uint number)
  @param type : "the asset type"
  @param [&in] asset
 *>
-fn void Bake.add_file(&self, magic::TypeId type, void* asset)
+fn void Bake.add_file(&self, TypeId type, void* asset)
 {
     DString file;
     file.init(mem);
@@ -184,14 +184,14 @@ fn void Bake.add_file(&self, magic::TypeId type, void* asset)
  @param name : "of the type"
  @return "from the temporary allocator"
 *>
-fn String baked_extension(String name) => string::tformat(".%s", magic::short_name(name).to_lower_tcopy());
+fn String baked_extension(String name) => string::tformat(".%s", short_name(name).to_lower_tcopy());
 
 <*
  Gives the serializer that saves and loads the baked files of a type, or null.
 
  @param [&in] self
 *>
-fn assets::Serializer* Registry.baked_serializer_of(&self, magic::TypeId type) => @pool()
+fn assets::Serializer* Registry.baked_serializer_of(&self, TypeId type) => @pool()
 {
     assets::Serializer* serializer = self.serializers.find(type);
     return serializer ? self.reader_of(type, baked_extension(serializer.name)) : null;
@@ -202,7 +202,7 @@ fn assets::Serializer* Registry.baked_serializer_of(&self, magic::TypeId type) =
 
  @param [&inout] self
 *>
-fn void Registry.drop_baked(&self, magic::TypeId type)
+fn void Registry.drop_baked(&self, TypeId type)
 {
     self.retry_failed();
     self.by_id.@each_entry(; entry)
@@ -282,7 +282,7 @@ fn String? Registry.try_bake(&self, String path)
 fn assets::Serializer* Registry.source_serializer_of(&self, assets::File* file)
 {
     if (self.is_baked(file.path)) return null;
-    magic::TypeId type = self.type_of(file);
+    TypeId type = self.type_of(file);
     return self.bakers.find(type) ? self.reader_of(type, file.path) : null;
 }
 
@@ -391,7 +391,7 @@ fn String? Registry.baked_meta(&self, assets::File* file, String meta)
             self.log.error("Cannot save the trait '%s' of '%s': %s.", trait.type.name, file.path, err);
             return err~;
         }
-        append_entry(&made, magic::short_name(trait.type.name), text.str_view())!;
+        append_entry(&made, short_name(trait.type.name), text.str_view())!;
     }
     made.append(" }\n");
     return made.str_view();
@@ -405,7 +405,7 @@ fn bool File.has_trait(&self, String name)
 {
     for (FileTrait* trait = self.traits; trait; trait = trait.next)
     {
-        if (trait.data && magic::short_name(trait.type.name) == name) return true;
+        if (trait.data && short_name(trait.type.name) == name) return true;
     }
     return false;
 }
@@ -683,7 +683,7 @@ fn String Registry.baker_line(&self, assets::Serializer* serializer)
     assets::Serializer* saver = self.baked_serializer_of(serializer.type);
     if (saver) tools = tools * 31 + saver.version;
     graphics::ShaderCompiler* compiler = self.shader_compiler;
-    bool is_shader = serializer.type == magic::type_id(assets::Shader);
+    bool is_shader = serializer.type == type_id(assets::Shader);
     if (compiler && is_shader) tools = tools * 31 + compiler.api.version(compiler);
     return string::tformat("%s %x %016x", serializer.name, serializer.version, tools);
 }
@@ -788,7 +788,7 @@ fn void Registry.write_record(
 
  @param [&in] self
 *>
-fn ulong Registry.version_of_bakers(&self, magic::TypeId type)
+fn ulong Registry.version_of_bakers(&self, TypeId type)
 {
     ulong version;
     foreach (baker : self.bakers.items) if (baker.type == type) version = version * 31 + baker.version + 1;

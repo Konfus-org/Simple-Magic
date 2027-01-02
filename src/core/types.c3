@@ -8,7 +8,7 @@ module magic;
 
  @return? NOT_FOUND : "no value has that name"
 *>
-macro @named($Type, String name)
+macro @named($Type, String name) @builtin
 {
     foreach (i, value_name : $Type::names)
     {

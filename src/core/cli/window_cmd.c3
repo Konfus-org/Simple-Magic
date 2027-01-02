@@ -36,7 +36,7 @@ fn void run(app::Application* app, String[] args)
         return;
     }
 
-    platform::WindowMode? mode = magic::@named(platform::WindowMode, args[2]);
+    platform::WindowMode? mode = @named(platform::WindowMode, args[2]);
     if (catch mode)
     {
         app.log.warn("--window: '%s' is not a window mode (windowed or fullscreen)", args[2]);

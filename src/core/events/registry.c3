@@ -16,7 +16,7 @@ struct Registry
 <* One listener of one type of event. `events::registration` makes it. *>
 struct Registration
 {
-    magic::TypeId type; // Of the event.
+    TypeId type; // Of the event.
     void* listener; // Not owned.
     events::ListenerHook{void, void} hook;
     ulong number; // From 1, in the order of registration. The registry sets it.
@@ -81,7 +81,7 @@ macro bool Registry.fire(&self, sender, evt)
 {
     $assert $Typeof(evt)::kind != POINTER && $Typeof(evt) != events::Event : "Fire the event itself.";
     $Typeof(evt) data = evt;
-    events::Event event = { magic::type_id($Typeof(evt)), &data };
+    events::Event event = { type_id($Typeof(evt)), &data };
     return self.fire_event(sender, &event);
 }
 
@@ -97,7 +97,7 @@ macro void Registry.queue(&self, sender, evt)
     $assert $Typeof(evt)::kind != POINTER && $Typeof(evt) != events::Event : "Queue the event itself.";
     $assert $Typeof(evt)::alignment <= MAX_ALIGNMENT : "The alignment of an event must be 16 or less.";
     $Typeof(evt) data = evt;
-    self.queue_event(sender, { magic::type_id($Typeof(evt)), &data }, $Typeof(evt)::size);
+    self.queue_event(sender, { type_id($Typeof(evt)), &data }, $Typeof(evt)::size);
 }
 
 <*
@@ -119,7 +119,7 @@ macro events::Registration registration(listener, hook)
 {
     var $Evt = $Typefrom($Typeof(hook)::params[2].type.inner);
     events::ListenerHook{$Typeof(*listener), $Evt} typed = hook;
-    return { .type = magic::type_id($Evt), .listener = listener, .hook = (events::ListenerHook{void, void})typed };
+    return { .type = type_id($Evt), .listener = listener, .hook = (events::ListenerHook{void, void})typed };
 }
 
 <*
@@ -166,7 +166,7 @@ const usz MAX_ALIGNMENT = 16;
 fn bool Registry.fire_event(&self, void* sender, events::Event* event)
 {
     ulong last = self.last_number;
-    return self.call_hooks(magic::type_id(events::Event), sender, event, last)
+    return self.call_hooks(type_id(events::Event), sender, event, last)
         || self.call_hooks(event.type, sender, event.data, last);
 }
 
@@ -178,7 +178,7 @@ fn bool Registry.fire_event(&self, void* sender, events::Event* event)
  @param last : "the number of the last registration that gets the event"
  @return "true if a hook handled the event"
 *>
-fn bool Registry.call_hooks(&self, magic::TypeId type, void* sender, void* evt, ulong last)
+fn bool Registry.call_hooks(&self, TypeId type, void* sender, void* evt, ulong last)
 {
     ulong number;
     while (try next = self.next_listener(type, number))
@@ -196,7 +196,7 @@ fn bool Registry.call_hooks(&self, magic::TypeId type, void* sender, void* evt, 
  @param [&in] self
  @return? NOT_FOUND
 *>
-fn events::Registration? Registry.next_listener(&self, magic::TypeId type, ulong number)
+fn events::Registration? Registry.next_listener(&self, TypeId type, ulong number)
 {
     foreach (r : self.listeners) if (r.number > number && r.type == type) return r;
     return NOT_FOUND~;
