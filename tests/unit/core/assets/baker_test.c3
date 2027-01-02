@@ -810,6 +810,25 @@ fn void a_new_version_of_the_serializer_bakes_each_file_again() @test
     };
 }
 
+fn void a_different_type_with_the_same_name_bakes_each_file_again() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.bake_all("");
+        registry.serializers.items[^1].type = type_id(Shelf);
+        registry.bakers.items[^1].type = type_id(Shelf);
+
+        registry.bake_all("");
+
+        test::eq(disk.bakes, 2);
+    };
+}
+
+fn void a_baker_has_the_name_of_its_type() @test
+{
+    test::eq(assets::baker{SizeBox}(fn(bake, box) {}).name, "Box{Size}");
+}
+
 fn void a_change_of_the_steps_of_a_type_bakes_each_file_of_the_type_again() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)
