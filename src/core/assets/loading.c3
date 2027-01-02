@@ -118,7 +118,7 @@ macro void unload(assets::Registry* registry, value)
 {
     $switch:
         $case $Typeof(value) == ulong[]:
-            foreach (id : value) registry.unload(id, registry.type_of(id));
+            foreach (id : value) registry.unload(id, registry.type_of_users(id));
         $case $Typeof(value)::kind == POINTER:
             $assert !$defined((*value).array_view()) : "Give the `array_view()` of a list of ids.";
             HandleUser user = { .registry = registry };
@@ -146,20 +146,20 @@ macro cast_asset(handle, void* asset)
 
 <*
  @param [&inout] self
- @param name : "of the asset type of the handle, with its module"
+ @param type : "the asset type of the handle"
  @return? NOT_LOADED
 *>
-fn void*? Registry.try_load(&self, ulong id, String name)
+fn void*? Registry.try_load(&self, ulong id, TypeId type)
 {
-    assets::File* file = self.try_find_file(id, name)!;
+    assets::File* file = self.try_find_file(id, type)!;
     // A file that loads now can have failed before, and then the log must say that it needs itself.
     bool needs_itself = file.state == LOADING || file.state == BAKING;
     if (!file.asset && !needs_itself && !file.can_load()) return NOT_LOADED~;
 
-    // The first user sets the type. A copy, because the text can be in the library of a gem.
+    // The first user sets the type.
     bool is_first = !file.users && !needs_itself;
-    if (is_first) file.asset_type = name.copy(self.allocator);
-    defer catch if (is_first) self.forget_type(file);
+    if (is_first) file.asset_type = type;
+    defer catch if (is_first) file.asset_type = NO_TYPE;
 
     // An asset that reloads is there, but it must not become its own user: that user would never leave.
     if (!file.asset || needs_itself) self.try_load_file(file)!;
@@ -172,16 +172,16 @@ fn void*? Registry.try_load(&self, ulong id, String name)
  made its file right.
 
  @param [&inout] self
- @param name : "of the asset type of the handle, with its module"
+ @param type : "the asset type of the handle"
  @return? NOT_LOADED : "there is no such asset, or it needs itself; it then has no new user"
 *>
-fn void? Registry.try_add_dependency(&self, ulong id, String name)
+fn void? Registry.try_add_dependency(&self, ulong id, TypeId type)
 {
-    assets::File* file = self.try_find_file(id, name)!;
+    assets::File* file = self.try_find_file(id, type)!;
     // Its new user would be the asset itself, and would never leave. The load says so in the log.
     if (file.state == LOADING || file.state == BAKING) return self.try_load_file(file);
 
-    if (!file.users) file.asset_type = name.copy(self.allocator);
+    if (!file.users) file.asset_type = type;
     // The log says why it did not load.
     if (!file.asset && file.can_load()) (void)self.try_load_file(file);
     file.users++;
@@ -189,25 +189,25 @@ fn void? Registry.try_add_dependency(&self, ulong id, String name)
 
 <*
  @param [&in] self
- @param name : "of the asset type of the handle, with its module"
+ @param type : "the asset type of the handle"
 *>
-fn bool Registry.is_asset(&self, ulong id, String name)
+fn bool Registry.is_asset(&self, ulong id, TypeId type)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return false;
-    if (!file.can_be(name)) return false;
+    if (!file.can_be(type)) return false;
     // A file that is gone has no extension, and its type is known when it comes back.
-    return file.state == MISSING || file.users || !self.is_for_others(file, name);
+    return file.state == MISSING || file.users || !self.is_for_others(file, type);
 }
 
 <*
- Gives the file for a handle of the type `name`, or logs why there is none.
+ Gives the file for a handle of the type, or logs why there is none.
 
  @param [&inout] self
- @param name : "with its module"
+ @param type : "the asset type of the handle"
  @return? NOT_LOADED
 *>
-fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool()
+fn assets::File*? Registry.try_find_file(&self, ulong id, TypeId type) => @pool()
 {
     // An empty slot is not a mistake, and the log has the line of a handle that failed.
     if (!id || id & FAILED_BIT) return NOT_LOADED~;
@@ -218,10 +218,14 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool(
         return NOT_LOADED~;
     }
     // Before the load, because a load that fails stops the next user, who can have the right handle.
-    if (!self.is_asset(id, name))
+    if (!self.is_asset(id, type))
     {
-        String type = self.type_name_of(file);
-        self.log.error("'%s' did not load: it is a '%s', and the handle is of a '%s'.", file.label(id), type, name);
+        self.log.error(
+            "'%s' did not load: it is a '%s', and the handle is of a '%s'.",
+            file.label(id),
+            self.name_of(self.type_of(file)),
+            self.name_of(type)
+        );
         return NOT_LOADED~;
     }
     return file;
@@ -229,14 +233,14 @@ fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool(
 
 <*
  @param [&inout] self
- @param name : "of the asset type of the handle, with its module"
+ @param type : "the asset type of the handle"
  @return? NOT_LOADED
 *>
-fn void*? Registry.try_get(&self, ulong id, String name)
+fn void*? Registry.try_get(&self, ulong id, TypeId type)
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
-    if (!file.users || !file.can_be(name)) return NOT_LOADED~;
+    if (!file.users || !file.can_be(type)) return NOT_LOADED~;
     if (!file.asset)
     {
         // A caller can ask in each frame, and the log needs the cause one time.
@@ -248,12 +252,12 @@ fn void*? Registry.try_get(&self, ulong id, String name)
 
 <*
  @param [&in] self
- @return "the asset type of the handles of the users of `id`, with its module"
+ @return "the asset type of the handles of the users of `id`"
 *>
-fn String Registry.type_of(&self, ulong id)
+fn TypeId Registry.type_of_users(&self, ulong id)
 {
     assets::File*? file = self.by_id.get_ref(id);
-    if (catch file) return "";
+    if (catch file) return NO_TYPE;
     return file.asset_type;
 }
 
@@ -267,15 +271,15 @@ fn ulong Registry.version_of(&self, ulong id)
 
 <*
  @param [&inout] self
- @param name : "of the asset type of the handle, with its module"
+ @param type : "the asset type of the handle"
  @return? NOT_LOADED
 *>
-fn void? Registry.try_reload(&self, ulong id, String name) => @pool()
+fn void? Registry.try_reload(&self, ulong id, TypeId type) => @pool()
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
     self.retry_failed();
-    if (!file.users || !file.can_be(name) || !file.can_load()) return NOT_LOADED~;
+    if (!file.users || !file.can_be(type) || !file.can_load()) return NOT_LOADED~;
     self.try_load_again(file)!;
 }
 
@@ -296,9 +300,9 @@ fn void? Registry.try_load_again(&self, assets::File* file)
 
 <*
  @param [&inout] self
- @param name : "of the asset type of the handle, with its module"
+ @param type : "the asset type of the handle"
 *>
-fn void Registry.unload(&self, ulong id, String name) => @pool()
+fn void Registry.unload(&self, ulong id, TypeId type) => @pool()
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return;
@@ -307,17 +311,21 @@ fn void Registry.unload(&self, ulong id, String name) => @pool()
         self.log.error("'%s' was unloaded more times than it was loaded.", file.label(id));
         return;
     }
-    if (!file.can_be(name))
+    if (!file.can_be(type))
     {
-        String type = self.type_name_of(file);
-        self.log.error("'%s' keeps its user: it is a '%s', and the handle is of a '%s'.", file.label(id), type, name);
+        self.log.error(
+            "'%s' keeps its user: it is a '%s', and the handle is of a '%s'.",
+            file.label(id),
+            self.name_of(file.asset_type),
+            self.name_of(type)
+        );
         return;
     }
 
     file.users--;
     if (file.users) return;
     self.drop_asset(file);
-    self.forget_type(file);
+    file.asset_type = NO_TYPE;
 }
 
 <*
@@ -353,7 +361,8 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     assets::Serializer* serializer = self.serializer_of(file);
     if (!serializer)
     {
-        self.log.error("'%s' did not load: no serializer of '%s' reads its extension.", file.path, file.asset_type);
+        String type = self.name_of(file.asset_type);
+        self.log.error("'%s' did not load: no serializer of '%s' reads its extension.", file.path, type);
         return NOT_LOADED~;
     }
     String? meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT));
@@ -423,14 +432,4 @@ fn void Registry.free_asset(&self, assets::File* file, void* asset)
     assets::Serializer* serializer = self.serializer_of(file);
     if (serializer && serializer.unload) serializer.unload(self, asset);
     alloc::free(self.allocator, asset);
-}
-
-<*
- @param [&in] self
- @param [&inout] file
-*>
-fn void Registry.forget_type(&self, assets::File* file)
-{
-    file.asset_type.free(self.allocator);
-    file.asset_type = {};
 }

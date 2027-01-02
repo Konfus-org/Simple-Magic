@@ -278,7 +278,7 @@ fn void Hearer.write(&self, debug::Line* line) @dynamic => (void)self.machine.di
 *>
 fn bool hearer_event(Machine* machine, void* sender, events::Event* evt)
 {
-    machine.did("hearer: heard %s", evt.type);
+    machine.did("hearer: heard %x", (ulong)evt.type);
     return false;
 }
 

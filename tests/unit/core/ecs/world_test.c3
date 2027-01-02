@@ -14,10 +14,10 @@ fn void init_registers_the_components_of_the_engine() @test
     defer world.free();
 
     test::eq(world.component_types.len(), 4);
-    test::eq(world.component_types[0].name, "Transform");
-    test::eq(world.component_types[1].name, "Renderer");
-    test::eq(world.component_types[2].name, "Camera");
-    test::eq(world.component_types[3].name, "Light");
+    test::eq(world.component_types[0].type, type_id(components::Transform));
+    test::eq(world.component_types[1].type, type_id(components::Renderer));
+    test::eq(world.component_types[2].type, type_id(components::Camera));
+    test::eq(world.component_types[3].type, type_id(components::Light));
 }
 
 fn void create_gives_the_entity_of_the_table() @test

@@ -16,7 +16,7 @@ struct Registry
 <* One listener of one type of event. `events::registration` makes it. *>
 struct Registration
 {
-    String type; // The name of the event type, with its module. Not owned.
+    TypeId type; // Of the event.
     void* listener; // Not owned.
     events::ListenerHook{void, void} hook;
     ulong number; // From 1, in the order of registration. The registry sets it.
@@ -25,7 +25,7 @@ struct Registration
 struct QueuedEvent @private
 {
     void* sender; // Not owned.
-    events::Event event; // The data and after it the name, because a gem can unload before it fires. Owned.
+    events::Event event; // With a copy of the data, because a gem can unload before it fires. Owned.
 }
 
 // --- Public API ---
@@ -81,7 +81,7 @@ macro bool Registry.fire(&self, sender, evt)
 {
     $assert $Typeof(evt)::kind != POINTER && $Typeof(evt) != events::Event : "Fire the event itself.";
     $Typeof(evt) data = evt;
-    events::Event event = { $Typeof(evt)::cname, &data };
+    events::Event event = { type_id($Typeof(evt)), &data };
     return self.fire_event(sender, &event);
 }
 
@@ -97,7 +97,7 @@ macro void Registry.queue(&self, sender, evt)
     $assert $Typeof(evt)::kind != POINTER && $Typeof(evt) != events::Event : "Queue the event itself.";
     $assert $Typeof(evt)::alignment <= MAX_ALIGNMENT : "The alignment of an event must be 16 or less.";
     $Typeof(evt) data = evt;
-    self.queue_event(sender, { $Typeof(evt)::cname, &data }, $Typeof(evt)::size);
+    self.queue_event(sender, { type_id($Typeof(evt)), &data }, $Typeof(evt)::size);
 }
 
 <*
@@ -119,7 +119,7 @@ macro events::Registration registration(listener, hook)
 {
     var $Evt = $Typefrom($Typeof(hook)::params[2].type.inner);
     events::ListenerHook{$Typeof(*listener), $Evt} typed = hook;
-    return { .type = $Evt::cname, .listener = listener, .hook = (events::ListenerHook{void, void})typed };
+    return { .type = type_id($Evt), .listener = listener, .hook = (events::ListenerHook{void, void})typed };
 }
 
 <*
@@ -166,7 +166,7 @@ const usz MAX_ALIGNMENT = 16;
 fn bool Registry.fire_event(&self, void* sender, events::Event* event)
 {
     ulong last = self.last_number;
-    return self.call_hooks(events::Event::cname, sender, event, last)
+    return self.call_hooks(type_id(events::Event), sender, event, last)
         || self.call_hooks(event.type, sender, event.data, last);
 }
 
@@ -178,7 +178,7 @@ fn bool Registry.fire_event(&self, void* sender, events::Event* event)
  @param last : "the number of the last registration that gets the event"
  @return "true if a hook handled the event"
 *>
-fn bool Registry.call_hooks(&self, String type, void* sender, void* evt, ulong last)
+fn bool Registry.call_hooks(&self, TypeId type, void* sender, void* evt, ulong last)
 {
     ulong number;
     while (try next = self.next_listener(type, number))
@@ -196,7 +196,7 @@ fn bool Registry.call_hooks(&self, String type, void* sender, void* evt, ulong l
  @param [&in] self
  @return? NOT_FOUND
 *>
-fn events::Registration? Registry.next_listener(&self, String type, ulong number)
+fn events::Registration? Registry.next_listener(&self, TypeId type, ulong number)
 {
     foreach (r : self.listeners) if (r.number > number && r.type == type) return r;
     return NOT_FOUND~;
@@ -209,10 +209,9 @@ fn events::Registration? Registry.next_listener(&self, String type, ulong number
 *>
 fn void Registry.queue_event(&self, void* sender, events::Event event, sz size)
 {
-    char* data = alloc::malloc(self.allocator, size + event.type.len);
+    void* data = alloc::malloc(self.allocator, size);
     mem::copy(data, event.data, size);
-    mem::copy(data + size, event.type.ptr, event.type.len);
-    self.pending.push({ sender, { (String)data[size:event.type.len], data } });
+    self.pending.push({ sender, { event.type, data } });
 }
 
 <* @param [&in] self *>

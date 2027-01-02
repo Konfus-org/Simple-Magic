@@ -35,7 +35,8 @@ struct BakeRequest
 *>
 struct Baker
 {
-    String name; // The name of the asset type, as `Serializer.name` has it. Not owned.
+    TypeId type; // The asset type.
+    String name; // Of the asset type, with its module. Not owned.
     ulong version;
     assets::BakeFn{void} bake; // `void` for the same reason as in `Serializer`.
 }
@@ -75,7 +76,12 @@ struct Bake
 *>
 fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeable>
 {
-    return { .name = Bakeable::cname, .version = version, .bake = (assets::BakeFn{void})bake };
+    return {
+        .type = type_id(Bakeable),
+        .name = Bakeable::cname,
+        .version = version,
+        .bake = (assets::BakeFn{void})bake,
+    };
 }
 
 <*
@@ -89,7 +95,7 @@ fn assets::Baker baker(assets::BakeFn{Bakeable} bake, ulong version = 0) <Bakeab
 *>
 macro Bake.add(&self, asset)
 {
-    self.add_file($Typeof(*asset)::cname, asset);
+    self.add_file(type_id($Typeof(*asset)), asset);
     return (assets::Handle{$Typeof(*asset)}){ added_id(self.source.id, (uint)self.added.len()) };
 }
 
@@ -117,7 +123,7 @@ fn String? bake(assets::Registry* registry, String path)
 fn void Registry.register_baker(&self, assets::Baker baker)
 {
     $if build::CAN_BAKE:
-        self.drop_baked(baker.name); // Before the baker is there, because it says which serializer frees them.
+        self.drop_baked(baker.type); // Before the baker is there, because it says which serializer frees them.
         self.bakers.register(baker);
     $endif
 }
@@ -131,7 +137,7 @@ fn void Registry.register_baker(&self, assets::Baker baker)
 fn void Registry.unregister_baker(&self, assets::Baker baker)
 {
     $if build::CAN_BAKE:
-        self.drop_baked(baker.name);
+        self.drop_baked(baker.type);
         self.bakers.unregister(baker);
     $endif
 }
@@ -159,15 +165,14 @@ fn ulong added_id(ulong id, uint number)
 
 <*
  @param [&inout] self
- @param type : "the name of the asset type"
+ @param type : "the asset type"
  @param [&in] asset
 *>
-fn void Bake.add_file(&self, String type, void* asset)
+fn void Bake.add_file(&self, TypeId type, void* asset)
 {
     DString file;
     file.init(mem);
-    assets::Registry* registry = self.source.registry;
-    assets::Serializer* serializer = registry.reader_of(type, baked_extension(type));
+    assets::Serializer* serializer = self.source.registry.baked_serializer_of(type);
     // If nothing can save it, the baker cannot save the asset that bakes either, and the log says so.
     if (serializer && serializer.save) serializer.save(asset, &file);
     self.added.push(file);
@@ -176,21 +181,33 @@ fn void Bake.add_file(&self, String type, void* asset)
 <*
  Gives the extension of the baked files of a type, such as `.model` for `magic.assets.Model`.
 
+ @param name : "of the type"
  @return "from the temporary allocator"
 *>
-fn String baked_extension(String type) => string::tformat(".%s", utils::short_name(type).to_lower_tcopy());
+fn String baked_extension(String name) => string::tformat(".%s", short_name(name).to_lower_tcopy());
+
+<*
+ Gives the serializer that saves and loads the baked files of a type, or null.
+
+ @param [&in] self
+*>
+fn assets::Serializer* Registry.baked_serializer_of(&self, TypeId type) => @pool()
+{
+    assets::Serializer* serializer = self.serializers.find(type);
+    return serializer ? self.reader_of(type, baked_extension(serializer.name)) : null;
+}
 
 <*
  Frees the assets of a type that bakes or stops to bake.
 
  @param [&inout] self
 *>
-fn void Registry.drop_baked(&self, String name)
+fn void Registry.drop_baked(&self, TypeId type)
 {
     self.retry_failed();
     self.by_id.@each_entry(; entry)
     {
-        if (entry.value.asset_type == name) self.drop_asset(&entry.value);
+        if (entry.value.asset_type == type) self.drop_asset(&entry.value);
         entry.value.free_traits(self.allocator); // A baker can change them, also the ones of an asset with no user.
     };
 }
@@ -265,7 +282,7 @@ fn String? Registry.try_bake(&self, String path)
 fn assets::Serializer* Registry.source_serializer_of(&self, assets::File* file)
 {
     if (self.is_baked(file.path)) return null;
-    String type = self.type_name_of(file);
+    TypeId type = self.type_of(file);
     return self.bakers.find(type) ? self.reader_of(type, file.path) : null;
 }
 
@@ -285,12 +302,12 @@ fn String Registry.target_of(&self, String path)
 
  @param target : "the path of the asset file, in the folder of the baked files"
  @param number : "of the added asset; 0 for the asset itself"
- @param type : "the name of the asset type"
+ @param name : "of the asset type"
  @return "from the temporary allocator"
 *>
-fn String baked_path(String target, uint number, String type)
+fn String baked_path(String target, uint number, String name)
 {
-    String extension = baked_extension(type);
+    String extension = baked_extension(name);
     return number ? string::tformat("%s.%d%s", target, number, extension) : string::tformat("%s%s", target, extension);
 }
 
@@ -335,11 +352,11 @@ fn uint? Registry.try_make(
     defer alloc::free(self.allocator, asset);
     serializer.load(&bake.source, asset)!;
     defer if (serializer.unload) serializer.unload(self, asset);
-    foreach (baker : self.bakers.items) if (baker.name == serializer.name) baker.bake(&bake, asset)!;
+    foreach (baker : self.bakers.items) if (baker.type == serializer.type) baker.bake(&bake, asset)!;
 
     self.files.delete_file(record_of(target)); // First, so that a write that stops part way bakes again.
     self.files.create_dir(target[:target.rindex_of_char('/') ?? 0]);
-    self.try_save(baked_path(target, 0, serializer.name), serializer.name, asset, self.baked_meta(file, meta)!)!;
+    self.try_save(baked_path(target, 0, serializer.name), serializer, asset, self.baked_meta(file, meta)!)!;
     foreach (i, added : bake.added)
     {
         String added_meta = string::tformat(`{ "id": %d }`, added_id(id, (uint)i + 1));
@@ -374,7 +391,7 @@ fn String? Registry.baked_meta(&self, assets::File* file, String meta)
             self.log.error("Cannot save the trait '%s' of '%s': %s.", trait.type.name, file.path, err);
             return err~;
         }
-        append_entry(&made, utils::short_name(trait.type.name), text.str_view())!;
+        append_entry(&made, short_name(trait.type.name), text.str_view())!;
     }
     made.append(" }\n");
     return made.str_view();
@@ -388,7 +405,7 @@ fn bool File.has_trait(&self, String name)
 {
     for (FileTrait* trait = self.traits; trait; trait = trait.next)
     {
-        if (trait.data && utils::short_name(trait.type.name) == name) return true;
+        if (trait.data && short_name(trait.type.name) == name) return true;
     }
     return false;
 }
@@ -402,19 +419,25 @@ fn void? append_entry(DString* meta, String name, String value)
 }
 
 <*
- Saves an asset with the serializer that reads the file, and writes its meta file.
+ Saves an asset with the serializer that reads the baked file, and writes its meta file.
 
  @param [&inout] self
- @param type : "the name of the asset type"
+ @param [&in] source : "the serializer of what the person made"
  @param [&in] asset
  @return? NOT_BAKED
 *>
-fn void? Registry.try_save(&self, String path, String type, void* asset, String meta) => @pool()
+fn void? Registry.try_save(
+    &self,
+    String path,
+    assets::Serializer* source,
+    void* asset,
+    String meta
+) => @pool()
 {
-    assets::Serializer* serializer = self.reader_of(type, path);
+    assets::Serializer* serializer = self.baked_serializer_of(source.type);
     if (!serializer || !serializer.save)
     {
-        self.log.error("Cannot save '%s': no serializer of '%s' can do it.", path, type);
+        self.log.error("Cannot save '%s': no serializer of '%s' can do it.", path, source.name);
         return NOT_BAKED~;
     }
     DString data;
@@ -448,14 +471,14 @@ fn bool Registry.replace_file(&self, String path, String data)
  Makes each added asset known to the registry. In a release, the search for the assets finds them.
 
  @param [&inout] self
- @param type : "the name of the asset type"
+ @param name : "of the asset type"
  @param is_new : "true if the baker wrote the files now, so that the ones in use load again"
 *>
-fn void Registry.find_added(&self, ulong id, String type, String target, uint count, bool is_new)
+fn void Registry.find_added(&self, ulong id, String name, String target, uint count, bool is_new)
 {
     for (uint i = 1; i <= count; i++)
     {
-        String path = baked_path(target, i, type);
+        String path = baked_path(target, i, name);
         assets::File*? known = self.by_id.get_ref(added_id(id, i));
         if (try known && known.path == path)
         {
@@ -656,11 +679,12 @@ fn String record_of(String target) => string::tformat("%s.baked", target);
 *>
 fn String Registry.baker_line(&self, assets::Serializer* serializer)
 {
-    ulong tools = self.version_of_bakers(serializer.name) * 31 + core_version();
-    assets::Serializer* saver = self.reader_of(serializer.name, baked_extension(serializer.name));
+    ulong tools = self.version_of_bakers(serializer.type) * 31 + core_version();
+    assets::Serializer* saver = self.baked_serializer_of(serializer.type);
     if (saver) tools = tools * 31 + saver.version;
     graphics::ShaderCompiler* compiler = self.shader_compiler;
-    if (compiler && serializer.name == assets::Shader::cname) tools = tools * 31 + compiler.api.version(compiler);
+    bool is_shader = serializer.type == type_id(assets::Shader);
+    if (compiler && is_shader) tools = tools * 31 + compiler.api.version(compiler);
     return string::tformat("%s %x %016x", serializer.name, serializer.version, tools);
 }
 
@@ -763,11 +787,10 @@ fn void Registry.write_record(
  Gives a number that is new after a change of the bakers of one asset type.
 
  @param [&in] self
- @param name : "of the asset type"
 *>
-fn ulong Registry.version_of_bakers(&self, String name)
+fn ulong Registry.version_of_bakers(&self, TypeId type)
 {
     ulong version;
-    foreach (baker : self.bakers.items) if (baker.name == name) version = version * 31 + baker.version + 1;
+    foreach (baker : self.bakers.items) if (baker.type == type) version = version * 31 + baker.version + 1;
     return version;
 }

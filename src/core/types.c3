@@ -1,5 +1,5 @@
 <* What the standard library does not do with a type. *>
-module magic::utils;
+module magic;
 
 // --- Public API ---
 
@@ -8,7 +8,7 @@ module magic::utils;
 
  @return? NOT_FOUND : "no value has that name"
 *>
-macro @named($Type, String name)
+macro @named($Type, String name) @builtin
 {
     foreach (i, value_name : $Type::names)
     {

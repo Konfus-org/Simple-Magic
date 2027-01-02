@@ -369,20 +369,19 @@ fn void Qa.on_event(&self, app::Application* app, void* sender, events::Event* e
     self.events_heard++;
     if (try resize = evt.try_as(events::WindowResize))
     {
-        app.log.info("QA heard %s: %d x %d", evt.type, resize.size.width, resize.size.height);
+        app.log.info("QA heard WindowResize: %d x %d", resize.size.width, resize.size.height);
         return;
     }
     if (try press = evt.try_as(events::InputPress))
     {
-        app.log.info("QA heard %s: key %s, button %s", evt.type, press.key, press.button);
+        app.log.info("QA heard InputPress: key %s, button %s", press.key, press.button);
         return;
     }
     if (try move = evt.try_as(events::MouseMove))
     {
         // Trace: the mouse fires many of these a frame.
         app.log.trace(
-            "QA heard %s: %.1f, %.1f (moved %.1f, %.1f)",
-            evt.type,
+            "QA heard MouseMove: %.1f, %.1f (moved %.1f, %.1f)",
             move.x,
             move.y,
             move.delta_x,
@@ -390,7 +389,7 @@ fn void Qa.on_event(&self, app::Application* app, void* sender, events::Event* e
         );
         return;
     }
-    app.log.info("QA heard %s", evt.type);
+    app.log.info("QA heard the event type %x", (ulong)evt.type);
 }
 
 <*

@@ -291,6 +291,35 @@ fn void unregister_gives_the_type_the_serializer_that_it_had() @test
     };
 }
 
+<* The linker can give two functions with the same code one address. *>
+fn void unregister_keeps_a_serializer_with_the_same_functions_and_a_different_type() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        registry.register_serializer(meta_serializer());
+        assets::Serializer other = meta_serializer();
+        other.type = type_id(Page);
+
+        registry.unregister_serializer(other);
+
+        (void)assets::try_load(registry, FIRST);
+        test::eq(text_of(registry, FIRST), FIRST_META.text);
+    };
+}
+
+fn void a_new_baker_leaves_the_assets_of_a_different_type_loaded() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        assets::try_load(registry, FIRST)!!;
+        ulong before = assets::try_version(registry, FIRST)!!;
+
+        registry.register_baker(assets::baker{Page}(fn(bake, page) {}));
+
+        test::eq(assets::try_version(registry, FIRST)!!, before);
+    };
+}
+
 fn void unregister_removes_the_serializer_with_the_same_extensions() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
@@ -436,6 +465,21 @@ fn void a_file_can_be_what_two_serializers_make() @test
 
         test::eq(@ok(assets::try_load(registry, (assets::Handle{Page}){ 1 })), true);
         test::eq(machine.heard.problems, 0);
+    };
+}
+
+fn void a_file_has_a_type_only_while_it_has_users() @test
+{
+    FakeFile[*] files = { FIRST_FILE, FIRST_META, { "a.tint", "one" }, { "a.tint.meta", `{ "id": 2 }` } };
+    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
+    {
+        assets::try_load(registry, FIRST)!!;
+        test::eq(registry.type_of_users(1), type_id(Note));
+        assets::unload(registry, FIRST);
+        test::eq(registry.type_of_users(1), NO_TYPE);
+
+        test::@error(assets::try_load(registry, SECOND), assets::NOT_LOADED); // No serializer reads it.
+        test::eq(registry.type_of_users(2), NO_TYPE);
     };
 }
 
@@ -678,6 +722,19 @@ fn void try_get_does_not_give_what_the_serializer_of_a_type_that_shares_the_name
         Note*? note = assets::try_get(registry, FIRST);
 
         test::eq(@catch(note), assets::NOT_LOADED);
+    };
+}
+
+fn void a_serializer_with_the_type_id_of_a_different_type_is_not_registered() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        assets::Serializer serializer = assets::serializer{Page}({ "page" }, &try_load_page, &unload_page);
+        serializer.type = type_id(Note);
+
+        test::eq(registry.register_serializer(serializer), false);
+
+        test::eq(machine.heard.count("is not registered: 'magic.tests.assets.Note' has its type id."), 1);
     };
 }
 

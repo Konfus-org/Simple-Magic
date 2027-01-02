@@ -15,6 +15,11 @@ struct Scent
     String name; // Owned.
 }
 
+struct Shade
+{
+    int depth;
+}
+
 // --- Public API ---
 
 fn void an_asset_has_the_trait_of_its_meta_file() @test
@@ -26,6 +31,21 @@ fn void an_asset_has_the_trait_of_its_meta_file() @test
         test::eq(scent.strength, 5);
         test::eq(scent.name, "pine");
         test::eq(registry.try_get_trait(FIRST, Scent)!! == scent, true);
+    };
+}
+
+fn void an_asset_keeps_its_traits_apart() @test
+{
+    @with_trait(`{ "strength": 5 }`; assets::Registry* registry, Machine* machine)
+    {
+        registry.register_trait(assets::trait_type{Shade}());
+        Scent* scent = registry.try_get_trait(FIRST, Scent)!!;
+        test::@error(registry.try_get_trait(FIRST, Shade), NOT_FOUND);
+
+        registry.add_trait(FIRST, Shade).depth = 7;
+
+        test::eq(registry.try_get_trait(FIRST, Shade)!!.depth, 7);
+        test::eq(scent.strength, 5);
     };
 }
 
@@ -111,6 +131,19 @@ fn void a_trait_type_with_the_name_of_another_is_refused() @test
         test::eq(machine.heard.count("other.Scent' is not registered: "), 1);
         test::@error(registry.try_get_trait(FIRST, other::Scent), NOT_FOUND);
         test::eq(registry.register_trait(assets::trait_type{Scent}()), true); // A gem that loads again.
+    };
+}
+
+fn void a_trait_type_with_the_type_id_of_another_is_refused() @test
+{
+    @with_trait(`{}`; assets::Registry* registry, Machine* machine)
+    {
+        assets::TraitType type = assets::trait_type{Scent}();
+        type.name = "a.Smell";
+
+        test::eq(registry.register_trait(type), false);
+
+        test::eq(machine.heard.count("The trait 'a.Smell' is not registered: '"), 1);
     };
 }
 

@@ -21,7 +21,7 @@ import magic;
 *>
 fn void run(app::Application* app, String[] args)
 {
-    graphics::Backend? backend = args.len ? utils::@named(graphics::Backend, args[0]) : NOT_FOUND~;
+    graphics::Backend? backend = args.len ? @named(graphics::Backend, args[0]) : NOT_FOUND~;
     if (catch backend)
     {
         app.log.warn("--render-backend needs a render backend (opengl, vulkan, metal, ...)");

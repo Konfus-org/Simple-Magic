@@ -7,8 +7,9 @@ import std::collections::list, magic;
 <* How the world makes a component from a file. Make one with `ecs::component_type`. *>
 struct ComponentType
 {
+    TypeId type;
     String name; // In a file, such as `Transform`. Not owned.
-    String full_name; // With the module of the type. Not owned.
+    String full_name; // With the module of the type, for the log. Not owned.
     ecs::ReadComponentFn read;
     void* defaults; // What the component starts as. Null for a component that is all zero. Not owned.
 }
@@ -45,6 +46,7 @@ fn ecs::ComponentType component_type(Component* defaults = null) <Component>
 {
     $assert !has_slice(Component) : "Nothing frees a component, so one from a file cannot have a slice.";
     return {
+        .type = type_id(Component),
         .name = Component::name,
         .full_name = Component::cname,
         .read = &try_read_component{Component},
@@ -61,9 +63,9 @@ fn ecs::ComponentType component_type(Component* defaults = null) <Component>
 *>
 fn bool World.register_component(&self, ecs::ComponentType type)
 {
-    foreach (known : self.component_types)
+    ecs::ComponentType* known = self.find_type(type.name);
+    if (known && known.type != type.type)
     {
-        if (known.name != type.name || known.full_name == type.full_name) continue;
         self.log.error("The component '%s' is not registered: '%s' has its name.", type.full_name, known.full_name);
         return false;
     }

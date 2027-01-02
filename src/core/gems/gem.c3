@@ -182,7 +182,7 @@ fn bool Gem.register_command(&self, cli::Command command)
  Registers `serializer` until the gem unloads. The engine then frees the assets that it loaded, before `on_unload`.
 
  @param [&inout] self
- @return "false if a serializer calls this"
+ @return "false if a serializer calls this, or if a different type has the same type id"
  @require serializer.load != null
 *>
 fn bool Gem.register_asset_serializer(&self, assets::Serializer serializer)
@@ -221,7 +221,7 @@ fn void Gem.register_baker(&self, assets::Baker baker)
  Lets a meta file name the trait type until the gem unloads.
 
  @param [&inout] self
- @return "false if a type with the same name in a different module is there"
+ @return "false if a type with the same name in a different module, or with the same type id, is there"
 *>
 fn bool Gem.register_asset_trait(&self, assets::TraitType type)
 {
