@@ -28,6 +28,9 @@ const bool IS_CHECKED = env::COMPILER_SAFE_MODE;
 *>
 const bool HOT_RELOAD = IS_CHECKED || $feat(MAGIC_HOT_RELOAD);
 
+<* True if the app can bake its assets. A release never can, also with the flag of the reload. *>
+const bool CAN_BAKE = IS_CHECKED;
+
 // The levels of the log that the build keeps. It keeps ERROR and FATAL always.
 
 const bool LOG_TRACE = $feat(MAGIC_LOG_TRACE);

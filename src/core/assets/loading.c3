@@ -11,12 +11,12 @@ excuse NOT_LOADED;
 
 <*
  Adds a user to the asset, and loads it if it is not loaded. Call `unload` one time for each load. A file that failed
- is not read again before a call of `try_reload`, or a change of a file or of the loaders.
+ is not read again before a call of `try_reload`, or a change of a file or of the serializers.
 
      Material* material = assets::try_load(&app.assets, brass)!;
      defer assets::unload(&app.assets, brass);
 
- A pointer to an asset is valid until the end of the frame, because a gem that reloads can change the loader of the
+ A pointer to an asset is valid until the end of the frame, because a gem that reloads can change the serializer of the
  type. Keep the handle, and ask `try_get` for the pointer in each frame.
 
  @param [&inout] registry
@@ -105,7 +105,8 @@ macro uint load(assets::Registry* registry, value, List{ulong}* loaded = null)
 }
 
 <*
- Removes a user from an asset, and frees the asset if that was the last one.
+ Removes a user from an asset, and frees the asset if that was the last one. Give it the handles that the load got: a
+ gem can change a handle in a component, such as the gem `lod` does with the model of an entity.
 
      assets::unload(&app.assets, brass); // One handle, after `try_load`.
      assets::unload(&app.assets, &renderer); // Each handle in a value, after `load`.
@@ -152,15 +153,16 @@ fn void*? Registry.try_load(&self, ulong id, String name)
 {
     assets::File* file = self.try_find_file(id, name)!;
     // A file that loads now can have failed before, and then the log must say that it needs itself.
-    if (!file.asset && file.state != LOADING && !file.can_load()) return NOT_LOADED~;
+    bool needs_itself = file.state == LOADING || file.state == BAKING;
+    if (!file.asset && !needs_itself && !file.can_load()) return NOT_LOADED~;
 
     // The first user sets the type. A copy, because the text can be in the library of a gem.
-    bool is_first = !file.users && file.state != LOADING;
+    bool is_first = !file.users && !needs_itself;
     if (is_first) file.asset_type = name.copy(self.allocator);
     defer catch if (is_first) self.forget_type(file);
 
     // An asset that reloads is there, but it must not become its own user: that user would never leave.
-    if (!file.asset || file.state == LOADING) self.try_load_file(file)!;
+    if (!file.asset || needs_itself) self.try_load_file(file)!;
     file.users++;
     return file.asset;
 }
@@ -177,7 +179,7 @@ fn void? Registry.try_add_dependency(&self, ulong id, String name)
 {
     assets::File* file = self.try_find_file(id, name)!;
     // Its new user would be the asset itself, and would never leave. The load says so in the log.
-    if (file.state == LOADING) return self.try_load_file(file);
+    if (file.state == LOADING || file.state == BAKING) return self.try_load_file(file);
 
     if (!file.users) file.asset_type = name.copy(self.allocator);
     // The log says why it did not load.
@@ -194,9 +196,8 @@ fn bool Registry.is_asset(&self, ulong id, String name)
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return false;
     if (!file.can_be(name)) return false;
-    // The type in the meta file or of a user is enough. A file that is gone has no extension, and its type is known
-    // when it comes back.
-    return file.state == MISSING || file.meta_type.len || file.users || !self.is_for_others(file, name);
+    // A file that is gone has no extension, and its type is known when it comes back.
+    return file.state == MISSING || file.users || !self.is_for_others(file, name);
 }
 
 <*
@@ -209,7 +210,7 @@ fn bool Registry.is_asset(&self, ulong id, String name)
 fn assets::File*? Registry.try_find_file(&self, ulong id, String name) => @pool()
 {
     // An empty slot is not a mistake, and the log has the line of a handle that failed.
-    if (self.loads_nothing || !id || id & FAILED_BIT) return NOT_LOADED~;
+    if (!id || id & FAILED_BIT) return NOT_LOADED~;
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file)
     {
@@ -269,13 +270,13 @@ fn ulong Registry.version_of(&self, ulong id)
  @param name : "of the asset type of the handle, with its module"
  @return? NOT_LOADED
 *>
-fn void? Registry.try_reload(&self, ulong id, String name)
+fn void? Registry.try_reload(&self, ulong id, String name) => @pool()
 {
     assets::File*? file = self.by_id.get_ref(id);
     if (catch file) return NOT_LOADED~;
     self.retry_failed();
     if (!file.users || !file.can_be(name) || !file.can_load()) return NOT_LOADED~;
-    return self.try_load_again(file);
+    self.try_load_again(file)!;
 }
 
 <*
@@ -328,45 +329,46 @@ fn void Registry.unload(&self, ulong id, String name) => @pool()
 *>
 fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
 {
-    if (self.running_unloads)
+    if (self.has_state(UNLOADING))
     {
-        // The loader of the file can be on its way out, and then nothing frees what it loads now.
-        self.log.error("'%s' did not load: a loader frees an asset now.", file.path);
+        // The serializer of the file can be on its way out, and then nothing frees what it loads now.
+        self.log.error("'%s' did not load: a serializer frees an asset now.", file.path);
         return NOT_LOADED~;
     }
-    if (file.state == LOADING)
+    if (file.state == LOADING || file.state == BAKING)
     {
         self.log.error("'%s' did not load: it needs itself.", file.path);
         return NOT_LOADED~;
     }
 
     file.state = LOADING;
-    self.running_loads++;
     defer
     {
         // A reload that failed keeps the old asset.
         file.state = file.asset ? LOADED : FAILED;
-        self.running_loads--;
     }
 
-    assets::Loader* loader = self.loader_of(file);
-    if (!loader)
+    String? path = bake(self, file.path);
+    if (catch path) return NOT_LOADED~; // The log says why.
+    assets::Serializer* serializer = self.serializer_of(file);
+    if (!serializer)
     {
-        self.log.error("'%s' did not load: no loader of '%s' reads its extension.", file.path, file.asset_type);
+        self.log.error("'%s' did not load: no serializer of '%s' reads its extension.", file.path, file.asset_type);
         return NOT_LOADED~;
     }
-    String? meta = self.files.try_read_text(tmem, string::tformat("%s%s", file.path, META_EXT));
-    String? data = self.files.try_read_text(tmem, file.path);
+    String? meta = self.files.try_read_text(tmem, string::tformat("%s%s", path, META_EXT));
+    String? data = self.files.try_read_text(tmem, path);
     if (catch meta, data)
     {
         self.log.error("'%s' did not load: the file or its meta file did not read.", file.path);
         return NOT_LOADED~;
     }
 
-    void* asset = alloc::calloc(self.allocator, loader.size);
-    if (loader.defaults) mem::copy(asset, loader.defaults, loader.size);
-    assets::Source source = { .registry = self, .path = file.path, .meta = meta, .data = (char[])data };
-    if (catch err = loader.try_fill(&source, asset))
+    void* asset = self.new_asset(serializer);
+    assets::Source source = {
+        .registry = self, .id = self.id_of(file.path), .path = path, .meta = meta, .data = (char[])data
+    };
+    if (catch err = serializer.load(&source, asset))
     {
         alloc::free(self.allocator, asset);
         self.log.error("'%s' did not load: %s.", file.path, err);
@@ -374,7 +376,20 @@ fn void? Registry.try_load_file(&self, assets::File* file) => @pool()
     }
 
     file.asset = asset;
-    file.version = ++self.last_version;
+    file.version++;
+    file.free_traits(self.allocator); // They can be from before the last save.
+}
+
+<*
+ @param [&inout] self
+ @param [&in] serializer
+ @return "with the defaults of the serializer, from the allocator of the registry"
+*>
+fn void* Registry.new_asset(&self, assets::Serializer* serializer)
+{
+    void* asset = alloc::calloc(self.allocator, serializer.size);
+    if (serializer.defaults) mem::copy(asset, serializer.defaults, serializer.size);
+    return asset;
 }
 
 <*
@@ -393,19 +408,20 @@ fn void Registry.drop_asset(&self, assets::File* file)
 }
 
 <*
- Frees `asset`, which the loader of `file` made.
+ Frees `asset`, which the serializer of `file` made.
 
  @param [&inout] self
- @param [&in] file
+ @param [&inout] file
  @param [&inout] asset
 *>
 fn void Registry.free_asset(&self, assets::File* file, void* asset)
 {
-    self.running_unloads++;
-    defer self.running_unloads--;
-    // Its loader is there: the registry drops the assets of a loader before a different one takes its place.
-    assets::Loader* loader = self.loader_of(file);
-    if (loader && loader.unload) loader.unload(self, asset);
+    assets::FileState before = file.state;
+    file.state = UNLOADING;
+    defer file.state = before;
+    // Its serializer is there: the registry drops the assets of a serializer before a different one takes its place.
+    assets::Serializer* serializer = self.serializer_of(file);
+    if (serializer && serializer.unload) serializer.unload(self, asset);
     alloc::free(self.allocator, asset);
 }
 

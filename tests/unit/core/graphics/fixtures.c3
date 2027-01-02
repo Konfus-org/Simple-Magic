@@ -69,8 +69,12 @@ macro @with_scene(; @body(app::Application* app, Machine* machine))
     {
         app.world.entities = domains::ENTITIES;
         app.world.backend = &entities;
-        app.assets.register_loader(assets::loader{assets::Texture}({ "picture" }, &try_load_picture, &unload_picture));
-        app.assets.register_loader(assets::loader{assets::Shader}({ "program" }, &try_load_program));
+        app.assets.register_serializer(
+            assets::serializer{assets::Texture}({ "picture" }, &try_load_picture, &unload_picture)
+        );
+        app.assets.register_serializer(
+            assets::serializer{assets::Shader}({ "program" }, &try_load_program, &unload_program)
+        );
         @body(app, machine);
     };
 }
@@ -188,4 +192,13 @@ fn void unload_picture(assets::Registry* registry, assets::Texture* texture)
 fn void? try_load_program(assets::Source* source, assets::Shader* shader)
 {
     if (!source.data.len) return NOT_FOUND~;
+}
+
+<*
+ @param [&inout] registry
+ @param [&inout] shader
+*>
+fn void unload_program(assets::Registry* registry, assets::Shader* shader)
+{
+    alloc::free(registry.allocator, shader.code);
 }

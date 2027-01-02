@@ -59,10 +59,10 @@ fn void Gem.load(&self, String verb = "Loaded")
 fn void Gem.unload(&self)
 {
     // Before `on_unload`, which can close the library that frees the assets.
-    foreach_r (&made : self.registrations) if (made.kind == ASSET_LOADER) made.undo(self.app);
+    foreach_r (&made : self.registrations) if (made.kind == ASSET_SERIALIZER) made.undo(self.app);
     if (self.description.hooks.on_unload) self.description.hooks.on_unload(self);
     self.unbind();
-    foreach_r (&made : self.registrations) if (made.kind != ASSET_LOADER) made.undo(self.app);
+    foreach_r (&made : self.registrations) if (made.kind != ASSET_SERIALIZER) made.undo(self.app);
     self.registrations.clear();
 }
 
@@ -179,16 +179,16 @@ fn bool Gem.register_command(&self, cli::Command command)
 }
 
 <*
- Registers `loader` until the gem unloads. The engine then frees the assets that it loaded, before `on_unload`.
+ Registers `serializer` until the gem unloads. The engine then frees the assets that it loaded, before `on_unload`.
 
  @param [&inout] self
- @return "false if a loader calls this"
- @require loader.load != null
+ @return "false if a serializer calls this"
+ @require serializer.load != null
 *>
-fn bool Gem.register_asset_loader(&self, assets::Loader loader)
+fn bool Gem.register_asset_serializer(&self, assets::Serializer serializer)
 {
-    if (!self.app.assets.register_loader(loader)) return false;
-    self.registrations.push({ .kind = ASSET_LOADER, .asset_loader = loader });
+    if (!self.app.assets.register_serializer(serializer)) return false;
+    self.registrations.push({ .kind = ASSET_SERIALIZER, .asset_serializer = serializer });
     return true;
 }
 
@@ -202,6 +202,31 @@ fn bool Gem.register_component(&self, ecs::ComponentType type)
 {
     if (!self.app.world.register_component(type)) return false;
     self.registrations.push({ .kind = COMPONENT_TYPE, .component_type = type });
+    return true;
+}
+
+<*
+ Bakes each asset of the type with `baker` until the gem unloads.
+
+ @param [&inout] self
+ @require baker.bake != null
+*>
+fn void Gem.register_baker(&self, assets::Baker baker)
+{
+    self.app.assets.register_baker(baker);
+    self.registrations.push({ .kind = BAKER, .baker = baker });
+}
+
+<*
+ Lets a meta file name the trait type until the gem unloads.
+
+ @param [&inout] self
+ @return "false if a type with the same name in a different module is there"
+*>
+fn bool Gem.register_asset_trait(&self, assets::TraitType type)
+{
+    if (!self.app.assets.register_trait(type)) return false;
+    self.registrations.push({ .kind = ASSET_TRAIT, .asset_trait = type });
     return true;
 }
 

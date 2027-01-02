@@ -10,8 +10,8 @@ excuse BAD_TEXTURE;
 // --- Types ---
 
 <*
- A picture, or an empty one that a camera draws into. A gem has the loaders of the picture files. The core reads only a
- `.texture` file, which has the fields in JSON. This one is for a camera:
+ A picture, or an empty one that a camera draws into. A gem has the serializers of the picture files. The core reads
+ only a `.texture` file, which has the fields in JSON. This one is for a camera:
 
      { "width": 512, "height": 512 }
 *>
@@ -27,8 +27,8 @@ struct Texture
 
 // --- Public API ---
 
-<* Makes the loader of `.texture` files, which each app has. *>
-fn assets::Loader texture_loader() => json_loader{Texture}();
+<* Makes the serializer of `.texture` files, which each app has. *>
+fn assets::Serializer texture_serializer() => json_serializer{Texture}();
 
 <*
  @param [&in] self

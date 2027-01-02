@@ -16,7 +16,7 @@ import filament::shaders, filament_c, std::hash::fnv64a, magic;
 fn ulong compiler_version(graphics::ShaderCompiler* compiler)
 {
     ulong version;
-    $if build::HOT_RELOAD:
+    $if build::CAN_BAKE:
         version = hash_on(version, $embed("compiler.c3"));
         version = hash_on(version, $embed("compiler.cpp"));
         version = hash_on(version, $embed("deps.sh"));

@@ -56,8 +56,8 @@ fn int main(String[] args)
             .root = ".",
             .gem_folder = "Gems",
             // The files that a person edits, so that a change shows at once. A release has a baked copy of them.
-            .asset_folder = build::HOT_RELOAD ? "../../../samples/cubes/Assets" : "Assets/cubes",
-            .cache_folder = "../../../deps/baked/cubes",
+            .asset_folder = build::CAN_BAKE ? "../../../samples/cubes/Assets" : "Assets/cubes",
+            .baked_folder = "../../../deps/baked/cubes",
         },
     };
     return app.run(args, config);

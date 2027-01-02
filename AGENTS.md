@@ -62,7 +62,11 @@ Write replies, docs and comments in Simplified Technical English (the ste-docs s
 | gem | A plugin: a dynamic library that the engine loads, reloads and unloads. |
 | hook | A function of a gem or a program that the engine calls, such as `on_load`. |
 | Api | A table of functions that a gem can replace, such as `platform::WindowApi`. |
-| domain | An asset: a part of a world, whose entities load and unload as one, such as a house or a level. |
+| level | A simpler version of a model, which the gem `lod` shows when the model is far from the camera. |
+| serializer | The functions that load and save the assets of one type from one file format. |
+| baker | A function that changes an asset before the app uses it, or adds more assets, such as the levels of a model. A type can have more than one. |
+| trait | Data that a gem adds to an asset, in the `.meta` file of the asset, such as `lod::Lod`. An entity has components, an asset has traits. |
+| domain | An asset: a part of a world, whose entities load and unload as one, such as a house or a forest. |
 | chunk | A place in the world where the gem `world_streaming` loads a domain when the camera of a player comes near. |
 | hot reload | The engine swaps one gem while the app runs. The state slot of the gem stays. |
 | warm reload | The engine closes the app and opens it again in the same process. |

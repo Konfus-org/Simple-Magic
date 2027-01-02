@@ -465,7 +465,7 @@ fn ulong Resources.version_of_material(&self, assets::Handle{assets::Material} h
 fn ulong add_version(ulong hash, ulong version) => (hash ^ version) * 0x100_0000_01b3;
 
 <*
- Gives the version of the asset, or 0 if it is not there. This loads an asset again whose loader changed.
+ Gives the version of the asset, or 0 if it is not there. This loads an asset again whose serializer changed.
 
  @param [&inout] self
 *>

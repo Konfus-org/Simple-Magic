@@ -39,13 +39,23 @@ fn uint describe(void* out, uint abi) @export("mg_gem_describe")
 // --- Private API ---
 
 module assimp @private;
-import std::collections::list, std::encoding::json, assimp_c, magic;
+import std::collections::list, std::encoding::json, std::hash::fnv64a, assimp_c, magic;
 
 <* @param [&inout] gem *>
 fn void on_load(gems::Gem* gem)
 {
-    gem.register_asset_loader(
-        assets::loader{assets::Model}({ "glb", "gltf", "fbx", "obj" }, &try_load_model, &unload_model)
+    ulong version;
+    $if build::CAN_BAKE:
+        // The hash of what reads a model, so that nobody has to give the serializer a new number.
+        version = version * 31 + fnv64a::hash($embed("assimp.c3"));
+        version = version * 31 + fnv64a::hash($embed("bindings.c3"));
+        version = version * 31 + fnv64a::hash($embed("wrapper.c"));
+        version = version * 31 + fnv64a::hash($embed("CMakeLists.txt"));
+        version = version * 31 + fnv64a::hash($embed("deps.sh"));
+    $endif
+    String[*] extensions = { "glb", "gltf", "fbx", "obj" };
+    gem.register_asset_serializer(
+        assets::serializer{assets::Model}(extensions[..], &try_read_model, &assets::unload_model, version)
     );
 }
 
@@ -53,7 +63,7 @@ fn void on_load(gems::Gem* gem)
  @param [&in] source
  @param [&inout] model
 *>
-fn void? try_load_model(assets::Source* source, assets::Model* model)
+fn void? try_read_model(assets::Source* source, assets::Model* model)
 {
     @pool()
     {
@@ -78,31 +88,21 @@ fn void? try_load_model(assets::Source* source, assets::Model* model)
             if (indices) used.push(material);
         }
 
-        model.meshes = alloc::new_array(source.registry.allocator, assets::Mesh, used.len());
-        defer catch unload_model(source.registry, model);
+        Allocator allocator = source.registry.allocator;
+        defer catch
+        {
+            assets::free_meshes(allocator, model.meshes);
+            *model = {};
+        }
+        model.meshes = alloc::new_array(allocator, assets::Mesh, used.len());
         foreach (i, &mesh : model.meshes)
         {
-            copy_mesh(source.registry.allocator, scene, used[i], mesh);
+            copy_mesh(allocator, scene, used[i], mesh);
             mesh.material_slot = (uint)i;
             to_engine_space(mesh, options.origin);
             mesh.try_check()!;
         }
     };
-}
-
-<*
- @param [&in] registry
- @param [&inout] model
-*>
-fn void unload_model(assets::Registry* registry, assets::Model* model)
-{
-    foreach (mesh : model.meshes)
-    {
-        alloc::free(registry.allocator, mesh.vertices);
-        alloc::free(registry.allocator, mesh.indices);
-    }
-    alloc::free(registry.allocator, model.meshes);
-    *model = {};
 }
 
 <* @param [&out] mesh *>
@@ -139,7 +139,8 @@ fn void to_engine_space(assets::Mesh* mesh, float[3] origin)
 }
 
 <*
- Assimp gets each file through the files of the app, so that a gem can supply them.
+ Assimp gets each file through the files of the app, so that a gem can supply them, and so that a change of a file that
+ the model names, such as the `.bin` of a `.gltf`, bakes the model again.
 
  @param [&in] context : "the `assets::Source` of the model"
  @param [&out] size
@@ -148,7 +149,7 @@ fn char* open_file(void* context, ZString path, usz* size)
 {
     assets::Source* source = context;
     platform::FileSystem* files = source.registry.files;
-    char[]? data = files.api.try_read_file(files, source.registry.allocator, path.str_view());
+    String? data = files.try_read_text(source.registry.allocator, path.str_view());
     if (catch data) return null;
     *size = data.len;
     return data.ptr;

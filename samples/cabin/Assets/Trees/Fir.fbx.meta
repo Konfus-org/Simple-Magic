@@ -1,1 +1,10 @@
-{ "id": 300002 }
+{
+    "id": 300002,
+    "Lod": {
+        "levels": [
+            { "distance": 40, "triangles": 0.25 },
+            { "distance": 75, "triangles": 0.06 },
+            { "distance": 150, "triangles": 0.015 }
+        ]
+    }
+}

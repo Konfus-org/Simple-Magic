@@ -20,9 +20,10 @@ struct JsonEntry
 <*
  Fills in `out` from `text`. A part that the text leaves out keeps its value, and a name that is not a field is ignored.
 
- A handle is the id of its asset, an enum is the name of its value, a vector is an array, and a rotation is the three
- angles of `maths::rotation`. A slice with one item can be the item. A slice of a struct that has only a `String name`
- and one more field can be an object, such as `{ "speed": 2 }` for an item with the name `speed`.
+ A handle is the id of its asset, such as `12` or `{ "id": 12 }`, an enum is the name of its value, a vector is an
+ array, and a rotation is the three angles of `maths::rotation`. A slice with one item can be the item. A slice of a
+ struct that has only a `String name` and one more field can be an object, such as `{ "speed": 2 }` for an item with
+ the name `speed`.
 
      Spell spell = DEFAULT_SPELL;
      assets::try_read_json{Spell}(allocator, `{ "damage": 8, "color": [1, 0, 0] }`, &spell)!;
@@ -89,7 +90,27 @@ fn void? try_read_value(json::JsonDeserializer* reader, Value* out) <Value>
     json::skip_whitespace(reader);
     $switch:
         $case is_handle(Value):
-            try_read_value{ulong}(reader, &out.id)!;
+            if (json::peek_char(reader) == '{') // As the JSON writer of C3 gives it.
+            {
+                bool has_id; // Without it, a wrong name such as `Id` would make an empty handle.
+                json::@read_entries(reader; String key)
+                {
+                    if (key == "id")
+                    {
+                        has_id = true;
+                        try_read_value{ulong}(reader, &out.id)!;
+                    }
+                    else
+                    {
+                        try_skip_value(reader)!;
+                    }
+                }!;
+                if (!has_id) return encoding::MALFORMED_DATA~;
+            }
+            else
+            {
+                try_read_value{ulong}(reader, &out.id)!;
+            }
             if (out.has_failed()) return json::INVALID_NUMBER~; // No meta file can have this id.
         $case Value == maths::Quaternion:
             maths::Vector3 angles;

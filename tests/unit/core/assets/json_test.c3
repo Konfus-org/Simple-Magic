@@ -48,6 +48,26 @@ struct Size
     float width;
 }
 
+enum Mood2
+{
+    GLAD,
+    SAD,
+}
+
+<* A value with a field of each kind that a trait can have. *>
+struct Written
+{
+    int age;
+    Mood2 mood;
+    maths::Vector3 place;
+    String name;
+    float[] lengths;
+    ushort[2] pairs;
+    assets::Handle{assets::Texture} icon;
+    bool is_dry;
+    double exact;
+}
+
 // --- Public API ---
 
 fn void json_fills_in_each_kind_of_field() @test
@@ -254,6 +274,68 @@ fn void an_array_can_end_with_a_comma() @test
     test::eq(@ok(try_read(`{ "legs": [4, 5,] }`, &beast)), true);
 
     test::eq(beast.legs[1], (char)5);
+}
+
+fn void a_handle_can_be_its_id_or_an_object_with_the_id() @test
+{
+    String[*] texts = {
+        `{ "song": 12 }`,
+        `{ "song": { "id": 12 } }`,
+        `{ "song": { "title": "Roar", "id": 12 } }`,
+    };
+    foreach (text : texts)
+    {
+        Beast beast;
+        defer free(&beast);
+
+        try_read(text, &beast)!!;
+
+        test::eq(beast.song.id, 12UL);
+    }
+}
+
+fn void an_object_with_a_wrong_id_is_no_handle() @test
+{
+    test::ne(fault_of(`{ "song": { "id": "12" } }`), (fault){});
+    test::ne(fault_of(`{ "song": {} }`), (fault){});
+    test::ne(fault_of(`{ "song": { "Id": 12 } }`), (fault){});
+    test::ne(fault_of(`{ "song": { "id": -1 } }`), (fault){});
+    test::ne(fault_of(`{ "song": { "id": 12 }`), (fault){});
+}
+
+<* The baker writes a trait with the JSON writer of C3, and the app reads it with `try_read_json`. *>
+fn void try_read_json_reads_what_the_json_writer_of_c3_gives() @test => @pool()
+{
+    float[*] lengths = { 1.00000012, -2.5e-20 }; // The first one needs 9 digits.
+    Written value = {
+        .age = -7,
+        .mood = Mood2.SAD,
+        .place = { 1, 2, 3 },
+        .name = "a \"b\" \\ \n\x01",
+        .lengths = &lengths,
+        .pairs = { 5, 6 },
+        .icon = { 12 },
+        .is_dry = true,
+        .exact = 0.30000000000000004, // It needs 17 digits.
+    };
+    DString text;
+    text.tinit();
+
+    json::marshal_to(&text, value)!!;
+    Written back;
+    assets::try_read_json{Written}(tmem, text.str_view(), &back)!!;
+
+    test::eq(back.age, value.age);
+    test::eq(back.mood, value.mood);
+    test::eq(back.place, value.place);
+    test::eq(back.name, value.name);
+    test::eq(back.lengths.len, 2);
+    test::eq(back.lengths[0], lengths[0]);
+    test::eq(back.lengths[1], -2.5e-20f);
+    test::eq(back.pairs[1], (ushort)6);
+    test::eq(back.icon.id, 12UL);
+    test::eq(back.is_dry, true);
+    test::eq(back.exact, value.exact);
 }
 
 // --- Private API ---

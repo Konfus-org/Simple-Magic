@@ -166,25 +166,6 @@ fn void a_domain_of_the_wrong_type_gives_one_error() @test
     };
 }
 
-fn void a_domain_whose_type_gets_right_gets_its_entities() @test
-{
-    @with_world(; app::Application* app, ecs::World* world, Machine* machine)
-    {
-        machine.files[1].text = `{ "id": 7, "type": "Material" }`;
-        app.assets.reload("Assets/a.domain");
-        ecs::LoadedDomain domain = world.try_load(FIRST) ?? 0;
-        test::eq((ulong)marked(world, 7), 0UL);
-        machine.files[1].text = `{ "id": 7, "type": "Domain" }`;
-
-        app.assets.reload("Assets/a.domain");
-        world.reload();
-
-        test::ne((ulong)marked(world, 7), 0UL);
-        world.unload(domain);
-        test::@error(assets::try_get(&app.assets, FIRST), assets::NOT_LOADED);
-    };
-}
-
 fn void an_empty_handle_loads_no_domain() @test
 {
     @with_world(; app::Application* app, ecs::World* world, Machine* machine)

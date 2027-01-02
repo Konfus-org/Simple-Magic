@@ -53,10 +53,10 @@ struct ShaderTexture
 
 // --- Public API ---
 
-<* Makes the loader of `.material` files, which each app has. *>
-fn assets::Loader material_loader()
+<* Makes the serializer of `.material` files, which each app has. *>
+fn assets::Serializer material_serializer()
 {
-    return json_loader{Material}(&DEFAULT_MATERIAL);
+    return json_serializer{Material}(&DEFAULT_MATERIAL);
 }
 
 <*

@@ -29,7 +29,7 @@ struct Dirs
     String root;
     String gem_folder;
     String asset_folder;
-    String cache_folder; // For the baked assets of an app that is not a release. Empty for a bake at each start.
+    String baked_folder; // What the baker of an app that is not a release writes. Empty for `Baked`.
 }
 
 <* The engine instance, which owns each registry, the gem loader, and each part that a program or a gem uses. *>
@@ -115,8 +115,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     self.events.init(self.memory.allocator(EVENT));
     self.events.register(self, &on_request_exit);
     self.apis.init(self);
-    // Before the gems, which can register a loader and load an asset. The search for the assets thus uses the default
-    // `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
+    // Before the gems, which can register a serializer and load an asset. The search for the assets thus uses the
+    // default `FileSystem`, and a gem that replaces `FileSystem` must have the same files.
     if (build::HOT_RELOAD && self.dirs.asset_folder.len && self.files.has_dir(self.dirs.asset_folder))
     {
         // Before the search, so that a file that changes during it is a change.
@@ -129,9 +129,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
         self.dirs.asset_folder,
         &self.events,
         &self.shader_compiler,
-        self.dirs.cache_folder
+        self.dirs.baked_folder ?: "Baked"
     );
-    self.assets.loads_nothing = self.bake.is_due;
     // Before the gems, which can register a component type.
     self.world.init(self.memory.allocator(ENTITY), &self.assets, &self.log);
     self.renderer.init(self.memory.allocator(RENDERING), &self.assets, &self.log);
@@ -153,8 +152,8 @@ fn void Application.open(&self, String[] args, app::Config config = {})
     }
     if (config.hooks && &config.hooks.on_init) config.hooks.on_init(self);
 
-    // After the program, which can register a loader.
-    $if build::IS_CHECKED:
+    // After the program, which can register a serializer.
+    $if build::CAN_BAKE:
         if (self.bake.is_due && self.state != ERROR) self.state = self.bake_assets() ? EXITING : ERROR;
     $endif
 }
@@ -408,7 +407,7 @@ fn bool Application.bake_assets(&self)
         self.log.error("There is no folder '%s' with assets to bake.", folder);
         return false;
     }
-    return self.assets.bake_all(folder, self.bake.output);
+    return self.assets.bake_all(self.bake.output);
 }
 
 <*

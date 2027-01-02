@@ -11,7 +11,7 @@ excuse BAD_MESH;
 
 <*
  The meshes of one file, in the space of the engine: +X right, +Y up, +Z forward, in metres. The front of a triangle is
- the side from which its vertices go clockwise. A `.model` file has its fields in JSON.
+ the side from which its vertices go clockwise.
 *>
 struct Model
 {
@@ -36,10 +36,19 @@ struct Vertex
 
 // --- Public API ---
 
-<* Makes the loader of `.model` files, which each app has. *>
-fn assets::Loader model_loader()
+<* Makes the serializer of `.model` files, which each app has. *>
+fn assets::Serializer model_serializer() => json_serializer{Model}();
+
+<*
+ Frees the meshes of a model, for the serializer of a gem.
+
+ @param [&inout] registry
+ @param [&inout] model
+*>
+fn void unload_model(assets::Registry* registry, assets::Model* model)
 {
-    return json_loader{Model}();
+    free_meshes(registry.allocator, model.meshes);
+    model.meshes = {};
 }
 
 <*
@@ -54,7 +63,8 @@ fn void? Model.try_check(&self)
 }
 
 <*
- Makes sure that a renderer can draw the mesh. A loader calls it, because a bad index makes the GPU read other memory.
+ Makes sure that a renderer can draw the mesh. A serializer calls it, because a bad index makes the GPU read other
+ memory.
 
  @param [&in] self
  @return? BAD_MESH
@@ -68,9 +78,19 @@ fn void? Mesh.try_check(&self)
     }
 }
 
+<* @param [in] meshes : "with all that they own from `allocator`" *>
+fn void free_meshes(Allocator allocator, assets::Mesh[] meshes)
+{
+    foreach (mesh : meshes)
+    {
+        alloc::free(allocator, mesh.vertices);
+        alloc::free(allocator, mesh.indices);
+    }
+    alloc::free(allocator, meshes);
+}
+
 // --- Private API ---
 
 module magic::assets @private;
-import magic;
 
 $assert assets::Vertex::size == 32 : "A renderer gives the vertices to the GPU as they are.";

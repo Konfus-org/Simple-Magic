@@ -21,7 +21,8 @@ struct Handle <Asset>
 }
 
 <*
- For a field that the loader of its struct leaves alone. The loader of JSON loads the asset of each other handle:
+ For a field that the serializer of its struct leaves alone. The serializer of JSON loads the asset of each other
+ handle:
 
      assets::Handle{assets::Domain} domain @Lazy;
 *>

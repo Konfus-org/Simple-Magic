@@ -1,4 +1,4 @@
-<* Tests of the registry: which files are assets, how the users of an asset count, and what a new loader does. *>
+<* Tests of the registry: which files are assets, how the users of an asset count, and what a new serializer does. *>
 module magic::tests::assets;
 import magic, magic::tests::assets::other;
 
@@ -11,7 +11,7 @@ const FakeFile[*] PAGE_AND_NOTE = { PAGE_FILE, PAGE_META, FIRST_FILE, FIRST_META
 
 // --- Public API ---
 
-fn void init_registers_the_loaders_of_the_engine() @test
+fn void init_registers_the_serializers_of_the_engine() @test
 {
     support::@with_machine(; Machine* machine)
     {
@@ -22,12 +22,12 @@ fn void init_registers_the_loaders_of_the_engine() @test
         registry.init(mem, &files, &log, "");
         defer registry.free();
 
-        test::eq(registry.loaders.len(), 5);
-        test::@check(registry.loaders[0].can_read("a.model"), "no loader reads a model");
-        test::@check(registry.loaders[1].can_read("a.material"), "no loader reads a material");
-        test::@check(registry.loaders[2].can_read("a.domain"), "no loader reads a domain");
-        test::@check(registry.loaders[3].can_read("a.glsl"), "no loader reads a shader");
-        test::@check(registry.loaders[4].can_read("a.texture"), "no loader reads a texture");
+        test::eq(registry.serializers.items.len(), 5);
+        test::@check(registry.serializers.items[0].can_read("a.model"), "no serializer reads a model");
+        test::@check(registry.serializers.items[1].can_read("a.material"), "no serializer reads a material");
+        test::@check(registry.serializers.items[2].can_read("a.domain"), "no serializer reads a domain");
+        test::@check(registry.serializers.items[3].can_read("a.glsl"), "no serializer reads a shader");
+        test::@check(registry.serializers.items[4].can_read("a.texture"), "no serializer reads a texture");
     };
 }
 
@@ -143,7 +143,7 @@ fn void try_load_refuses_a_handle_of_a_different_type() @test
         Page*? page = assets::try_load(registry, (assets::Handle{Page}){ 1 });
 
         test::eq(@catch(page), assets::NOT_LOADED);
-        test::eq(machine.heard.count("it is a 'Note', and the handle is of a 'magic.tests.assets.Page'"), 1);
+        test::eq(machine.heard.count("it is a 'magic.tests.assets.Note', and the handle is of a 'magic."), 1);
     };
 }
 
@@ -169,29 +169,29 @@ fn void try_load_refuses_a_type_that_only_shares_the_name() @test
     };
 }
 
-fn void try_load_refuses_an_extension_that_the_loader_does_not_read() @test
+fn void try_load_refuses_an_extension_that_the_serializer_does_not_read() @test
 {
-    FakeFile[*] files = { { "first.png", "one" }, { "first.png.meta", `{ "id": 1, "type": "Note" }` } };
+    FakeFile[*] files = { { "first.png", "one" }, { "first.png.meta", `{ "id": 1 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         Note*? note = assets::try_load(registry, FIRST);
 
         test::eq(@catch(note), assets::NOT_LOADED);
-        test::eq(machine.heard.count("no loader of"), 1);
+        test::eq(machine.heard.count("no serializer of"), 1);
     };
 }
 
-fn void try_load_says_that_a_type_has_no_loader() @test
+fn void try_load_says_that_a_type_has_no_serializer() @test
 {
-    FakeFile[*] files = { { "a.bin", "one" }, { "a.bin.meta", `{ "id": 1, "type": "Note" }` } };
+    FakeFile[*] files = { { "a.bin", "one" }, { "a.bin.meta", `{ "id": 1 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.unregister_loader(note_loader());
+        registry.unregister_serializer(note_serializer());
 
         Note*? note = assets::try_load(registry, FIRST);
 
         test::eq(@catch(note), assets::NOT_LOADED);
-        test::eq(machine.heard.count("no loader of"), 1);
+        test::eq(machine.heard.count("no serializer of"), 1);
     };
 }
 
@@ -245,7 +245,7 @@ fn void an_asset_that_needs_itself_does_not_load() @test
 {
     @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{Page}({ "page" }, &try_load_itself));
+        registry.register_serializer(assets::serializer{Page}({ "page" }, &try_load_itself));
 
         Page*? page = assets::try_load(registry, PAGE);
 
@@ -254,11 +254,11 @@ fn void an_asset_that_needs_itself_does_not_load() @test
     };
 }
 
-fn void the_loader_gets_the_text_of_the_meta_file() @test
+fn void the_serializer_gets_the_text_of_the_meta_file() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(meta_loader());
+        registry.register_serializer(meta_serializer());
 
         (void)assets::try_load(registry, FIRST);
 
@@ -266,82 +266,82 @@ fn void the_loader_gets_the_text_of_the_meta_file() @test
     };
 }
 
-fn void register_loads_an_asset_in_use_again_with_the_new_loader() @test
+fn void register_loads_an_asset_in_use_again_with_the_new_serializer() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
 
-        registry.register_loader(meta_loader());
+        registry.register_serializer(meta_serializer());
 
         test::eq(text_of(registry, FIRST), FIRST_META.text);
     };
 }
 
-fn void unregister_gives_the_type_the_loader_that_it_had() @test
+fn void unregister_gives_the_type_the_serializer_that_it_had() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(meta_loader());
+        registry.register_serializer(meta_serializer());
         (void)assets::try_load(registry, FIRST);
 
-        registry.unregister_loader(meta_loader());
+        registry.unregister_serializer(meta_serializer());
 
         test::eq(text_of(registry, FIRST), "one");
     };
 }
 
-fn void unregister_removes_the_loader_with_the_same_extensions() @test
+fn void unregister_removes_the_serializer_with_the_same_extensions() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        assets::Loader older = assets::loader{Note}({ "old" }, &try_load_meta, &unload_note);
-        registry.register_loader(older);
-        registry.register_loader(meta_loader());
+        assets::Serializer older = assets::serializer{Note}({ "old" }, &try_load_meta, &unload_note);
+        registry.register_serializer(older);
+        registry.register_serializer(meta_serializer());
 
-        registry.unregister_loader(older);
+        registry.unregister_serializer(older);
 
         (void)assets::try_load(registry, FIRST);
         test::eq(text_of(registry, FIRST), FIRST_META.text);
     };
 }
 
-fn void unregister_removes_the_loader_with_the_same_defaults() @test
+fn void unregister_removes_the_serializer_with_the_same_defaults() @test
 {
-    FakeFile[*] files = { { "a.tint", "{}" }, { "a.tint.meta", `{ "id": 9, "type": "Tint" }` } };
+    FakeFile[*] files = { { "a.tint", "{}" }, { "a.tint.meta", `{ "id": 9 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         Tint first = { 1 };
         Tint second = { 2 };
-        registry.register_loader(assets::json_loader{Tint}(&first));
-        registry.register_loader(assets::json_loader{Tint}(&second));
+        registry.register_serializer(assets::json_serializer{Tint}(&first));
+        registry.register_serializer(assets::json_serializer{Tint}(&second));
 
-        registry.unregister_loader(assets::json_loader{Tint}(&first));
+        registry.unregister_serializer(assets::json_serializer{Tint}(&first));
 
         Tint*? tint = assets::try_load(registry, (assets::Handle{Tint}){ 9 });
         test::eq(tint.value ?? 0, 2);
-        registry.unregister_loader(assets::json_loader{Tint}(&second));
+        registry.unregister_serializer(assets::json_serializer{Tint}(&second));
     };
 }
 
-fn void unregister_of_a_loader_that_is_not_in_use_keeps_the_assets() @test
+fn void unregister_of_a_serializer_that_is_not_in_use_keeps_the_assets() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(meta_loader());
+        registry.register_serializer(meta_serializer());
         (void)assets::try_load(registry, FIRST);
 
-        registry.unregister_loader(note_loader());
+        registry.unregister_serializer(note_serializer());
 
         test::eq(text_of(registry, FIRST), FIRST_META.text);
     };
 }
 
-fn void two_types_with_one_name_each_keep_their_loader() @test
+fn void two_types_with_one_name_each_keep_their_serializer() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{other::Note}({ "txt" }, &try_load_other));
+        registry.register_serializer(assets::serializer{other::Note}({ "txt" }, &try_load_other));
 
         (void)assets::try_load(registry, FIRST);
 
@@ -354,24 +354,24 @@ fn void try_get_logs_one_time_that_an_asset_does_not_load_again() @test
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
-        registry.unregister_loader(note_loader());
+        registry.unregister_serializer(note_serializer());
 
         (void)assets::try_get(registry, FIRST);
         (void)assets::try_get(registry, FIRST);
 
-        test::eq(machine.heard.count("no loader of"), 1);
+        test::eq(machine.heard.count("no serializer of"), 1);
     };
 }
 
-fn void a_new_loader_lets_an_asset_that_failed_load_again() @test
+fn void a_new_serializer_lets_an_asset_that_failed_load_again() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
-        registry.unregister_loader(note_loader());
+        registry.unregister_serializer(note_serializer());
         (void)assets::try_get(registry, FIRST);
 
-        registry.register_loader(note_loader());
+        registry.register_serializer(note_serializer());
 
         test::eq(text_of(registry, FIRST), "one");
     };
@@ -401,7 +401,7 @@ fn void a_meta_file_that_is_not_an_object_makes_no_asset() @test
 
 fn void a_meta_file_with_only_an_id_makes_an_asset() @test
 {
-    @with_assets(NOTE_WITH_NO_TYPE[..]; assets::Registry* registry, Machine* machine)
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
 
@@ -410,9 +410,9 @@ fn void a_meta_file_with_only_an_id_makes_an_asset() @test
     };
 }
 
-fn void a_file_with_no_type_refuses_a_handle_that_its_loaders_do_not_make() @test
+fn void a_file_refuses_a_handle_that_its_serializers_do_not_make() @test
 {
-    @with_assets(NOTE_WITH_NO_TYPE[..]; assets::Registry* registry, Machine* machine)
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         test::eq(@catch(assets::try_load(registry, (assets::Handle{Page}){ 1 })), assets::NOT_LOADED);
         test::eq(machine.heard.count("'Assets/first.txt' did not load: it is a 'magic.tests.assets.Note'"), 1);
@@ -425,11 +425,11 @@ fn void a_file_with_no_type_refuses_a_handle_that_its_loaders_do_not_make() @tes
     };
 }
 
-fn void a_file_with_no_type_can_be_what_two_loaders_make() @test
+fn void a_file_can_be_what_two_serializers_make() @test
 {
-    @with_assets(NOTE_WITH_NO_TYPE[..]; assets::Registry* registry, Machine* machine)
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{Page}({ "txt" }, &try_load_empty_page));
+        registry.register_serializer(assets::serializer{Page}({ "txt" }, &try_load_empty_page));
 
         test::eq(@ok(assets::try_load(registry, FIRST)), true);
         assets::unload(registry, FIRST);
@@ -439,19 +439,7 @@ fn void a_file_with_no_type_can_be_what_two_loaders_make() @test
     };
 }
 
-fn void the_type_of_a_meta_file_wins_over_the_extension() @test
-{
-    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
-    {
-        registry.register_loader(assets::loader{Page}({ "txt" }, &try_load_empty_page));
-
-        test::eq(@catch(assets::try_load(registry, (assets::Handle{Page}){ 1 })), assets::NOT_LOADED);
-
-        test::eq(machine.heard.count("it is a 'Note', and the handle is of a '"), 1);
-    };
-}
-
-fn void a_file_that_no_loader_reads_says_so_and_loads_when_there_is_one() @test
+fn void a_file_that_no_serializer_reads_says_so_and_loads_when_there_is_one() @test
 {
     FakeFile[*] files = { { "a.tint", "one" }, { "a.tint.meta", `{ "id": 1 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
@@ -459,7 +447,7 @@ fn void a_file_that_no_loader_reads_says_so_and_loads_when_there_is_one() @test
         test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
         test::eq(machine.heard.count("reads its extension"), 1);
 
-        registry.register_loader(assets::loader{Note}({ "tint" }, &try_load_note, &unload_note));
+        registry.register_serializer(assets::serializer{Note}({ "tint" }, &try_load_note, &unload_note));
 
         test::eq(@ok(assets::try_load(registry, FIRST)), true);
     };
@@ -467,7 +455,7 @@ fn void a_file_that_no_loader_reads_says_so_and_loads_when_there_is_one() @test
 
 fn void a_file_that_gets_an_extension_of_a_different_type_is_an_error() @test
 {
-    @with_assets(NOTE_WITH_NO_TYPE[..]; assets::Registry* registry, Machine* machine)
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
         machine.files[0].name = "first.page";
@@ -476,23 +464,13 @@ fn void a_file_that_gets_an_extension_of_a_different_type_is_an_error() @test
         registry.register("Assets/first.page");
 
         test::eq(text_of(registry, FIRST), "");
-        test::eq(machine.heard.count("'Assets/first.page' did not load: no loader of '"), 1);
-    };
-}
-
-fn void a_meta_file_with_a_type_that_is_no_text_makes_no_asset() @test
-{
-    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": 1, "type": 5 }` } };
-    @with_assets(files[..]; assets::Registry* registry, Machine* machine)
-    {
-        test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
-        test::eq(machine.heard.count("so the app does not use it"), 1);
+        test::eq(machine.heard.count("'Assets/first.page' did not load: no serializer of '"), 1);
     };
 }
 
 fn void a_meta_file_with_an_id_that_is_a_text_makes_no_asset() @test
 {
-    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": "1", "type": "Note" }` } };
+    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": "1" }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         Note*? note = assets::try_load(registry, FIRST);
@@ -504,7 +482,7 @@ fn void a_meta_file_with_an_id_that_is_a_text_makes_no_asset() @test
 
 fn void a_meta_file_with_a_negative_id_makes_no_asset() @test
 {
-    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": -1, "type": "Note" }` } };
+    FakeFile[*] files = { FIRST_FILE, { "first.txt.meta", `{ "id": -1 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         Note*? note = assets::try_load(registry, FIRST);
@@ -516,7 +494,7 @@ fn void a_meta_file_with_a_negative_id_makes_no_asset() @test
 
 fn void a_meta_file_with_no_file_beside_it_makes_no_asset() @test
 {
-    @with_assets({ { "first.txt.meta", `{ "id": 1, "type": "Note" }` } }; assets::Registry* registry, Machine* machine)
+    @with_assets({ { "first.txt.meta", `{ "id": 1 }` } }; assets::Registry* registry, Machine* machine)
     {
         Note*? note = assets::try_load(registry, FIRST);
 
@@ -537,7 +515,7 @@ fn void a_file_with_no_meta_file_is_no_asset() @test
 
 fn void the_first_of_two_files_with_one_id_is_the_asset() @test
 {
-    FakeFile[*] files = { FIRST_FILE, FIRST_META, { "b.txt", "two" }, { "b.txt.meta", `{ "id": 1, "type": "Note" }` } };
+    FakeFile[*] files = { FIRST_FILE, FIRST_META, { "b.txt", "two" }, { "b.txt.meta", `{ "id": 1 }` } };
     @with_assets(files[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
@@ -554,8 +532,8 @@ fn void free_frees_each_asset_that_has_a_user() @test
     defer machine.free();
     app::Application app;
     app.open(support::NO_OPTIONS, machine.config());
-    app.assets.register_loader(note_loader());
-    app.assets.register_loader(page_loader());
+    app.assets.register_serializer(note_serializer());
+    app.assets.register_serializer(page_serializer());
     (void)assets::try_load(&app.assets, PAGE);
 
     app.close();
@@ -592,7 +570,7 @@ fn void a_try_get_with_the_wrong_type_does_not_stop_the_right_one() @test
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
-        registry.register_loader(meta_loader());
+        registry.register_serializer(meta_serializer());
 
         (void)assets::try_get(registry, (assets::Handle{other::Note}){ 1 });
 
@@ -612,20 +590,20 @@ fn void unload_refuses_a_handle_of_a_different_type() @test
         Note* after = assets::try_get(registry, FIRST) ?? null;
         test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
         test::eq((uptr)after, (uptr)note);
-        test::eq(machine.heard.count("'Assets/first.txt' keeps its user: it is a 'Note'"), 1);
+        test::eq(machine.heard.count("'Assets/first.txt' keeps its user: it is a 'magic.tests.assets.Note'"), 1);
     };
 }
 
-fn void an_asset_loads_again_when_the_loader_of_what_it_needs_comes_back() @test
+fn void an_asset_loads_again_when_the_serializer_of_what_it_needs_comes_back() @test
 {
     @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, PAGE);
-        registry.unregister_loader(note_loader());
-        registry.register_loader(page_loader());
+        registry.unregister_serializer(note_serializer());
+        registry.register_serializer(page_serializer());
         (void)assets::try_get(registry, PAGE);
 
-        registry.register_loader(note_loader());
+        registry.register_serializer(note_serializer());
 
         Page*? page = assets::try_get(registry, PAGE);
         test::eq(@ok(page), true);
@@ -636,21 +614,23 @@ fn void an_unload_function_cannot_load_an_asset() @test
 {
     @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{Page}({ "page" }, &try_load_empty_page, &unload_page_with_a_load));
+        registry.register_serializer(
+            assets::serializer{Page}({ "page" }, &try_load_empty_page, &unload_page_with_a_load)
+        );
         (void)assets::try_load(registry, PAGE);
 
         assets::unload(registry, PAGE);
 
-        test::eq(machine.heard.count("a loader frees an asset"), 1);
+        test::eq(machine.heard.count("a serializer frees an asset"), 1);
         test::eq(text_of(registry, FIRST), "");
     };
 }
 
-fn void register_refuses_a_loader_during_a_load() @test
+fn void register_refuses_a_serializer_during_a_load() @test
 {
     @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{Page}({ "page" }, &try_load_page_and_register));
+        registry.register_serializer(assets::serializer{Page}({ "page" }, &try_load_page_and_register));
 
         (void)assets::try_load(registry, PAGE);
 
@@ -658,27 +638,27 @@ fn void register_refuses_a_loader_during_a_load() @test
     };
 }
 
-fn void unload_refuses_a_type_that_only_shares_the_name_when_there_is_no_loader() @test
+fn void unload_refuses_a_type_that_only_shares_the_name_when_there_is_no_serializer() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
-        registry.unregister_loader(note_loader());
+        registry.unregister_serializer(note_serializer());
 
         assets::unload(registry, (assets::Handle{other::Note}){ 1 });
 
-        registry.register_loader(note_loader());
+        registry.register_serializer(note_serializer());
         test::eq(text_of(registry, FIRST), "one");
     };
 }
 
-fn void unload_works_when_a_type_that_shares_the_name_took_the_loader() @test
+fn void unload_works_when_a_type_that_shares_the_name_took_the_serializer() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
-        registry.unregister_loader(note_loader());
-        registry.register_loader(assets::loader{other::Note}({ "txt" }, &try_load_other));
+        registry.unregister_serializer(note_serializer());
+        registry.register_serializer(assets::serializer{other::Note}({ "txt" }, &try_load_other));
 
         assets::unload(registry, FIRST);
 
@@ -687,13 +667,13 @@ fn void unload_works_when_a_type_that_shares_the_name_took_the_loader() @test
     };
 }
 
-fn void try_get_does_not_give_what_the_loader_of_a_type_that_shares_the_name_makes() @test
+fn void try_get_does_not_give_what_the_serializer_of_a_type_that_shares_the_name_makes() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
-        registry.unregister_loader(note_loader());
-        registry.register_loader(assets::loader{other::Note}({ "txt" }, &try_load_other));
+        registry.unregister_serializer(note_serializer());
+        registry.register_serializer(assets::serializer{other::Note}({ "txt" }, &try_load_other));
 
         Note*? note = assets::try_get(registry, FIRST);
 
@@ -701,13 +681,27 @@ fn void try_get_does_not_give_what_the_loader_of_a_type_that_shares_the_name_mak
     };
 }
 
-fn void a_loader_for_a_different_extension_leaves_the_asset_loaded() @test
+fn void a_serializer_of_a_different_type_leaves_the_asset_loaded() @test
+{
+    @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
+    {
+        assets::try_load(registry, FIRST)!!;
+        ulong before = assets::try_version(registry, FIRST)!!;
+
+        registry.register_serializer(assets::serializer{Page}({ "txt" }, &try_load_page, &unload_page));
+
+        assets::try_get(registry, FIRST)!!;
+        test::eq(assets::try_version(registry, FIRST)!!, before);
+    };
+}
+
+fn void a_serializer_for_a_different_extension_leaves_the_asset_loaded() @test
 {
     @with_assets(ONE_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
 
-        registry.register_loader(assets::loader{Note}({ "png" }, &try_load_meta, &unload_note));
+        registry.register_serializer(assets::serializer{Note}({ "png" }, &try_load_meta, &unload_note));
 
         test::eq(text_of(registry, FIRST), "one");
         test::eq(machine.calls.count("try_read_file Assets/first.txt.meta"), 2);
@@ -732,13 +726,13 @@ fn void a_changed_meta_file_loads_its_asset_again() @test
 {
     @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(meta_loader());
+        registry.register_serializer(meta_serializer());
         (void)assets::try_load(registry, FIRST);
-        machine.files[1].text = `{ "id": 1, "type": "Note", "size": 4 }`;
+        machine.files[1].text = `{ "id": 1, "size": 4 }`;
 
         registry.reload("Assets/first.txt.meta");
 
-        test::eq(text_of(registry, FIRST), `{ "id": 1, "type": "Note", "size": 4 }`);
+        test::eq(text_of(registry, FIRST), `{ "id": 1, "size": 4 }`);
     };
 }
 
@@ -788,7 +782,7 @@ fn void a_new_file_with_a_meta_file_is_a_new_asset() @test
     {
         machine.files[2] = { "second.txt", "new" };
         registry.reload("Assets/second.txt"); // Its meta file is not there yet.
-        machine.files[3] = { "second.txt.meta", `{ "id": 2, "type": "Note" }` };
+        machine.files[3] = { "second.txt.meta", `{ "id": 2 }` };
 
         registry.reload("Assets/second.txt.meta");
 
@@ -802,43 +796,12 @@ fn void a_meta_file_with_a_new_id_is_a_different_asset() @test
     @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
     {
         (void)assets::try_load(registry, FIRST);
-        machine.files[1].text = `{ "id": 2, "type": "Note" }`;
+        machine.files[1].text = `{ "id": 2 }`;
 
         registry.reload("Assets/first.txt.meta");
 
         test::eq(@catch(assets::try_get(registry, FIRST)), assets::NOT_LOADED);
         test::eq((assets::try_load(registry, SECOND) ?? &&(Note){}).text, "one");
-    };
-}
-
-fn void a_meta_file_with_a_new_type_frees_the_asset() @test
-{
-    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
-    {
-        (void)assets::try_load(registry, FIRST);
-        machine.files[1].text = `{ "id": 1, "type": "Page" }`;
-
-        registry.reload("Assets/first.txt.meta");
-        test::eq(@catch(assets::try_get(registry, FIRST)), assets::NOT_LOADED);
-        test::eq(machine.heard.count("is a 'Page' now"), 1);
-        machine.files[1].text = `{ "id": 1, "type": "Note" }`;
-        registry.reload("Assets/first.txt.meta");
-
-        test::eq(text_of(registry, FIRST), "one");
-    };
-}
-
-fn void a_file_with_a_new_type_loads_for_a_user_of_that_type() @test
-{
-    @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
-    {
-        registry.register_loader(assets::loader{Page}({ "txt" }, &try_load_empty_page));
-        machine.files[1].text = `{ "id": 1, "type": "Page" }`;
-
-        registry.reload("Assets/first.txt.meta");
-
-        test::eq(@ok(assets::try_load(registry, (assets::Handle{Page}){ 1 })), true);
-        test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
     };
 }
 
@@ -927,7 +890,7 @@ fn void each_change_of_a_file_fires_an_event() @test
 {
     support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(note_loader());
+        app.assets.register_serializer(note_serializer());
         (void)assets::try_load(&app.assets, FIRST);
         Changes changes = { .assets = &app.assets };
         app.events.register(&changes, &Changes.on_asset);
@@ -957,7 +920,7 @@ fn void a_file_that_does_not_load_fires_no_event() @test
 {
     support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(note_loader());
+        app.assets.register_serializer(note_serializer());
         (void)assets::try_load(&app.assets, FIRST);
         Changes changes = { .assets = &app.assets };
         app.events.register(&changes, &Changes.on_asset);
@@ -994,7 +957,7 @@ fn void a_file_with_a_new_name_goes_and_is_added_one_time() @test
         settle(app, machine, 300);
 
         test::eq(text_of(&app.assets, FIRST), "one");
-        test::eq(machine.calls.count("try_read_file Assets/other.md.meta"), 2); // One for the id, one for the loader.
+        test::eq(machine.calls.count("try_read_file Assets/other.md.meta"), 2); // For the id and for the serializer.
         test::eq(changes.count, 2);
         test::eq(changes.first, platform::FileChange.REMOVED);
         test::eq(changes.last.change, platform::FileChange.ADDED);
@@ -1078,21 +1041,6 @@ fn void a_new_asset_fires_one_event() @test
     };
 }
 
-fn void an_asset_that_goes_for_its_new_type_fires_an_event() @test
-{
-    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
-    {
-        machine.files[1].text = `{ "id": 1, "type": "Page" }`;
-        machine.file_stamps[1] = 5;
-
-        settle(app, machine, 300);
-
-        test::eq(text_of(&app.assets, FIRST), "");
-        test::eq(changes.count, 1);
-        test::eq(changes.last.change, platform::FileChange.REMOVED);
-    };
-}
-
 fn void a_file_with_a_new_name_that_does_not_load_is_not_added() @test
 {
     @with_frames(; app::Application* app, Machine* machine, Changes* changes)
@@ -1110,22 +1058,6 @@ fn void a_file_with_a_new_name_that_does_not_load_is_not_added() @test
         test::eq(text_of(&app.assets, FIRST), "two");
         test::eq(changes.count, 2);
         test::eq(changes.last.change, platform::FileChange.CHANGED);
-    };
-}
-
-fn void a_broken_file_whose_meta_file_loses_its_type_keeps_the_asset() @test
-{
-    @with_frames(; app::Application* app, Machine* machine, Changes* changes)
-    {
-        machine.files[0].text = "";
-        machine.file_stamps[0] = 5;
-        machine.files[1].text = `{ "id": 1 }`;
-        machine.file_stamps[1] = 5;
-
-        settle(app, machine, 300);
-
-        test::eq(text_of(&app.assets, FIRST), "one");
-        test::eq(changes.count, 0);
     };
 }
 
@@ -1269,7 +1201,7 @@ fn void a_file_that_changes_before_its_next_use_is_no_new_asset() @test
 {
     @with_frames(; app::Application* app, Machine* machine, Changes* changes)
     {
-        app.assets.register_loader(note_loader()); // Frees the asset until its next use.
+        app.assets.register_serializer(note_serializer()); // Frees the asset until its next use.
         machine.files[0].text = "two";
         machine.file_stamps[0] = 5;
 
@@ -1301,7 +1233,7 @@ fn void the_app_loads_a_changed_asset_again() @test
 {
     support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(note_loader());
+        app.assets.register_serializer(note_serializer());
         (void)assets::try_load(&app.assets, FIRST);
         machine.running = true;
         support::frame_at(app, machine, 1);
@@ -1360,7 +1292,7 @@ fn void a_move_to_a_different_folder_fires_two_events() @test
 {
     support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(note_loader());
+        app.assets.register_serializer(note_serializer());
         (void)assets::try_load(&app.assets, FIRST);
         Changes changes = { .assets = &app.assets };
         app.events.register(&changes, &Changes.on_asset);
@@ -1381,7 +1313,7 @@ fn void a_listener_can_register_the_asset_that_moves() @test
 {
     support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(note_loader());
+        app.assets.register_serializer(note_serializer());
         (void)assets::try_load(&app.assets, FIRST);
         Changes changes = { .assets = &app.assets };
         app.events.register(&changes, &Changes.on_asset);
@@ -1400,7 +1332,7 @@ fn void a_move_of_a_broken_file_fires_that_the_asset_goes() @test
 {
     support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(note_loader());
+        app.assets.register_serializer(note_serializer());
         (void)assets::try_load(&app.assets, FIRST);
         Changes changes = { .assets = &app.assets };
         app.events.register(&changes, &Changes.on_asset);
@@ -1432,7 +1364,7 @@ fn void a_file_that_never_loaded_fires_no_event_when_it_stays_broken() @test
 {
     support::@with_app(files: { { "first.txt", "" }, FIRST_META }; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(note_loader());
+        app.assets.register_serializer(note_serializer());
         NoteUser user = { .note = FIRST };
         assets::load(&app.assets, &user);
         Changes changes = { .assets = &app.assets };
@@ -1469,11 +1401,13 @@ fn void unload_of_ids_with_no_user_is_an_error() @test
     };
 }
 
-fn void register_loader_refuses_a_loader_during_a_free() @test
+fn void register_serializer_refuses_a_serializer_during_a_free() @test
 {
     @with_assets(PAGE_AND_NOTE[..]; assets::Registry* registry, Machine* machine)
     {
-        registry.register_loader(assets::loader{Page}({ "page" }, &try_load_empty_page, &unload_page_and_register));
+        registry.register_serializer(
+            assets::serializer{Page}({ "page" }, &try_load_empty_page, &unload_page_and_register)
+        );
         (void)assets::try_load(registry, PAGE);
 
         assets::unload(registry, PAGE);
@@ -1496,11 +1430,11 @@ fn void unregister_lets_an_asset_that_failed_load_again() @test
 {
     @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
     {
-        assets::Loader broken = assets::loader{Note}({ "txt" }, &refuse_note);
-        registry.register_loader(broken);
+        assets::Serializer broken = assets::serializer{Note}({ "txt" }, &refuse_note);
+        registry.register_serializer(broken);
         test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
 
-        registry.unregister_loader(broken);
+        registry.unregister_serializer(broken);
 
         test::eq((assets::try_load(registry, FIRST) ?? &&(Note){}).text, "one");
     };
@@ -1525,13 +1459,13 @@ fn void a_file_with_a_new_name_can_have_a_new_type() @test
     @with_assets({ FIRST_FILE, FIRST_META }; assets::Registry* registry, Machine* machine)
     {
         machine.files[0].name = "a.page";
-        machine.files[1] = { "a.page.meta", `{ "id": 1, "type": "Page" }` };
+        machine.files[1] = { "a.page.meta", `{ "id": 1 }` };
 
         registry.register("Assets/a.page");
 
         test::eq(machine.heard.count("Found the asset 'Assets/a.page'"), 1);
         test::eq(@catch(assets::try_load(registry, FIRST)), assets::NOT_LOADED);
-        test::eq(machine.heard.count("it is a 'Page', and the handle is of a"), 1);
+        test::eq(machine.heard.count("it is a 'magic.tests.assets.Page', and the handle is of a"), 1);
     };
 }
 
@@ -1572,7 +1506,7 @@ macro @with_frames(; @body(app::Application* app, Machine* machine, Changes* cha
 {
     support::@with_app(files: { FIRST_FILE, FIRST_META }; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(note_loader());
+        app.assets.register_serializer(note_serializer());
         (void)assets::try_load(&app.assets, FIRST);
         machine.running = true;
         Changes changes = { .assets = &app.assets };
@@ -1618,12 +1552,15 @@ struct NoteUser
 }
 
 <*
- Breaks the rule that a loader registers no loader.
+ Breaks the rule that a serializer registers no serializer.
 
  @param [&inout] registry
  @param [&inout] page
 *>
-fn void unload_page_and_register(assets::Registry* registry, Page* page) => registry.register_loader(page_loader());
+fn void unload_page_and_register(assets::Registry* registry, Page* page)
+{
+    registry.register_serializer(page_serializer());
+}
 
 <*
  @param [&inout] registry

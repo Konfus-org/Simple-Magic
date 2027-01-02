@@ -73,4 +73,5 @@ line has the commands that start `cubes`, a small town to walk through, `cabin`,
 
 Magic has the [MIT License](LICENSE). The SDL gems link to SDL 3, which has the zlib License. The flecs gem
 links to flecs, which has the MIT License. The assimp gem links to Assimp, which has the BSD
-3-Clause License. The filament gem links to Filament, which has the Apache License 2.0.
+3-Clause License. The lod gem links to meshoptimizer, which has the MIT License. The filament gem links to
+Filament, which has the Apache License 2.0.

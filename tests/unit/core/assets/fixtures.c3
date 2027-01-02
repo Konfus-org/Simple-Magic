@@ -1,4 +1,4 @@
-<* The asset types, the loaders and the files that the assets tests share. *>
+<* The asset types, the serializers and the files that the assets tests share. *>
 module magic::tests::assets;
 import magic, magic::tests::assets::other;
 
@@ -12,17 +12,15 @@ const assets::Handle{Page} PAGE = { 3 };
 
 const FakeFile FIRST_FILE = { "first.txt", "one" };
 
-const FakeFile FIRST_META = { "first.txt.meta", `{ "id": 1, "type": "Note" }` };
-
-const FakeFile[*] NOTE_WITH_NO_TYPE = { FIRST_FILE, { "first.txt.meta", `{ "id": 1 }` } };
+const FakeFile FIRST_META = { "first.txt.meta", `{ "id": 1 }` };
 
 const FakeFile PAGE_FILE = { "deep/a.page", "" };
 
-const FakeFile PAGE_META = { "deep/a.page.meta", `{ "id": 3, "type": "Page" }` };
+const FakeFile PAGE_META = { "deep/a.page.meta", `{ "id": 3 }` };
 
 // --- Types ---
 
-<* An asset that keeps what its file holds, after a mark of the loader that made it. *>
+<* An asset that keeps what its file holds, after a mark of the serializer that made it. *>
 struct Note
 {
     String text; // Owned.
@@ -42,19 +40,19 @@ struct Page
 
 // --- Public API ---
 
-fn assets::Loader note_loader() => assets::loader{Note}({ "txt", "md" }, &try_load_note, &unload_note);
+fn assets::Serializer note_serializer() => assets::serializer{Note}({ "txt", "md" }, &try_load_note, &unload_note);
 
-fn assets::Loader meta_loader() => assets::loader{Note}({ "txt" }, &try_load_meta, &unload_note);
+fn assets::Serializer meta_serializer() => assets::serializer{Note}({ "txt" }, &try_load_meta, &unload_note);
 
-fn assets::Loader page_loader() => assets::loader{Page}({ "page" }, &try_load_page, &unload_page);
+fn assets::Serializer page_serializer() => assets::serializer{Page}({ "page" }, &try_load_page, &unload_page);
 
-<* Runs the body with the registry of an app that has `files` and a loader for notes and pages. *>
+<* Runs the body with the registry of an app that has `files` and a serializer for notes and pages. *>
 macro @with_assets(FakeFile[] files; @body(assets::Registry* registry, Machine* machine))
 {
     support::@with_app(files: files; app::Application* app, Machine* machine)
     {
-        app.assets.register_loader(note_loader());
-        app.assets.register_loader(page_loader());
+        app.assets.register_serializer(note_serializer());
+        app.assets.register_serializer(page_serializer());
         @body(&app.assets, machine);
     };
 }
@@ -70,6 +68,12 @@ fn String text_of(assets::Registry* registry, assets::Handle{Note} handle)
     if (catch note) return "";
     return note.text;
 }
+
+<*
+ @param [&in] self
+ @param [&inout] out
+*>
+fn void Note.save(&self, DString* out) => out.append(self.text);
 
 // --- Private API ---
 
@@ -154,7 +158,7 @@ fn void unload_page_with_a_load(assets::Registry* registry, Page* page) => (void
 *>
 fn void? try_load_page_and_register(assets::Source* source, Page* page)
 {
-    source.registry.register_loader(page_loader());
+    source.registry.register_serializer(page_serializer());
 }
 
 <*
