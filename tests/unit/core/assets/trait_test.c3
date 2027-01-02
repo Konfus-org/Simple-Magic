@@ -2,6 +2,10 @@
 module magic::tests::assets;
 import magic, magic::tests::assets::other;
 
+// --- Constants and faults ---
+
+faultdef TOO_WEAK;
+
 // --- Types ---
 
 <* A trait with memory of its own. *>
@@ -88,6 +92,14 @@ fn void a_wrong_trait_gets_one_line_in_the_log() @test
             test::eq(machine.heard.count("'Assets/first.txt' has a wrong trait 'Scent'"), 1);
         };
     }
+}
+
+fn void a_wrong_trait_gives_its_own_fault_each_time() @test
+{
+    @with_trait(`{ "strength": -1 }`; assets::Registry* registry, Machine* machine)
+    {
+        for (int i; i < 2; i++) test::@error(registry.try_get_trait(FIRST, Scent), TOO_WEAK);
+    };
 }
 
 fn void a_trait_type_with_the_name_of_another_is_refused() @test
@@ -238,11 +250,11 @@ fn void an_added_trait_goes_when_the_asset_loads() @test
 
 <*
  @param [&in] self
- @return? NOT_FOUND
+ @return? TOO_WEAK
 *>
 fn void? Scent.try_check(&self)
 {
-    if (self.strength < 0) return NOT_FOUND~;
+    if (self.strength < 0) return TOO_WEAK~;
 }
 
 <* Runs the body with a note that has the trait `Scent` with the JSON `trait`. *>

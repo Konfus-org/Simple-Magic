@@ -483,7 +483,7 @@ fn bool File.is_loading(&self) => self.state == LOADING || self.state == BAKING;
 fn assets::Loader* Registry.loader_of(&self, assets::File* file)
 {
     assets::Loader* loader = self.reader_of(file.asset_type, file.path);
-    if (!loader || self.is_baked(file.path)) return loader;
+    if (!loader) return null;
     assets::BakeStep* step = self.step_of(file.asset_type);
     return step ? self.reader_of(file.asset_type, step.extension) : loader;
 }

@@ -125,10 +125,7 @@ struct FileTrait
  @param [&in] self
  @param [&in] other
 *>
-fn bool TraitType.is_same(&self, assets::TraitType* other)
-{
-    return self.read == other.read && self.defaults == other.defaults;
-}
+fn bool TraitType.is_same(&self, assets::TraitType* other) => self.read == other.read;
 
 <*
  @param [&inout] self

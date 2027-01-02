@@ -105,7 +105,6 @@ fn void Chooser.clear(&self, ecs::World* world)
     };
     self.models.@each(; ulong id, KnownModel known) { known.free(world.assets, self.models.allocator); };
     self.models.clear();
-    self.full_ids.clear();
 }
 
 <* @param [&in] model *>
@@ -219,8 +218,7 @@ fn KnownModel* Chooser.find(&self, assets::Registry* registry, assets::Handle{as
         ready.tinit();
         foreach (level : trait.levels)
         {
-            if (!level.model.id) continue; // Nothing baked it.
-            if (catch assets::try_load(registry, level.model)) continue; // The log says why.
+            if (catch assets::try_load(registry, level.model)) continue; // Nothing baked it, or the log says why.
             ready.push({ level.model, level.distance });
         }
         made.levels = ready.to_array(self.models.allocator);

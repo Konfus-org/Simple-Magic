@@ -51,6 +51,7 @@ const platform::FileSystemApi DISK = {
     {
         Disk* disk = files.backend;
         if (disk.refused == path) return false;
+        if (path == "Baked/a.poem.poem") disk.had_record = disk.read(RECORD).len > 0;
         String old = disk.read(path).tcopy();
         disk.write(path, old.tconcat((String)data));
         return true;
@@ -98,6 +99,7 @@ struct Disk
     platform::FileSystem system;
     support::Heard* heard; // Not owned.
     String refused; // A path that takes no data.
+    bool had_record; // True if the record was there while the baker wrote the poem.
     DiskFile saved_in_bake; // A file that a person saves while the asset bakes. Empty for none. Not owned.
     debug::Log* log; // Not owned.
     int bakes; // How many times an asset baked.
@@ -350,6 +352,143 @@ fn void the_baked_meta_file_has_what_a_step_did_to_a_trait() @test
         );
         test::eq(registry.try_get_trait(POEM, Mood)!!.word, "very calm");
         test::eq(disk.read("Assets/a.poem.meta"), `{ "id": 1, "Mood": { "word": "calm" }, "other": 2 }`);
+    };
+}
+
+fn void a_wrong_trait_that_no_step_needs_stays_in_the_baked_meta_file() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/a.poem.meta", `{ "id": 1, "Mood": 5 }`);
+        registry.register_trait(assets::trait_type{Mood}());
+        registry.register_bake_step(assets::bake_step{Poem}(fn(bake, poem)
+        {
+            (void)bake.source.registry.try_get_trait(handle_of(bake), Mood);
+        }));
+
+        assets::bake(registry, "Assets/a.poem")!!;
+
+        test::eq(disk.read("Baked/a.poem.poem.meta"), `{ "id": 1, "Mood": 5 }` +++ "\n");
+    };
+}
+
+fn void a_bake_with_a_mistake_leaves_no_trait() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.register_trait(assets::trait_type{Mood}());
+        registry.register_bake_step(assets::bake_step{Poem}(fn(bake, poem)
+        {
+            bake.source.registry.add_trait(handle_of(bake), Mood);
+            return NOT_FOUND~;
+        }));
+
+        test::@error(assets::bake(registry, "Assets/a.poem"), assets::NOT_BAKED);
+
+        test::eq(registry.by_id.get_ref(POEM.id)!!.traits == null, true);
+    };
+}
+
+<* The loader of a baked file reads the extension of the type, and not the one of the file of the person. *>
+fn void the_baked_file_has_a_loader_of_its_own() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.write("Assets/b.raw", "two");
+        disk.write("Assets/b.raw.meta", `{ "id": 2 }`);
+        registry.register_loader(assets::loader{Poem}({ "raw" }, &try_read_raw, &unload_poem));
+        registry.register("Assets/b.raw");
+        assets::Handle{Poem} raw = { 2 };
+        test::eq(assets::try_load(registry, raw)!!.text, "RAW TWO");
+
+        assets::Loader loud = assets::loader{Poem}({ "poem" }, &try_read_loud, &unload_poem);
+        registry.register_loader(loud);
+        test::eq(assets::try_get(registry, raw)!!.text, "RAW TWO!");
+
+        registry.unregister_loader(loud);
+        test::eq(assets::try_get(registry, raw)!!.text, "RAW TWO");
+    };
+}
+
+fn void an_asset_in_use_bakes_after_the_registration_of_a_step() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.unregister_bake_step(upper_step());
+        test::eq(assets::try_load(registry, POEM)!!.text, "use line.txt");
+
+        registry.register_bake_step(upper_step());
+
+        test::eq(assets::try_get(registry, POEM)!!.text, "ONE");
+    };
+}
+
+<* Else a bake that a crash stops would look complete. *>
+fn void no_record_is_there_while_the_baker_writes() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        assets::bake(registry, "Assets/a.poem")!!;
+        test::ne(disk.read(RECORD), "");
+        disk.write("Assets/line.txt", "two");
+
+        assets::bake(registry, "Assets/a.poem")!!;
+
+        test::eq(disk.read("Baked/a.poem.poem"), "TWO");
+        test::eq(disk.had_record, false);
+    };
+}
+
+fn void a_load_with_no_bake_leaves_the_added_assets_as_they_are() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.register_trait(assets::trait_type{Parts}());
+        registry.register_bake_step(assets::bake_step{Poem}(&try_add_two));
+        assets::Handle{Poem} first = registry.try_get_trait(POEM, Parts)!!.first;
+        assets::try_load(registry, first)!!;
+        ulong before = assets::try_version(registry, first)!!;
+
+        assets::try_load(registry, POEM)!!;
+
+        test::eq(assets::try_version(registry, first)!!, before);
+    };
+}
+
+<* The bake of a different asset in a step must not end the list of the files that this one is made of. *>
+fn void a_file_that_a_step_reads_after_it_loads_an_asset_counts() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.add_poem("b", 2, "two");
+        disk.write("Assets/late.txt", "late");
+        registry.register_bake_step(assets::bake_step{Poem}(&try_read_late));
+        test::eq(assets::try_load(registry, POEM)!!.text, "late");
+        disk.write("Assets/late.txt", "later");
+
+        registry.update("Assets/late.txt", CHANGED);
+
+        test::eq(assets::try_get(registry, POEM)!!.text, "later");
+    };
+}
+
+fn void a_folder_whose_name_starts_like_the_one_of_the_baked_files_is_not_baked() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        test::eq(registry.is_baked("Bakedness/a.poem"), false);
+        test::eq(registry.is_baked("Baked/a.poem"), true);
+    };
+}
+
+fn void a_source_has_the_id_of_the_asset() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        disk.add_poem("b", 25, "two");
+        registry.register_loader(assets::loader{Poem}({ "poem" }, &try_read_id, &unload_poem));
+
+        test::eq(assets::try_load(registry, (assets::Handle{Poem}){ 25 })!!.text, "25");
     };
 }
 
@@ -647,6 +786,22 @@ fn void a_change_of_an_included_file_loads_the_asset_again() @test
     }
 }
 
+fn void a_change_of_an_included_file_loads_the_added_assets_in_use_again() @test
+{
+    @with_disk(; Disk* disk, assets::Registry* registry)
+    {
+        registry.register_trait(assets::trait_type{Parts}());
+        registry.register_bake_step(assets::bake_step{Poem}(&try_add_two));
+        assets::Handle{Poem} first = registry.try_get_trait(POEM, Parts)!!.first;
+        assets::try_load(registry, first)!!; // The poem itself has no user.
+        disk.write("Assets/line.txt", "two");
+
+        registry.update("Assets/line.txt", CHANGED);
+
+        test::eq(assets::try_get(registry, first)!!.text, "TWO 1");
+    };
+}
+
 fn void an_included_file_can_be_in_a_folder_above() @test
 {
     @with_disk(; Disk* disk, assets::Registry* registry)
@@ -806,8 +961,14 @@ fn void a_bake_uses_the_trait_that_is_in_the_file_now() @test
 
 fn assets::Loader poem_loader()
 {
-    return assets::loader{Poem}({ "poem" }, &try_read_poem, fn(registry, poem) => poem.text.free(registry.allocator));
+    return assets::loader{Poem}({ "poem" }, &try_read_poem, &unload_poem);
 }
+
+<*
+ @param [&inout] registry
+ @param [&inout] poem
+*>
+fn void unload_poem(assets::Registry* registry, Poem* poem) => poem.text.free(registry.allocator);
 
 <* The step that makes each poem of the tests bake. *>
 fn assets::BakeStep upper_step() => assets::bake_step{Poem}(&try_make_upper);
@@ -943,6 +1104,49 @@ macro @with_disk(; @body(Disk* disk, assets::Registry* registry))
 fn void? try_read_poem(assets::Source* source, Poem* poem)
 {
     poem.text = ((String)source.data).copy(source.registry.allocator);
+}
+
+<*
+ @param [&in] source
+ @param [&inout] poem
+*>
+fn void? try_read_raw(assets::Source* source, Poem* poem)
+{
+    poem.text = string::format(source.registry.allocator, "raw %s", (String)source.data);
+}
+
+<*
+ @param [&in] source
+ @param [&inout] poem
+*>
+fn void? try_read_loud(assets::Source* source, Poem* poem)
+{
+    poem.text = string::format(source.registry.allocator, "%s!", (String)source.data);
+}
+
+<*
+ @param [&in] source
+ @param [&inout] poem
+*>
+fn void? try_read_id(assets::Source* source, Poem* poem)
+{
+    poem.text = string::format(source.registry.allocator, "%d", source.id);
+}
+
+<*
+ Loads the poem 2 for the poem 1, and then reads a file.
+
+ @param [&inout] bake
+ @param [&inout] poem
+*>
+fn void? try_read_late(assets::Bake* bake, Poem* poem) => @pool()
+{
+    if (bake.source.id != POEM.id) return;
+    assets::Registry* registry = bake.source.registry;
+    assets::Handle{Poem} other = { 2 };
+    assets::try_load(registry, other)!;
+    assets::unload(registry, other);
+    set_text(bake, poem, registry.files.try_read_text(tmem, "Assets/late.txt")!);
 }
 
 <* @param [&inout] self *>

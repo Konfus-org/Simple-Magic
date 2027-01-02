@@ -279,7 +279,7 @@ fn void an_array_can_end_with_a_comma() @test
 
 fn void write_json_gives_what_try_read_json_reads() @test => @pool()
 {
-    float[*] lengths = { 0.1, -2.5e-20 };
+    float[*] lengths = { 1.00000012, -2.5e-20 }; // The first one needs 9 digits.
     Written value = {
         .age = -7,
         .mood = Mood2.SAD,
@@ -290,7 +290,7 @@ fn void write_json_gives_what_try_read_json_reads() @test => @pool()
         .icon = { 12 },
         .raw = (assets::Json)`[1, { "a": null }]`,
         .is_dry = true,
-        .exact = 0.1,
+        .exact = 0.30000000000000004, // It needs 17 digits.
     };
     DString text;
     text.tinit();
@@ -304,13 +304,13 @@ fn void write_json_gives_what_try_read_json_reads() @test => @pool()
     test::eq(back.place, value.place);
     test::eq(back.name, value.name);
     test::eq(back.lengths.len, 2);
-    test::eq(back.lengths[0], 0.1f);
+    test::eq(back.lengths[0], lengths[0]);
     test::eq(back.lengths[1], -2.5e-20f);
     test::eq(back.pairs[1], (ushort)6);
     test::eq(back.icon.id, 12UL);
     test::eq((String)back.raw, (String)value.raw);
     test::eq(back.is_dry, true);
-    test::eq(back.exact, 0.1);
+    test::eq(back.exact, value.exact);
 }
 
 // --- Private API ---

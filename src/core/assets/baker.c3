@@ -176,7 +176,7 @@ fn ulong added_id(ulong id, uint number)
 fn void write_stepped(DString* out, void* asset) <Stepped> => ((Stepped*)asset).write(out);
 
 <*
- Frees the assets of a type that bakes or stops to bake. The ones that a step added stay, because they never bake.
+ Frees the assets of a type that bakes or stops to bake.
 
  @param [&inout] self
 *>
@@ -185,7 +185,7 @@ fn void Registry.drop_baked(&self, String name)
     self.retry_failed();
     self.by_id.@each_entry(; entry)
     {
-        if (entry.value.asset_type == name && !self.is_baked(entry.value.path)) self.drop_asset(&entry.value);
+        if (entry.value.asset_type == name) self.drop_asset(&entry.value);
     };
 }
 
@@ -442,16 +442,12 @@ fn void Registry.find_added(&self, ulong id, assets::BakeStep* step, String targ
     {
         String path = baked_path(target, i, step);
         assets::File*? known = self.by_id.get_ref(added_id(id, i));
-        if (try known && known.state != MISSING && known.path == path)
+        if (try known && known.path == path)
         {
             if (!is_new) continue;
-            known.free_traits(self.allocator);
             (void)self.refresh(known); // The log says why it did not load.
             continue;
         }
-        // After a new id of the asset, a different entry has the path.
-        assets::File*? old = self.by_id.get_ref(self.id_of(path));
-        if (try old) self.lose_file(old);
         (void)self.add_file(path);
     }
     self.lose_added(id, count + 1); // The ones that the steps no longer add.
@@ -595,14 +591,15 @@ fn void Registry.reload_users_of(&self, String path) => @pool()
 
 <*
  Says if the record of the last bake has the file at `path`. Only the record has it, because such a file, as one that a
- shader includes, can have no meta file and thus no id.
+ shader includes, can have no meta file and thus no id. An asset with no user counts, because one that its bake added
+ can have some.
 
  @param [&in] self
  @param [&in] file
 *>
 fn bool Registry.is_made_of(&self, assets::File* file, String path) => @pool()
 {
-    if (!file.users || !file.path.len || file.path == asset_path(path) || !self.step_for(file)) return false;
+    if (!file.path.len || file.path == asset_path(path) || !self.step_for(file)) return false;
     String? record = self.files.try_read_text(tmem, record_of(self.target_of(file.path)));
     if (catch record) return false;
     foreach (line : record.tsplit("\n"))

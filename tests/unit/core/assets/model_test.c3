@@ -1,6 +1,7 @@
 <* Tests of the model: what a `.model` file must have. *>
 module magic::tests::assets;
 import magic;
+import magic::assets @public;
 
 // --- Constants and faults ---
 
@@ -75,6 +76,27 @@ fn void bytes_that_stop_early_are_no_model() @test
     for (sz size; size < whole.len; size++)
     {
         @with_model(whole[:size]; assets::Registry* registry)
+        {
+            test::@error(assets::try_load(registry, MODEL), assets::NOT_LOADED);
+        };
+    }
+}
+
+<* A wrong number would want more memory than there is. *>
+fn void bytes_with_a_number_that_is_too_large_are_no_model() @test
+{
+    DString file;
+    file.init(mem);
+    defer file.free();
+    triangle().write(&file);
+    sz count = assets::MODEL_MARK.len; // The number of the meshes, and then the ones of each mesh.
+
+    foreach (at : (sz[3]){ count, count + 4, count + 8 })
+    {
+        String bytes = file.str_view().copy(mem);
+        defer bytes.free(mem);
+        bytes.ptr[at:4] = "\xff\xff\xff\xff"[..];
+        @with_model(bytes; assets::Registry* registry)
         {
             test::@error(assets::try_load(registry, MODEL), assets::NOT_LOADED);
         };
